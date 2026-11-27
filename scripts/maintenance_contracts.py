@@ -27,12 +27,26 @@ COMPOSE_PROFILES = (
     "dev",
     "demo",
     "security",
-    "grafana",
+    "opensearch",
     "langfuse",
     "lens",
     "d3",
     "docs",
 )
+OPENSEARCH_PROFILE_SERVICES = (
+    "opensearch-preflight",
+    "opensearch-certs",
+    "opensearch",
+    "opensearch-setup",
+    "opensearch-dashboards",
+    "opensearch-dashboards-setup",
+    "data-prepper",
+    "opensearch-bridge",
+    "alloy-opensearch",
+)
+# The opensearch profile's bridge reads LiteLLM through this account, which
+# postgres-init creates in the core stack, so its password stays in .env.
+OPENSEARCH_CORE_ENV_KEYS = {"OPENSEARCH_DATABASE_PASSWORD"}
 EXPECTED_ALERT_UIDS = {
     "litellm-prod-unavailable",
     "litellm-postgres-unavailable",
@@ -189,11 +203,12 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
     ) != "1":
         failures.append("Alloy Docker discovery lacks read-only network metadata access")
 
+    # Prometheus, Grafana, Loki, and Alloy are the default observability set.
     for name in (
-        "opensearch",
-        "opensearch-dashboards",
-        "opensearch-bridge",
-        "data-prepper",
+        "prometheus",
+        "grafana-db-init",
+        "grafana",
+        "loki",
         "alloy",
     ):
         service = services.get(name)
@@ -204,13 +219,14 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
                 f"Default observability service must not require a profile: {name}"
             )
 
-    for name in ("grafana-db-init", "grafana", "loki", "alloy-loki"):
+    # OpenSearch, for multi-user dashboards, is the optional opensearch profile.
+    for name in OPENSEARCH_PROFILE_SERVICES:
         service = services.get(name)
         if not isinstance(service, dict):
-            failures.append(f"Optional Grafana service is missing: {name}")
-        elif service.get("profiles") != ["grafana"]:
+            failures.append(f"OpenSearch profile service is missing: {name}")
+        elif service.get("profiles") != ["opensearch"]:
             failures.append(
-                f"Optional Grafana service must stay in the grafana profile: {name}"
+                f"OpenSearch service must stay in the opensearch profile: {name}"
             )
 
     langfuse_services = (
@@ -600,7 +616,7 @@ def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
 
     allowed = {
         # Telemetry collectors read d3-mini's /metrics and receive its spans.
-        "d3-local": {"d3-mini", *D3_GATEWAYS, "prometheus", "data-prepper"},
+        "d3-local": {"d3-mini", *D3_GATEWAYS, "prometheus", "alloy"},
         "d3-download": {"d3-mini-download"},
     }
     for network, members in allowed.items():
@@ -1457,10 +1473,19 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             failures.append(
                 "Core Compose does not include the optional module with safe defaults"
             )
+        core_services = ("prometheus", "grafana", "loki", "alloy")
+        for service in core_services:
+            declaration = re.compile(rf"^  {re.escape(service)}:\s*$", re.MULTILINE)
+            if not declaration.search(compose_source):
+                failures.append(
+                    f"Default observability service is missing from the core Compose file: {service}"
+                )
+            if declaration.search(optional_compose_source):
+                failures.append(
+                    f"Default observability service is in the optional Compose file: {service}"
+                )
         optional_services = (
-            "grafana",
-            "loki",
-            "alloy-loki",
+            *OPENSEARCH_PROFILE_SERVICES,
             "langfuse-web",
             "lens",
             "lens-clickhouse",
@@ -1522,9 +1547,10 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
         misplaced_optional_keys = {
             key
             for key in core_env_keys
-            if key.startswith(("GRAFANA_", "LANGFUSE_", "LENS_", "IMAGE_SECURITY_"))
+            if key.startswith(("OPENSEARCH_", "DATA_PREPPER_", "LANGFUSE_", "LENS_", "IMAGE_SECURITY_"))
             and key not in core_langfuse_keys
             and key not in LENS_CORE_ENV_KEYS
+            and key not in OPENSEARCH_CORE_ENV_KEYS
         } | {
             key for key in core_env_keys if key.startswith("D3_") and key not in D3_CORE_ENV_KEYS
         }
@@ -1532,6 +1558,20 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             failures.append(
                 "Optional variables remain in .env.example: "
                 + ", ".join(sorted(misplaced_optional_keys))
+            )
+        misplaced_core_keys = {
+            key for key in optional_env_keys if key.startswith("GRAFANA_")
+        } | (OPENSEARCH_CORE_ENV_KEYS & optional_env_keys)
+        if misplaced_core_keys:
+            failures.append(
+                "Core variables are in .env.optional.example: "
+                + ", ".join(sorted(misplaced_core_keys))
+            )
+        missing_core_keys = {"GRAFANA_ADMIN_PASSWORD", *OPENSEARCH_CORE_ENV_KEYS} - core_env_keys
+        if missing_core_keys:
+            failures.append(
+                "Core variables are missing from .env.example: "
+                + ", ".join(sorted(missing_core_keys))
             )
         missing_core_langfuse_keys = core_langfuse_keys - core_env_keys
         if missing_core_langfuse_keys:
@@ -1564,7 +1604,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 + ", ".join(sorted(duplicated_core_lens_keys))
             )
         required_optional_keys = {
-            "GRAFANA_ADMIN_PASSWORD",
+            "OPENSEARCH_ADMIN_PASSWORD",
             "LANGFUSE_POSTGRES_PASSWORD",
             "LENS_ADMIN_TOKEN",
             "LENS_CLICKHOUSE_PASSWORD",

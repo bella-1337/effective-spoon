@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 90472e6aa2dea531996eff74f5a547437ab68fe053357fc791bb920b5703e0cf -->
+<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 24364fac69b248d1e6d1da9b4f32cc7e27f6677496c3255bc303c423696f81ef -->
 
 # Edge and abuse protection
 
@@ -17,8 +17,8 @@ behind each control.
 
 `traefik/dynamic.yml` defines the controls. The `websecure` entrypoint in
 `docker-compose.yml` attaches the edge middlewares to every route, including
-the optional Grafana, Langfuse, and Lens routes. Lens trace uploads share the
-uploading client's budget; agents that batch their exports stay far below it.
+Grafana and the optional OpenSearch Dashboards, Langfuse, and Lens routes.
+Lens trace uploads share the uploading client's budget; agents that batch their exports stay far below it.
 
 | Control | Setting | Effect |
 | --- | --- | --- |
@@ -180,6 +180,6 @@ These risks remain with the controls above in place:
 | Shared Presidio capacity | LiteLLM's per-key parallel-request limit is enforced after guardrails run, so a key can still queue large prompts that delay masking for other callers. Monitor guardrail latency and add Presidio workers as load grows. |
 | Masked, not blocked, injection | Reworded injections that avoid the bundled phrases reach the model. Treat tool output as untrusted in agents. |
 | Forwarded-header trust | `LITELLM_FORWARDED_ALLOW_IPS=*` lets any container that reaches LiteLLM directly, including Xberg, choose the client address. Do not rely on per-key `allowed_ips` until it is narrowed; see [Environment variables](environment-variables.md). |
-| Plaintext internal links | PostgreSQL, Presidio, and Data Prepper traffic on the `internal` network is not encrypted. OpenSearch uses TLS. |
+| Plaintext internal links | PostgreSQL, Presidio, Loki, Alloy (OTLP spans), and, with the `opensearch` profile, Data Prepper traffic on the `internal` network is not encrypted. OpenSearch uses TLS. |
 | Unconstrained GPU host CA | LiteLLM trusts the GPU host's mkcert CA for all outbound TLS, and mkcert CAs have no name constraints, so its private key could impersonate a completion provider. It never leaves the GPU host; see the [GPU host guide](../gpu-host/README.md#network-and-security). |
 | Upstream error detail | Provider authentication errors are returned to callers and include a masked fragment of the provider API key. |

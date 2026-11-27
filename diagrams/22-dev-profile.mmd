@@ -27,7 +27,7 @@ flowchart TD
     XB["Xberg MCP<br/>allowlisted extraction"]:::backend
     PG[("PostgreSQL<br/>litellm_dev database")]:::database
     VP[("vector-postgres<br/>sme-knowledge")]:::database
-    OBS[("OpenSearch + Prometheus<br/>default metrics and traces")]:::database
+    OBS[("Prometheus + Loki<br/>default metrics, logs, and traces")]:::database
   end
   subgraph EX["External services — outside the stack"]
     D3["Remote D3-mini<br/>Decisions over TLS"]:::external

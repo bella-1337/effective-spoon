@@ -31,6 +31,65 @@ All notable changes to this stack are recorded here. The format follows
     Presidio services: chat, streaming, and tool-call restore still work, and
     a replayed vault now returns only tokens.
 
+### Changed
+
+- Prometheus, Grafana, Loki, and one Alloy are now the default observability
+  set, and OpenSearch moves to the optional `opensearch` profile, for
+  deployments that need multi-user dashboards. See
+  [Observability](docs/observability.md).
+  - The core stack now runs `loki`, `alloy`, `grafana-db-init`, and `grafana`
+    beside Prometheus and its exporters, without a profile. The `grafana`
+    profile and the `alloy-loki` service are gone: the core `alloy` ships
+    container logs to Loki with the same parsing and redaction.
+  - The `opensearch` profile runs `opensearch-preflight`, `opensearch-certs`,
+    `opensearch`, `opensearch-setup`, `opensearch-dashboards`,
+    `opensearch-dashboards-setup`, `data-prepper`, `opensearch-bridge`, and a
+    second collector, `alloy-opensearch`, which ships container logs and the
+    gateways' spans to Data Prepper. Enable it with
+    `docker compose --env-file .env --env-file .env.optional --profile prod --profile dev --profile opensearch up -d`.
+    The new `opensearch-preflight` stops the profile with exit code 64 until
+    every OpenSearch password is set in `.env.optional`.
+  - The gateways send their OTLP spans to `alloy:4317`, which writes each span
+    to Loki as one log line labelled `job="traces"`, with the model, token,
+    and HTTP status attributes. At start, the gateway launcher sends spans to
+    `alloy-opensearch` instead when the `opensearch` profile runs, so they
+    reach OpenSearch Trace Analytics and not Loki. It prints
+    `Traces: Loki through alloy` or `Traces: OpenSearch through alloy-opensearch`.
+    Recreate `litellm-prod` and `litellm-dev` after starting or stopping the
+    profile. See [Choose where gateway spans go](docs/observability.md#choose-where-gateway-spans-go).
+  - The coding-router routing attributes stay in OpenSearch only, with the
+    profile. The on-host D3-mini (`d3` profile) sends its spans to `alloy` on
+    `d3-local`, so they always go to Loki, also with the `opensearch` profile.
+  - `grafana/alerting/` stays the single source of alert rules. Grafana loads
+    it; with the `opensearch` profile, `opensearch-setup` also turns it into
+    OpenSearch monitors.
+- Upgrading: move the variables between the environment files, as in
+  [Environment variable reference](docs/environment-variables.md).
+  - Move `GRAFANA_HOST`, `GRAFANA_ADMIN_PASSWORD`,
+    `GRAFANA_SECURITY_SECRET_KEY`, `GRAFANA_DATABASE_USER`,
+    `GRAFANA_DATABASE_PASSWORD`, and `GRAFANA_ALLOW_SIGN_UP` from
+    `.env.optional` into `.env`. Compose now requires the host and the three
+    secrets.
+  - Move `OPENSEARCH_DASHBOARDS_HOST`, the OpenSearch passwords and master key,
+    `OPENSEARCH_SESSION_ID_SALT`, and the OpenSearch and Data Prepper sizing,
+    retention, certificate, and alert-channel settings from `.env` into
+    `.env.optional`. `OPENSEARCH_DATABASE_PASSWORD` stays required in `.env`,
+    because `postgres-init` still creates the read-only `opensearch_ro`
+    account the bridge uses. `LITELLM_OTEL_TRACE_EXPORTER` stays in `.env`.
+  - Add `GRAFANA_HOST` to the TLS certificate and DNS if it is not there yet;
+    `OPENSEARCH_DASHBOARDS_HOST` is needed only with the profile.
+  - Existing OpenSearch volumes (`opensearch-data` and the certificate
+    volumes) are kept, and the profile reuses them. Without
+    `--profile opensearch`, Compose no longer starts the OpenSearch services,
+    so OpenSearch stops receiving data until the profile is enabled. Remove
+    the old `alloy-loki` container with `up -d --remove-orphans`; its
+    `alloy-loki-data` volume is no longer used.
+- Approach: the [BerriAI Inference Stack](https://github.com/BerriAI/inference-stack)
+  uses Prometheus and Grafana with LiteLLM's upstream dashboards. The user
+  chose to move this stack toward it and to keep OpenSearch as an optional
+  profile for multi-user dashboards. See
+  [Reference stack](docs/reference-inference-stack.md).
+
 ## [v0.5.1] - 2026-11-27
 
 ### Fixed

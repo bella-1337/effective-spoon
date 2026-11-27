@@ -5,51 +5,49 @@ flowchart TD
   %% Source for 03-observability-pipeline.html. Edit this file, then run ./scripts/render-diagrams.py.
   %% Directives: docs in diagrams/README.md (Updating diagrams).
   %% @mode architecture
-  %% @subtitle Logs, metrics, traces, and LiteLLM usage converge in OpenSearch; operators read them through Dashboards
-  %% @card cyan | Ingest paths | Alloy ships container logs over OTLP to Data Prepper | LiteLLM exports content-free spans, with each coding-router decision, to Data Prepper Trace Analytics; the optional d3-mini adds its own spans and metrics | The bridge mirrors Prometheus series and non-content PostgreSQL rows every minute
-  %% @card violet | Stores | OpenSearch: logs, mirrored metrics, alert state, usage copies, audit log | Prometheus stays the metrics source of truth and a PPL direct-query source | LiteLLM PostgreSQL stays the system of record for spend and identity
-  %% @card rose | Access and alerts | OpenSearch security roles and tenants restrict each user | One alerting monitor per Grafana rule, plus staleness monitors | Set OPENSEARCH_ALERT_CHANNEL_ID or alerts are visible only in the UI
-  %% @journey #fb923c: CT AL DP OS
-  %% @journey #34d399: LL PM BR OS NC
-  %% @journey #22d3ee: OP TR OSD OS
+  %% @subtitle Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read them in Grafana
+  %% @card cyan | Ingest paths | Alloy ships container logs to Loki and joins multi-line entries | The gateways and the optional d3-mini send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces" | With the opensearch profile, gateway spans go to alloy-opensearch instead; see the OpenSearch profile diagram
+  %% @card violet | Stores | Prometheus: metrics source of truth | Loki: container logs and span lines | LiteLLM PostgreSQL stays the system of record for spend and identity; Grafana reads it through grafana_ro
+  %% @card rose | Access and alerts | Grafana OSS cannot restrict data sources per user; use the opensearch profile for multi-user dashboards | grafana/alerting is the single source of alert rules | Configure a Grafana contact point or alerts cannot notify anyone
+  %% @journey #fb923c: LL AL LK
+  %% @journey #34d399: CT AL LK
+  %% @journey #22d3ee: OP TR GF PM
 
   subgraph CL["Clients — outside the stack"]
-    OP["Operator browser<br/>per-user roles and tenants"]:::frontend
+    OP["Operator browser<br/>operators only — no per-user isolation"]:::frontend
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
-    TR["Traefik<br/>HTTPS routing"]:::cloud
-    LL["LiteLLM prod / dev<br/>/metrics · OTel v2 spans · routing decisions"]:::backend
+    TR["Traefik<br/>GRAFANA_HOST"]:::cloud
+    LL["LiteLLM prod / dev<br/>/metrics · OTel v2 spans"]:::backend
     D3["d3-mini (optional d3 profile)<br/>vLLM /metrics · OTLP spans"]:::backend
     CT["All Compose containers<br/>stdout / stderr"]:::backend
     EXP["Exporters<br/>node · cAdvisor · postgres · blackbox"]:::backend
-    OSD["OpenSearch Dashboards<br/>dashboards · Discover · alerting"]:::frontend
-    AL["Alloy<br/>joins multi-line · redacts query terms"]:::backend
+    ADP["alloy-docker-proxy<br/>read-only Docker API"]:::security
+    AL["Alloy<br/>joins multi-line · redacts query terms<br/>OTLP receiver :4317"]:::bus
     PM[("Prometheus<br/>metrics source of truth")]:::database
+    LK[("Loki<br/>container logs · span lines")]:::database
     PG[("LiteLLM PostgreSQL<br/>spend · audit · entities")]:::database
-    DP["Data Prepper<br/>OTLP logs + traces"]:::bus
-    BR["opensearch-bridge<br/>metrics, alert state, usage copies"]:::backend
-    OS[("OpenSearch<br/>security · ISM · alerting monitors")]:::database
+    GF["Grafana<br/>dashboards · Explore · alert rules"]:::frontend
   end
   subgraph EX["External services — outside the stack"]
-    NC["Notification channel<br/>email · chat · webhook"]:::external
+    CP["Grafana contact point<br/>email · chat · webhook"]:::external
   end
 
   OP ==>|"HTTPS"| TR
-  TR ==> OSD
-  OSD ==>|"TLS · private CA"| OS
+  TR ==> GF
   CT -.->|"Docker logs"| AL
-  AL -.->|"OTLP"| DP
-  LL -.-> DP
+  AL -->|"discover containers"| ADP
+  LL -.->|"OTLP spans"| AL
+  D3 -.->|"OTLP on d3-local"| AL
+  AL -.->|"push logs and spans"| LK
   LL --> PM
   D3 -->|"scrape on d3-local"| PM
-  D3 -.->|"OTLP on d3-local"| DP
   EXP --> PM
   LL --> PG
-  PM -->|"PromQL"| BR
-  PG -->|"opensearch_ro"| BR
-  DP -.-> OS
-  BR --> OS
-  OS -->|"alert"| NC
+  GF --> PM
+  GF --> LK
+  GF -->|"grafana_ro"| PG
+  GF -->|"notify"| CP
 
   classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0
   classDef bus fill:#9a3412,stroke:#fb923c,color:#e2e8f0
@@ -57,3 +55,4 @@ flowchart TD
   classDef database fill:#4c1d95,stroke:#a78bfa,color:#e2e8f0
   classDef external fill:#1e293b,stroke:#94a3b8,color:#e2e8f0
   classDef frontend fill:#083344,stroke:#22d3ee,color:#e2e8f0
+  classDef security fill:#881337,stroke:#fb7185,color:#e2e8f0

@@ -278,10 +278,10 @@ REPO=bella-1337/effective-spoon
 
 # About section: description, documentation site, and topics.
 gh repo edit "$REPO" \
-  --description "Self-hosted LiteLLM gateway stack on Docker Compose: prod and dev proxies, PII guardrails, OpenSearch observability, and supply-chain-gated releases." \
+  --description "Self-hosted LiteLLM gateway stack on Docker Compose: prod and dev proxies, PII guardrails, Prometheus and Grafana observability, and supply-chain-gated releases." \
   --homepage "https://bella-1337.github.io/effective-spoon/" \
   --add-topic litellm,llm-gateway,ai-gateway,llmops,docker-compose,self-hosted \
-  --add-topic opensearch,observability,prometheus,grafana-alloy,presidio,pgvector
+  --add-topic observability,prometheus,grafana,loki,grafana-alloy,opensearch,presidio,pgvector
 
 # The security policy routes reports to private vulnerability reporting.
 gh api -X PUT "repos/$REPO/private-vulnerability-reporting"
@@ -403,7 +403,7 @@ These CI/CD additions are proposed but not yet implemented:
 - **Compose smoke test.** Start the `prod` profile on a public GitHub-hosted
   runner (4 vCPU, 16 GB; the core and `prod` profile idles at about 7 GiB) with
   `docker compose --profile prod up --wait`, then probe the LiteLLM liveness
-  endpoint, the Prometheus targets, and the OpenSearch status. Run it on
+  endpoint, the Prometheus targets, and the Grafana health endpoint. Run it on
   changes to Compose or service configuration, on Dependabot Compose pull
   requests, and nightly. This closes most of the deferred "full Compose
   startup" check above.

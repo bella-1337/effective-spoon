@@ -21,8 +21,9 @@ sequenceDiagram
     OP->>TLS: mkcert local-development fallback
   end
   OP->>HOST: resolve the hostnames
-  opt enabling the grafana profile
-    OP->>REPO: fetch pinned Grafana dashboards
+  OP->>REPO: fetch pinned Grafana dashboards
+  opt enabling the opensearch profile
+    OP->>REPO: create .env.optional with the OpenSearch passwords
   end
   OP->>REPO: write the Prometheus metrics key file
   OP->>DC: docker compose config --quiet

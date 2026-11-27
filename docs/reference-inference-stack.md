@@ -50,7 +50,7 @@ Update this section when a later release changes a row.
 | Network edge | Traefik with HTTPS and named hosts | Ports bound to `127.0.0.1` over plain HTTP; HTTPS left to your own reverse proxy |
 | LiteLLM image | Pinned by digest; `check-litellm-upgrade-compatibility.py` tests each upgrade | `main-stable` tag, which is not pinned |
 | Data protection | Presidio policy, spend logs without prompts, message logging off | None configured |
-| Observability | OpenSearch by default, plus Prometheus; optional Grafana and Loki, Langfuse, and Lens | Prometheus and Grafana with the LiteLLM and llm-d upstream dashboards |
+| Observability | Prometheus, Grafana, and Loki by default, as in the reference, with gateway spans in Loki through Alloy; optional OpenSearch (`opensearch` profile) for multi-user dashboards, Langfuse, and Lens | Prometheus and Grafana with the LiteLLM and llm-d upstream dashboards |
 | Tools | SearXNG search, Xberg MCP extraction, Qdrant semantic cache in development, pgvector | None |
 | Admin interface | LiteLLM admin UI | A FastAPI launcher that searches Hugging Face, estimates GPU memory, deploys and removes models, and tunes llm-d; it controls the Docker socket or the Kubernetes namespace |
 | Secrets | Required values in `.env`; the gateway refuses to start without them | The installer generates `.env` values, and PostgreSQL refuses short or example passwords |

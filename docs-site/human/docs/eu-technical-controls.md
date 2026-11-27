@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/eu-technical-controls.md sha256: a72cb8633ee5f273190571397bed74e55a98a70bdbef13b3e5f998ecdbedc620 -->
+<!-- human-version-of: docs/eu-technical-controls.md sha256: a4172a1f144a2ac7e3f1ccb142ea0c8f27a059a888ee5350d95b3f0b3f646d8b -->
 
 # EU technical-control baseline
 
@@ -81,11 +81,11 @@ Langfuse application events and LiteLLM Lens traces, described below.
 | --- | --- |
 | LiteLLM spend metadata | 180 days, then deleted by a daily cleanup job |
 | LiteLLM health-check rows | 7 days |
-| OpenSearch: container logs | 7 days |
-| OpenSearch: LiteLLM trace spans, mirrored metrics, and alert-rule state | 15 days |
-| OpenSearch: LiteLLM usage copies | 180 days |
-| OpenSearch: security audit log | 90 days (monthly indices, so up to one extra month) |
-| Loki container logs (optional `grafana` profile) | 7 days |
+| Loki: container logs and LiteLLM trace spans | 7 days |
+| OpenSearch (optional `opensearch` profile): container logs | 7 days |
+| OpenSearch (optional `opensearch` profile): LiteLLM trace spans, mirrored metrics, and alert-rule state | 15 days |
+| OpenSearch (optional `opensearch` profile): LiteLLM usage copies | 180 days |
+| OpenSearch (optional `opensearch` profile): security audit log | 90 days (monthly indices, so up to one extra month) |
 | Prometheus metrics | 15 days |
 | LiteLLM Lens agent traces (optional `lens` profile) | `LENS_TRACE_RETENTION_DAYS` (default 14) |
 
@@ -105,11 +105,17 @@ retention period is appropriate for every purpose.
 - Langfuse receives LiteLLM OTel traces with prompt and response content
   disabled. Custom request metadata can still contain sensitive values, so
   clients must allowlist or scrub it.
-- LiteLLM trace spans carry the same content-free attributes as the Langfuse
-  traces (model, route, token counts, cost, guardrail outcome, and the
-  pseudonymous user ID). Only `litellm_operator` can read them. Set
-  `LITELLM_OTEL_TRACE_EXPORTER=console` only for short debugging sessions: it
-  prints spans to stdout and therefore into the container logs.
+- LiteLLM trace spans carry no prompt or response text.
+    - By default, Alloy writes each span to Loki as one log line
+      (`job="traces"`). The line holds the trace ID, span name, duration, and
+      status, plus only the model, token-count, and HTTP status attributes.
+    - While the optional `opensearch` profile runs, the gateways send their
+      spans to OpenSearch instead. There they carry the same content-free
+      attributes as the Langfuse traces (model, route, token counts, cost,
+      guardrail outcome, and the pseudonymous user ID). Only
+      `litellm_operator` can read them.
+- Set `LITELLM_OTEL_TRACE_EXPORTER=console` only for short debugging
+  sessions: it prints spans to stdout and therefore into the container logs.
 - Traefik writes JSON access logs without client addresses, ports, user
   names, or request headers, so client IP addresses are not persisted in
   OpenSearch or Loki.
@@ -198,7 +204,8 @@ Transport inside and at the edge of the stack:
 - Internal Compose traffic is not encrypted. This covers PostgreSQL,
   ClickHouse, Redis, MinIO, Loki, Presidio, SearXNG, the gateway-to-Lens
   connection (authenticated by `LITELLM_LENS_SERVICE_TOKEN` and signed
-  identities), and the Alloy-to-Data Prepper OTLP stream.
+  identities), the gateway-to-Alloy OTLP span stream, and, with the
+  `opensearch` profile, the Alloy-to-Data Prepper OTLP stream.
 - OpenSearch traffic always uses verified TLS.
 
 !!! warning

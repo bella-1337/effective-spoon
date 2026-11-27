@@ -1,11 +1,6 @@
-// Optional Grafana profile: ship container logs to Loki for Grafana Explore.
-// The default OpenSearch pipeline lives in config.alloy.
-
-loki.write "default" {
-  endpoint {
-    url = "http://loki:3100/loki/api/v1/push"
-  }
-}
+// opensearch profile (alloy-opensearch): Docker container logs and the
+// gateways' OTLP spans -> Data Prepper -> OpenSearch. The default Alloy keeps
+// shipping logs and spans to Loki with config.alloy.
 
 discovery.docker "containers" {
   host             = "tcp://alloy-docker-proxy:2375"
@@ -59,7 +54,7 @@ loki.source.docker "containers" {
 // Shared parsing for both collectors: join multi-line entries (stack traces,
 // pretty-printed JSON) and attach a normalized "level" label.
 loki.process "containers" {
-  forward_to = [loki.write.default.receiver]
+  forward_to = [otelcol.receiver.loki.containers.receiver]
 
   // Continuation lines start with whitespace or a closing bracket.
   stage.multiline {
@@ -111,5 +106,77 @@ loki.process "containers" {
 
   stage.label_drop {
     values = ["tb"]
+  }
+}
+
+otelcol.receiver.loki "containers" {
+  output {
+    logs = [otelcol.processor.batch.containers.input]
+  }
+}
+
+otelcol.processor.batch "containers" {
+  timeout         = "2s"
+  send_batch_size = 512
+
+  output {
+    logs = [otelcol.exporter.otlp.data_prepper.input]
+  }
+}
+
+otelcol.exporter.otlp "data_prepper" {
+  client {
+    endpoint = "data-prepper:21892"
+    // Plain gRPC on the isolated internal Compose network, matching the
+    // stack's other internal telemetry paths.
+    tls {
+      insecure = true
+    }
+  }
+
+  sending_queue {
+    queue_size = 5000
+  }
+
+  retry_on_failure {
+    max_elapsed_time = "10m"
+  }
+}
+
+// Spans: while this profile runs, the gateway launcher points the gateways'
+// OTLP exporter here; spans go on to Data Prepper's trace pipeline, then
+// OpenSearch Trace Analytics.
+otelcol.receiver.otlp "spans" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  output {
+    traces = [otelcol.processor.batch.spans.input]
+  }
+}
+
+otelcol.processor.batch "spans" {
+  timeout = "2s"
+
+  output {
+    traces = [otelcol.exporter.otlp.data_prepper_traces.input]
+  }
+}
+
+otelcol.exporter.otlp "data_prepper_traces" {
+  client {
+    endpoint = "data-prepper:21890"
+    tls {
+      insecure = true
+    }
+  }
+
+  sending_queue {
+    queue_size = 5000
+  }
+
+  retry_on_failure {
+    max_elapsed_time = "10m"
   }
 }

@@ -1,4 +1,4 @@
-<!-- human-version-of: diagrams/README.md sha256: 4b77bd23fdf074e5792bfe41deadaaab437bf17c761f0098f31753491f69b1df -->
+<!-- human-version-of: diagrams/README.md sha256: 24a7529e362fbb20ff4df2ae0f817f2a7e2911c63132ea069d6659ba62cd4174 -->
 
 # Diagrams
 
@@ -82,12 +82,12 @@ The flows are sequence diagrams:
 | --- | --- | --- |
 | [System context](01-system-context.html) | [01-system-context.mmd](01-system-context.mmd.html) | Clients, the services inside the stack, and the external providers, search engines, and websites it calls |
 | [Network boundaries](02-network-boundaries.html) | [02-network-boundaries.mmd](02-network-boundaries.mmd.html) | The `edge`, `internal`, `lens-storage`, `d3-local`, `xberg-sandbox`, `egress`, and Docker-monitor networks, and what each one can reach |
-| [Observability pipeline](03-observability-pipeline.html) | [03-observability-pipeline.mmd](03-observability-pipeline.mmd.html) | How logs, metrics, traces, and LiteLLM usage reach OpenSearch, and how alerts leave the stack |
+| [Observability pipeline](03-observability-pipeline.html) | [03-observability-pipeline.mmd](03-observability-pipeline.mmd.html) | How metrics reach Prometheus, how logs and traces reach Loki through Alloy, how Grafana reads them, and how alerts leave the stack |
 | [Langfuse profile](04-langfuse-profile.html) | [04-langfuse-profile.mmd](04-langfuse-profile.mmd.html) | The optional Langfuse services and the `langfuse_otel` trace path |
 | [LiteLLM Lens profile](26-lens-profile.html) | [26-lens-profile.mmd](26-lens-profile.mmd.html) | The optional Lens service, its private ClickHouse store, agent trace uploads, and the gateway connection |
 | [Documentation site profile](28-docs-profile.html) | [28-docs-profile.mmd](28-docs-profile.mmd.html) | The optional `docs` profile: `zensical serve` on the deployed revision behind Traefik at `DOCS_HOST`, and how its image is built |
 | [On-host D3-mini profile](27-d3-profile.html) | [27-d3-profile.mmd](27-d3-profile.mmd.html) | The optional `d3` profile: D3-mini on the stack host's GPU, its preflight and one-shot download, and the internal `d3-local` network |
-| [Grafana profile](05-grafana-profile.html) | [05-grafana-profile.mmd](05-grafana-profile.mmd.html) | The optional Grafana, Loki, and `alloy-loki` services and their read-only data sources |
+| [OpenSearch profile](05-opensearch-profile.html) | [05-opensearch-profile.mmd](05-opensearch-profile.mmd.html) | The optional `opensearch` profile for multi-user dashboards: OpenSearch, Dashboards, Data Prepper, the bridge, and `alloy-opensearch`, with the path gateway spans take and the alert monitors |
 | [Xberg MCP sandbox](06-xberg-mcp-sandbox.html) | [06-xberg-mcp-sandbox.mmd](06-xberg-mcp-sandbox.mmd.html) | MCP extraction through LiteLLM, the sandbox network, and allowlisted egress |
 | [Development model plane](07-dev-model-plane.html) | [07-dev-model-plane.mmd](07-dev-model-plane.mmd.html) | The dev-only Qdrant cache, remote BGE-M3 embeddings, and pgvector knowledge store |
 | [Image-security monitor](08-image-security.html) | [08-image-security.mmd](08-image-security.mmd.html) | Trivy and CISA KEV scanning, private evidence, and the alert path |
@@ -107,11 +107,11 @@ The flows are sequence diagrams:
 | [Prompt that triggers an Xberg tool call](24-xberg-tool-call-flow.html) | [24-xberg-tool-call-flow.mmd](24-xberg-tool-call-flow.mmd.html) | From the user's prompt: the app offers the xberg tools, the model decides to call `extract`, and LiteLLM runs it through the egress allowlist and asks the model again |
 | [Prompt that triggers a search tool call](25-search-tool-call-flow.html) | [25-search-tool-call-flow.mmd](25-search-tool-call-flow.mmd.html) | From the user's prompt: the model decides to search, the agent runs `/v1/search/searxng-search`, and the model answers from the results |
 | [Stack start-up order](14-stack-startup-flow.html) | [14-stack-startup-flow.mmd](14-stack-startup-flow.mmd.html) | One-shot init jobs and health-check dependencies when a profile starts |
-| [Alerting](15-alerting-flow.html) | [15-alerting-flow.mmd](15-alerting-flow.mmd.html) | Rule evaluation, OpenSearch monitors, and notification routing |
+| [Alerting](15-alerting-flow.html) | [15-alerting-flow.mmd](15-alerting-flow.mmd.html) | How Grafana checks alert rules, the optional OpenSearch monitors, and where notifications go |
 | [Image-security scan](16-image-scan-flow.html) | [16-image-scan-flow.mmd](16-image-scan-flow.mmd.html) | One scanner run, from the lock to SBOM generation and the release gate |
 | [Upgrade and rollback](17-upgrade-rollback-flow.html) | [17-upgrade-rollback-flow.mmd](17-upgrade-rollback-flow.mmd.html) | Compatibility check, rollback point, regression suite, and both rollback modes |
 | [Backup and restore](18-backup-restore-flow.html) | [18-backup-restore-flow.mmd](18-backup-restore-flow.mmd.html) | Validated backups and the staging-database restore |
-| [First deployment](19-first-deployment-flow.html) | [19-first-deployment-flow.mmd](19-first-deployment-flow.mmd.html) | The getting-started steps, including the TLS and Grafana choices |
+| [First deployment](19-first-deployment-flow.html) | [19-first-deployment-flow.mmd](19-first-deployment-flow.mmd.html) | The getting-started steps, including the TLS choice and the optional OpenSearch profile |
 | [CI and release](20-ci-release-flow.html) | [20-ci-release-flow.mmd](20-ci-release-flow.mmd.html) | GitHub Actions and GitLab CI checks, tagged releases, publishing of the documentation site, and the manual on-prem deployment |
 
 ## Updating diagrams
