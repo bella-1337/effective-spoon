@@ -254,7 +254,7 @@ services:
       PII_ASSIST_TIMEOUT_SECONDS: "${PII_ASSIST_TIMEOUT_SECONDS:-20}"
       # true: masked values go to the provider as numbered tokens (<PERSON_1>)
       # and come back as the original values in the response; the request
-      # keeps them AES-GCM encrypted with a per-process key. See
+      # keeps them AES-GCM encrypted with a per-request key. See
       # litellm/modules/pii_vault.py.
       PII_REVERSIBLE_MASKING: "${PII_REVERSIBLE_MASKING:-false}"
       # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
@@ -433,7 +433,7 @@ services:
       PII_ASSIST_TIMEOUT_SECONDS: "${PII_ASSIST_TIMEOUT_SECONDS:-20}"
       # true: masked values go to the provider as numbered tokens (<PERSON_1>)
       # and come back as the original values in the response; the request
-      # keeps them AES-GCM encrypted with a per-process key. See
+      # keeps them AES-GCM encrypted with a per-request key. See
       # litellm/modules/pii_vault.py.
       PII_REVERSIBLE_MASKING: "${PII_REVERSIBLE_MASKING:-false}"
       # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).

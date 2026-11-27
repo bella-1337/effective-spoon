@@ -8,6 +8,29 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Reversible masking (`PII_REVERSIBLE_MASKING=true`) no longer lets a copied
+  vault be decrypted. See
+  [Reversible masking](docs/presidio-guardrails.md#reversible-masking).
+  - Before, every request's vault was encrypted under one key per gateway
+    process, and the gateway used any `metadata.pii_vault` the client sent.
+    Anyone who could read a request's vault, for example from a logger that
+    records request metadata, could send it with a prompt that repeats
+    `<PERSON_1>` and get that request's personal data back in clear while the
+    process ran. Logged vaults also showed the same HMAC for the same value
+    in every request.
+  - Each request now gets its own encryption and lookup keys, held by the
+    gateway's vault object outside the serialised metadata. A vault sent by a
+    client is replaced. A malformed one no longer fails the request with a
+    500.
+  - Detections that partly overlap are masked as one token covering both.
+    Before, the reversible path kept only the first, and the rest of the
+    second value reached the provider in clear.
+  - Checked end to end with LiteLLM 1.108.9 and 1.111.0-dev.4 and the stack's
+    Presidio services: chat, streaming, and tool-call restore still work, and
+    a replayed vault now returns only tokens.
+
 ## [v0.5.1] - 2026-11-27
 
 ### Fixed

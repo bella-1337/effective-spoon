@@ -47,7 +47,7 @@ from litellm.types.guardrails import GuardrailEventHooks
 
 
 def _load_vault() -> ModuleType:
-    """pii_vault.py, loaded once per process under one name: it holds the key."""
+    """pii_vault.py, loaded once per process under one name, as pii-restore loads it."""
     name = "litellm_stack_pii_vault"
     if name not in sys.modules:
         spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name("pii_vault.py"))

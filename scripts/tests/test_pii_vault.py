@@ -169,6 +169,8 @@ class VaultTests(unittest.TestCase):
         for value in ("Ann Lee", "ann@example.com", "Berlin", "Ann", "example"):
             self.assertNotIn(value, stored)
         self.assertEqual(set(self.request["metadata"]["pii_vault"]["tokens"]), {"<PERSON_1>", "<EMAIL_ADDRESS_1>", "<LOCATION_1>"})
+        # The keys are not items, so no serialised copy carries them.
+        self.assertEqual(json.loads(stored)["metadata"]["pii_vault"].keys(), {"tokens", "lookup", "counters"})
 
     def test_restore_known_tokens_only(self) -> None:
         self.vault.token_for("Ann Lee", "PERSON")
@@ -186,12 +188,31 @@ class VaultTests(unittest.TestCase):
         tokens["<PERSON_1>"] = "not base64 !"
         self.assertIsNone(self.vault.original("<PERSON_1>"))
 
-    def test_another_process_cannot_decrypt(self) -> None:
+    def test_a_vault_copied_from_logs_is_never_decrypted(self) -> None:
         self.vault.token_for("Ann Lee", "PERSON")
-        other, patcher = load_vault()
-        self.addCleanup(patcher.stop)
-        copy = json.loads(json.dumps(self.request))
-        self.assertIsNone(other.Vault.for_request(copy, create=False).original("<PERSON_1>"))
+        logged = json.loads(json.dumps(self.request["metadata"]["pii_vault"]))
+        # A copy is a plain dict: the restore side does not use it.
+        self.assertIsNone(self.module.Vault.for_request({"metadata": {"pii_vault": logged}}, create=False))
+        # Replayed in a new request of the same process, it is replaced by a
+        # fresh vault, and its entries do not decrypt under that vault's key.
+        replay: dict[str, Any] = {"metadata": {"pii_vault": logged}}
+        vault = self.module.Vault.for_request(replay, create=True)
+        self.assertIsNot(replay["metadata"]["pii_vault"], logged)
+        self.assertIsNone(vault.original("<PERSON_1>"))
+        self.assertEqual(vault.restore("Say <PERSON_1>"), ("Say <PERSON_1>", 0))
+        vault.store["tokens"]["<PERSON_1>"] = logged["tokens"]["<PERSON_1>"]
+        self.assertIsNone(vault.original("<PERSON_1>"))
+
+    def test_a_client_supplied_vault_is_ignored(self) -> None:
+        request: dict[str, Any] = {"metadata": {"pii_vault": {"counters": {"PERSON": "x"}, "lookup": {}, "tokens": {}}}}
+        vault = self.module.Vault.for_request(request, create=True)
+        self.assertEqual(vault.token_for("Ann Lee", "PERSON"), "<PERSON_1>")
+
+    def test_lookup_keys_differ_between_requests(self) -> None:
+        self.vault.token_for("Ann Lee", "PERSON")
+        other: dict[str, Any] = {"metadata": {}}
+        self.module.Vault.for_request(other, create=True).token_for("Ann Lee", "PERSON")
+        self.assertNotEqual(self.request["metadata"]["pii_vault"]["lookup"], other["metadata"]["pii_vault"]["lookup"])
 
     def test_token_budget(self) -> None:
         with patch.object(self.module, "MAX_TOKENS_PER_REQUEST", 2):
@@ -248,6 +269,28 @@ class ShimTests(unittest.TestCase):
             out["texts"],
             ["<PERSON_1> wrote to <PERSON_2>. <PERSON_1> lives in <LOCATION_1>.", "<PERSON_1>, <LOCATION_1>"],
         )
+
+    def test_partly_overlapping_detections_are_masked_together(self) -> None:
+        presidio_class = type("Presidio", (FakePresidio,), {})
+        self.assertTrue(self.load(presidio_class))
+        text = "Visit Rose Hill Road 5, Leeds today"
+        results = [
+            {"start": 6, "end": 15, "entity_type": "PERSON"},  # Rose Hill
+            {"start": 11, "end": 29, "entity_type": "LOCATION"},  # Hill Road 5, Leeds
+        ]
+        request: dict[str, Any] = {"metadata": {}}
+
+        async def run() -> str:
+            marker = self.module._STATE.side.set("request")
+            try:
+                return await presidio_class().anonymize_text(text, results, False, {}, request)
+            finally:
+                self.module._STATE.side.reset(marker)
+
+        masked = asyncio.run(run())
+        self.assertEqual(masked, "Visit <PERSON_1> today")
+        vault = self.module.Vault.for_request(request, create=False)
+        self.assertEqual(vault.original("<PERSON_1>"), "Rose Hill Road 5, Leeds")
 
     def test_pre_call_hook_marks_the_request_side(self) -> None:
         class Presidio(FakePresidio):
