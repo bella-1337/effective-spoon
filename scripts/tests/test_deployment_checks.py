@@ -55,9 +55,42 @@ class MaintenanceUpTests(unittest.TestCase):
         calls: list[str] = []
         result = type("Result", (), {"returncode": 0})()
         with patch.object(self.module, "doctor", side_effect=lambda: calls.append("doctor")), \
+                patch.object(self.module, "require_xberg_denylists", side_effect=lambda: calls.append("denylists")), \
                 patch.object(self.module, "compose", side_effect=lambda args, check: calls.append(args) or result):
             self.module.up(["--profile", "prod", "-d"])
-        self.assertEqual(calls, ["doctor", ["--profile", "prod", "up", "-d"]])
+        self.assertEqual(calls, ["doctor", "denylists", ["--profile", "prod", "up", "-d"]])
+
+    def xberg_policy(self, mode: str) -> object:
+        return type("Policy", (), {"mode": mode})()
+
+    def test_up_refuses_denylist_mode_without_downloaded_lists(self) -> None:
+        compose_calls: list[object] = []
+        xberg = self.module.xberg_allowlist_module
+        with patch.object(self.module, "doctor"), \
+                patch.object(xberg, "load_policy", return_value=self.xberg_policy("denylist")), \
+                patch.object(xberg, "list_zone_status", return_value=None), \
+                patch.object(self.module, "compose", side_effect=compose_calls.append), \
+                self.assertRaisesRegex(Exception, "xberg-denylist update"):
+            self.module.up(["--profile", "dev", "-d"])
+        self.assertEqual(compose_calls, [])
+
+    def test_up_starts_with_lists_in_allowlist_mode_or_without_xberg_profiles(self) -> None:
+        result = type("Result", (), {"returncode": 0})()
+        xberg = self.module.xberg_allowlist_module
+        cases = (
+            ("denylist", {"entries": 1}, ["--profile", "prod", "-d"]),
+            ("allowlist", None, ["--profile", "prod", "-d"]),
+            ("denylist", None, ["--profile", "opensearch", "-d"]),
+        )
+        for mode, status, arguments in cases:
+            compose_calls: list[object] = []
+            with self.subTest(mode=mode, status=status, arguments=arguments), \
+                    patch.object(self.module, "doctor"), \
+                    patch.object(xberg, "load_policy", return_value=self.xberg_policy(mode)), \
+                    patch.object(xberg, "list_zone_status", return_value=status), \
+                    patch.object(self.module, "compose", side_effect=lambda args, check: compose_calls.append(args) or result):
+                self.module.up(arguments)
+            self.assertEqual(len(compose_calls), 1)
 
     def test_up_does_not_start_anything_when_doctor_fails(self) -> None:
         compose_calls: list[object] = []
