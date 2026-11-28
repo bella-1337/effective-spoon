@@ -322,14 +322,16 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
             failures.append("Xberg healthcheck does not validate sandbox DNS resolution")
         else:
             try:
-                destinations = xberg_allowlist.load_destinations(ROOT)
+                policy = xberg_allowlist.load_policy(ROOT)
             except xberg_allowlist.DestinationError:
-                destinations = ()  # reported by the repository contracts
-            if destinations and not xberg_allowlist.host_allowed(destinations, probe.group(1)):
+                policy = None  # reported by the repository contracts
+            # Allowlist mode: the name must be a [[destination]]; denylist
+            # mode: it must not be denied by a [[deny]] entry.
+            if policy is not None and not xberg_allowlist.host_allowed(policy, probe.group(1)):
                 failures.append(
-                    f"Xberg healthcheck probes {probe.group(1)}, which is not an allowed "
-                    "destination in security/xberg-destinations.toml; set "
-                    "XBERG_HEALTHCHECK_DOMAIN to one that is"
+                    f"Xberg healthcheck probes {probe.group(1)}, which the {policy.mode} "
+                    "in security/xberg-destinations.toml does not allow; set "
+                    "XBERG_HEALTHCHECK_DOMAIN to a name it allows"
                 )
         xberg_dns = xberg.get("dns", [])
         if not isinstance(xberg_dns, list) or len(xberg_dns) != 1:
@@ -1312,33 +1314,66 @@ def xberg_sandbox_policy_failures(root: Path) -> list[str]:
         failures.append("Xberg egress proxy must allow only HTTPS CONNECT tunnels")
     if any(re.fullmatch(r"acl Safe_ports port 80", line) for line in squid):
         failures.append("Xberg egress proxy must not allow plaintext port 80")
+    # The mode's name-only rules (generated) must run before the dst ACLs,
+    # which resolve DNS.
     try:
-        allowlist_index = access.index("http_access deny !allowed_domains")
-        dst_index = min(
-            index for index, line in enumerate(access) if "blocked_ipv" in line
-        )
+        policy_index = squid.index("include /etc/squid/xberg-egress-policy.conf")
+        dst_index = min(index for index, line in enumerate(squid) if line.startswith("http_access") and "blocked_ipv" in line)
     except ValueError:
-        failures.append("Xberg egress proxy must deny unlisted names before resolving them")
+        failures.append("Xberg egress proxy must apply its name policy before resolving names")
     else:
-        if allowlist_index > dst_index:
-            failures.append("Xberg egress proxy must deny unlisted names before resolving them")
+        if policy_index > dst_index:
+            failures.append("Xberg egress proxy must apply its name policy before resolving names")
     if "pinger_enable off" not in squid:
         failures.append("Xberg egress proxy must disable the raw-socket ICMP pinger")
 
+    try:
+        policy = xberg_allowlist.load_policy(root)
+    except xberg_allowlist.DestinationError as error:
+        failures.append(f"Xberg destinations are invalid: {error}")
+        return failures
+    proxy_policy = (security / "xberg-egress-policy.conf").read_text(encoding="utf-8") if (security / "xberg-egress-policy.conf").is_file() else ""
     zones_source = (security / "xberg-dns-zones.conf").read_text(encoding="utf-8")
-    root_zone = (security / "xberg-dns-deny-root.zone").read_text(encoding="utf-8")
-    if not re.search(r'zone\s+"\."\s*\{[^}]*type\s+primary;', zones_source):
-        failures.append("Xberg DNS relay must serve an authoritative empty root")
-    forward_zones = set(
-        re.findall(r'zone\s+"([^"]+)"\s*\{[^}]*type\s+forward;', zones_source)
-    )
-    delegated = {
-        name.rstrip(".")
-        for name in re.findall(r"^(\S+)\s+IN\s+NS\s+", root_zone, re.MULTILINE)
-        if name not in {"@", "."}
-    }
-    if forward_zones != delegated:
-        failures.append("Xberg DNS forward zones and root delegations are not aligned")
+    options_source = (security / "xberg-dns.conf").read_text(encoding="utf-8")
+    compose_source = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    proxy_block = re.search(r"^  xberg-egress-proxy:\n(.*?)(?=^  \S)", compose_source, re.MULTILINE | re.DOTALL)
+    if not proxy_block or not re.search(r"^    dns:\n      - \"\$\{XBERG_DNS_IP", proxy_block.group(1), re.MULTILINE):
+        failures.append("Xberg egress proxy must resolve names through the sandbox resolver (dns: XBERG_DNS_IP)")
+
+    if policy.mode == "allowlist":
+        if "http_access deny !xberg_allowed" not in proxy_policy:
+            failures.append("Xberg egress proxy must deny unlisted names in allowlist mode")
+        root_zone = (security / "xberg-dns-deny-root.zone").read_text(encoding="utf-8")
+        if not re.search(r'zone\s+"\."\s*\{[^}]*type\s+primary;', zones_source):
+            failures.append("Xberg DNS relay must serve an authoritative empty root in allowlist mode")
+        forward_zones = set(
+            re.findall(r'zone\s+"([^"]+)"\s*\{[^}]*type\s+forward;', zones_source)
+        )
+        delegated = {
+            name.rstrip(".")
+            for name in re.findall(r"^(\S+)\s+IN\s+NS\s+", root_zone, re.MULTILINE)
+            if name not in {"@", "."}
+        }
+        if forward_zones != delegated:
+            failures.append("Xberg DNS forward zones and root delegations are not aligned")
+    else:
+        for rule, message in (
+            ("http_access deny xberg_denied", "deny the manual [[deny]] names"),
+            ("http_access deny xberg_ip_literal", "refuse IP-literal destinations"),
+        ):
+            if rule not in proxy_policy:
+                failures.append(f"Xberg egress proxy must {message} in denylist mode")
+        if not re.search(r'response-policy\s*\{[^}]*"xberg-deny-manual";[^}]*"xberg-deny-lists";', options_source):
+            failures.append("Xberg DNS relay must apply both deny response-policy zones in denylist mode")
+        # A missing include stops named, so the resolver never runs without the lists.
+        if 'include "/etc/bind/denylists/lists.conf";' not in zones_source:
+            failures.append("Xberg DNS relay must refuse to start without the downloaded deny lists")
+        with (security / "xberg-config.toml").open("rb") as handle:
+            ssrf = tomllib.load(handle).get("url", {}).get("crawl", {}).get("ssrf", {})
+        if ssrf.get("scheme_allowlist") != ["https"]:
+            failures.append("Xberg must accept only https:// URLs in denylist mode")
+        if not policy.deny_lists:
+            failures.append("Xberg denylist mode needs at least one [[deny_list]]")
     # The SSRF policy, both DNS files, and the Squid allowlist are generated
     # from one source; comparing the rendered text also catches mismatched
     # exact/subdomain semantics, which a name-only comparison cannot.

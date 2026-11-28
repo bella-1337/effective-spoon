@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/environment-variables.md sha256: 807b6e6beaac03f73d065ff7e56b736da03fae9aa4f69a9c01ad4ed9b6b36ea5 -->
+<!-- human-version-of: docs/environment-variables.md sha256: cc7173a379ccf83b2711cfe30f2cbb447071f1268c449173ca1f1f370dc1f02d -->
 
 # Environment variable reference
 
@@ -454,8 +454,9 @@ context length, and container sizing. See
 | `XBERG_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Xberg. |
 | `XBERG_MEMORY_LIMIT` | `1g`; Docker size | Memory limit for Xberg. Consider request-size limits when tuning it. |
 | `XBERG_SANDBOX_SUBNET` | `172.29.0.0/24`; private IPv4 CIDR | Dedicated internal subnet for Xberg and its restricted egress helpers. Change it if the default overlaps another Docker or host network. |
-| `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver. It must be an allowed destination in `security/xberg-destinations.toml`, so change it when you remove `docs.xberg.io` from that list; `python3 scripts/maintenance.py doctor` rejects any other value. |
-| `XBERG_DNS_IP` | `172.29.0.53`; IPv4 address within `XBERG_SANDBOX_SUBNET` | Fixed address of the DNS-only relay that lets Xberg's SSRF validator resolve public names without giving Xberg direct Internet access. |
+| `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver, so it must resolve in the current egress mode and, in denylist mode, must not be denied. While `security/xberg-destinations.toml` lists any `[[destination]]`, `python3 scripts/maintenance.py doctor` rejects a name that is not one of them, so change it when you remove `docs.xberg.io` from that list. See [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy). |
+| `XBERG_DNS_IP` | `172.29.0.53`; IPv4 address within `XBERG_SANDBOX_SUBNET` | Fixed address of the sandbox resolver, `xberg-dns`, which Xberg and the Squid egress proxy both resolve names through, so neither reaches a name the resolver denies. It applies the egress policy to DNS: in denylist mode it answers `NXDOMAIN` for denied names, in allowlist mode for every name that is not a destination. Xberg gets no direct Internet access. |
+| `XBERG_DNS_MEMORY_LIMIT` | `512m`; Docker size | Memory limit for `xberg-dns`. In denylist mode the downloaded deny lists (about 133,000 names) are held in memory; the resolver used about 262 MB with the default lists. Raise it when you add `[[deny_list]]` lists. |
 | `PGVECTOR_EMBEDDING_MODEL` | `openai/bge-m3`; connector model identifier | Model the pgvector connector requests from LiteLLM development. Keep aligned with LiteLLM model configuration. |
 | `PGVECTOR_EMBEDDING_DIMENSIONS` | `1024`; positive integer | Stored vector width. It must match model output and the database schema. Changing it requires a planned schema migration and re-index. |
 

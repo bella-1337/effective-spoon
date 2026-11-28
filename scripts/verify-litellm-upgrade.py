@@ -42,11 +42,12 @@ from maintenance_common import (
     service_is_running,
 )
 from maintenance_contracts import traefik_dynamic_config_failures
+import xberg_allowlist
 from lens import check_status as check_lens_status
 
 ALL_CHECKS = (
     "compose-config", "compose-health", "network-exposure", "prod-auth", "dev-auth", "isolation",
-    "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp",
+    "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp", "xberg-egress",
     "langfuse", "lens", "observability", "opensearch", "opensearch-logs", "logs",
 )
 USAGE = """Usage: scripts/verify-litellm-upgrade.py [--only CHECK[,CHECK...]] [--skip CHECK[,CHECK...]] [--list]
@@ -889,6 +890,62 @@ WHERE vector_store_id = 'sme-knowledge'
                 else:
                     self.fail_("xberg-mcp: dev bge-m3 semantic filter did not return the expected 4->3 selection")
                     bad = True
+        return int(bad)
+
+    @staticmethod
+    def xberg_resolves(name: str) -> bool:
+        """Whether Xberg's sandbox resolver answers `name` (seen from inside Xberg)."""
+        result = compose(["exec", "-T", "xberg", "getent", "hosts", name], capture_output=True, check=False)
+        return result.returncode == 0 and bool(str(result.stdout).strip())
+
+    def check_xberg_egress(self) -> int:
+        if not service_is_running("xberg"):
+            return self.skip("xberg-egress: xberg is not running")
+        root = SCRIPTS_DIR.parent
+        try:
+            policy = xberg_allowlist.load_policy(root)
+        except xberg_allowlist.DestinationError as error:
+            self.fail_(f"xberg-egress: security/xberg-destinations.toml is invalid: {error}")
+            return 1
+        bad = False
+        self.info(f"xberg-egress: mode is {policy.mode}")
+        probe = env_or_dotenv("XBERG_HEALTHCHECK_DOMAIN", "docs.xberg.io") or "docs.xberg.io"
+        if policy.mode == "denylist":
+            status = xberg_allowlist.list_zone_status(root)
+            if status is None:
+                self.fail_("xberg-egress: the deny lists are not downloaded; run `maintenance.py xberg-denylist update`")
+                return 1
+            self.pass_(f"xberg-egress: deny lists built {status.get('generated')} hold {status.get('entries')} names")
+            if self.xberg_resolves(probe):
+                self.pass_(f"xberg-egress: the resolver answers an allowed public name ({probe})")
+            else:
+                self.fail_(f"xberg-egress: the resolver does not answer {probe}; is xberg-dns running with its lists?")
+                bad = True
+            denied = [(item.get("name"), item.get("sample")) for item in status.get("lists", [])]
+            denied += [("manual [[deny]]", host) for host in policy.deny[:1]]
+            for label, name in denied:
+                if not isinstance(name, str) or not name:
+                    continue
+                for candidate in (name, f"www.{name}"):
+                    if self.xberg_resolves(candidate):
+                        self.fail_(f"xberg-egress: {candidate} from {label} resolves; the deny list is not in force")
+                        bad = True
+                    else:
+                        self.pass_(f"xberg-egress: {candidate} from {label} is denied by the resolver")
+        else:
+            if self.xberg_resolves(probe):
+                self.pass_(f"xberg-egress: the resolver answers the allowlisted {probe}")
+            else:
+                self.fail_(f"xberg-egress: the resolver does not answer the allowlisted {probe}")
+                bad = True
+            unlisted = "example.com"
+            if xberg_allowlist.host_allowed(policy, unlisted):
+                self.info(f"xberg-egress: {unlisted} is allowlisted; skipping the unlisted-name probe")
+            elif self.xberg_resolves(unlisted):
+                self.fail_(f"xberg-egress: unlisted {unlisted} resolves; the resolver is not deny-by-default")
+                bad = True
+            else:
+                self.pass_(f"xberg-egress: unlisted {unlisted} is not resolved")
         return int(bad)
 
     def check_langfuse(self) -> int:

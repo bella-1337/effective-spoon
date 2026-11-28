@@ -243,6 +243,23 @@ its output can contain resolved secrets. Do not paste or commit that output.
 
 ## 7. Start a profile
 
+Both profiles run Xberg, which by default may fetch any public HTTPS site
+except the names on downloaded deny lists (adult content and computer
+gaming). The lists are downloaded, not committed. Download them before the
+first start: without them Xberg's resolver does not start, and
+`maintenance.py up` refuses to start the `prod` or `dev` profile:
+
+```sh
+python3 scripts/maintenance.py xberg-denylist update
+```
+
+This needs outbound HTTPS from the host to `cdn.jsdelivr.net` and
+`raw.githubusercontent.com`. Refresh the lists regularly afterwards, for
+example from cron; see
+[Deny lists](search-extraction-and-caching.md#deny-lists). To limit Xberg to
+listed sites instead, see
+[Allowlist mode](search-extraction-and-caching.md#allowlist-mode).
+
 Services without a profile are shared. Select the LiteLLM proxy with exactly
 one of:
 
@@ -255,7 +272,7 @@ one of:
 ```
 
 `maintenance.py up` runs `doctor` first: it renders every profile and checks
-the safety contracts, including that the Xberg allowlists match
+the safety contracts, including that the generated Xberg egress files match
 `security/xberg-destinations.toml`, and starts nothing when a check fails.
 It then runs `docker compose --profile ... up` with `.env` and, when present,
 `.env.optional`, passing every other option through. The plain

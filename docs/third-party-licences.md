@@ -2,7 +2,8 @@
 
 This register is the authoritative licence record for the LiteLLM stack. It
 covers every container image the stack runs or builds, the model weights it
-loads, and the Python packages the repository itself installs. Generated SBOMs
+loads, the data lists it downloads at runtime, and the Python packages the
+repository itself installs. Generated SBOMs
 (see [Generate SBOMs and licence evidence](image-security.md#generate-sboms-and-licence-evidence)) are
 supporting evidence; they cannot replace this register because scanners do not
 detect the licence of most single-binary applications (for example Grafana,
@@ -112,6 +113,23 @@ Each model is pinned to an immutable revision.
 | `spacy/fr_core_news_lg` | `3.8.0`, wheel SHA-256 `da5bf7fc860af64293d88638b4416b3de3a29005b785bfff67d09b06c77345de` (`presidio/spacy-models.txt`) | `presidio-analyzer` | LGPL-LR (Lesser General Public License For Linguistic Resources) | Weak copyleft inherited from the UD French Sequoia corpus. Internal, unmodified use creates no obligation; distributing the analyzer image to third parties requires providing the model under LGPL-LR. Review with legal before such distribution. |
 | Operator-chosen model, served as `gemma4` by default | Chosen and pinned (`vllm serve --revision`) by the operator; not pinned by the stack | `pii-assist` model of both gateways, when `PII_ASSIST_API_BASE` is set | Depends on the model; earlier Gemma releases use Google's Gemma Terms of Use, not an OSI licence | Runs outside the stack on the operator's vLLM server (vLLM: Apache-2.0). Review the chosen model's licence and use restrictions before enabling it, and pin its revision. |
 
+## Runtime-downloaded data
+
+Xberg's default deny lists are downloaded at runtime by
+`python3 scripts/maintenance.py xberg-denylist update` from the URLs in
+`security/xberg-destinations.toml`; see
+[Deny lists](search-extraction-and-caching.md#deny-lists). They are written to
+`security/xberg-denylists/`, which Git ignores, so they are never committed,
+are not part of any release bundle or image, and are not redistributed by the
+repository. They are not pinned: each update fetches the current version, and
+`security/xberg-denylists/manifest.json` records the SHA-256 of what was
+downloaded.
+
+| Data | Source | Used by | Licence | Notes |
+| --- | --- | --- | --- | --- |
+| HaGeZi "NSFW" DNS blocklist (`hagezi-nsfw`, adult content) | `https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/nsfw.txt` | `xberg-dns` (denylist mode) | GPL-3.0 | Converted into a response-policy zone and used only within the organisation. Sharing the downloaded or converted list outside the organisation would be distribution under GPL-3.0. |
+| UT1 blacklists, "games" category (`ut1-games`, computer gaming), Université Toulouse Capitole | `https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/games/domains` (GitHub mirror of <https://dsi.ut-capitole.fr/blacklists/>) | `xberg-dns` (denylist mode) | CC BY-SA 4.0 | Used within the organisation; no obligation arises without sharing. Sharing the list or an adaptation outside the organisation requires attribution and the same licence. |
+
 ## Repository Python dependencies
 
 | Package | Version | Used by | Licence | Notes |
@@ -178,6 +196,7 @@ required for compliant operation.
 | Google Vertex AI (only when `VERTEX_MODELS` is set) | Google Cloud Platform Terms of Service, Service Specific Terms, and the Cloud Data Processing Addendum | A Google Cloud billing account under those terms; keep data logging and caching off unless they are documented. |
 | Lens analysis models (optional) | The terms of the provider behind the configured LiteLLM gateway model | Only when `LENS_GATEWAY_API_KEY` is set: investigations send selected trace content to that model. Cover it with the same agreements as gateway traffic. |
 | Search engines queried by SearXNG | Each engine's terms of service | Restrict engines, use contracted APIs, or formally accept the risk. See [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use). |
+| jsDelivr CDN and GitHub (Xberg deny lists) | Each service's terms of use and each list's licence | `xberg-denylist update` downloads the lists listed under [runtime-downloaded data](#runtime-downloaded-data) when an operator or a scheduled job runs it. |
 | Hugging Face Hub | Hugging Face terms of service and each model's licence | Download only the pinned revisions listed under [models](#models). |
 | Docker Hub, GHCR, MCR, Chainguard, Langfuse registry, GitHub (Lens source) | Each registry's terms of service | Anonymous pulls are rate-limited on Docker Hub; authenticate pulls if limits are reached. |
 

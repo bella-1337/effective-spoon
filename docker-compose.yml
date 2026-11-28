@@ -714,14 +714,20 @@ services:
     logging: *default-logging
     profiles: [prod, dev]
     image: ubuntu/bind9:9.20-26.04_stable@sha256:7cb9c4d3f8d6457a38ddf6a5d8e5e1cba75907985946cebf696eb5bba39637cc
-    # Deny-by-default resolver: an empty authoritative root answers NXDOMAIN
-    # locally, and only the delegated allowlist zones are forwarded upstream,
-    # so injected URLs cannot exfiltrate data through DNS lookups.
+    # Sandbox resolver, configured by mode in security/xberg-destinations.toml.
+    # denylist (default): forwards every name except the denied ones, which
+    # response-policy zones answer with NXDOMAIN: the manual entries and the
+    # lists `maintenance.py xberg-denylist update` downloads into
+    # security/xberg-denylists/. Without those lists, named refuses to start.
+    # allowlist: an empty authoritative root answers NXDOMAIN locally, and only
+    # the allowlisted zones are forwarded upstream.
     entrypoint: ["/usr/sbin/named", "-g", "-c", "/etc/bind/xberg-named.conf"]
     volumes:
       - ./security/xberg-dns.conf:/etc/bind/named.conf.options:ro
       - ./security/xberg-dns-zones.conf:/etc/bind/xberg-named.conf:ro
       - ./security/xberg-dns-deny-root.zone:/etc/bind/xberg-deny-root.zone:ro
+      - ./security/xberg-dns-deny-manual.rpz:/etc/bind/xberg-deny-manual.rpz:ro
+      - ./security/xberg-denylists:/etc/bind/denylists:ro
     networks:
       xberg-sandbox:
         ipv4_address: "${XBERG_DNS_IP:-172.29.0.53}"
@@ -737,7 +743,8 @@ services:
       resources:
         limits:
           cpus: "0.25"
-          memory: 128m
+          # The downloaded deny lists (about 135,000 names) live in memory.
+          memory: ${XBERG_DNS_MEMORY_LIMIT:-512m}
     restart: unless-stopped
 
   xberg-egress-proxy:
@@ -753,7 +760,16 @@ services:
     command: ["-f", "/etc/squid/xberg-egress-squid.conf", "-NYC"]
     volumes:
       - ./security/xberg-egress-squid.conf:/etc/squid/xberg-egress-squid.conf:ro
+      - ./security/xberg-egress-policy.conf:/etc/squid/xberg-egress-policy.conf:ro
       - ./security/xberg-egress-allowlist.txt:/etc/squid/xberg-egress-allowlist.txt:ro
+      - ./security/xberg-egress-denylist.txt:/etc/squid/xberg-egress-denylist.txt:ro
+    # Resolve through the sandbox resolver, so the proxy cannot reach a name
+    # the resolver denies (including the downloaded deny lists).
+    dns:
+      - "${XBERG_DNS_IP:-172.29.0.53}"
+    depends_on:
+      xberg-dns:
+        condition: service_started
     networks: [xberg-sandbox, egress]
     read_only: true
     tmpfs:

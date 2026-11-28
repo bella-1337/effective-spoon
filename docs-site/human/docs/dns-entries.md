@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/dns-entries.md sha256: 5b829d25efe2e0843cb8658d79e069f6e401f838bdbe6f1ac99060db6a8bdbc8 -->
+<!-- human-version-of: docs/dns-entries.md sha256: 223387c6c9484cc5970a46a6f229e607c8cb042631ae8bb83823a8360de89e92 -->
 
 # DNS entries
 
@@ -93,7 +93,10 @@ profile still reaches BGE-M3 on the GPU host.
   `extra_hosts: host-gateway`, so they can reach a model server on the Docker
   host, such as the vLLM server for `PII_ASSIST_API_BASE`.
 - Names inside the Xberg sandbox. It has its own resolver, `xberg-dns`, which
-  answers only for allowlisted names; see
+  Xberg and its egress proxy both use. In the default denylist mode it
+  forwards every name except the denied ones, which it answers with
+  `NXDOMAIN`. In allowlist mode it answers only for the listed destinations.
+  See
   [Xberg sandbox](edge-and-abuse-protection.md#xberg-sandbox).
 
 Any other name a container looks up goes to the Docker host's resolvers. That

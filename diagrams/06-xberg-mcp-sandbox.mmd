@@ -5,11 +5,11 @@ flowchart TD
   %% Source for 06-xberg-mcp-sandbox.html. Edit this file, then run ./scripts/render-diagrams.py.
   %% Directives: docs in diagrams/README.md (Updating diagrams).
   %% @mode architecture
-  %% @subtitle LiteLLM is the authentication boundary; Xberg fetches remote documents only through an allowlisting proxy
+  %% @subtitle LiteLLM is the authentication boundary; Xberg fetches remote documents only through a filtering resolver and proxy
   %% @card cyan | Request path | Clients call /mcp-rest/tools/call on LiteLLM, never Xberg directly | Only extract, detect_mime_type, get_version, and list_formats are exposed | Explicit injection phrases in tool results are redacted before return
-  %% @card violet | Sandbox | Xberg has no route to the internal network or the Internet | Local paths and file:// URIs are disabled; only uploads and allowlisted URLs | In dev, extraction results can feed opt-in pgvector auto-indexing
-  %% @card rose | Egress control | Squid allows HTTPS CONNECT to allowlisted hosts only and denies private ranges | xberg-dns answers NXDOMAIN for every unlisted name, so lookups cannot exfiltrate data | All three allowlists are generated from security/xberg-destinations.toml; grant MCP access only to trusted keys
-  %% @journey #22d3ee: AG TR LL XB SQ ALW
+  %% @card violet | Sandbox | Xberg has no route to the internal network or the Internet | Local paths and file:// URIs are disabled; only uploads and https:// URLs | In dev, extraction results can feed opt-in pgvector auto-indexing
+  %% @card rose | Egress control | Default denylist mode: any public HTTPS host except the adult-content and gaming lists and manual deny entries | xberg-dns answers NXDOMAIN for denied names; Squid resolves through it and denies private ranges and IP addresses | Allowlist mode allows only listed hosts; all files are generated from security/xberg-destinations.toml
+  %% @journey #22d3ee: AG TR LL XB SQ WEB
   %% @journey #fb7185: XB DNS PDNS
 
   subgraph CL["Clients — outside the stack"]
@@ -18,31 +18,37 @@ flowchart TD
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>HTTPS"]:::cloud
     LL["LiteLLM gateway<br/>allowed_tools · tool-output injection screen"]:::backend
+    DL[("Downloaded deny lists<br/>security/xberg-denylists/")]:::database
     subgraph SBX["xberg-sandbox network"]
       XB["Xberg MCP<br/>Streamable HTTP :8001"]:::backend
     end
     subgraph EGR["egress network"]
-      DNS["xberg-dns<br/>allowlist-only resolver"]:::security
-      SQ["Squid egress proxy<br/>HTTPS-only allowlist"]:::security
+      DNS["xberg-dns<br/>deny-list or allowlist resolver"]:::security
+      SQ["Squid egress proxy<br/>HTTPS only · manual deny entries"]:::security
     end
   end
   subgraph EX["External services — outside the stack"]
     PDNS["Public DNS<br/>name resolution"]:::external
-    ALW["Allowlisted websites<br/>e.g. docs.xberg.io"]:::external
-    BLK["Other destinations<br/>private · unlisted · plain HTTP"]:::external
+    WEB["Public websites<br/>not denied, e.g. docs.xberg.io"]:::external
+    BLK["Denied destinations<br/>listed · private · IP address · plain HTTP"]:::external
+    LST["Deny-list publishers<br/>HaGeZi via jsDelivr · UT1 via GitHub"]:::external
   end
 
   AG ==>|"HTTPS + virtual key"| TR
   TR ==> LL
   LL ==>|"MCP tools/call"| XB
-  XB -->|"allowlisted names only"| DNS
+  XB -->|"DNS lookups"| DNS
   XB ==>|"HTTPS CONNECT via proxy"| SQ
-  DNS --> PDNS
-  SQ ==> ALW
+  SQ -->|"resolves through"| DNS
+  DNS -->|"names not denied"| PDNS
+  DNS -->|"loads at start"| DL
+  LST -.->|"xberg-denylist update"| DL
+  SQ ==> WEB
   SQ ---|"denied"| BLK
 
   classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0
   classDef cloud fill:#78350f,stroke:#fbbf24,color:#e2e8f0
+  classDef database fill:#4c1d95,stroke:#a78bfa,color:#e2e8f0
   classDef external fill:#1e293b,stroke:#94a3b8,color:#e2e8f0
   classDef frontend fill:#083344,stroke:#22d3ee,color:#e2e8f0
   classDef security fill:#881337,stroke:#fb7185,color:#e2e8f0

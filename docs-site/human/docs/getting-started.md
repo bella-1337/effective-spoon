@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: 51da5e31bfae89d09c510ffbfe27fcd36613c4af8d041d307174069c6b2c357c -->
+<!-- human-version-of: docs/getting-started.md sha256: a8b2f8133c0d9f8d1380efc355410463417ffb9c60fc9aafddc04af7a059eba0 -->
 
 # Getting started
 
@@ -286,6 +286,25 @@ docker compose --env-file .env --env-file .env.optional --profile security confi
 
 ## 7. Start a profile
 
+Both profiles run Xberg. By default Xberg may fetch any public HTTPS site
+except the names on downloaded deny lists (adult content and computer
+gaming). The lists are downloaded, not committed.
+
+Download them before the first start:
+
+```sh
+python3 scripts/maintenance.py xberg-denylist update
+```
+
+- Without the lists, Xberg's resolver does not start, and `maintenance.py up`
+  refuses to start the `prod` or `dev` profile.
+- The command needs outbound HTTPS from the host to `cdn.jsdelivr.net` and
+  `raw.githubusercontent.com`.
+- Refresh the lists regularly afterwards, for example from cron; see
+  [Deny lists](search-extraction-and-caching.md#deny-lists).
+- To limit Xberg to listed sites instead, see
+  [Allowlist mode](search-extraction-and-caching.md#allowlist-mode).
+
 Services without a profile are shared. Select the LiteLLM proxy with exactly
 one of:
 
@@ -300,7 +319,7 @@ one of:
 `maintenance.py up` does two things:
 
 1. It runs `doctor` first. `doctor` renders every profile and checks the
-   safety contracts, including that the Xberg allowlists match
+   safety contracts, including that the generated Xberg egress files match
    `security/xberg-destinations.toml`. When a check fails, it starts nothing.
 2. It then runs `docker compose --profile ... up` with `.env` and, when
    present, `.env.optional`, passing every other option through.

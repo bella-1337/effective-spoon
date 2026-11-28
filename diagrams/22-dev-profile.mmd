@@ -8,7 +8,7 @@ flowchart TD
   %% @subtitle litellm-dev owns client policy; the remote GPU host serves D3-mini coding-tier decisions and BGE-M3 embeddings over TLS
   %% @card cyan | Request path | Clients and the beta Chat UI use the development hostname | litellm-dev authenticates, applies policy, and runs the Auto Router | D3-mini returns a tier; the completion goes to that tier's model from .env, inside DATA_SOVEREIGNTY_REGION
   %% @card violet | Dev-only services | Remote BGE-M3 embeds for the semantic cache, tool filter, and pgvector | Qdrant holds the opt-in semantic cache on tmpfs | litellm-pgvector serves the sme-knowledge store
-  %% @card rose | Boundaries | Embeddings never pass through D3-mini; both GPU-host links use TLS from its mkcert CA | Xberg egress is limited by the Squid allowlist | Do not expose the dev profile or its debug logs to untrusted users
+  %% @card rose | Boundaries | Embeddings never pass through D3-mini; both GPU-host links use TLS from its mkcert CA | Xberg egress is filtered by the sandbox resolver and the Squid proxy | Do not expose the dev profile or its debug logs to untrusted users
   %% @journey #22d3ee: API TR LD D3
   %% @journey #34d399: LD EUP
   %% @journey #a78bfa: LD CON VP
@@ -24,7 +24,7 @@ flowchart TD
       CON["litellm-pgvector<br/>vector-store connector"]:::backend
     end
     PR["Presidio<br/>PII masking"]:::security
-    XB["Xberg MCP<br/>allowlisted extraction"]:::backend
+    XB["Xberg MCP<br/>filtered-egress extraction"]:::backend
     PG[("PostgreSQL<br/>litellm_dev database")]:::database
     VP[("vector-postgres<br/>sme-knowledge")]:::database
     OBS[("Prometheus + Loki<br/>default metrics, logs, and traces")]:::database

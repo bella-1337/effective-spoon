@@ -111,23 +111,37 @@ document containing a name. Grant MCP access only to trusted keys and teams.
 
 ## Xberg sandbox
 
+Xberg runs in denylist mode by default: it may fetch any public HTTPS host
+except the adult-content and computer-gaming names on the downloaded deny
+lists and the manual `[[deny]]` entries. Allowlist mode limits it to the
+listed destinations. The modes, the lists, and the trade-off are described in
+[Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+
 | File | Control |
 | --- | --- |
-| `security/xberg-destinations.toml` | The single source of allowed destinations; the four allowlist files below are generated from it |
-| `security/xberg-config.toml` | Local paths and `file://` URIs are disabled; only uploaded bytes and allowlisted URLs are extracted |
-| `security/xberg-egress-squid.conf` | Only HTTPS `CONNECT` tunnels; unlisted names are denied before any DNS lookup; the ICMP pinger is off |
-| `security/xberg-dns-zones.conf` and `security/xberg-dns-deny-root.zone` | An empty authoritative root answers `NXDOMAIN` locally; only delegated, forwarded names are resolved upstream |
-| `security/xberg-egress-allowlist.txt` | Destination allowlist for Squid |
+| `security/xberg-destinations.toml` | The single source of the policy: `mode`, the `[[deny_list]]` lists, the manual `[[deny]]` entries, and the `[[destination]]` hosts. The other files in this table, except `security/xberg-egress-squid.conf` and `security/xberg-denylists/`, are generated from it |
+| `security/xberg-config.toml` | Local paths and `file://` URIs are disabled. Denylist mode: only `https://` URLs, and Xberg's own SSRF address check is off because the proxy and resolver enforce it. Allowlist mode: Xberg's SSRF allowlist of the destinations |
+| `security/xberg-egress-squid.conf` | Only HTTPS `CONNECT` tunnels to port 443; names resolve through `xberg-dns`; the mode's name rules run before any DNS lookup; private, loopback, link-local, CGNAT, multicast, and reserved addresses are denied after resolution; the ICMP pinger is off |
+| `security/xberg-egress-policy.conf` | Squid's name rules for the mode. Denylist: deny the manual entries and IP-address (IPv4 and IPv6) destinations. Allowlist: deny every name that is not a destination |
+| `security/xberg-egress-denylist.txt` and `security/xberg-egress-allowlist.txt` | Squid's manual deny entries (denylist mode) and destinations (allowlist mode) |
+| `security/xberg-dns.conf` and `security/xberg-dns-zones.conf` | Resolver options and zones. Denylist: forward every name except denied ones, which two response-policy zones answer with `NXDOMAIN`; `named` refuses to start without the downloaded lists. Allowlist: an empty authoritative root answers `NXDOMAIN` locally, and only delegated, forwarded names are resolved upstream |
+| `security/xberg-dns-deny-manual.rpz` and `security/xberg-dns-deny-root.zone` | The manual deny zone (denylist mode) and the empty root (allowlist mode) |
+| `security/xberg-denylists/` | The downloaded deny lists: local state written by `xberg-denylist update`, ignored by Git |
 
-To change destinations, edit only `security/xberg-destinations.toml`, listing
-every CNAME target of a new name in its `dns_aliases`, then run
+To change the policy, edit only `security/xberg-destinations.toml`, then run
 `python3 scripts/maintenance.py xberg-allowlist apply`. It regenerates the
-SSRF policy, both DNS files, and the Squid allowlist with matching
+SSRF policy, the resolver files, and the Squid files with matching
 exact-or-subdomain semantics, and recreates the running sandbox services,
-which read their configuration only at startup.
+which read their configuration only at startup. In allowlist mode, list
+every CNAME target of a new destination in its `dns_aliases`.
 `python3 scripts/maintenance.py doctor` fails when a generated file differs
-from the source, or when `XBERG_HEALTHCHECK_DOMAIN` is not an allowed
-destination.
+from the source, or when `XBERG_HEALTHCHECK_DOMAIN` is not one of the listed
+destinations.
+
+In denylist mode, download the deny lists with
+`python3 scripts/maintenance.py xberg-denylist update` before the first start
+and regularly afterwards; without them the resolver does not start and Xberg
+cannot reach anything.
 
 ## Internal network
 
@@ -158,3 +172,11 @@ service-to-service traffic. cAdvisor remains privileged by design.
   [GPU host guide](../gpu-host/README.md#network-and-security).
 - **Upstream error detail.** Provider authentication errors are returned to
   callers and include a masked fragment of the provider API key.
+- **Open Xberg egress in denylist mode.** In the default denylist mode, a
+  prompt-injected document or tool call can make Xberg fetch, or look up, any
+  public site that is not on a deny list, so data could leave in a URL or a
+  DNS name. This reverses, for the default, the M4/P3 hardening of the
+  [2026-11-01 probe](security-probe-2026-11-01.md#m4p3--xberg-egress-and-dns);
+  the HTTPS-only rule still holds. Set `mode = "allowlist"` where that
+  guarantee is needed; see
+  [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy).

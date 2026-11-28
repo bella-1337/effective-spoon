@@ -1,4 +1,4 @@
-<!-- human-version-of: diagrams/README.md sha256: 24a7529e362fbb20ff4df2ae0f817f2a7e2911c63132ea069d6659ba62cd4174 -->
+<!-- human-version-of: diagrams/README.md sha256: dc8444464815cb653279b338e1888db9c046f0cf5c4e13e2f02c4a18d8247d80 -->
 
 # Diagrams
 
@@ -88,7 +88,7 @@ The flows are sequence diagrams:
 | [Documentation site profile](28-docs-profile.html) | [28-docs-profile.mmd](28-docs-profile.mmd.html) | The optional `docs` profile: `zensical serve` on the deployed revision behind Traefik at `DOCS_HOST`, and how its image is built |
 | [On-host D3-mini profile](27-d3-profile.html) | [27-d3-profile.mmd](27-d3-profile.mmd.html) | The optional `d3` profile: D3-mini on the stack host's GPU, its preflight and one-shot download, and the internal `d3-local` network |
 | [OpenSearch profile](05-opensearch-profile.html) | [05-opensearch-profile.mmd](05-opensearch-profile.mmd.html) | The optional `opensearch` profile for multi-user dashboards: OpenSearch, Dashboards, Data Prepper, the bridge, and `alloy-opensearch`, with the path gateway spans take and the alert monitors |
-| [Xberg MCP sandbox](06-xberg-mcp-sandbox.html) | [06-xberg-mcp-sandbox.mmd](06-xberg-mcp-sandbox.mmd.html) | MCP extraction through LiteLLM, the sandbox network, and allowlisted egress |
+| [Xberg MCP sandbox](06-xberg-mcp-sandbox.html) | [06-xberg-mcp-sandbox.mmd](06-xberg-mcp-sandbox.mmd.html) | MCP extraction through LiteLLM, the sandbox network, and filtered egress: deny lists by default, or an allowlist |
 | [Development model plane](07-dev-model-plane.html) | [07-dev-model-plane.mmd](07-dev-model-plane.mmd.html) | The dev-only Qdrant cache, remote BGE-M3 embeddings, and pgvector knowledge store |
 | [Image-security monitor](08-image-security.html) | [08-image-security.mmd](08-image-security.mmd.html) | Trivy and CISA KEV scanning, private evidence, and the alert path |
 | [Data layer and backups](09-data-layer.html) | [09-data-layer.mmd](09-data-layer.mmd.html) | Database owners, read-only readers, and the backup path to off-host storage |
@@ -104,7 +104,7 @@ The flows are sequence diagrams:
 | [coding-router tier selection](11-coding-router-flow.html) | [11-coding-router-flow.mmd](11-coding-router-flow.mmd.html) | D3-mini classification, environment-configured tier mapping, and the default-model fallback |
 | [Semantic cache](12-semantic-cache-flow.html) | [12-semantic-cache-flow.mmd](12-semantic-cache-flow.mmd.html) | The development cache opt-in, similarity threshold, hit, and miss paths |
 | [Xberg auto-indexing](13-xberg-auto-index-flow.html) | [13-xberg-auto-index-flow.mmd](13-xberg-auto-index-flow.mmd.html) | Extraction, the background indexing task, and its fail-closed Presidio step |
-| [Prompt that triggers an Xberg tool call](24-xberg-tool-call-flow.html) | [24-xberg-tool-call-flow.mmd](24-xberg-tool-call-flow.mmd.html) | From the user's prompt: the app offers the xberg tools, the model decides to call `extract`, and LiteLLM runs it through the egress allowlist and asks the model again |
+| [Prompt that triggers an Xberg tool call](24-xberg-tool-call-flow.html) | [24-xberg-tool-call-flow.mmd](24-xberg-tool-call-flow.mmd.html) | From the user's prompt: the app offers the xberg tools, the model decides to call `extract`, and LiteLLM runs it through the egress filter and asks the model again |
 | [Prompt that triggers a search tool call](25-search-tool-call-flow.html) | [25-search-tool-call-flow.mmd](25-search-tool-call-flow.mmd.html) | From the user's prompt: the model decides to search, the agent runs `/v1/search/searxng-search`, and the model answers from the results |
 | [Stack start-up order](14-stack-startup-flow.html) | [14-stack-startup-flow.mmd](14-stack-startup-flow.mmd.html) | One-shot init jobs and health-check dependencies when a profile starts |
 | [Alerting](15-alerting-flow.html) | [15-alerting-flow.mmd](15-alerting-flow.mmd.html) | How Grafana checks alert rules, the optional OpenSearch monitors, and where notifications go |

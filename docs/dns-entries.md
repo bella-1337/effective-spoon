@@ -77,8 +77,10 @@ on the GPU host.
 - **`host.docker.internal`** is mapped by `extra_hosts: host-gateway` in both
   gateway services, so they can reach a model server on the Docker host, such
   as the vLLM server for `PII_ASSIST_API_BASE`.
-- **The Xberg sandbox** has its own resolver, `xberg-dns`, which answers only
-  for allowlisted names; see
+- **The Xberg sandbox** has its own resolver, `xberg-dns`. In the default
+  denylist mode it forwards every name except the denied ones, which it
+  answers with `NXDOMAIN`; in allowlist mode it answers only for the listed
+  destinations. Xberg and its egress proxy both use it; see
   [Xberg sandbox](edge-and-abuse-protection.md#xberg-sandbox).
 
 Every other name the containers look up, such as the cloud provider endpoints

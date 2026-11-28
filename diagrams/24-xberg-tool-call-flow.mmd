@@ -18,7 +18,7 @@ sequenceDiagram
   participant EUP as Regional model provider<br/>Bedrock · Azure · Vertex
   participant XB as Xberg MCP<br/>xberg-sandbox
   participant EG as Egress guard<br/>xberg-dns + Squid
-  participant WEB as Allowlisted website<br/>e.g. docs.xberg.io
+  participant WEB as Public website, not denied<br/>e.g. docs.xberg.io
   participant OBS as Telemetry<br/>spend · metrics · spans
 
   U->>APP: prompt: summarise https://docs.xberg.io/…
@@ -39,12 +39,12 @@ sequenceDiagram
     EUP-->>LL: tool_call: xberg-extract(uri)
     Note over LL: LiteLLM executes the call itself, so the app never sees the tool_call
     LL->>XB: MCP tools/call extract
-    XB->>XB: check the URL against the SSRF allowlist
+    XB->>XB: check the URL: https only, no local files (allowlist mode: SSRF allowlist)
     XB->>EG: resolve the host, HTTPS CONNECT :443
-    alt host unlisted, private, or plain HTTP
+    alt host denied (deny list, manual entry, or unlisted in allowlist mode), private, or an IP address
       EG--xXB: NXDOMAIN or 403 denied
       XB--xLL: tool error, sent to the model as the result
-    else host allowlisted
+    else host allowed
       EG->>WEB: TLS tunnel to the host
       WEB-->>XB: document through the tunnel
       XB-->>LL: extracted text

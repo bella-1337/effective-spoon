@@ -2,8 +2,9 @@
 ; `python3 scripts/maintenance.py xberg-allowlist render`. Do not edit:
 ; change the source file and run `xberg-allowlist apply`.
 ;
-; Empty authoritative root for the Xberg sandbox resolver. Only the delegated
-; names below are resolved, through the forward zones in xberg-dns-zones.conf.
+; Empty authoritative root for the Xberg sandbox resolver in allowlist mode.
+; Only the delegated names below are resolved, through the forward zones in
+; xberg-dns-zones.conf.
 $TTL 300
 @                    IN SOA  localhost. nobody.invalid. ( 1 3600 600 86400 300 )
 @                    IN NS   localhost.

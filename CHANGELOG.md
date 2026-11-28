@@ -89,6 +89,92 @@ All notable changes to this stack are recorded here. The format follows
   chose to move this stack toward it and to keep OpenSearch as an optional
   profile for multi-user dashboards. See
   [Reference stack](docs/reference-inference-stack.md).
+- Xberg's web egress now uses deny lists by default instead of an allowlist:
+  Xberg may fetch any public HTTPS site except adult-content and
+  computer-gaming sites and the names you deny yourself. Allowlist mode stays
+  available as a setting. See
+  [Xberg egress policy](docs/search-extraction-and-caching.md#xberg-egress-policy).
+  - `security/xberg-destinations.toml` stays the single source and gains
+    `mode = "denylist"` (default) or `"allowlist"`, `[[deny_list]]` entries
+    (`name`, `category`, `url` over HTTPS, `format` `rpz` or `domains`,
+    `licence`, `min_entries`), and manual `[[deny]]` entries (`host`, which
+    also denies every name below it, and an optional `reason`).
+    `[[destination]]` entries are unchanged and required only in allowlist
+    mode; `docs.xberg.io` stays listed.
+  - The default lists are `hagezi-nsfw`, the HaGeZi "NSFW" RPZ list from
+    `https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/nsfw.txt`
+    (GPL-3.0, about 100,000 names), and `ut1-games`, the "games" category of
+    the UT1 blacklists of Université Toulouse Capitole, from the daily-synced
+    GitHub mirror `olbat/ut1-blacklists` (CC BY-SA 4.0, about 33,600 names).
+    The lists are downloaded, never committed: `security/xberg-denylists/` is
+    ignored by Git, and the repository does not redistribute them. See
+    [Runtime-downloaded data](docs/third-party-licences.md#runtime-downloaded-data).
+  - New command `python3 scripts/maintenance.py xberg-denylist update|status`.
+    `update` downloads every list over verified HTTPS (64 MB cap, 120-second
+    timeout), lowercases and validates every name with the source file's
+    hostname rule, drops names a shorter entry covers, refuses a list with
+    fewer than `min_entries` valid entries (keeping the previous lists),
+    writes `lists.rpz`, `manifest.json`, and `lists.conf` atomically, and
+    restarts a running `xberg-dns`. `status` prints the mode, build time, and
+    per-list counts. The lists change daily and there is no built-in timer:
+    run `update` regularly, for example from cron.
+  - `xberg-dns` forwards every name except denied ones, which two
+    response-policy zones answer with `NXDOMAIN`. Squid now resolves names
+    through `xberg-dns`, also denies the manual entries itself, and refuses
+    IP-address destinations (IPv4 and IPv6); HTTPS `CONNECT` to port 443 only and the
+    private, loopback, link-local, CGNAT, and multicast address denials are
+    unchanged. In denylist mode Xberg accepts only `https://` URLs and its own
+    SSRF address check (`deny_private`) is off: behind the proxy it cannot
+    check the real destination, and with the check on it refused every
+    hostname not on an allowlist. Local paths and `file://` stay disabled.
+  - Fail closed: the resolver configuration includes the `lists.conf` that
+    `update` writes, so without the downloaded lists `xberg-dns` does not
+    start and Xberg gets no DNS answers at all. `maintenance.py up` with
+    `--profile prod` or `--profile dev` refuses to start in denylist mode
+    until the lists exist.
+  - `xberg-allowlist render|check|apply` now generates eight files, adding
+    `xberg-egress-denylist.txt`, `xberg-egress-policy.conf`,
+    `xberg-dns-deny-manual.rpz`, and `xberg-dns.conf`, which was maintained
+    by hand. `doctor` still fails on drift.
+  - `XBERG_DNS_MEMORY_LIMIT` (default `512m`, was a fixed `128m`) sets the
+    resolver's memory limit. With both lists (133,310 names after overlaps,
+    a 6.7 MB zone) `xberg-dns` used about 262 MB.
+  - Security trade-off: in denylist mode a prompt-injected document or tool
+    call can make Xberg fetch, or look up, any public site not on a list, so
+    data could leave in a URL or DNS name. This reverses, for the default,
+    the M4/P3 hardening of the
+    [November 2026 security probe](docs/security-probe-2026-11-01.md), which
+    confined Xberg to allowlisted names; the HTTPS-only rule still holds and
+    the prompt-injection tool-output guardrail is unchanged. Xberg can also
+    reach its own loopback (`NO_PROXY`, needed by its healthcheck), where
+    only its plain-HTTP MCP port listens, so an `https://` request fails.
+    Deployments that need the earlier guarantee set `mode = "allowlist"` in
+    `security/xberg-destinations.toml` and run
+    `python3 scripts/maintenance.py xberg-allowlist apply`.
+  - Tested end to end on a live deployment through both gateways'
+    `/mcp-rest/tools/call` with the real Xberg: an `en.wikipedia.org` page and
+    a `docs.xberg.io` guide were fetched; `www.pornhub.com`,
+    `www.xvideos.com`, `store.steampowered.com`, and `www.miniclip.com` were
+    blocked by the resolver; `http://` URLs, `https://1.1.1.1`,
+    `https://10.0.0.1`, `169.254.169.254`, `file://`, and the internal
+    services `xberg-dns`, `xberg-egress-proxy`, and `litellm-prod` were
+    refused; a manual `[[deny]]` for `wikipedia.org` was blocked by the
+    resolver, and Squid logged `TCP_DENIED/403` for `de.wikipedia.org`. In
+    allowlist mode `docs.xberg.io` was fetched, `github.com` answered
+    `NXDOMAIN`, and adult sites stayed blocked.
+- Upgrading: run `python3 scripts/maintenance.py xberg-denylist update` before
+  restarting the stack. Without the lists, `xberg-dns` does not start and
+  Xberg cannot reach anything. The host needs outbound HTTPS to
+  `cdn.jsdelivr.net` and `raw.githubusercontent.com`. Then, with the stack
+  running, run `python3 scripts/maintenance.py xberg-allowlist apply`, which
+  recreates `xberg-dns`, `xberg-egress-proxy`, and `xberg` with the new files
+  and Compose settings. Set `XBERG_DNS_MEMORY_LIMIT` only to change the
+  `512m` default.
+- Approach: the BerriAI Inference Stack has no web-fetch or extraction tool
+  (see [Reference stack](docs/reference-inference-stack.md)), so it offers no
+  approach to follow. The user chose deny lists by default, with adult
+  content and computer gaming denied from maintained public lists and manual
+  entries, and kept allowlist mode for high-security deployments.
 
 ## [v0.5.1] - 2026-11-27
 

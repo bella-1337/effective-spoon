@@ -1,4 +1,4 @@
-<!-- human-version-of: ARCHITECTURE.md sha256: d2134f4151f3309ffd5706701d26cee47deaf8e0f20263b0dbff65856598abcb -->
+<!-- human-version-of: ARCHITECTURE.md sha256: 6cc223739b53060822e9154e4729faf4989def8b78791bc0a007bff9ee7443af -->
 
 # LiteLLM Stack Architecture
 
@@ -27,7 +27,8 @@ The stack always provides:
 - PostgreSQL-backed LiteLLM state and spend records;
 - D3-assisted coding routing, Qdrant-backed semantic caching, and
   pgvector-backed shared RAG;
-- allowlisted Xberg MCP document extraction through an egress proxy;
+- Xberg MCP document extraction through an egress proxy and a filtering
+  resolver, denying listed sites by default or allowing only listed ones;
 - default observability: Prometheus scrapes metrics, Grafana Alloy collects
   container logs and request traces into Loki, and Grafana shows dashboards,
   Explore, and alert rules.
@@ -112,7 +113,7 @@ Docker metadata access, image-security monitoring, and untrusted fetch egress.
 | `internal` | Trusted application, data, and observability services, including SearXNG | Databases, telemetry, Presidio, SearXNG (internal-only, reached through LiteLLM), and service-to-service calls |
 | `xberg-sandbox` | Xberg, its DNS and egress proxies, LiteLLM prod/dev | Internal-only MCP traffic; Xberg has no direct route to `internal` or the Internet |
 | `lens-storage` | Optional Lens and its ClickHouse store | Internal-only trace storage; no other service, including Prometheus, can reach Lens ClickHouse |
-| `egress` | Xberg DNS and egress proxies | Internet route available only to the allowlist-only DNS resolver and the HTTPS-only destination-filtering proxy |
+| `egress` | Xberg DNS and egress proxies | Internet route available only to the filtering DNS resolver (deny lists by default, or an allowlist) and the HTTPS-only destination-filtering proxy |
 | `traefik-monitor` | Traefik and its Docker socket proxy | Read-only Docker routing metadata |
 | `alloy-monitor` | Alloy, the optional `alloy-opensearch`, and their Docker socket proxy | Read-only Docker discovery and log metadata |
 | `security-monitor` | Image scanner and its Docker socket proxy | Isolated image and container inventory |
