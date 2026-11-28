@@ -842,6 +842,20 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 
+    def test_grafana_keeps_dashboards_and_alerts_in_one_folder(self) -> None:
+        self.assertEqual(contracts.grafana_folder_failures(self.REPO), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("grafana/dashboards/dashboards.yml", "grafana/alerting/image-security.yml"):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text((self.REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+            self._replace(root / "grafana/dashboards/dashboards.yml", "foldersFromFilesStructure: false", "foldersFromFilesStructure: true")
+            self._replace(root / "grafana/alerting/image-security.yml", "folder: LiteLLM", "folder: Security")
+            failures = contracts.grafana_folder_failures(root)
+        self.assertTrue(any("folder per dashboard directory" in failure for failure in failures), failures)
+        self.assertTrue(any("image-security.yml must use the LiteLLM folder, not Security" in failure for failure in failures), failures)
+
     def test_litellm_guardrails_reject_missing_injection_screen_and_limits(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

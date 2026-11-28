@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/observability.md sha256: f0869e94dd1735f951e8653cadcde52330c4e7a41641abf5300bed42a687e6ef -->
+<!-- human-version-of: docs/observability.md sha256: 6e406e1f322716d587d6c3c5946a4540e34b624f90a385c49e35e591f2e85aca -->
 
 # Observability
 
@@ -317,6 +317,11 @@ Grafana provisions five dashboards in the **LiteLLM** folder:
 | **LiteLLM Cost Attribution** | Model, key, token, and request-level cost. |
 | **LiteLLM Admin Overview** | Users, usable keys, teams, budgets, spend by user/team, provider errors, and audit changes. Its database selector switches between production and development. |
 | **LiteLLM Team Costing** | Per-team spend, requests, tokens, models, member attribution, and expensive requests. Select any current team; new teams appear automatically. |
+
+That's the only folder. The stack's alert rules, including the image-security
+ones, are in it too. Every dashboard file sits in its own subdirectory under
+`grafana/dashboards/`, but those subdirectories don't become folders, and
+`maintenance.py doctor` fails if a second folder appears.
 
 !!! warning "Keep Grafana for operators"
     Grafana sign-up (`GRAFANA_ALLOW_SIGN_UP=false`) and anonymous access remain

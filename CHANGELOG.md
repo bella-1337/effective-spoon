@@ -33,6 +33,23 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- Grafana keeps every dashboard and alert rule in one **LiteLLM** folder.
+  Before, each dashboard got its own folder (`litellm-admin`,
+  `litellm-cost`, `litellm-management`, `litellm-stack`,
+  `litellm-team-cost`) and the image-security alerts a **Security** folder.
+  - `grafana/dashboards/dashboards.yml` sets `foldersFromFilesStructure:
+    false`, and its provider is renamed `litellm-dashboards`, because Grafana
+    re-saves a provisioned dashboard only when its file changes; the new
+    provider name moves existing dashboards on the next Grafana start.
+  - The image-security alert groups use the **LiteLLM** folder.
+  - A `maintenance.py doctor` contract rejects any other dashboard or alert
+    folder.
+  - Upgrading: recreate `grafana`. The old folders stay behind empty; delete
+    them in **Dashboards** (or with `DELETE /api/folders/<uid>`) after
+    checking that they hold no dashboards or alert rules.
+  - Checked on a running stack: all five dashboards and all 21 alert rules
+    moved to **LiteLLM**, and the `observability` regression checks pass.
+
 - Prometheus, Grafana, Loki, and one Alloy are now the default observability
   set, and OpenSearch moves to the optional `opensearch` profile, for
   deployments that need multi-user dashboards. See

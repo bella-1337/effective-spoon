@@ -1210,6 +1210,31 @@ def alert_rule_uids(alert_directory: Path) -> set[str]:
     return uids
 
 
+GRAFANA_FOLDER = "LiteLLM"
+_FOLDER_RE = re.compile(r"^\s*folder:\s*(\S+)\s*$", re.MULTILINE)
+
+
+def grafana_folder_failures(root: Path) -> list[str]:
+    """Keep every provisioned dashboard and alert group in the one LiteLLM folder."""
+    failures: list[str] = []
+    provider = root / "grafana" / "dashboards" / "dashboards.yml"
+    source = provider.read_text(encoding="utf-8") if provider.is_file() else ""
+    if _FOLDER_RE.findall(source) != [GRAFANA_FOLDER]:
+        failures.append(f"Grafana dashboards must be provisioned into the single {GRAFANA_FOLDER} folder")
+    if not re.search(r"^\s*foldersFromFilesStructure:\s*false\s*$", source, re.MULTILINE):
+        failures.append(
+            "Grafana must not create a folder per dashboard directory "
+            "(set foldersFromFilesStructure: false)"
+        )
+    for path in sorted((root / "grafana" / "alerting").glob("*.yml")):
+        for folder in _FOLDER_RE.findall(path.read_text(encoding="utf-8")):
+            if folder != GRAFANA_FOLDER:
+                failures.append(
+                    f"Grafana alert groups in {path.name} must use the {GRAFANA_FOLDER} folder, not {folder}"
+                )
+    return failures
+
+
 def traefik_dynamic_config_failures(source: str) -> list[str]:
     """Reject Traefik file-provider config that could route to SearXNG."""
     uncommented = "\n".join(line.partition("#")[0] for line in source.splitlines())
@@ -1660,6 +1685,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             "Required production alerts are missing: "
             + ", ".join(sorted(missing_alerts))
         )
+    failures.extend(grafana_folder_failures(root))
 
     # The helpers' behaviour is covered by unit tests; the workflow bindings
     # below make sure the scripts actually use them.

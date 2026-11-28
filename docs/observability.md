@@ -232,6 +232,13 @@ Grafana provisions five dashboards in the **LiteLLM** folder:
   attribution, and expensive requests. Select any current team; new teams appear
   automatically.
 
+It is the only folder: the stack's Grafana alert rules, including the
+image-security groups, live there too. `grafana/dashboards/dashboards.yml`
+puts every dashboard into it with `foldersFromFilesStructure: false`, so the
+one-subdirectory-per-dashboard layout under `grafana/dashboards/` does not
+create folders, and the `maintenance.py doctor` contracts reject a second
+folder for dashboards or alert groups.
+
 Grafana sign-up (`GRAFANA_ALLOW_SIGN_UP=false`) and anonymous access remain
 disabled. Grafana OSS cannot restrict data sources or dashboards per user, so
 keep Grafana access limited to operators. When other people need dashboards,
