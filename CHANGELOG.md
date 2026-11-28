@@ -8,6 +8,32 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Microsoft Teams notifications for critical alerts, wired from `.env`. See
+  [Microsoft Teams notifications](docs/observability.md#microsoft-teams-notifications).
+  - Set `GRAFANA_TEAMS_WEBHOOK_URL` to a Teams Workflows URL ("Post to a
+    channel when a webhook request is received") and recreate `grafana`.
+    Grafana then provisions a **Microsoft Teams** contact point and routes
+    every `severity=critical` alert to it, firing and resolved. Warning and
+    info alerts stay visible in Grafana only, on its built-in `empty`
+    receiver.
+  - The URL stays in `.env`: `grafana/notifications/teams.yml` reads it from
+    the environment, and the new Grafana entrypoint `grafana/start.sh` adds
+    that file only while the variable is set. Removing the variable deletes
+    the contact point and resets the policy on the next start. A non-`https://`
+    URL stops Grafana with exit code 64.
+  - Grafana's alerting provisioning is now assembled at start in a tmpfs from
+    the read-only `grafana/alerting/` and `grafana/notifications/`. A doctor
+    contract keeps the URL out of the repository and the route critical-only.
+  - Checked on a running stack against a mock Teams Workflows endpoint: the
+    three firing critical alerts arrived as Teams messages and the two firing
+    warnings did not; an `http://` URL stopped Grafana; removing the variable
+    removed the contact point.
+  - Approach: the BerriAI Inference Stack provisions no Grafana alerting or
+    notifications (checked v0.4.2), so there was none to follow; the user
+    chose provisioning only when the variable is set, for critical alerts.
+
 ### Security
 
 - Reversible masking (`PII_REVERSIBLE_MASKING=true`) no longer lets a copied

@@ -1235,6 +1235,29 @@ def grafana_folder_failures(root: Path) -> list[str]:
     return failures
 
 
+def grafana_notification_failures(root: Path) -> list[str]:
+    """Keep the Teams channel env-only, critical-only, and assembled at start."""
+    failures: list[str] = []
+    teams = root / "grafana" / "notifications" / "teams.yml"
+    source = teams.read_text(encoding="utf-8") if teams.is_file() else ""
+    if not re.search(r"^\s*url:\s*\$GRAFANA_TEAMS_WEBHOOK_URL\s*$", source, re.MULTILINE):
+        failures.append("Grafana's Teams contact point must read its URL from GRAFANA_TEAMS_WEBHOOK_URL")
+    if re.search(r"https?://", "\n".join(line.partition("#")[0] for line in source.splitlines())):
+        failures.append("grafana/notifications/teams.yml must not contain a literal URL")
+    matchers = re.findall(r"^\s*-\s*\[(.+)\]\s*$", source, re.MULTILINE)
+    if matchers != ['"severity", "=", "critical"'] or not re.search(r"^\s*receiver:\s*empty\s*$", source, re.MULTILINE):
+        failures.append("Grafana must route only severity=critical alerts to Teams, with the built-in empty receiver as root")
+    compose_source = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    grafana_block = re.search(r"^  grafana:\n(.*?)(?=^  \S|\Z)", compose_source, re.MULTILINE | re.DOTALL)
+    block = grafana_block.group(1) if grafana_block else ""
+    if 'entrypoint: ["/bin/sh", "/etc/grafana/stack/start.sh"]' not in block or "- /etc/grafana/provisioning/alerting:" not in block:
+        failures.append("Grafana must assemble its alerting provisioning with grafana/start.sh in a tmpfs")
+    env_example = (root / ".env.example").read_text(encoding="utf-8")
+    if not re.search(r"^GRAFANA_TEAMS_WEBHOOK_URL=$", env_example, re.MULTILINE):
+        failures.append(".env.example must leave GRAFANA_TEAMS_WEBHOOK_URL empty")
+    return failures
+
+
 def traefik_dynamic_config_failures(source: str) -> list[str]:
     """Reject Traefik file-provider config that could route to SearXNG."""
     uncommented = "\n".join(line.partition("#")[0] for line in source.splitlines())
@@ -1686,6 +1709,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             + ", ".join(sorted(missing_alerts))
         )
     failures.extend(grafana_folder_failures(root))
+    failures.extend(grafana_notification_failures(root))
 
     # The helpers' behaviour is covered by unit tests; the workflow bindings
     # below make sure the scripts actually use them.

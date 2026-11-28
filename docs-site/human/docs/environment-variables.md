@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/environment-variables.md sha256: cc7173a379ccf83b2711cfe30f2cbb447071f1268c449173ca1f1f370dc1f02d -->
+<!-- human-version-of: docs/environment-variables.md sha256: d9aa0c03a0b5c29bdb172445bf18b321540a59dab88f740c6e32b952ce47f824 -->
 
 # Environment variable reference
 
@@ -242,6 +242,7 @@ printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 | `OTEL_GENAI_CAPTURE_MESSAGE_CONTENT` | `no_content`; enum supported by the installed OpenTelemetry instrumentation | Controls whether prompt and response content is captured in telemetry. Keep `no_content` to avoid recording credentials, personal data, or proprietary prompts. |
 | `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` | `.*`; regular expression | Excludes matching FastAPI URLs from automatic tracing. The default excludes all auto-instrumented routes because stack-owned callbacks provide controlled telemetry. Test regex changes to avoid sensitive or high-cardinality trace data. |
 | `GRAFANA_ALLOW_SIGN_UP` | `false`; boolean | Enables self-service Grafana registration. Keep disabled; provision users through administrator-controlled workflows. |
+| `GRAFANA_TEAMS_WEBHOOK_URL` | empty; `https://` URL, secret | Microsoft Teams Workflows URL. When set, Grafana sends every `severity=critical` alert to that Teams channel; empty means no notification channel. Grafana refuses to start on a non-`https://` URL. See [Microsoft Teams notifications](observability.md#microsoft-teams-notifications). |
 | `ROI_MINUTES_SAVED_PER_REQUEST` | `15`; 0-1440 | Scenario minutes attributed to each successful request. Replace the default with locally measured evidence; set to `0` when session-level value captures the same work. |
 | `ROI_MINUTES_SAVED_PER_SESSION` | `0`; 0-10080 | Scenario minutes attributed once to each distinct successful `session_id`. The zero default prevents unsupported value and double counting until local session evidence exists. |
 | `ROI_LOADED_HOURLY_COST` | `75`; 0-10000 | Fully loaded hourly labor cost used by the scenario. Use a finance-approved regional value in the same currency as model spend. |

@@ -856,6 +856,29 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         self.assertTrue(any("folder per dashboard directory" in failure for failure in failures), failures)
         self.assertTrue(any("image-security.yml must use the LiteLLM folder, not Security" in failure for failure in failures), failures)
 
+    def test_grafana_teams_channel_stays_env_only_and_critical_only(self) -> None:
+        self.assertEqual(contracts.grafana_notification_failures(self.REPO), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("grafana/notifications/teams.yml", "docker-compose.yml", ".env.example"):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text((self.REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+            teams = root / "grafana/notifications/teams.yml"
+            self._replace(teams, "url: $GRAFANA_TEAMS_WEBHOOK_URL", "url: https://example.webhook.office.com/x")
+            self._replace(teams, '["severity", "=", "critical"]', '["severity", "=~", "critical|warning"]')
+            self._replace(root / ".env.example", "GRAFANA_TEAMS_WEBHOOK_URL=\n", "GRAFANA_TEAMS_WEBHOOK_URL=https://example.invalid/x\n")
+            self._replace(root / "docker-compose.yml", 'entrypoint: ["/bin/sh", "/etc/grafana/stack/start.sh"]', "")
+            failures = contracts.grafana_notification_failures(root)
+        for expected in (
+            "read its URL from GRAFANA_TEAMS_WEBHOOK_URL",
+            "must not contain a literal URL",
+            "only severity=critical",
+            "grafana/start.sh in a tmpfs",
+            "leave GRAFANA_TEAMS_WEBHOOK_URL empty",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
     def test_litellm_guardrails_reject_missing_injection_screen_and_limits(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

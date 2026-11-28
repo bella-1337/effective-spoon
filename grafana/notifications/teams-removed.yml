@@ -1,0 +1,11 @@
+# Provisioned once by grafana/start.sh after GRAFANA_TEAMS_WEBHOOK_URL is
+# removed from .env, so Grafana stops notifying Teams: the policy tree goes back
+# to Grafana's default and the Teams contact point is deleted.
+apiVersion: 1
+
+resetPolicies:
+  - 1
+
+deleteContactPoints:
+  - orgId: 1
+    uid: litellm-teams

@@ -248,11 +248,38 @@ with the roles in [Users, roles, and tenants](#users-roles-and-tenants).
 ### Alerting
 
 `grafana/alerting/` is the single source of the stack's alert rules. Grafana
-provisions every rule from it and evaluates them against Prometheus. The
-repository provisions no contact point and contains no notification
-credentials: add one in Grafana under **Alerting → Contact points** and route
-the rules to it in the notification policy, or alerts are visible in Grafana
-but notify no one.
+provisions every rule from it and evaluates them against Prometheus. Rules
+carry a `severity` label: `critical`, `warning`, or `info`.
+
+### Microsoft Teams notifications
+
+Set `GRAFANA_TEAMS_WEBHOOK_URL` in `.env` to notify a Microsoft Teams channel
+of **critical** alerts, then recreate `grafana`:
+
+```sh
+docker compose up -d --force-recreate grafana
+```
+
+The URL is a Teams **Workflows** URL: in Teams, add the workflow **Post to a
+channel when a webhook request is received** to the channel and copy the URL
+it shows. Treat it as a secret; it stays in `.env` and is never written to the
+repository.
+
+| `GRAFANA_TEAMS_WEBHOOK_URL` | What Grafana does |
+| --- | --- |
+| Set (`https://` only) | `grafana/start.sh` provisions the **Microsoft Teams** contact point (`grafana/notifications/teams.yml`) and a notification policy that routes `severity=critical` alerts to it. Warning and info alerts stay on Grafana's built-in `empty` receiver: visible in Grafana, no notification. Teams gets a message when an alert fires and when it resolves. |
+| Empty (default) | No notification channel: alerts are visible in Grafana only. |
+| Removed after it was set | On the next start, Grafana deletes the Teams contact point and resets the notification policy (`grafana/notifications/teams-removed.yml`), so it stops notifying the channel. |
+
+Grafana refuses to start, with exit code 64 and a message in its log, when the
+URL is not `https://` or contains whitespace, quotes, `$`, backquotes, or
+backslashes. `grafana/start.sh` assembles the provisioning at each start, so
+the rules and the Teams channel come only from the repository and `.env`.
+
+While the URL is set, the provisioned notification policy replaces the whole
+policy tree and cannot be edited in the Grafana UI. To route alerts
+elsewhere, leave `GRAFANA_TEAMS_WEBHOOK_URL` empty and add a contact point and
+policy under **Alerting → Contact points** and **Notification policies**.
 
 With the `opensearch` profile, `opensearch-setup` also converts the same rules
 into OpenSearch monitors; see

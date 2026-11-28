@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/observability.md sha256: 6e406e1f322716d587d6c3c5946a4540e34b624f90a385c49e35e591f2e85aca -->
+<!-- human-version-of: docs/observability.md sha256: 749bbbe95f38043bda5fe8d6145e822f3012f0c4fb09b16f71969abb937171fe -->
 
 # Observability
 
@@ -334,15 +334,31 @@ ones, are in it too. Every dashboard file sits in its own subdirectory under
 ### Alerting
 
 `grafana/alerting/` is the single source of the stack's alert rules. Grafana
-provisions every rule from it and evaluates them against Prometheus.
+provisions every rule from it and evaluates them against Prometheus. Each rule
+has a `severity` label: `critical`, `warning`, or `info`.
 
-The repository provisions no contact point and contains no notification
-credentials. To get notified:
+### Microsoft Teams notifications
 
-1. In Grafana, add a contact point under **Alerting → Contact points**.
-2. Route the rules to it in the notification policy.
+To get **critical** alerts in a Microsoft Teams channel:
 
-Without a contact point, alerts are visible in Grafana but notify no one.
+1. In Teams, add the workflow **Post to a channel when a webhook request is
+   received** to the channel and copy the URL it gives you.
+2. Put it in `.env` as `GRAFANA_TEAMS_WEBHOOK_URL`. Treat it as a secret.
+3. Recreate Grafana: `docker compose up -d --force-recreate grafana`.
+
+| `GRAFANA_TEAMS_WEBHOOK_URL` | What happens |
+| --- | --- |
+| Set (`https://` only) | Grafana creates a **Microsoft Teams** contact point and sends every critical alert there, when it fires and when it clears. Warning and info alerts only show in Grafana. |
+| Empty (the default) | No notifications. Alerts only show in Grafana. |
+| Removed after it was set | On the next start, Grafana deletes the Teams contact point and stops notifying the channel. |
+
+If the URL isn't `https://`, or has spaces, quotes, `$`, backquotes, or
+backslashes, Grafana won't start and says why in its log.
+
+While the URL is set, the notification policy comes from the repository and
+can't be edited in the Grafana UI. To send alerts somewhere else instead,
+leave the variable empty and set up your own contact point and policy in
+Grafana.
 
 With the `opensearch` profile, `opensearch-setup` also converts the same rules
 into OpenSearch monitors; see

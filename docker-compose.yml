@@ -1269,6 +1269,9 @@ services:
   grafana:
     logging: *default-logging
     image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    # Assembles the alerting provisioning (rules, plus the Microsoft Teams
+    # channel while GRAFANA_TEAMS_WEBHOOK_URL is set), then runs /run.sh.
+    entrypoint: ["/bin/sh", "/etc/grafana/stack/start.sh"]
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
       GF_SECURITY_SECRET_KEY: ${GRAFANA_SECURITY_SECRET_KEY:?Set GRAFANA_SECURITY_SECRET_KEY in .env}
@@ -1276,11 +1279,18 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "${GRAFANA_ALLOW_SIGN_UP:-false}"
       GRAFANA_DATABASE_USER: ${GRAFANA_DATABASE_USER:-grafana_ro}
       GRAFANA_DATABASE_PASSWORD: ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
+      # Optional Microsoft Teams Workflows URL; critical alerts notify it.
+      GRAFANA_TEAMS_WEBHOOK_URL: ${GRAFANA_TEAMS_WEBHOOK_URL:-}
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
       - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ./grafana/alerting:/etc/grafana/provisioning/alerting:ro
+      - ./grafana/start.sh:/etc/grafana/stack/start.sh:ro
+      - ./grafana/alerting:/etc/grafana/stack/alerting:ro
+      - ./grafana/notifications:/etc/grafana/stack/notifications:ro
+    tmpfs:
+      # Filled by start.sh from the read-only sources above.
+      - /etc/grafana/provisioning/alerting:uid=472,gid=0,mode=0750
     depends_on:
       grafana-db-init:
         condition: service_completed_successfully
