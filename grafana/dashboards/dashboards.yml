@@ -1,7 +1,11 @@
 apiVersion: 1
 
 providers:
-  - name: litellm
+  # Renamed from "litellm" when the dashboards moved into one folder: Grafana
+  # re-saves a provisioned dashboard only when its file changes, so a new
+  # provider name is what moves existing dashboards out of the old
+  # per-directory folders on upgrade.
+  - name: litellm-dashboards
     orgId: 1
     folder: LiteLLM
     type: file
@@ -10,4 +14,6 @@ providers:
     allowUiUpdates: true
     options:
       path: /etc/grafana/provisioning/dashboards
-      foldersFromFilesStructure: true
+      # Every dashboard goes into the single LiteLLM folder above. The files
+      # stay in one subdirectory each, but those must not become folders.
+      foldersFromFilesStructure: false

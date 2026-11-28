@@ -8,6 +8,217 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Microsoft Teams notifications for critical alerts, wired from `.env`. See
+  [Microsoft Teams notifications](docs/observability.md#microsoft-teams-notifications).
+  - Set `GRAFANA_TEAMS_WEBHOOK_URL` to a Teams Workflows URL ("Post to a
+    channel when a webhook request is received") and recreate `grafana`.
+    Grafana then provisions a **Microsoft Teams** contact point and routes
+    every `severity=critical` alert to it, firing and resolved. Warning and
+    info alerts stay visible in Grafana only, on its built-in `empty`
+    receiver.
+  - The URL stays in `.env`: `grafana/notifications/teams.yml` reads it from
+    the environment, and the new Grafana entrypoint `grafana/start.sh` adds
+    that file only while the variable is set. Removing the variable deletes
+    the contact point and resets the policy on the next start. A non-`https://`
+    URL stops Grafana with exit code 64.
+  - Grafana's alerting provisioning is now assembled at start in a tmpfs from
+    the read-only `grafana/alerting/` and `grafana/notifications/`. A doctor
+    contract keeps the URL out of the repository and the route critical-only.
+  - Checked on a running stack against a mock Teams Workflows endpoint: the
+    three firing critical alerts arrived as Teams messages and the two firing
+    warnings did not; an `http://` URL stopped Grafana; removing the variable
+    removed the contact point.
+  - Approach: the BerriAI Inference Stack provisions no Grafana alerting or
+    notifications (checked v0.4.2), so there was none to follow; the user
+    chose provisioning only when the variable is set, for critical alerts.
+
+### Security
+
+- Reversible masking (`PII_REVERSIBLE_MASKING=true`) no longer lets a copied
+  vault be decrypted. See
+  [Reversible masking](docs/presidio-guardrails.md#reversible-masking).
+  - Before, every request's vault was encrypted under one key per gateway
+    process, and the gateway used any `metadata.pii_vault` the client sent.
+    Anyone who could read a request's vault, for example from a logger that
+    records request metadata, could send it with a prompt that repeats
+    `<PERSON_1>` and get that request's personal data back in clear while the
+    process ran. Logged vaults also showed the same HMAC for the same value
+    in every request.
+  - Each request now gets its own encryption and lookup keys, held by the
+    gateway's vault object outside the serialised metadata. A vault sent by a
+    client is replaced. A malformed one no longer fails the request with a
+    500.
+  - Detections that partly overlap are masked as one token covering both.
+    Before, the reversible path kept only the first, and the rest of the
+    second value reached the provider in clear.
+  - Checked end to end with LiteLLM 1.108.9 and 1.111.0-dev.4 and the stack's
+    Presidio services: chat, streaming, and tool-call restore still work, and
+    a replayed vault now returns only tokens.
+
+### Changed
+
+- Grafana keeps every dashboard and alert rule in one **LiteLLM** folder.
+  Before, each dashboard got its own folder (`litellm-admin`,
+  `litellm-cost`, `litellm-management`, `litellm-stack`,
+  `litellm-team-cost`) and the image-security alerts a **Security** folder.
+  - `grafana/dashboards/dashboards.yml` sets `foldersFromFilesStructure:
+    false`, and its provider is renamed `litellm-dashboards`, because Grafana
+    re-saves a provisioned dashboard only when its file changes; the new
+    provider name moves existing dashboards on the next Grafana start.
+  - The image-security alert groups use the **LiteLLM** folder.
+  - A `maintenance.py doctor` contract rejects any other dashboard or alert
+    folder.
+  - Upgrading: recreate `grafana`. The old folders stay behind empty; delete
+    them in **Dashboards** (or with `DELETE /api/folders/<uid>`) after
+    checking that they hold no dashboards or alert rules.
+  - Checked on a running stack: all five dashboards and all 21 alert rules
+    moved to **LiteLLM**, and the `observability` regression checks pass.
+
+- Prometheus, Grafana, Loki, and one Alloy are now the default observability
+  set, and OpenSearch moves to the optional `opensearch` profile, for
+  deployments that need multi-user dashboards. See
+  [Observability](docs/observability.md).
+  - The core stack now runs `loki`, `alloy`, `grafana-db-init`, and `grafana`
+    beside Prometheus and its exporters, without a profile. The `grafana`
+    profile and the `alloy-loki` service are gone: the core `alloy` ships
+    container logs to Loki with the same parsing and redaction.
+  - The `opensearch` profile runs `opensearch-preflight`, `opensearch-certs`,
+    `opensearch`, `opensearch-setup`, `opensearch-dashboards`,
+    `opensearch-dashboards-setup`, `data-prepper`, `opensearch-bridge`, and a
+    second collector, `alloy-opensearch`, which ships container logs and the
+    gateways' spans to Data Prepper. Enable it with
+    `docker compose --env-file .env --env-file .env.optional --profile prod --profile dev --profile opensearch up -d`.
+    The new `opensearch-preflight` stops the profile with exit code 64 until
+    every OpenSearch password is set in `.env.optional`.
+  - The gateways send their OTLP spans to `alloy:4317`, which writes each span
+    to Loki as one log line labelled `job="traces"`, with the model, token,
+    and HTTP status attributes. At start, the gateway launcher sends spans to
+    `alloy-opensearch` instead when the `opensearch` profile runs, so they
+    reach OpenSearch Trace Analytics and not Loki. It prints
+    `Traces: Loki through alloy` or `Traces: OpenSearch through alloy-opensearch`.
+    Recreate `litellm-prod` and `litellm-dev` after starting or stopping the
+    profile. See [Choose where gateway spans go](docs/observability.md#choose-where-gateway-spans-go).
+  - The coding-router routing attributes stay in OpenSearch only, with the
+    profile. The on-host D3-mini (`d3` profile) sends its spans to `alloy` on
+    `d3-local`, so they always go to Loki, also with the `opensearch` profile.
+  - `grafana/alerting/` stays the single source of alert rules. Grafana loads
+    it; with the `opensearch` profile, `opensearch-setup` also turns it into
+    OpenSearch monitors.
+- Upgrading: move the variables between the environment files, as in
+  [Environment variable reference](docs/environment-variables.md).
+  - Move `GRAFANA_HOST`, `GRAFANA_ADMIN_PASSWORD`,
+    `GRAFANA_SECURITY_SECRET_KEY`, `GRAFANA_DATABASE_USER`,
+    `GRAFANA_DATABASE_PASSWORD`, and `GRAFANA_ALLOW_SIGN_UP` from
+    `.env.optional` into `.env`. Compose now requires the host and the three
+    secrets.
+  - Move `OPENSEARCH_DASHBOARDS_HOST`, the OpenSearch passwords and master key,
+    `OPENSEARCH_SESSION_ID_SALT`, and the OpenSearch and Data Prepper sizing,
+    retention, certificate, and alert-channel settings from `.env` into
+    `.env.optional`. `OPENSEARCH_DATABASE_PASSWORD` stays required in `.env`,
+    because `postgres-init` still creates the read-only `opensearch_ro`
+    account the bridge uses. `LITELLM_OTEL_TRACE_EXPORTER` stays in `.env`.
+  - Add `GRAFANA_HOST` to the TLS certificate and DNS if it is not there yet;
+    `OPENSEARCH_DASHBOARDS_HOST` is needed only with the profile.
+  - Existing OpenSearch volumes (`opensearch-data` and the certificate
+    volumes) are kept, and the profile reuses them. Without
+    `--profile opensearch`, Compose no longer starts the OpenSearch services,
+    so OpenSearch stops receiving data until the profile is enabled. Remove
+    the old `alloy-loki` container with `up -d --remove-orphans`; its
+    `alloy-loki-data` volume is no longer used.
+- Approach: the [BerriAI Inference Stack](https://github.com/BerriAI/inference-stack)
+  uses Prometheus and Grafana with LiteLLM's upstream dashboards. The user
+  chose to move this stack toward it and to keep OpenSearch as an optional
+  profile for multi-user dashboards. See
+  [Reference stack](docs/reference-inference-stack.md).
+- Xberg's web egress now uses deny lists by default instead of an allowlist:
+  Xberg may fetch any public HTTPS site except adult-content and
+  computer-gaming sites and the names you deny yourself. Allowlist mode stays
+  available as a setting. See
+  [Xberg egress policy](docs/search-extraction-and-caching.md#xberg-egress-policy).
+  - `security/xberg-destinations.toml` stays the single source and gains
+    `mode = "denylist"` (default) or `"allowlist"`, `[[deny_list]]` entries
+    (`name`, `category`, `url` over HTTPS, `format` `rpz` or `domains`,
+    `licence`, `min_entries`), and manual `[[deny]]` entries (`host`, which
+    also denies every name below it, and an optional `reason`).
+    `[[destination]]` entries are unchanged and required only in allowlist
+    mode; `docs.xberg.io` stays listed.
+  - The default lists are `hagezi-nsfw`, the HaGeZi "NSFW" RPZ list from
+    `https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/nsfw.txt`
+    (GPL-3.0, about 100,000 names), and `ut1-games`, the "games" category of
+    the UT1 blacklists of Université Toulouse Capitole, from the daily-synced
+    GitHub mirror `olbat/ut1-blacklists` (CC BY-SA 4.0, about 33,600 names).
+    The lists are downloaded, never committed: `security/xberg-denylists/` is
+    ignored by Git, and the repository does not redistribute them. See
+    [Runtime-downloaded data](docs/third-party-licences.md#runtime-downloaded-data).
+  - New command `python3 scripts/maintenance.py xberg-denylist update|status`.
+    `update` downloads every list over verified HTTPS (64 MB cap, 120-second
+    timeout), lowercases and validates every name with the source file's
+    hostname rule, drops names a shorter entry covers, refuses a list with
+    fewer than `min_entries` valid entries (keeping the previous lists),
+    writes `lists.rpz`, `manifest.json`, and `lists.conf` atomically, and
+    restarts a running `xberg-dns`. `status` prints the mode, build time, and
+    per-list counts. The lists change daily and there is no built-in timer:
+    run `update` regularly, for example from cron.
+  - `xberg-dns` forwards every name except denied ones, which two
+    response-policy zones answer with `NXDOMAIN`. Squid now resolves names
+    through `xberg-dns`, also denies the manual entries itself, and refuses
+    IP-address destinations (IPv4 and IPv6); HTTPS `CONNECT` to port 443 only and the
+    private, loopback, link-local, CGNAT, and multicast address denials are
+    unchanged. In denylist mode Xberg accepts only `https://` URLs and its own
+    SSRF address check (`deny_private`) is off: behind the proxy it cannot
+    check the real destination, and with the check on it refused every
+    hostname not on an allowlist. Local paths and `file://` stay disabled.
+  - Fail closed: the resolver configuration includes the `lists.conf` that
+    `update` writes, so without the downloaded lists `xberg-dns` does not
+    start and Xberg gets no DNS answers at all. `maintenance.py up` with
+    `--profile prod` or `--profile dev` refuses to start in denylist mode
+    until the lists exist.
+  - `xberg-allowlist render|check|apply` now generates eight files, adding
+    `xberg-egress-denylist.txt`, `xberg-egress-policy.conf`,
+    `xberg-dns-deny-manual.rpz`, and `xberg-dns.conf`, which was maintained
+    by hand. `doctor` still fails on drift.
+  - `XBERG_DNS_MEMORY_LIMIT` (default `512m`, was a fixed `128m`) sets the
+    resolver's memory limit. With both lists (133,310 names after overlaps,
+    a 6.7 MB zone) `xberg-dns` used about 262 MB.
+  - Security trade-off: in denylist mode a prompt-injected document or tool
+    call can make Xberg fetch, or look up, any public site not on a list, so
+    data could leave in a URL or DNS name. This reverses, for the default,
+    the M4/P3 hardening of the
+    [November 2026 security probe](docs/security-probe-2026-11-01.md), which
+    confined Xberg to allowlisted names; the HTTPS-only rule still holds and
+    the prompt-injection tool-output guardrail is unchanged. Xberg can also
+    reach its own loopback (`NO_PROXY`, needed by its healthcheck), where
+    only its plain-HTTP MCP port listens, so an `https://` request fails.
+    Deployments that need the earlier guarantee set `mode = "allowlist"` in
+    `security/xberg-destinations.toml` and run
+    `python3 scripts/maintenance.py xberg-allowlist apply`.
+  - Tested end to end on a live deployment through both gateways'
+    `/mcp-rest/tools/call` with the real Xberg: an `en.wikipedia.org` page and
+    a `docs.xberg.io` guide were fetched; `www.pornhub.com`,
+    `www.xvideos.com`, `store.steampowered.com`, and `www.miniclip.com` were
+    blocked by the resolver; `http://` URLs, `https://1.1.1.1`,
+    `https://10.0.0.1`, `169.254.169.254`, `file://`, and the internal
+    services `xberg-dns`, `xberg-egress-proxy`, and `litellm-prod` were
+    refused; a manual `[[deny]]` for `wikipedia.org` was blocked by the
+    resolver, and Squid logged `TCP_DENIED/403` for `de.wikipedia.org`. In
+    allowlist mode `docs.xberg.io` was fetched, `github.com` answered
+    `NXDOMAIN`, and adult sites stayed blocked.
+- Upgrading: run `python3 scripts/maintenance.py xberg-denylist update` before
+  restarting the stack. Without the lists, `xberg-dns` does not start and
+  Xberg cannot reach anything. The host needs outbound HTTPS to
+  `cdn.jsdelivr.net` and `raw.githubusercontent.com`. Then, with the stack
+  running, run `python3 scripts/maintenance.py xberg-allowlist apply`, which
+  recreates `xberg-dns`, `xberg-egress-proxy`, and `xberg` with the new files
+  and Compose settings. Set `XBERG_DNS_MEMORY_LIMIT` only to change the
+  `512m` default.
+- Approach: the BerriAI Inference Stack has no web-fetch or extraction tool
+  (see [Reference stack](docs/reference-inference-stack.md)), so it offers no
+  approach to follow. The user chose deny lists by default, with adult
+  content and computer gaming denied from maintained public lists and manual
+  entries, and kept allowlist mode for high-security deployments.
+
 ## [v0.5.1] - 2026-11-27
 
 ### Fixed

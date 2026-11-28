@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/data-sovereignty.md sha256: f84d1bb6722202a5c5a555e01fe82a660bf5547b7653d770ce5b773f369aacc9 -->
+<!-- human-version-of: docs/data-sovereignty.md sha256: fd51269e61b801120f6aac7378a1f42083b0c01c506c11812311f92ef91db06f -->
 
 # Data sovereignty and regional models
 
@@ -14,8 +14,9 @@ In short:
   region, then the models to serve from it.
 - Prompts and responses are then processed only by provider locations inside
   that region.
-- Everything else in the stack (LiteLLM, PostgreSQL, OpenSearch, Presidio, and
-  the GPU host) runs on infrastructure you operate.
+- Everything else in the stack (LiteLLM, PostgreSQL, Prometheus, Grafana,
+  Loki, Presidio, the optional OpenSearch, and the GPU host) runs on
+  infrastructure you operate.
 
 ## How it works
 

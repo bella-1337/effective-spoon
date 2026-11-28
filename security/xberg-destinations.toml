@@ -1,17 +1,67 @@
-# Xberg outbound destinations: the single source for every Xberg allowlist.
+# Xberg outbound policy: the single source for every Xberg egress file.
 #
-# Xberg checks a URL in three places, and each reads its own file:
+# Xberg checks a URL in three places, and each reads its own files:
 #   - Xberg's SSRF policy           security/xberg-config.toml
-#   - the deny-by-default resolver  security/xberg-dns-zones.conf and
-#                                   security/xberg-dns-deny-root.zone
-#   - the Squid egress proxy        security/xberg-egress-allowlist.txt
-# Those four files are generated from this one. Never edit them by hand.
+#   - the sandbox DNS resolver      security/xberg-dns.conf,
+#                                   security/xberg-dns-zones.conf,
+#                                   security/xberg-dns-deny-root.zone, and
+#                                   security/xberg-dns-deny-manual.rpz
+#   - the Squid egress proxy        security/xberg-egress-policy.conf,
+#                                   security/xberg-egress-allowlist.txt, and
+#                                   security/xberg-egress-denylist.txt
+# Those files are generated from this one. Never edit them by hand.
 #
-# After editing this file, render the four files and restart the three
-# sandbox services, which only read their configuration at startup:
+# After editing this file, render the files and restart the three sandbox
+# services, which only read their configuration at startup:
 #
 #   python3 scripts/maintenance.py xberg-allowlist apply
 #
+# Both modes keep HTTPS only, no local files, and no private addresses.
+
+# denylist: Xberg may fetch any public HTTPS host except the [[deny]] entries
+#           and the [[deny_list]] lists below. Download the lists with
+#             python3 scripts/maintenance.py xberg-denylist update
+#           before the first start, and refresh them regularly; the resolver
+#           refuses to start without them.
+# allowlist: Xberg may fetch only the [[destination]] hosts; everything else is
+#           denied without a DNS lookup. Use it where documents injected into
+#           a model must not be able to reach arbitrary sites.
+mode = "denylist"
+
+# -- denylist mode ---------------------------------------------------------------
+
+# Downloaded deny lists. Each is fetched over HTTPS, every entry is validated,
+# and the update stops when a list has fewer than min_entries valid entries.
+# Lists are local state (security/xberg-denylists/), never committed.
+[[deny_list]]
+name = "hagezi-nsfw"
+category = "adult content"
+url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/nsfw.txt"
+format = "rpz"
+licence = "GPL-3.0"
+min_entries = 20000
+
+[[deny_list]]
+name = "ut1-games"
+category = "computer gaming"
+# UT1 (Universite Toulouse Capitole) games category, through its daily-synced
+# GitHub mirror; the official download is https://dsi.ut-capitole.fr/blacklists/.
+url = "https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/games/domains"
+format = "domains"
+licence = "CC BY-SA 4.0"
+min_entries = 5000
+
+# Manual deny entries. Each [[deny]] accepts:
+#   host     Lowercase DNS name, no scheme, port, path, or wildcard. The name
+#            and every name below it are denied.
+#   reason   Optional note for reviewers.
+#
+# [[deny]]
+# host = "example-casino.test"
+# reason = "Not needed for work"
+
+# -- allowlist mode --------------------------------------------------------------
+
 # Each [[destination]] accepts:
 #   host         Lowercase DNS name, no scheme, port, path, or wildcard.
 #   subdomains   false (default): only this exact host.

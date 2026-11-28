@@ -10,8 +10,9 @@ runs it as the optional `lens` profile and embeds it in both LiteLLM dashboards
 under **Lens**.
 
 Enable it when you build or operate agents and want trace review inside the
-gateway. It does not replace OpenSearch Trace Analytics (gateway request spans
-for every caller) or Langfuse (LLM trace UI, prompts, and evaluations): Lens
+gateway. It does not replace the gateway request spans for every caller (in
+Loki through Alloy by default, or in OpenSearch Trace Analytics with the
+optional `opensearch` profile) or Langfuse (LLM trace UI, prompts, and evaluations): Lens
 stores the traces that *agents* send it, with their full inputs, outputs, and
 tool calls.
 
@@ -204,8 +205,8 @@ profile; see also the [EU technical-control baseline](eu-technical-controls.md).
 | Post-upgrade regression check | `./scripts/verify-litellm-upgrade.py --only compose-health,lens,observability` |
 | Readiness through Traefik | `curl --fail "https://$LENS_HOST/health/ready"` |
 | Gateway connection (API) | `GET /lens/service` on a gateway with an administrator key: expect `connected: true`, `status.storage_ready: true`, `status.credentials_ready: true`, `status.public_contract: 1` |
-| Logs | OpenSearch Discover `log.attributes.compose_service:"lens"` (or `"lens-clickhouse"`); `docker compose logs --tail=100 lens lens-clickhouse` |
-| Monitoring | Prometheus job `lens` probes `/health/ready` through blackbox while the profile runs; alert **LiteLLM Lens is not ready** (warning) fires after five minutes of failure, in OpenSearch and, with the `grafana` profile, Grafana |
+| Logs | Grafana Explore on Loki `{compose_service="lens"}` (or `"lens-clickhouse"`); with the `opensearch` profile, also OpenSearch Discover `log.attributes.compose_service:"lens"`; `docker compose logs --tail=100 lens lens-clickhouse` |
+| Monitoring | Prometheus job `lens` probes `/health/ready` through blackbox while the profile runs; alert **LiteLLM Lens is not ready** (warning) fires after five minutes of failure, in Grafana and, with the `opensearch` profile, OpenSearch |
 
 The smoke test creates a temporary tracing key, uploads one OTLP trace for the
 agent `litellm-stack-smoke`, reads it back with the administrator token, and

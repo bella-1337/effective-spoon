@@ -22,11 +22,12 @@ models. See [Data sovereignty and regional models](docs/data-sovereignty.md).
 
 Under the hood, this is a Docker Compose stack for running separate LiteLLM
 production and development proxies behind Traefik, with PostgreSQL, Presidio, SearXNG, Xberg MCP,
-development vLLM model servers, Prometheus, host/container exporters, and
-OpenSearch with OpenSearch Dashboards as the default multi-user observability
-platform for logs, metrics, LiteLLM usage, tracing, alerting, and audit trails.
-Grafana/Loki, Langfuse, and LiteLLM Lens (AI review of agent traces inside the
-LiteLLM dashboard) remain available through optional profiles.
+development vLLM model servers, and a default observability set of
+Prometheus with host/container exporters, Loki, Grafana Alloy, and Grafana for
+metrics, logs, request traces, dashboards, and alerting. OpenSearch with
+OpenSearch Dashboards (the `opensearch` profile, for multi-user dashboards),
+Langfuse, and LiteLLM Lens (AI review of agent traces inside the LiteLLM
+dashboard) are available through optional profiles.
 
 The `prod` and `dev` names below describe LiteLLM runtime profiles. The on-prem
 deployment expects a certificate delivery process to place the configured TLS
@@ -45,9 +46,9 @@ available only for a private workstation or trusted development network.
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host)
 - `GPU_HOST_CA_BUNDLE`: the public roots plus that mkcert CA, built with
   `./scripts/build-gpu-host-ca-bundle.py --root-ca rootCA.pem`
-- About 4.5 GB of additional RAM for OpenSearch, OpenSearch Dashboards, and Data
-  Prepper. On Linux hosts, OpenSearch requires `vm.max_map_count` of at least
-  262144:
+- With the optional `opensearch` profile only: about 4.5 GB of additional RAM
+  for OpenSearch, OpenSearch Dashboards, and Data Prepper. On Linux hosts,
+  OpenSearch requires `vm.max_map_count` of at least 262144:
 
   ```sh
   sudo sysctl -w vm.max_map_count=262144
@@ -87,8 +88,7 @@ deployment:
 1. [Configure the environment](docs/getting-started.md#1-configure-the-environment)
 2. [Deliver TLS certificates](docs/getting-started.md#2-deliver-tls-certificates)
 3. [Resolve the hostnames](docs/getting-started.md#3-resolve-the-hostnames)
-4. [Fetch Grafana dashboards](docs/getting-started.md#4-fetch-grafana-dashboards-optional-grafana-profile-only)
-   (optional `grafana` profile only)
+4. [Fetch Grafana dashboards](docs/getting-started.md#4-fetch-grafana-dashboards)
 5. [Configure Prometheus metrics authentication](docs/getting-started.md#5-configure-prometheus-metrics-authentication)
 6. [Validate configuration](docs/getting-started.md#6-validate-configuration)
 7. [Start a profile](docs/getting-started.md#7-start-a-profile)
@@ -118,7 +118,7 @@ see [Documentation site](docs/documentation-site.md).
 | [Reference stack: BerriAI Inference Stack](docs/reference-inference-stack.md) | How to check feature requests against LiteLLM's reference deployment, and how the two stacks differ |
 | [Documentation site](docs/documentation-site.md) | Local preview, versions and the dev switch, the optional `docs` profile that serves the deployed revision at `DOCS_HOST`, GitHub Pages and GitLab Pages publishing |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
-| [Observability](docs/observability.md) | OpenSearch users, roles, tenants, alerting and recovery; optional Langfuse and Grafana profiles; demonstration data and telemetry stores |
+| [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; the optional `opensearch` profile for multi-user dashboards (users, roles, tenants); optional Langfuse; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
 | [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, development semantic response cache |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |

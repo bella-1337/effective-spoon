@@ -74,16 +74,13 @@ volumes:
   prometheus-data: {}
   prometheus-secrets: {}
   alloy-data: {}
-  opensearch-data: {}
-  opensearch-ca-private: {}
-  opensearch-ca: {}
-  opensearch-node-certs: {}
-  opensearch-admin-certs: {}
+  grafana-data: {}
+  loki-data: {}
 
 services:
   # Services are grouped along the request path: edge, LiteLLM, guardrails and
   # tools, data stores, the dev model plane, then observability. Optional
-  # Grafana, Langfuse, Lens, and image-security services live in
+  # OpenSearch, Langfuse, Lens, and image-security services live in
   # compose.optional.yml.
 
   # ---------------------------------------------------------------------------
@@ -254,16 +251,18 @@ services:
       PII_ASSIST_TIMEOUT_SECONDS: "${PII_ASSIST_TIMEOUT_SECONDS:-20}"
       # true: masked values go to the provider as numbered tokens (<PERSON_1>)
       # and come back as the original values in the response; the request
-      # keeps them AES-GCM encrypted with a per-process key. See
+      # keeps them AES-GCM encrypted with a per-request key. See
       # litellm/modules/pii_vault.py.
       PII_REVERSIBLE_MASKING: "${PII_REVERSIBLE_MASKING:-false}"
       # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
-      # Request and service spans also go to OpenSearch Trace Analytics through
-      # Data Prepper; Langfuse keeps its own exporter.
+      # Request and service spans go to Alloy, which writes them to Loki. While
+      # the opensearch profile runs, prepare_runtime_config.py sends them to
+      # alloy-opensearch instead, for OpenSearch Trace Analytics. Langfuse keeps
+      # its own exporter.
       OTEL_EXPORTER: ${LITELLM_OTEL_TRACE_EXPORTER:-otlp_grpc}
-      OTEL_ENDPOINT: http://data-prepper:21890
+      OTEL_ENDPOINT: http://alloy:4317
       OTEL_SERVICE_NAME: litellm-prod
       OTEL_ENVIRONMENT_NAME: production
       LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS: ""
@@ -295,6 +294,11 @@ services:
         required: false
       lens:
         condition: service_healthy
+        required: false
+      # Started first while the opensearch profile runs, so the launcher finds
+      # it and sends traces there.
+      alloy-opensearch:
+        condition: service_started
         required: false
     cap_drop: [NET_RAW]
     # Reaches a model server on the Docker host, such as the vLLM server for
@@ -433,16 +437,18 @@ services:
       PII_ASSIST_TIMEOUT_SECONDS: "${PII_ASSIST_TIMEOUT_SECONDS:-20}"
       # true: masked values go to the provider as numbered tokens (<PERSON_1>)
       # and come back as the original values in the response; the request
-      # keeps them AES-GCM encrypted with a per-process key. See
+      # keeps them AES-GCM encrypted with a per-request key. See
       # litellm/modules/pii_vault.py.
       PII_REVERSIBLE_MASKING: "${PII_REVERSIBLE_MASKING:-false}"
       # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
-      # Request and service spans also go to OpenSearch Trace Analytics through
-      # Data Prepper; Langfuse keeps its own exporter.
+      # Request and service spans go to Alloy, which writes them to Loki. While
+      # the opensearch profile runs, prepare_runtime_config.py sends them to
+      # alloy-opensearch instead, for OpenSearch Trace Analytics. Langfuse keeps
+      # its own exporter.
       OTEL_EXPORTER: ${LITELLM_OTEL_TRACE_EXPORTER:-otlp_grpc}
-      OTEL_ENDPOINT: http://data-prepper:21890
+      OTEL_ENDPOINT: http://alloy:4317
       OTEL_SERVICE_NAME: litellm-dev
       OTEL_ENVIRONMENT_NAME: development
       LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS: ""
@@ -492,6 +498,11 @@ services:
         required: false
       lens:
         condition: service_healthy
+        required: false
+      # Started first while the opensearch profile runs, so the launcher finds
+      # it and sends traces there.
+      alloy-opensearch:
+        condition: service_started
         required: false
     cap_drop: [NET_RAW]
     # Reaches a model server on the Docker host, such as the vLLM server for
@@ -703,14 +714,20 @@ services:
     logging: *default-logging
     profiles: [prod, dev]
     image: ubuntu/bind9:9.20-26.04_stable@sha256:7cb9c4d3f8d6457a38ddf6a5d8e5e1cba75907985946cebf696eb5bba39637cc
-    # Deny-by-default resolver: an empty authoritative root answers NXDOMAIN
-    # locally, and only the delegated allowlist zones are forwarded upstream,
-    # so injected URLs cannot exfiltrate data through DNS lookups.
+    # Sandbox resolver, configured by mode in security/xberg-destinations.toml.
+    # denylist (default): forwards every name except the denied ones, which
+    # response-policy zones answer with NXDOMAIN: the manual entries and the
+    # lists `maintenance.py xberg-denylist update` downloads into
+    # security/xberg-denylists/. Without those lists, named refuses to start.
+    # allowlist: an empty authoritative root answers NXDOMAIN locally, and only
+    # the allowlisted zones are forwarded upstream.
     entrypoint: ["/usr/sbin/named", "-g", "-c", "/etc/bind/xberg-named.conf"]
     volumes:
       - ./security/xberg-dns.conf:/etc/bind/named.conf.options:ro
       - ./security/xberg-dns-zones.conf:/etc/bind/xberg-named.conf:ro
       - ./security/xberg-dns-deny-root.zone:/etc/bind/xberg-deny-root.zone:ro
+      - ./security/xberg-dns-deny-manual.rpz:/etc/bind/xberg-deny-manual.rpz:ro
+      - ./security/xberg-denylists:/etc/bind/denylists:ro
     networks:
       xberg-sandbox:
         ipv4_address: "${XBERG_DNS_IP:-172.29.0.53}"
@@ -726,7 +743,8 @@ services:
       resources:
         limits:
           cpus: "0.25"
-          memory: 128m
+          # The downloaded deny lists (about 135,000 names) live in memory.
+          memory: ${XBERG_DNS_MEMORY_LIMIT:-512m}
     restart: unless-stopped
 
   xberg-egress-proxy:
@@ -742,7 +760,16 @@ services:
     command: ["-f", "/etc/squid/xberg-egress-squid.conf", "-NYC"]
     volumes:
       - ./security/xberg-egress-squid.conf:/etc/squid/xberg-egress-squid.conf:ro
+      - ./security/xberg-egress-policy.conf:/etc/squid/xberg-egress-policy.conf:ro
       - ./security/xberg-egress-allowlist.txt:/etc/squid/xberg-egress-allowlist.txt:ro
+      - ./security/xberg-egress-denylist.txt:/etc/squid/xberg-egress-denylist.txt:ro
+    # Resolve through the sandbox resolver, so the proxy cannot reach a name
+    # the resolver denies (including the downloaded deny lists).
+    dns:
+      - "${XBERG_DNS_IP:-172.29.0.53}"
+    depends_on:
+      xberg-dns:
+        condition: service_started
     networks: [xberg-sandbox, egress]
     read_only: true
     tmpfs:
@@ -1130,25 +1157,50 @@ services:
     deploy: *resources-tiny
 
   # ---------------------------------------------------------------------------
-  # Observability: logs, traces, and OpenSearch
+  # Observability: Loki, Alloy, and Grafana. OpenSearch, for multi-user
+  # dashboards, is the optional opensearch profile in compose.optional.yml.
   # ---------------------------------------------------------------------------
+
+  loki:
+    logging: *default-logging
+    image: grafana/loki:3.7.10@sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./loki/config.yml:/etc/loki/config.yml:ro
+      - loki-data:/loki
+    expose:
+      - "3100"
+    networks: [internal]
+    restart: unless-stopped
+    deploy: *resources-medium
+    healthcheck:
+      test: ["CMD", "/usr/bin/loki", "-version"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
 
   alloy:
     logging: *default-logging
     image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     user: "473:473"
+    # Container logs to Loki, and OTLP spans from the gateways and the optional
+    # on-host D3-mini to Loki as one log line per span.
     command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-litellm-stack}
     volumes:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - alloy-data:/var/lib/alloy/data
+    expose:
+      - "4317"
     depends_on:
-      data-prepper:
-        condition: service_started
+      loki:
+        condition: service_healthy
       alloy-docker-proxy:
         condition: service_healthy
-    networks: [internal, alloy-monitor]
+    # d3-local: receive the optional on-host D3-mini's OTLP spans.
+    networks: [internal, alloy-monitor, d3-local]
     restart: unless-stopped
     deploy: *resources-medium
 
@@ -1177,234 +1229,79 @@ services:
     restart: unless-stopped
     deploy: *resources-tiny
 
-  opensearch-certs:
+  grafana-db-init:
     logging: *default-logging
-    image: litellm-opensearch-tools:0.1.0
-    build: &opensearch-tools-build
-      context: .
-      dockerfile: opensearch/tools/Dockerfile
-      labels:
-        <<: *own-image-labels
-        org.opencontainers.image.title: litellm-opensearch-tools
-        org.opencontainers.image.description: OpenSearch certificate, cluster, dashboard, and LiteLLM bridge tooling for the LiteLLM stack
-        org.opencontainers.image.version: "0.1.0"
-        org.opencontainers.image.base.name: ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim
-    user: "0:0"
-    entrypoint: ["/bin/sh", "/app/generate-certs.sh"]
+    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
+        \getenv grafana_password GRAFANA_DATABASE_PASSWORD
+        SELECT format('CREATE ROLE grafana_ro LOGIN PASSWORD %L', :'grafana_password')
+        WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana_ro') \gexec
+        SELECT format('ALTER ROLE grafana_ro PASSWORD %L', :'grafana_password') \gexec
+        SQL
+        for db in litellm_prod litellm_dev; do
+          psql --dbname "$${db}" --set ON_ERROR_STOP=1 --set database_name="$${db}" <<'SQL'
+        GRANT CONNECT ON DATABASE :"database_name" TO grafana_ro;
+        GRANT USAGE ON SCHEMA public TO grafana_ro;
+        GRANT SELECT ON ALL TABLES IN SCHEMA public TO grafana_ro;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO grafana_ro;
+        SQL
+        done
     environment:
-      OPENSEARCH_CERT_VALIDITY_DAYS: "${OPENSEARCH_CERT_VALIDITY_DAYS:-397}"
-      OPENSEARCH_CERT_RENEW_BEFORE_DAYS: "${OPENSEARCH_CERT_RENEW_BEFORE_DAYS:-30}"
-    volumes:
-      - opensearch-ca-private:/certs/ca-private
-      - opensearch-ca:/certs/ca
-      - opensearch-node-certs:/certs/node
-      - opensearch-admin-certs:/certs/admin
-    read_only: true
-    tmpfs:
-      - /tmp:mode=1777
-    cap_drop: [ALL]
-    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
-    security_opt:
-      - no-new-privileges:true
-    network_mode: none
-    restart: "no"
-
-  opensearch:
-    logging: *default-logging
-    image: opensearchproject/opensearch:3.9.0@sha256:3bf4fe26aeb9f7b03c0ebcb1302bb24e855ee6b89fd926d26a71a83ef6f7e076
-    environment:
-      DISABLE_INSTALL_DEMO_CONFIG: "true"
-      DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
-      OPENSEARCH_JAVA_OPTS: "-Xms${OPENSEARCH_JAVA_HEAP:-1g} -Xmx${OPENSEARCH_JAVA_HEAP:-1g}"
-      OPENSEARCH_DATASOURCES_MASTER_KEY: ${OPENSEARCH_DATASOURCES_MASTER_KEY:?Set OPENSEARCH_DATASOURCES_MASTER_KEY in .env}
-    volumes:
-      - ./opensearch/opensearch.yml:/usr/share/opensearch/config/opensearch.yml:ro
-      - ./opensearch/security/internal_users.yml:/usr/share/opensearch/config/opensearch-security/internal_users.yml:ro
-      - ./opensearch/security/roles_mapping.yml:/usr/share/opensearch/config/opensearch-security/roles_mapping.yml:ro
-      - opensearch-node-certs:/usr/share/opensearch/config/certs:ro
-      - opensearch-data:/usr/share/opensearch/data
-    ulimits:
-      nofile:
-        soft: 65536
-        hard: 65536
-    deploy:
-      resources:
-        limits:
-          cpus: "${RESOURCE_DATABASE_CPU_LIMIT:-2}"
-          memory: ${OPENSEARCH_MEMORY_LIMIT:-3g}
+      PGHOST: postgres
+      PGUSER: ${PG_USER:-litellm}
+      PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+      GRAFANA_DATABASE_PASSWORD: ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
     depends_on:
-      opensearch-certs:
-        condition: service_completed_successfully
-    networks: [internal]
-    restart: unless-stopped
-    healthcheck:
-      # 401 proves TLS is up and the security index is initialized.
-      test: ["CMD-SHELL", "test \"$$(curl -s -o /dev/null -w '%{http_code}' --cacert /usr/share/opensearch/config/certs/ca.pem https://localhost:9200/)\" = 401"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
-
-  opensearch-setup:
-    logging: *default-logging
-    image: litellm-opensearch-tools:0.1.0
-    build: *opensearch-tools-build
-    command: ["setup-cluster"]
-    environment:
-      OPENSEARCH_URL: https://opensearch:9200
-      OPENSEARCH_CA_FILE: /certs/admin/ca.pem
-      OPENSEARCH_ADMIN_PASSWORD: ${OPENSEARCH_ADMIN_PASSWORD:?Set OPENSEARCH_ADMIN_PASSWORD in .env}
-      OPENSEARCH_DASHBOARDS_SERVER_PASSWORD: ${OPENSEARCH_DASHBOARDS_SERVER_PASSWORD:?Set OPENSEARCH_DASHBOARDS_SERVER_PASSWORD in .env}
-      OPENSEARCH_INGEST_PASSWORD: ${OPENSEARCH_INGEST_PASSWORD:?Set OPENSEARCH_INGEST_PASSWORD in .env}
-      OPENSEARCH_BRIDGE_PASSWORD: ${OPENSEARCH_BRIDGE_PASSWORD:?Set OPENSEARCH_BRIDGE_PASSWORD in .env}
-      OPENSEARCH_LOG_RETENTION_DAYS: "${OPENSEARCH_LOG_RETENTION_DAYS:-7}"
-      OPENSEARCH_METRICS_RETENTION_DAYS: "${OPENSEARCH_METRICS_RETENTION_DAYS:-15}"
-      OPENSEARCH_AUDIT_RETENTION_DAYS: "${OPENSEARCH_AUDIT_RETENTION_DAYS:-90}"
-      OPENSEARCH_TRACE_RETENTION_DAYS: "${OPENSEARCH_TRACE_RETENTION_DAYS:-15}"
-      OPENSEARCH_BRIDGE_INTERVAL_SECONDS: "${OPENSEARCH_BRIDGE_INTERVAL_SECONDS:-60}"
-      OPENSEARCH_ALERT_CHANNEL_ID: ${OPENSEARCH_ALERT_CHANNEL_ID:-}
-      PROMETHEUS_URL: http://prometheus:9090
-    volumes:
-      - opensearch-admin-certs:/certs/admin:ro
-      - ./grafana/alerting:/app/alerting:ro
-    read_only: true
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    depends_on:
-      opensearch:
-        condition: service_healthy
-    networks: [internal]
-    restart: "no"
-
-  opensearch-dashboards:
-    logging: *default-logging
-    image: opensearchproject/opensearch-dashboards:3.9.0@sha256:46c649e9c4412a56f49bd052c2ca458a2a4933e1706a1843b832b0806e3885dc
-    environment:
-      OPENSEARCH_DASHBOARDS_SERVER_PASSWORD: ${OPENSEARCH_DASHBOARDS_SERVER_PASSWORD:?Set OPENSEARCH_DASHBOARDS_SERVER_PASSWORD in .env}
-      OPENSEARCH_DASHBOARDS_COOKIE_PASSWORD: ${OPENSEARCH_DASHBOARDS_COOKIE_PASSWORD:?Set OPENSEARCH_DASHBOARDS_COOKIE_PASSWORD in .env}
-    volumes:
-      - ./opensearch/dashboards/opensearch_dashboards.yml:/usr/share/opensearch-dashboards/config/opensearch_dashboards.yml:ro
-      - opensearch-ca:/usr/share/opensearch-dashboards/config/certs:ro
-    depends_on:
-      opensearch-setup:
-        condition: service_completed_successfully
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    networks: [edge, internal]
-    restart: unless-stopped
-    deploy: *resources-medium
-    healthcheck:
-      test: ["CMD-SHELL", "code=$$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5601/api/status); [ \"$$code\" = 200 ] || [ \"$$code\" = 401 ]"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 60s
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.opensearch-dashboards.rule=Host(`${OPENSEARCH_DASHBOARDS_HOST:?Set OPENSEARCH_DASHBOARDS_HOST in .env}`)
-      - traefik.http.routers.opensearch-dashboards.entrypoints=websecure
-      - traefik.http.routers.opensearch-dashboards.tls=true
-      - traefik.http.services.opensearch-dashboards.loadbalancer.server.port=5601
-
-  opensearch-dashboards-setup:
-    logging: *default-logging
-    image: litellm-opensearch-tools:0.1.0
-    build: *opensearch-tools-build
-    command: ["setup-dashboards"]
-    environment:
-      OPENSEARCH_DASHBOARDS_URL: http://opensearch-dashboards:5601
-      OPENSEARCH_ADMIN_PASSWORD: ${OPENSEARCH_ADMIN_PASSWORD:?Set OPENSEARCH_ADMIN_PASSWORD in .env}
-      ROI_MINUTES_SAVED_PER_REQUEST: "${ROI_MINUTES_SAVED_PER_REQUEST:-15}"
-      ROI_MINUTES_SAVED_PER_SESSION: "${ROI_MINUTES_SAVED_PER_SESSION:-0}"
-      ROI_LOADED_HOURLY_COST: "${ROI_LOADED_HOURLY_COST:-75}"
-      ROI_VALUE_REALIZATION_FACTOR: "${ROI_VALUE_REALIZATION_FACTOR:-0.25}"
-      ROI_CURRENCY: "${ROI_CURRENCY:-USD}"
-    read_only: true
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    depends_on:
-      opensearch-dashboards:
-        condition: service_healthy
-    networks: [internal]
-    restart: "no"
-
-  data-prepper:
-    logging: *default-logging
-    image: opensearchproject/data-prepper:2.17.0@sha256:e5bad3b97dea9b38db77e230b965fce246e013b24e783bc668848e88ccbbc1d6
-    entrypoint: ["/bin/bash", "/etc/data-prepper/entrypoint.sh"]
-    environment:
-      OPENSEARCH_INGEST_PASSWORD: ${OPENSEARCH_INGEST_PASSWORD:?Set OPENSEARCH_INGEST_PASSWORD in .env}
-      JAVA_OPTS: "${DATA_PREPPER_JAVA_OPTS:--Xms256m -Xmx512m}"
-    volumes:
-      - ./opensearch/data-prepper:/etc/data-prepper:ro
-      - opensearch-ca:/usr/share/data-prepper/certs:ro
-    tmpfs:
-      - /tmp:mode=1777
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    deploy:
-      resources:
-        limits:
-          cpus: "${RESOURCE_MEDIUM_CPU_LIMIT:-2}"
-          memory: ${DATA_PREPPER_MEMORY_LIMIT:-2g}
-    depends_on:
-      opensearch-setup:
-        condition: service_completed_successfully
-    # d3-local: receive the optional on-host D3-mini's OTLP spans.
-    networks: [internal, d3-local]
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "bash", "-ec", ": >/dev/tcp/127.0.0.1/21892 && : >/dev/tcp/127.0.0.1/21890"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
-
-  opensearch-bridge:
-    logging: *default-logging
-    image: litellm-opensearch-tools:0.1.0
-    build: *opensearch-tools-build
-    command: ["bridge"]
-    environment:
-      OPENSEARCH_URL: https://opensearch:9200
-      OPENSEARCH_CA_FILE: /certs/ca/ca.pem
-      OPENSEARCH_USERNAME: litellm_bridge
-      OPENSEARCH_PASSWORD: ${OPENSEARCH_BRIDGE_PASSWORD:?Set OPENSEARCH_BRIDGE_PASSWORD in .env}
-      PROMETHEUS_URL: http://prometheus:9090
-      LITELLM_DATABASE_HOST: postgres
-      LITELLM_DATABASE_USER: opensearch_ro
-      LITELLM_DATABASE_PASSWORD: ${OPENSEARCH_DATABASE_PASSWORD:?Set OPENSEARCH_DATABASE_PASSWORD in .env}
-      OPENSEARCH_BRIDGE_INTERVAL_SECONDS: "${OPENSEARCH_BRIDGE_INTERVAL_SECONDS:-60}"
-      OPENSEARCH_USAGE_RETENTION_DAYS: "${OPENSEARCH_USAGE_RETENTION_DAYS:-180}"
-      OPENSEARCH_USAGE_OVERLAP_MINUTES: "${OPENSEARCH_USAGE_OVERLAP_MINUTES:-30}"
-      OPENSEARCH_SESSION_ID_SALT: ${OPENSEARCH_SESSION_ID_SALT:-${LANGFUSE_USER_ID_SALT:-}}
-    volumes:
-      - opensearch-ca:/certs/ca:ro
-      - ./grafana/alerting:/app/alerting:ro
-      - ./opensearch/tools/metrics.yml:/app/metrics.yml:ro
-    read_only: true
-    tmpfs:
-      - /tmp:mode=1777
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    depends_on:
-      opensearch-setup:
-        condition: service_completed_successfully
       postgres-init:
         condition: service_completed_successfully
-      prometheus:
-        condition: service_started
     networks: [internal]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  grafana:
+    logging: *default-logging
+    image: grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf
+    # Assembles the alerting provisioning (rules, plus the Microsoft Teams
+    # channel while GRAFANA_TEAMS_WEBHOOK_URL is set), then runs /run.sh.
+    entrypoint: ["/bin/sh", "/etc/grafana/stack/start.sh"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SECURITY_SECRET_KEY: ${GRAFANA_SECURITY_SECRET_KEY:?Set GRAFANA_SECURITY_SECRET_KEY in .env}
+      GF_SERVER_ROOT_URL: https://${GRAFANA_HOST:?Set GRAFANA_HOST in .env}
+      GF_USERS_ALLOW_SIGN_UP: "${GRAFANA_ALLOW_SIGN_UP:-false}"
+      GRAFANA_DATABASE_USER: ${GRAFANA_DATABASE_USER:-grafana_ro}
+      GRAFANA_DATABASE_PASSWORD: ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
+      # Optional Microsoft Teams Workflows URL; critical alerts notify it.
+      GRAFANA_TEAMS_WEBHOOK_URL: ${GRAFANA_TEAMS_WEBHOOK_URL:-}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/start.sh:/etc/grafana/stack/start.sh:ro
+      - ./grafana/alerting:/etc/grafana/stack/alerting:ro
+      - ./grafana/notifications:/etc/grafana/stack/notifications:ro
+    tmpfs:
+      # Filled by start.sh from the read-only sources above.
+      - /etc/grafana/provisioning/alerting:uid=472,gid=0,mode=0750
+    depends_on:
+      grafana-db-init:
+        condition: service_completed_successfully
+      loki:
+        condition: service_healthy
+    networks: [edge, internal]
     restart: unless-stopped
     deploy: *resources-small
-    healthcheck:
-      test: ["CMD", "python", "-m", "litellm_opensearch", "healthcheck"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 3m
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.grafana.rule=Host(`${GRAFANA_HOST:?Set GRAFANA_HOST in .env}`)
+      - traefik.http.routers.grafana.entrypoints=websecure
+      - traefik.http.routers.grafana.tls=true
+      - traefik.http.services.grafana.loadbalancer.server.port=3000

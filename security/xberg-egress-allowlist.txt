@@ -2,6 +2,6 @@
 # `python3 scripts/maintenance.py xberg-allowlist render`. Do not edit:
 # change the source file and run `xberg-allowlist apply`.
 #
-# Squid dstdomain entries: "host" matches only that host; ".host" also
-# matches its subdomains.
+# Squid dstdomain entries for allowlist mode: "host" matches only that
+# host; ".host" also matches its subdomains.
 docs.xberg.io

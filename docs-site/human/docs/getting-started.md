@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: 87128b44a9ed5d6965042a77351094e0905cc73559ced33a20219d410e3c60ba -->
+<!-- human-version-of: docs/getting-started.md sha256: a8b2f8133c0d9f8d1380efc355410463417ffb9c60fc9aafddc04af7a059eba0 -->
 
 # Getting started
 
@@ -19,8 +19,8 @@ chmod 600 .env
 ```
 
 Optional services live in `compose.optional.yml` and remain gated by Compose
-profiles. Create their separate environment file only when you enable Grafana,
-Langfuse, LiteLLM Lens, or the image-security monitor:
+profiles. Create their separate environment file only when you enable
+OpenSearch, Langfuse, LiteLLM Lens, or the image-security monitor:
 
 ```sh
 cp .env.optional.example .env.optional
@@ -143,16 +143,16 @@ eval "$(python3 scripts/maintenance.py stack-env)"
 mkcert \
   -cert-file traefik/certs/litellm-stack.pem \
   -key-file traefik/certs/litellm-stack-key.pem \
-  "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$OPENSEARCH_DASHBOARDS_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$GRAFANA_HOST" "$LENS_HOST" \
-  "$DOCS_HOST"
+  "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
+  "$OPENSEARCH_DASHBOARDS_HOST" "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" \
+  "$LENS_HOST" "$DOCS_HOST"
 ```
 
 The names come from `.env` and `.env.optional`, so the certificate always
-matches the configured routes. Some names are needed only for an optional
-profile:
+matches the configured routes. `GRAFANA_HOST` is part of the default stack.
+Some names are needed only for an optional profile:
 
-- `GRAFANA_HOST` only for the `grafana` profile;
+- `OPENSEARCH_DASHBOARDS_HOST` only for the `opensearch` profile;
 - the two Langfuse names only for the `langfuse` profile;
 - `LENS_HOST` only for the `lens` profile;
 - `DOCS_HOST` only for the `docs` profile.
@@ -195,9 +195,9 @@ configured names and append it:
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
 printf '127.0.0.1 %s %s %s %s %s %s %s %s\n' \
-  "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$OPENSEARCH_DASHBOARDS_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$GRAFANA_HOST" "$LENS_HOST" \
-  "$DOCS_HOST" | sudo tee -a /etc/hosts
+  "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
+  "$OPENSEARCH_DASHBOARDS_HOST" "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" \
+  "$LENS_HOST" "$DOCS_HOST" | sudo tee -a /etc/hosts
 ```
 
 Other setups:
@@ -216,16 +216,15 @@ getent hosts "$LITELLM_PROD_HOST" 2>/dev/null || \
   dscacheutil -q host -a name "$LITELLM_PROD_HOST"
 ```
 
-## 4. Fetch Grafana dashboards (optional `grafana` profile only)
+## 4. Fetch Grafana dashboards
 
-Skip this step for the default stack. `opensearch-dashboards-setup` generates
-and imports the OpenSearch Dashboards objects automatically, so no download is
-required.
+Grafana is part of the default stack. The repository's fetch script downloads
+maintained upstream dashboards into Grafana's provisioning tree: Traefik,
+PostgreSQL, node, and LiteLLM's official dashboard. The stack's own LiteLLM
+dashboards are already in `grafana/dashboards/`.
 
-When you enable the optional `grafana` profile, the repository's fetch script
-downloads maintained dashboards into Grafana's provisioning tree. Run it before
-the first Grafana start, and whenever you intentionally want to refresh those
-upstream assets:
+Run the script before the first start, and whenever you intentionally want to
+refresh those upstream assets:
 
 ```sh
 ./scripts/fetch-dashboards.py
@@ -236,6 +235,10 @@ dashboard revisions or source commits, size limits, JSON validation, and
 pinned SHA-256 checksums. Updating a dashboard therefore requires reviewing
 the upstream change and updating both its immutable URL and expected
 checksum.
+
+With the optional `opensearch` profile, `opensearch-dashboards-setup`
+generates and imports the OpenSearch Dashboards objects automatically, so they
+need no download.
 
 ## 5. Configure Prometheus metrics authentication
 
@@ -270,7 +273,7 @@ Validate both Compose profiles without starting containers:
 docker compose --profile prod config --quiet
 docker compose --profile dev config --quiet
 docker compose --profile prod --profile demo config --quiet
-docker compose --env-file .env --env-file .env.optional --profile prod --profile grafana config --quiet
+docker compose --env-file .env --env-file .env.optional --profile prod --profile opensearch config --quiet
 docker compose --env-file .env --env-file .env.optional --profile prod --profile langfuse config --quiet
 docker compose --env-file .env --env-file .env.optional --profile prod --profile lens config --quiet
 docker compose --env-file .env --env-file .env.optional --profile security config --quiet
@@ -282,6 +285,25 @@ docker compose --env-file .env --env-file .env.optional --profile security confi
     that output.
 
 ## 7. Start a profile
+
+Both profiles run Xberg. By default Xberg may fetch any public HTTPS site
+except the names on downloaded deny lists (adult content and computer
+gaming). The lists are downloaded, not committed.
+
+Download them before the first start:
+
+```sh
+python3 scripts/maintenance.py xberg-denylist update
+```
+
+- Without the lists, Xberg's resolver does not start, and `maintenance.py up`
+  refuses to start the `prod` or `dev` profile.
+- The command needs outbound HTTPS from the host to `cdn.jsdelivr.net` and
+  `raw.githubusercontent.com`.
+- Refresh the lists regularly afterwards, for example from cron; see
+  [Deny lists](search-extraction-and-caching.md#deny-lists).
+- To limit Xberg to listed sites instead, see
+  [Allowlist mode](search-extraction-and-caching.md#allowlist-mode).
 
 Services without a profile are shared. Select the LiteLLM proxy with exactly
 one of:
@@ -297,7 +319,7 @@ one of:
 `maintenance.py up` does two things:
 
 1. It runs `doctor` first. `doctor` renders every profile and checks the
-   safety contracts, including that the Xberg allowlists match
+   safety contracts, including that the generated Xberg egress files match
    `security/xberg-destinations.toml`. When a check fails, it starts nothing.
 2. It then runs `docker compose --profile ... up` with `.env` and, when
    present, `.env.optional`, passing every other option through.
@@ -311,33 +333,49 @@ Both proxies can run together when needed:
 docker compose --profile prod --profile dev up -d
 ```
 
-OpenSearch, OpenSearch Dashboards, Data Prepper, Alloy, and
-`opensearch-bridge` are shared services and start with every profile. The
-first start:
+Prometheus, Grafana, Loki, and Alloy are shared services and start with every
+profile.
+
+- Compose refuses to render until `GRAFANA_HOST`, `GRAFANA_ADMIN_PASSWORD`,
+  `GRAFANA_SECURITY_SECRET_KEY`, and `GRAFANA_DATABASE_PASSWORD` are set in
+  `.env`.
+- The one-shot `grafana-db-init` service creates and updates the
+  least-privilege `grafana_ro` database role.
+- Alloy ships container logs to Loki. It also receives the gateways'
+  OpenTelemetry spans and writes each one to Loki as a log line.
+
+### Optional: OpenSearch
+
+OpenSearch is optional, for when several people need multi-user dashboards.
+Set the OpenSearch values in `.env.optional` first (see the
+[environment variable reference](environment-variables.md#opensearch-observability)),
+then add the `opensearch` profile to the command:
+
+```sh
+docker compose --env-file .env --env-file .env.optional \
+  --profile prod --profile dev --profile opensearch up -d
+```
+
+The profile adds OpenSearch, OpenSearch Dashboards, Data Prepper,
+`opensearch-bridge`, and a second Alloy, `alloy-opensearch`. Its
+`opensearch-preflight` job refuses to start the profile until every OpenSearch
+password is set in `.env.optional`.
+
+The first start:
 
 - generates the private OpenSearch CA and certificates;
 - provisions users, roles, index templates, lifecycle policies, alert
   monitors, and the Prometheus data source;
 - imports the dashboards.
 
-### Optional: Grafana
-
-Grafana is optional. Add the `grafana` profile to any command to start
-Grafana, Loki, and the Loki collector as well:
-
-```sh
-docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile grafana up -d
-```
-
-The Grafana container refuses to start until `GRAFANA_ADMIN_PASSWORD`,
-`GRAFANA_SECURITY_SECRET_KEY`, and `GRAFANA_DATABASE_PASSWORD` are set in
-`.env.optional`. The profile's one-shot `grafana-db-init` service creates and
-updates the least-privilege `grafana_ro` database role.
+While the profile runs, the gateways send their spans to `alloy-opensearch`
+and OpenSearch Trace Analytics instead of Loki. The gateways choose when they
+start, so recreate `litellm-prod` and `litellm-dev` after starting or stopping
+the profile.
 
 ### Optional: Langfuse
 
-Langfuse is also optional. OpenSearch already receives standards-based LiteLLM
+Langfuse is also optional. Alloy already receives standards-based LiteLLM
 traces, so you don't need Langfuse when it would only duplicate
 observability. Enable it when you specifically want Langfuse's LLM trace UI,
 datasets, prompt management, or evaluations:
@@ -351,13 +389,13 @@ Set the Langfuse infrastructure values in `.env.optional` first.
 
 - The three core-side integration values (`LANGFUSE_PUBLIC_KEY`,
   `LANGFUSE_SECRET_KEY`, and `LANGFUSE_USER_ID_SALT`) remain in `.env`.
-  LiteLLM and the OpenSearch bridge consume them during ordinary core
-  lifecycle commands.
+  LiteLLM consumes them during ordinary core lifecycle commands. The
+  optional OpenSearch bridge also reads the salt.
 - The `langfuse-preflight` job rejects missing credentials before any
   Langfuse datastore starts.
 - When the profile is absent, LiteLLM removes the Langfuse callback and
-  attribution hook from its generated runtime config. OpenSearch tracing
-  remains enabled.
+  attribution hook from its generated runtime config. OpenTelemetry tracing
+  through Alloy remains enabled.
 
 ### Optional: LiteLLM Lens
 
@@ -414,9 +452,9 @@ docker compose --profile prod --profile demo up -d
 ### What the profiles share
 
 The production and development proxies use separate databases and config
-files. PostgreSQL, Traefik, OpenSearch, Prometheus, SearXNG, Presidio, and
-exporters are shared. Langfuse and Lens are shared only when their optional
-profiles are enabled.
+files. PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG,
+Presidio, and exporters are shared. OpenSearch, Langfuse, and Lens are shared
+only when their optional profiles are enabled.
 
 ## 8. Verify the stack
 
@@ -433,7 +471,9 @@ HTTPS routes using the configured hostnames:
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
 curl --fail --show-error --silent "https://$LITELLM_PROD_HOST/health/liveliness"
-# OpenSearch Dashboards requires authentication; 401 proves the route is up.
+curl --fail --show-error --silent "https://$GRAFANA_HOST/api/health"
+# Optional opensearch profile only. OpenSearch Dashboards requires
+# authentication; 401 proves the route is up.
 curl --silent --output /dev/null --write-out '%{http_code}\n' \
   "https://$OPENSEARCH_DASHBOARDS_HOST/api/status"
 # Optional langfuse profile only:
@@ -488,8 +528,14 @@ curl --cacert "$(mkcert -CAROOT)/rootCA.pem" \
 
 ### Open the dashboards
 
+1. Open `https://$GRAFANA_HOST`.
+2. Sign in as `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env`.
+3. Open the LiteLLM dashboards.
+
+With the optional `opensearch` profile, also:
+
 1. Open `https://$OPENSEARCH_DASHBOARDS_HOST`.
-2. Sign in as `admin` with `OPENSEARCH_ADMIN_PASSWORD` from `.env`.
+2. Sign in as `admin` with `OPENSEARCH_ADMIN_PASSWORD` from `.env.optional`.
 3. Choose the **Global** tenant.
 4. Open **Dashboards → LiteLLM Overview**.
 
@@ -508,5 +554,5 @@ docker compose --profile prod down
 
 !!! warning
     Use `docker compose down --volumes` only when you intentionally want to
-    delete PostgreSQL, OpenSearch, Grafana, Langfuse, Lens, and Prometheus
-    data, including the private OpenSearch CA. That operation is destructive.
+    delete PostgreSQL, Prometheus, Grafana, Loki, OpenSearch, Langfuse, and
+    Lens data, including the private OpenSearch CA. That operation is destructive.

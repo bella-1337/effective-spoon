@@ -1,4 +1,4 @@
-<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 76e187a65c90622546a0801882aa3da6b631e4a347749990e3c69822c9d17521 -->
+<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 3d7304c993c07994932383d8904a829d752c250ab759f174e3bd0cd2263407d9 -->
 
 # LiteLLM Operations Game Day
 
@@ -60,7 +60,8 @@ access-controlled off-host storage, and that its `SHA256SUMS` verifies.
 
 This drill applies only when the optional `langfuse` profile is enabled. It
 proves that the production proxy stays available when the secondary tracing
-backend is unavailable. OpenSearch tracing remains the default path.
+backend is unavailable. Request traces keep going through Alloy to Loki, or to
+OpenSearch while the optional `opensearch` profile runs.
 
 1. Send a known, non-sensitive completion through the production proxy and
    record the response status and latency.
@@ -143,9 +144,9 @@ The exercise fails if any of these happens:
 
 Coordinate with the notification recipient before you trigger alerts.
 
-1. Confirm these provisioned rules are healthy in OpenSearch Dashboards
-   (**Alerting → Monitors**, prefixed `[LiteLLM]`), and in Grafana when the
-   optional `grafana` profile runs:
+1. Confirm these provisioned rules are healthy in Grafana (**Alerting → Alert
+   rules**), and in OpenSearch Dashboards (**Alerting → Monitors**, prefixed
+   `[LiteLLM]`) when the optional `opensearch` profile runs:
    - Production LiteLLM is unavailable
    - LiteLLM PostgreSQL is unavailable
    - LiteLLM host disk space is low
@@ -163,11 +164,12 @@ Coordinate with the notification recipient before you trigger alerts.
    docker compose --profile prod up -d --wait litellm-prod
    ```
 
-4. Validate the backup-stale rule in a non-production Prometheus/OpenSearch
+4. Validate the backup-stale rule in a non-production Prometheus and Grafana
    pair: withhold the complete-backup metric beyond its threshold. A partial
    backup must not advance the metric.
-5. Review the disk and PostgreSQL rules in the **Security, Backups & Alerts**
-   dashboard (latest evaluated state) or Grafana's expression preview. Trigger
+5. Review the disk and PostgreSQL rules in Grafana's expression preview, or,
+   with the `opensearch` profile, in the **Security, Backups & Alerts**
+   dashboard (latest evaluated state). Trigger
    them only in an isolated project; do not fill a production disk or stop the
    production database for this exercise.
 

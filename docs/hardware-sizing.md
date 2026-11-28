@@ -3,7 +3,9 @@
 [← Back to the README](../README.md#documentation).
 
 Rough planning figures for two environments, each running every optional
-profile (`grafana`, `langfuse`, `lens`, `security`). They assume:
+profile (`opensearch`, `langfuse`, `lens`, `security`). Prometheus, Grafana,
+Loki, and Alloy are part of the default stack; OpenSearch, for multi-user
+dashboards, is the optional `opensearch` profile. They assume:
 
 - about 100,000 production requests a day with 30–60 in flight at peak;
 - prompts are not stored in spend logs, and completions run at the cloud
@@ -34,32 +36,35 @@ Planning peaks, not idle use. The core and prod profile idles at about 7 GiB.
 | --- | --- | --- | --- |
 | Edge and data | Traefik, socket proxies, PostgreSQL, vector-postgres, SearXNG, Xberg sandbox | 7 GB | 4 |
 | Presidio | Analyzer (English, German, French; 5 GB limit) and anonymizer, 4 workers each | 5.5 GB | 4 |
-| Metrics and logs | Prometheus, Alloy, exporters, cAdvisor, blackbox, opensearch-bridge | 4 GB | 2 |
-| OpenSearch | OpenSearch (4 GB heap, 8 GB limit), Dashboards, Data Prepper | 12 GB | 5 |
+| Metrics and logs | Prometheus, `alloy`, exporters, cAdvisor, blackbox | 4 GB | 2 |
+| Dashboards and log store | Grafana, Loki | 3 GB | 1.5 |
 | LiteLLM prod | 4 workers × (1 vCPU, 4 GB) | 16 GB | 4 |
-| `grafana` | Grafana, Loki, alloy-loki | 3 GB | 1.5 |
+| `opensearch` | OpenSearch (4 GB heap, 8 GB limit), Dashboards, Data Prepper, `opensearch-bridge`, `alloy-opensearch` | 12 GB | 5 |
 | `langfuse` | Web, worker, PostgreSQL, ClickHouse, Redis, MinIO | 11 GB | 4 |
 | `lens` | Lens (2 GB limit), ClickHouse | 6 GB | 3 |
 | `security` | Image scanner (bursty) | 2.5 GB | 2 |
 | **Total** | | **~67 GB** | **~30** |
 
-Add about 4 GB for the OS and Docker and at least 25 GB of page cache for
-OpenSearch, PostgreSQL, and ClickHouse. That makes 96 GB the minimum. At
+The `opensearch` row also covers the profile's bridge and its second Alloy;
+without the profile, leave that row out. Add about 4 GB for the OS and Docker
+and at least 25 GB of page cache for PostgreSQL, ClickHouse, and, with the
+`opensearch` profile, OpenSearch. That makes 96 GB the minimum. At
 128 GB, LiteLLM can grow to 8 workers.
 
 | Prod data | Retention | Disk |
 | --- | --- | --- |
-| OpenSearch (single node; stay under the 85% watermark) | Logs 7 d, metrics and traces 15 d, audit 90 d, usage 180 d | 150–200 GB |
+| OpenSearch, `opensearch` profile only (single node; stay under the 85% watermark) | Logs 7 d, metrics and traces 15 d, audit 90 d, usage 180 d | 150–200 GB |
 | PostgreSQL spend logs | 180 d | 50–100 GB |
 | Langfuse ClickHouse and MinIO | Unbounded by default | 200–400 GB |
 | Lens ClickHouse | `LENS_TRACE_RETENTION_DAYS` (14 d) of agent traces with full content | 20–100 GB, depending on agent trace volume |
-| Prometheus and Loki | 10 GB cap, 7 d | 30 GB |
+| Prometheus and Loki (container logs and gateway spans) | 10 GB cap, 7 d | 30 GB |
 | Images, build cache, container logs | — | 100 GB |
 | Local backup staging, if `BACKUP_DIR` is on the host | 30 d | 100 GB |
 
 ## Resource limits
 
-Every long-running service has a CPU and memory cap set from `.env`. Most use
+Every long-running service has a CPU and memory cap set from `.env` (the
+OpenSearch and Data Prepper sizing from `.env.optional`). Most use
 one of four tiers (`RESOURCE_TINY_*`, `RESOURCE_SMALL_*`, `RESOURCE_MEDIUM_*`,
 `RESOURCE_DATABASE_*`); LiteLLM and services that size a JVM heap or worker
 pool have their own variables. The `.env.example` defaults suit the dev host.
@@ -74,8 +79,8 @@ On the prod host, set:
 | `LITELLM_CPU_LIMIT` / `LITELLM_MEMORY_LIMIT` | `2` / `4g` | `4` / `16g` |
 | `PRESIDIO_ANALYZER_CPU_LIMIT` / `_MEMORY_LIMIT` | `2` / `4g` | `4` / `5g` |
 | `PRESIDIO_ANALYZER_WORKERS` / `PRESIDIO_ANONYMIZER_WORKERS` | `2` / `2` | `4` / `4` |
-| `OPENSEARCH_JAVA_HEAP` / `OPENSEARCH_MEMORY_LIMIT` | `1g` / `3g` | `4g` / `8g` |
-| `DATA_PREPPER_JAVA_OPTS` / `DATA_PREPPER_MEMORY_LIMIT` | `-Xms256m -Xmx512m` / `2g` | `-Xms1g -Xmx2g` / `3g` |
+| `OPENSEARCH_JAVA_HEAP` / `OPENSEARCH_MEMORY_LIMIT` (`opensearch` profile) | `1g` / `3g` | `4g` / `8g` |
+| `DATA_PREPPER_JAVA_OPTS` / `DATA_PREPPER_MEMORY_LIMIT` (`opensearch` profile) | `-Xms256m -Xmx512m` / `2g` | `-Xms1g -Xmx2g` / `3g` |
 
 - **Each cap contains one runaway service.** On prod, all memory caps together
   come to about 112 GB, under the 128 GB host, so even every service at its cap
@@ -103,10 +108,10 @@ the default resource limits.
 | --- | --- | --- |
 | Edge, data, and Presidio (2 workers each) | 9.5 GB | 5 |
 | Metrics and logs | 3 GB | 1.5 |
-| OpenSearch and Data Prepper defaults | 6 GB | 3 |
+| `opensearch` profile: OpenSearch and Data Prepper defaults | 6 GB | 3 |
 | LiteLLM prod and dev, 1 worker each | 8 GB | 2 |
 | Qdrant (2 GB limit plus 1 GB `tmpfs`) and litellm-pgvector | 3.5 GB | 1.5 |
-| `grafana`, `langfuse`, `security` | 11.5 GB | 5 |
+| Grafana and Loki, `langfuse`, `security` | 11.5 GB | 5 |
 | `lens` with the default limits | 4 GB | 2 |
 | **Total** | **~46 GB** | **~20** |
 

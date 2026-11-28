@@ -13,6 +13,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import maintenance_common as common  # noqa: E402
 import maintenance_contracts as contracts  # noqa: E402
+import xberg_allowlist  # noqa: E402
 
 
 class MaintenanceContractTests(unittest.TestCase):
@@ -708,11 +709,9 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
     def _copy_policy_files(self, root: Path) -> None:
         for relative in (
             "security/xberg-destinations.toml",
-            "security/xberg-config.toml",
             "security/xberg-egress-squid.conf",
-            "security/xberg-egress-allowlist.txt",
-            "security/xberg-dns-zones.conf",
-            "security/xberg-dns-deny-root.zone",
+            *(str(path) for path in xberg_allowlist.GENERATED_FILES),
+            "docker-compose.yml",
             "litellm/config.prod.yaml",
             "litellm/config.dev.yaml",
             "litellm/modules/guardrails/presidio.yaml",
@@ -785,6 +784,7 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
 
             security = root / "security"
             self._replace(security / "xberg-config.toml", "allow_file_uris = false", "allow_file_uris = true")
+            self._replace(security / "xberg-config.toml", 'scheme_allowlist = ["https"]', 'scheme_allowlist = ["https", "http"]')
             self._replace(
                 security / "xberg-egress-squid.conf",
                 "http_access deny !CONNECT\n",
@@ -792,14 +792,16 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             )
             self._replace(
                 security / "xberg-egress-squid.conf",
-                "http_access deny !allowed_domains\n",
+                "include /etc/squid/xberg-egress-policy.conf\n",
                 "",
             )
-            self._replace(security / "xberg-dns-zones.conf", "type primary;", "type hint;")
-            # A hand edit to one generated allowlist is drift, even when the
-            # name matches: the leading dot widens Squid to every subdomain.
-            (security / "xberg-egress-allowlist.txt").write_text(
-                ".docs.xberg.io\n", encoding="utf-8"
+            self._replace(security / "xberg-egress-policy.conf", "http_access deny xberg_ip_literal\n", "")
+            self._replace(security / "xberg-dns-zones.conf", 'include "/etc/bind/denylists/lists.conf";', "")
+            self._replace(security / "xberg-dns.conf", 'zone "xberg-deny-lists";', "")
+            self._replace(
+                root / "docker-compose.yml",
+                "    dns:\n      - \"${XBERG_DNS_IP:-172.29.0.53}\"\n    depends_on:\n      xberg-dns:",
+                "    depends_on:\n      xberg-dns:",
             )
 
             failures = contracts.xberg_sandbox_policy_failures(root)
@@ -807,9 +809,73 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "local path and file://",
             "HTTPS CONNECT",
             "plaintext port 80",
-            "before resolving",
-            "authoritative empty root",
+            "name policy before resolving",
+            "refuse IP-literal destinations",
+            "both deny response-policy zones",
+            "refuse to start without the downloaded deny lists",
+            "only https:// URLs",
+            "through the sandbox resolver",
             "differ from security/xberg-destinations.toml",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
+    def test_xberg_allowlist_mode_keeps_dns_deny_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._copy_policy_files(root)
+            security = root / "security"
+            self._replace(security / "xberg-destinations.toml", 'mode = "denylist"', 'mode = "allowlist"')
+            xberg_allowlist.write_rendered(root)
+            self.assertEqual(contracts.xberg_sandbox_policy_failures(root), [])
+
+            self._replace(security / "xberg-dns-zones.conf", "type primary;", "type hint;")
+            self._replace(security / "xberg-egress-policy.conf", "http_access deny !xberg_allowed\n", "")
+            # A hand edit to one generated allowlist is drift, even when the
+            # name matches: the leading dot widens Squid to every subdomain.
+            (security / "xberg-egress-allowlist.txt").write_text(".docs.xberg.io\n", encoding="utf-8")
+
+            failures = contracts.xberg_sandbox_policy_failures(root)
+        for expected in (
+            "authoritative empty root",
+            "deny unlisted names in allowlist mode",
+            "differ from security/xberg-destinations.toml",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
+    def test_grafana_keeps_dashboards_and_alerts_in_one_folder(self) -> None:
+        self.assertEqual(contracts.grafana_folder_failures(self.REPO), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("grafana/dashboards/dashboards.yml", "grafana/alerting/image-security.yml"):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text((self.REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+            self._replace(root / "grafana/dashboards/dashboards.yml", "foldersFromFilesStructure: false", "foldersFromFilesStructure: true")
+            self._replace(root / "grafana/alerting/image-security.yml", "folder: LiteLLM", "folder: Security")
+            failures = contracts.grafana_folder_failures(root)
+        self.assertTrue(any("folder per dashboard directory" in failure for failure in failures), failures)
+        self.assertTrue(any("image-security.yml must use the LiteLLM folder, not Security" in failure for failure in failures), failures)
+
+    def test_grafana_teams_channel_stays_env_only_and_critical_only(self) -> None:
+        self.assertEqual(contracts.grafana_notification_failures(self.REPO), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("grafana/notifications/teams.yml", "docker-compose.yml", ".env.example"):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text((self.REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+            teams = root / "grafana/notifications/teams.yml"
+            self._replace(teams, "url: $GRAFANA_TEAMS_WEBHOOK_URL", "url: https://example.webhook.office.com/x")
+            self._replace(teams, '["severity", "=", "critical"]', '["severity", "=~", "critical|warning"]')
+            self._replace(root / ".env.example", "GRAFANA_TEAMS_WEBHOOK_URL=\n", "GRAFANA_TEAMS_WEBHOOK_URL=https://example.invalid/x\n")
+            self._replace(root / "docker-compose.yml", 'entrypoint: ["/bin/sh", "/etc/grafana/stack/start.sh"]', "")
+            failures = contracts.grafana_notification_failures(root)
+        for expected in (
+            "read its URL from GRAFANA_TEAMS_WEBHOOK_URL",
+            "must not contain a literal URL",
+            "only severity=critical",
+            "grafana/start.sh in a tmpfs",
+            "leave GRAFANA_TEAMS_WEBHOOK_URL empty",
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 

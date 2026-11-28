@@ -106,9 +106,12 @@ List or select checks when diagnosing a failure:
 The suite checks Compose health and exposure, authentication, prod/dev
 isolation, vLLM embeddings, vLLM Semantic Router routing,
 pgvector, Presidio behavior, SearXNG, Xberg MCP extraction, Prometheus targets,
+the Grafana data sources, and Loki log delivery (and, while the optional
+`opensearch` profile is off, gateway spans reaching Loki through Alloy), plus
 OpenSearch health, dashboards, monitors, data sources, bridge freshness, and log
-delivery, plus the Grafana data sources and Loki log delivery when the optional
-`grafana` profile runs. A
+delivery when the optional `opensearch` profile runs. Recreate the gateways
+after starting or stopping the `opensearch` profile, so their spans go to the
+right collector. A
 missing optional prerequisite is reported as `SKIP`; once a prerequisite is
 present, a failed assertion makes the command exit nonzero.
 

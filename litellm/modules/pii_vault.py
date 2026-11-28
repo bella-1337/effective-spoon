@@ -11,11 +11,13 @@ data; the provider never does.
 
 Each request keeps a vault in its metadata (`metadata.pii_vault`) with, per
 token, the original value encrypted with AES-256-GCM and, per value, an
-HMAC-SHA-256 lookup key. Nothing in it is readable without the key. The key is
-random, created when the gateway process starts, and never stored or logged:
-request and response are handled by the same process, and a vault copied into
-logs or traces cannot be decrypted after the request, or at all once the
-process stops.
+HMAC-SHA-256 lookup key. Nothing in it is readable without the keys. The keys
+are random, created for each request, and held only by the gateway's own vault
+object, outside the data any logger serialises: a vault copied into logs or
+traces cannot be decrypted, and the same value gets an unrelated lookup key in
+every request. Only the gateway can create the vault object, so a `pii_vault`
+that a client sends in its request metadata, such as one copied from a log, is
+replaced and never decrypted.
 
 Tokenising wraps two methods of LiteLLM's Presidio guardrail (checked with
 1.108.9 and 1.111.0-dev.4). If an upgrade changes them, the wrapper is not
@@ -59,17 +61,33 @@ PARTIAL_TOKEN_RE = re.compile(r"<[A-Z0-9_]{0,%d}$" % (ENTITY_CHARS + 6))
 
 
 def _shared_state() -> ModuleType:
-    """Keys and the request-side marker, one set per process.
+    """The vault class and the request-side marker, one of each per process.
 
     LiteLLM loads this file as a guardrail module and pii_assist.py loads it
-    too; both copies must use the same key, so it lives in sys.modules.
+    too; both copies must recognise the same vault class, so it lives in
+    sys.modules.
     """
     name = "litellm_stack_pii_vault_state"
     state = sys.modules.get(name)
-    if state is None:
+    if state is None or not hasattr(state, "VaultStore"):
+
+        class VaultStore(dict):
+            """A request's vault in its metadata: encrypted entries as items, keys as slots.
+
+            Loggers serialise the items only. A client's JSON metadata can
+            hold a plain dict, never this class, so a vault sent in a request
+            is not trusted.
+            """
+
+            __slots__ = ("encryption_key", "lookup_key")
+
+            def __init__(self) -> None:
+                super().__init__(tokens={}, lookup={}, counters={})
+                self.encryption_key = secrets.token_bytes(32)  # AES-256, this request only
+                self.lookup_key = secrets.token_bytes(32)
+
         state = ModuleType(name)
-        state.encryption_key = secrets.token_bytes(32)  # AES-256
-        state.lookup_key = secrets.token_bytes(32)
+        state.VaultStore = VaultStore
         # "request" while LiteLLM's Presidio guardrail masks a request.
         state.side = contextvars.ContextVar("pii_vault_side", default=None)
         sys.modules[name] = state
@@ -90,11 +108,11 @@ def _b64(data: bytes) -> str:
 class Vault:
     """The tokens of one request, kept in its metadata as encrypted entries."""
 
-    def __init__(self, store: dict[str, Any]) -> None:
+    def __init__(self, store: Any) -> None:
+        # tokens: token -> nonce + ciphertext; lookup: HMAC(type, value) ->
+        # token; counters: type -> last sequence number.
         self.store = store
-        store.setdefault("tokens", {})  # token -> nonce + ciphertext
-        store.setdefault("lookup", {})  # HMAC(type, value) -> token
-        store.setdefault("counters", {})  # type -> last sequence number
+        self.cipher = AESGCM(store.encryption_key)
 
     @classmethod
     def for_request(cls, request_data: Any, create: bool) -> Vault | None:
@@ -106,10 +124,11 @@ class Vault:
                 return None
             metadata = request_data["metadata"] = {}
         store = metadata.get(VAULT_KEY)
-        if not isinstance(store, dict):
+        # Only a vault this gateway created; anything a client sent is replaced.
+        if not isinstance(store, _STATE.VaultStore):
             if not create:
                 return None
-            store = metadata[VAULT_KEY] = {}
+            store = metadata[VAULT_KEY] = _STATE.VaultStore()
         return cls(store)
 
     def token_for(self, value: str, entity_type: str) -> str:
@@ -117,7 +136,7 @@ class Vault:
         entity = re.sub(r"[^A-Z0-9_]", "_", entity_type.upper())[:ENTITY_CHARS] or "PII"
         if not entity[0].isalpha():
             entity = f"PII_{entity}"[:ENTITY_CHARS]
-        lookup = _b64(hmac.new(_STATE.lookup_key, f"{entity}\0{value}".encode("utf-8"), hashlib.sha256).digest())
+        lookup = _b64(hmac.new(self.store.lookup_key, f"{entity}\0{value}".encode("utf-8"), hashlib.sha256).digest())
         token = self.store["lookup"].get(lookup)
         if token is not None:
             return token
@@ -128,7 +147,7 @@ class Vault:
         token = f"<{entity}_{number}>"
         nonce = secrets.token_bytes(12)
         # The token is authenticated data: an entry moved to another token fails.
-        ciphertext = AESGCM(_STATE.encryption_key).encrypt(nonce, value.encode("utf-8"), token.encode("ascii"))
+        ciphertext = self.cipher.encrypt(nonce, value.encode("utf-8"), token.encode("ascii"))
         self.store["tokens"][token] = _b64(nonce + ciphertext)
         self.store["lookup"][lookup] = token
         return token
@@ -139,8 +158,8 @@ class Vault:
             return None
         try:
             raw = base64.urlsafe_b64decode(entry.encode("ascii"))
-            return AESGCM(_STATE.encryption_key).decrypt(raw[:12], raw[12:], token.encode("ascii")).decode("utf-8")
-        except Exception:  # another process's key, or a tampered entry
+            return self.cipher.decrypt(raw[:12], raw[12:], token.encode("ascii")).decode("utf-8")
+        except Exception:  # a tampered or moved entry
             return None
 
     def restore(self, text: str) -> tuple[str, int]:
@@ -206,14 +225,18 @@ def install_reversible_masking_shim() -> bool:
         if vault is None or not isinstance(text, str) or not isinstance(results, list) or not results:
             return await anonymize_original(self, *args, **kwargs)
         counts = bound.arguments.get("masked_entity_count")
-        # The analyzer may report overlapping spans of different types; keep the
-        # longest at each place, then replace from the end so offsets stay valid.
+        # The analyzer may report overlapping spans of different types. Mask
+        # their union under the type of the longest span starting first, as
+        # Presidio's anonymizer masks every overlapping part, so no tail of a
+        # partly overlapping span stays in clear. Then replace from the end so
+        # offsets stay valid.
         spans: list[tuple[int, int, str]] = []
         for item in sorted(results, key=lambda r: (r.get("start") or 0, -((r.get("end") or 0) - (r.get("start") or 0)))):
             start, end, entity = item.get("start"), item.get("end"), item.get("entity_type")
             if not isinstance(start, int) or not isinstance(end, int) or not 0 <= start < end <= len(text):
                 continue
             if spans and start < spans[-1][1]:
+                spans[-1] = (spans[-1][0], max(spans[-1][1], end), spans[-1][2])
                 continue
             spans.append((start, end, str(entity or "PII")))
         tokens = [vault.token_for(text[start:end], entity) for start, end, entity in spans]

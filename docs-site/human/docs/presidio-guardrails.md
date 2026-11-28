@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: c73008581da5a612a8c621994a7611e09964124766a2dd7c4d5b5b20f2b0aea6 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 76efc54e585de5cbc4cdb495dfb0f92ec70df630cfc179a518ab6b608b386180 -->
 
 # Presidio PII masking and guardrails
 
@@ -178,20 +178,27 @@ gateway then encrypts what it masks and decrypts it again in the response:
 | Step | What happens |
 | --- | --- |
 | Request | `pii-assist` and `presidio-pii` replace each value with a numbered token: `Please write to John Smith at john.smith@example.com` becomes `Please write to <PERSON_1> at <EMAIL_ADDRESS_1>`. The same value keeps the same token in every message of the request, so the model can tell two people apart. |
-| Vault | Each original is encrypted with AES-256-GCM, with its token as authenticated data, and kept in the request's metadata (`metadata.pii_vault`) together with an HMAC-SHA-256 of each value to find repeats. Nothing in the vault is readable without the key. |
+| Vault | Each original is encrypted with AES-256-GCM, with its token as authenticated data, and kept in the request's metadata (`metadata.pii_vault`) together with an HMAC-SHA-256 of each value to find repeats. Nothing in the vault is readable without the request's keys. |
 | Provider | Sees only the tokens. |
 | Response | `presidio-pii` masks personal data the model produced itself, as before, with plain placeholders. Then the `pii-restore` guardrail decrypts the request's tokens back to their values: `Dear <PERSON_1>` reaches the client as `Dear John Smith`. Tokens that are not in the request's vault stay as they are. |
 
-The key:
+The keys:
 
-- is 256 random bits, created when a gateway process starts;
-- is never written to disk, logs, or `.env`;
-- is lost when the process stops.
+- are 256 random bits each, made new for every request;
+- are kept by the gateway outside anything that gets logged, so they never
+  reach disk, logs, traces, or `.env`;
+- are gone when the request ends.
 
-The request and its response are handled by the same process, so nothing
-needs to share the key. A vault copied into a log or trace cannot be
-decrypted after the request. The gateway cannot decrypt anything later
-either: there is no decryption endpoint or stored key.
+What that means:
+
+- A vault copied into a log or trace can't be decrypted, during or after the
+  request. There is no decryption endpoint or stored key.
+- The gateway only trusts a vault it made itself. If a client sends a
+  `metadata.pii_vault`, for example one copied from a log, the gateway throws
+  it away and starts a fresh one. A replayed vault can't unlock someone
+  else's values.
+- The same name gets a different HMAC in every request, so logged vaults
+  can't be matched up to spot the same person across requests.
 
 `litellm/modules/pii_vault.py` implements it. It wraps two methods of
 LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.111.0-dev.4). If an
@@ -210,6 +217,8 @@ Things to know:
   models.
 - Streaming holds back an unfinished `<TYPE_n` at the end of a chunk until the
   next chunk shows whether it is a token, at most 48 characters.
+- When Presidio finds overlapping values, they become one token covering all
+  of them, so no part of either value reaches the provider.
 - Every request is masked afresh. The client sends its conversation with the
   restored values, and the next request tokenises them again. Numbering
   follows the order of detection, so it usually stays the same between turns.

@@ -142,16 +142,23 @@ encrypts what it masks and decrypts it again in the response:
 | Step | What happens |
 | --- | --- |
 | Request | `pii-assist` and `presidio-pii` replace each value with a numbered token: `Please write to John Smith at john.smith@example.com` becomes `Please write to <PERSON_1> at <EMAIL_ADDRESS_1>`. The same value keeps the same token in every message of the request, so the model can tell two people apart. |
-| Vault | Each original is encrypted with AES-256-GCM, with its token as authenticated data, and kept in the request's metadata (`metadata.pii_vault`) together with an HMAC-SHA-256 of each value to find repeats. Nothing in the vault is readable without the key. |
+| Vault | Each original is encrypted with AES-256-GCM, with its token as authenticated data, and kept in the request's metadata (`metadata.pii_vault`) together with an HMAC-SHA-256 of each value to find repeats. Nothing in the vault is readable without the request's keys. |
 | Provider | Sees only the tokens. |
 | Response | `presidio-pii` masks personal data the model produced itself, as before, with plain placeholders. Then the `pii-restore` guardrail decrypts the request's tokens back to their values: `Dear <PERSON_1>` reaches the client as `Dear John Smith`. Tokens that are not in the request's vault stay as they are. |
 
-The key is 256 random bits, created when a gateway process starts, never
-written to disk, logs, or `.env`, and lost when the process stops. The request
-and its response are handled by the same process, so nothing needs to share
-it. A vault copied into a log or trace cannot be decrypted after the
-request, and the gateway cannot decrypt anything later either: there is no
-decryption endpoint or stored key.
+Each request gets its own random 256-bit encryption key and lookup key. The
+gateway holds them in the vault object, outside the items that LiteLLM and its
+loggers serialise, so they are never written to disk, logs, traces, or `.env`,
+and they are gone when the request ends. As a result:
+
+- A vault copied into a log or trace cannot be decrypted, during or after the
+  request. The gateway has no decryption endpoint or stored key.
+- The gateway only uses a vault it created itself. A `metadata.pii_vault` that
+  a client sends, such as one copied from a log, is replaced by a fresh vault,
+  so a replayed vault cannot make the gateway decrypt another request's
+  values.
+- The same value gets a different HMAC in every request, so logged vaults
+  cannot be matched to find the same person across requests.
 
 `litellm/modules/pii_vault.py` implements it. It wraps two methods of
 LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.111.0-dev.4); if an
@@ -170,6 +177,9 @@ Things to know:
   models.
 - **Streaming** holds back an unfinished `<TYPE_n` at the end of a chunk until
   the next chunk shows whether it is a token, at most 48 characters.
+- **Overlapping detections** are masked as one token covering all of them, as
+  Presidio's anonymizer masks every overlapping part, so no part of a partly
+  overlapping value reaches the provider.
 - **Every request is masked afresh.** The client sends its conversation with
   the restored values, and the next request tokenises them again; numbering
   follows the order of detection, so it usually stays the same between turns.

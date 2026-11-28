@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 90472e6aa2dea531996eff74f5a547437ab68fe053357fc791bb920b5703e0cf -->
+<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 8631cf47c501e8b6fcc1e6b0439340f4a358983e3104d7b3a3cd0ba37283f6c5 -->
 
 # Edge and abuse protection
 
@@ -17,8 +17,8 @@ behind each control.
 
 `traefik/dynamic.yml` defines the controls. The `websecure` entrypoint in
 `docker-compose.yml` attaches the edge middlewares to every route, including
-the optional Grafana, Langfuse, and Lens routes. Lens trace uploads share the
-uploading client's budget; agents that batch their exports stay far below it.
+Grafana and the optional OpenSearch Dashboards, Langfuse, and Lens routes.
+Lens trace uploads share the uploading client's budget; agents that batch their exports stay far below it.
 
 | Control | Setting | Effect |
 | --- | --- | --- |
@@ -142,27 +142,49 @@ teams.
 
 ## Xberg sandbox
 
+By default Xberg runs in denylist mode. It may fetch any public HTTPS host
+except:
+
+- the adult-content and computer-gaming names on the downloaded deny lists;
+- the manual `[[deny]]` entries.
+
+Allowlist mode limits Xberg to the listed destinations instead. The modes, the
+lists, and the trade-off are described in
+[Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+
 | File | Control |
 | --- | --- |
-| `security/xberg-destinations.toml` | The single source of allowed destinations; the four allowlist files below are generated from it |
-| `security/xberg-config.toml` | Local paths and `file://` URIs are disabled; only uploaded bytes and allowlisted URLs are extracted |
-| `security/xberg-egress-squid.conf` | Only HTTPS `CONNECT` tunnels; unlisted names are denied before any DNS lookup; the ICMP pinger is off |
-| `security/xberg-dns-zones.conf` and `security/xberg-dns-deny-root.zone` | An empty authoritative root answers `NXDOMAIN` locally; only delegated, forwarded names are resolved upstream |
-| `security/xberg-egress-allowlist.txt` | Destination allowlist for Squid |
+| `security/xberg-destinations.toml` | The single source of the policy: `mode`, the `[[deny_list]]` lists, the manual `[[deny]]` entries, and the `[[destination]]` hosts. The other files in this table, except `security/xberg-egress-squid.conf` and `security/xberg-denylists/`, are generated from it |
+| `security/xberg-config.toml` | Local paths and `file://` URIs are disabled. Denylist mode: only `https://` URLs, and Xberg's own SSRF address check is off because the proxy and resolver enforce it. Allowlist mode: Xberg's SSRF allowlist of the destinations |
+| `security/xberg-egress-squid.conf` | Only HTTPS `CONNECT` tunnels to port 443; names resolve through `xberg-dns`; the mode's name rules run before any DNS lookup; private, loopback, link-local, CGNAT, multicast, and reserved addresses are denied after resolution; the ICMP pinger is off |
+| `security/xberg-egress-policy.conf` | Squid's name rules for the mode. Denylist: deny the manual entries and IP-address destinations, IPv4 or IPv6. Allowlist: deny every name that is not a destination |
+| `security/xberg-egress-denylist.txt` and `security/xberg-egress-allowlist.txt` | Squid's manual deny entries (denylist mode) and destinations (allowlist mode) |
+| `security/xberg-dns.conf` and `security/xberg-dns-zones.conf` | Resolver options and zones. Denylist: forward every name except denied ones, which two response-policy zones answer with `NXDOMAIN`; `named` refuses to start without the downloaded lists. Allowlist: an empty authoritative root answers `NXDOMAIN` locally, and only delegated, forwarded names are resolved upstream |
+| `security/xberg-dns-deny-manual.rpz` and `security/xberg-dns-deny-root.zone` | The manual deny zone (denylist mode) and the empty root (allowlist mode) |
+| `security/xberg-denylists/` | The downloaded deny lists: local state written by `xberg-denylist update`, ignored by Git |
 
-To change destinations:
+To change the policy:
 
-1. Edit only `security/xberg-destinations.toml`. List every CNAME target of a
-   new name in its `dns_aliases`.
+1. Edit only `security/xberg-destinations.toml`. In allowlist mode, list every
+   CNAME target of a new destination in its `dns_aliases`.
 2. Run `python3 scripts/maintenance.py xberg-allowlist apply`.
 
-The command regenerates the SSRF policy, both DNS files, and the Squid
-allowlist with matching exact-or-subdomain semantics. It also recreates the
+The command regenerates the SSRF policy, the resolver files, and the Squid
+files with matching exact-or-subdomain semantics. It also recreates the
 running sandbox services, which read their configuration only at startup.
 
 `python3 scripts/maintenance.py doctor` fails when a generated file differs
-from the source, or when `XBERG_HEALTHCHECK_DOMAIN` is not an allowed
-destination.
+from the source, or when `XBERG_HEALTHCHECK_DOMAIN` is not one of the listed
+destinations.
+
+In denylist mode, download the deny lists before the first start, and
+regularly afterwards:
+
+```sh
+python3 scripts/maintenance.py xberg-denylist update
+```
+
+Without them the resolver does not start, and Xberg cannot reach anything.
 
 ## Internal network
 
@@ -180,6 +202,7 @@ These risks remain with the controls above in place:
 | Shared Presidio capacity | LiteLLM's per-key parallel-request limit is enforced after guardrails run, so a key can still queue large prompts that delay masking for other callers. Monitor guardrail latency and add Presidio workers as load grows. |
 | Masked, not blocked, injection | Reworded injections that avoid the bundled phrases reach the model. Treat tool output as untrusted in agents. |
 | Forwarded-header trust | `LITELLM_FORWARDED_ALLOW_IPS=*` lets any container that reaches LiteLLM directly, including Xberg, choose the client address. Do not rely on per-key `allowed_ips` until it is narrowed; see [Environment variables](environment-variables.md). |
-| Plaintext internal links | PostgreSQL, Presidio, and Data Prepper traffic on the `internal` network is not encrypted. OpenSearch uses TLS. |
+| Plaintext internal links | PostgreSQL, Presidio, Loki, Alloy (OTLP spans), and, with the `opensearch` profile, Data Prepper traffic on the `internal` network is not encrypted. OpenSearch uses TLS. |
 | Unconstrained GPU host CA | LiteLLM trusts the GPU host's mkcert CA for all outbound TLS, and mkcert CAs have no name constraints, so its private key could impersonate a completion provider. It never leaves the GPU host; see the [GPU host guide](../gpu-host/README.md#network-and-security). |
 | Upstream error detail | Provider authentication errors are returned to callers and include a masked fragment of the provider API key. |
+| Open Xberg egress in denylist mode | In the default denylist mode, a prompt-injected document or tool call can make Xberg fetch, or look up, any public site that is not on a deny list. Data could leave in a URL or a DNS name. This reverses, for the default, the M4/P3 hardening of the [2026-11-01 probe](security-probe-2026-11-01.md#m4p3--xberg-egress-and-dns); the HTTPS-only rule still holds. Set `mode = "allowlist"` where that guarantee is needed; see [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy). |

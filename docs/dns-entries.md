@@ -31,17 +31,17 @@ name.
 | --- | --- | --- | --- |
 | `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
 | `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
-| `OPENSEARCH_DASHBOARDS_HOST` | `opensearch.${STACK_DOMAIN}` | Always (core stack) | Operators using OpenSearch Dashboards |
-| `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | `grafana` profile | Operators using Grafana |
+| `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | Always (core stack) | Operators using Grafana |
+| `OPENSEARCH_DASHBOARDS_HOST` | `opensearch.${STACK_DOMAIN}` | `opensearch` profile | Operators using OpenSearch Dashboards for multi-user dashboards |
 | `LANGFUSE_WEB_HOST` | `langfuse.${STACK_DOMAIN}` | `langfuse` profile | Users of the Langfuse web UI |
 | `LANGFUSE_S3_HOST` | `langfuse-s3.${STACK_DOMAIN}` | `langfuse` profile | Signed media upload URLs that Langfuse hands out (`LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT`) |
 | `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
 | `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
 
-The `prod`, `dev`, and `OPENSEARCH_DASHBOARDS_HOST` variables are required in
-`.env`: Compose refuses to render without them. The others are set in
-`.env.optional` and matter only when their profile runs; you may still create
-their records ahead of time. Publish the records only in the internal DNS
+The `prod`, `dev`, and `GRAFANA_HOST` variables are required in `.env`:
+Compose refuses to render without them. The others are set in `.env.optional`
+and matter only when their profile runs; you may still create their records
+ahead of time. Publish the records only in the internal DNS
 zone that the stack's clients use. The documentation site has no sign-in, so
 keep `DOCS_HOST` on the private network; see
 [Serve the site from the stack](documentation-site.md#serve-the-site-from-the-stack).
@@ -71,14 +71,16 @@ on the GPU host.
 
 ## Names that need no record
 
-- **Container names**, such as `litellm-prod`, `postgres`, `opensearch`, or
+- **Container names**, such as `litellm-prod`, `postgres`, `alloy`, or
   `d3-mini`, resolve through Docker's embedded DNS on the stack's own
   networks.
 - **`host.docker.internal`** is mapped by `extra_hosts: host-gateway` in both
   gateway services, so they can reach a model server on the Docker host, such
   as the vLLM server for `PII_ASSIST_API_BASE`.
-- **The Xberg sandbox** has its own resolver, `xberg-dns`, which answers only
-  for allowlisted names; see
+- **The Xberg sandbox** has its own resolver, `xberg-dns`. In the default
+  denylist mode it forwards every name except the denied ones, which it
+  answers with `NXDOMAIN`; in allowlist mode it answers only for the listed
+  destinations. Xberg and its egress proxy both use it; see
   [Xberg sandbox](edge-and-abuse-protection.md#xberg-sandbox).
 
 Every other name the containers look up, such as the cloud provider endpoints
@@ -94,8 +96,8 @@ you do not run:
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
 STACK_IP=10.0.0.10   # the stack host's private IP
-for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$OPENSEARCH_DASHBOARDS_HOST" \
-  "$GRAFANA_HOST" "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST"; do
+for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
+  "$OPENSEARCH_DASHBOARDS_HOST" "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST"; do
   printf '%s. IN A %s\n' "$name" "$STACK_IP"
 done
 ```
@@ -112,7 +114,7 @@ From a client machine, every stack name must resolve to the stack host:
 
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
-for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$OPENSEARCH_DASHBOARDS_HOST"; do
+for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST"; do
   getent hosts "$name" 2>/dev/null || dscacheutil -q host -a name "$name"
 done
 ```

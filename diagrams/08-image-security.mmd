@@ -26,7 +26,7 @@ flowchart TD
     TXT[("Textfile metrics<br/>security-metrics/*.prom")]:::database
     NE["node-exporter<br/>textfile collector"]:::backend
     PM[("Prometheus<br/>scrapes image-security series")]:::database
-    ALR["OpenSearch / Grafana alerts<br/>KEV · critical · staleness"]:::backend
+    ALR["Grafana alerts (and OpenSearch monitors)<br/>KEV · critical · staleness"]:::backend
   end
   subgraph EX["External services — outside the stack"]
     REG["Container registries<br/>remote digest scans"]:::external

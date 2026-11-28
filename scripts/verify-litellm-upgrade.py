@@ -42,11 +42,12 @@ from maintenance_common import (
     service_is_running,
 )
 from maintenance_contracts import traefik_dynamic_config_failures
+import xberg_allowlist
 from lens import check_status as check_lens_status
 
 ALL_CHECKS = (
     "compose-config", "compose-health", "network-exposure", "prod-auth", "dev-auth", "isolation",
-    "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp",
+    "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp", "xberg-egress",
     "langfuse", "lens", "observability", "opensearch", "opensearch-logs", "logs",
 )
 USAGE = """Usage: scripts/verify-litellm-upgrade.py [--only CHECK[,CHECK...]] [--skip CHECK[,CHECK...]] [--list]
@@ -56,6 +57,7 @@ already-running Compose stack. Start the desired profile(s) first:
 
   docker compose --profile prod up -d
   docker compose --profile dev up -d
+  docker compose --profile opensearch up -d   # optional multi-user dashboards
 
 Checks (run in this order unless filtered):
   compose-config compose-health network-exposure prod-auth dev-auth isolation
@@ -66,8 +68,14 @@ The `langfuse` check applies only when the optional Langfuse profile is running.
 The `lens` check verifies Lens health and each gateway's Lens connection when
 the optional lens profile is running, and otherwise that the gateways run
 without a Lens connection.
-The `logs` check and the Grafana parts of `observability` apply only when the
-optional Grafana profile is running.
+Prometheus, Grafana, Loki, and Alloy are core services: `compose-health`,
+`observability`, and `logs` fail when they are not running. While the
+opensearch profile is off, `logs` also checks that gateway spans reach Loki as
+{job="traces"} lines through Alloy.
+The `opensearch` and `opensearch-logs` checks, and the OpenSearch parts of
+`compose-config` and `compose-health`, apply only when the optional opensearch
+profile is running; gateway spans then go to OpenSearch through
+alloy-opensearch and Data Prepper instead of Loki.
 
 Options:
   --only CHECK[,CHECK...]  Run only the listed checks (comma-separated)
@@ -83,6 +91,18 @@ OPENSEARCH_NOTEBOOKS = {
     "ebcadb4e-f576-5f7b-aaa1-517504bc1bed": "04 - Data, Cost, Backup, and Upgrade Recovery",
     "b39a2a84-0126-5e13-bf70-989111996e12": "05 - Access, Authentication, and Audit",
 }
+# Core observability services (no profile).
+CORE_OBSERVABILITY_SERVICES = ("prometheus", "loki", "alloy", "grafana")
+# Long-running services of the optional opensearch profile; any one of them
+# running means the profile is on, and then all of them must run.
+OPENSEARCH_PROFILE_SERVICES = (
+    "opensearch", "opensearch-dashboards", "data-prepper", "opensearch-bridge", "alloy-opensearch",
+)
+OPENSEARCH_PROFILE_JOBS = (
+    "opensearch-preflight", "opensearch-certs", "opensearch-setup", "opensearch-dashboards-setup",
+)
+OPENSEARCH_PROFILE_OFF = "the optional opensearch profile is not running"
+TRACE_ROUTE_HINT = "recreate the gateways after starting or stopping the opensearch profile"
 
 
 def usage(stream: object = sys.stdout) -> None:
@@ -108,7 +128,6 @@ class Suite:
         self.prod_host = public_host("LITELLM_PROD_HOST")
         self.dev_host = public_host("LITELLM_DEV_HOST")
         self.grafana_host = public_host("GRAFANA_HOST")
-        self.opensearch_dashboards_url = "https://" + public_host("OPENSEARCH_DASHBOARDS_HOST")
         # Former public SearXNG name; the probe proves Traefik no longer routes it.
         self.searxng_legacy_host = "search." + public_host("STACK_DOMAIN")
         self.langfuse_host = public_host("LANGFUSE_WEB_HOST")
@@ -116,6 +135,8 @@ class Suite:
         self.grafana_url = f"https://{self.grafana_host}"
         self.langfuse_url = f"https://{self.langfuse_host}"
         self.prod_running, self.dev_running = service_is_running("litellm-prod"), service_is_running("litellm-dev")
+        self.opensearch_running = any(service_is_running(service) for service in OPENSEARCH_PROFILE_SERVICES)
+        self._opensearch_dashboards_url = ""
         self.nonce = ""
         self.nonce_service = ""
         self._tls_context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -285,9 +306,30 @@ WHERE vector_store_id = 'sme-knowledge'
         password = self.grafana_admin_password()
         return self.basic_headers(password) if password else None
 
+    @property
+    def opensearch_dashboards_url(self) -> str:
+        # OPENSEARCH_DASHBOARDS_HOST is needed only while the opensearch profile runs.
+        if not self._opensearch_dashboards_url:
+            self._opensearch_dashboards_url = "https://" + public_host("OPENSEARCH_DASHBOARDS_HOST")
+        return self._opensearch_dashboards_url
+
+    def loki_streams(self, headers: dict[str, str], query: str, start: int, end: int,
+                     limit: int = 5) -> list[object] | None:
+        """Run a LogQL range query through Grafana's Loki data source proxy."""
+        params = {"query": query, "start": f"{start}000000000", "end": f"{end}000000000", "limit": str(limit)}
+        url = f"{self.grafana_url}/api/datasources/proxy/uid/loki/loki/api/v1/query_range?{urlencode(params)}"
+        _, response = self.request(url, headers=headers)
+        if not isinstance(response, dict) or response.get("status") != "success":
+            return None
+        result = response.get("data", {}).get("result") if isinstance(response.get("data"), dict) else None
+        return result if isinstance(result, list) else None
+
     def check_compose_config(self) -> int:
         bad = False
-        for profile, label in (("prod", "production"), ("dev", "development")):
+        profiles = [("prod", "production"), ("dev", "development")]
+        if self.opensearch_running:
+            profiles.append(("opensearch", "opensearch"))
+        for profile, label in profiles:
             if compose(["--profile", profile, "config", "--quiet"], check=False).returncode == 0:
                 self.pass_(f"{label} Compose profile config is valid")
             else:
@@ -315,10 +357,13 @@ WHERE vector_store_id = 'sme-knowledge'
         states = {str(item.get("Service")): str(item.get("State")) for item in containers}
         bad = False
         shared = ["traefik", "postgres", "presidio-analyzer", "presidio-anonymizer", "searxng", "xberg",
-                  "prometheus", "alloy", "opensearch", "opensearch-dashboards", "data-prepper",
-                  "opensearch-bridge"]
-        if states.get("grafana") == "running":
-            shared += ["loki", "alloy-loki"]
+                  *CORE_OBSERVABILITY_SERVICES]
+        jobs = ["postgres-init", "pgvector-migrate", "prometheus-secrets-init", "grafana-db-init", "lens-preflight"]
+        if any(states.get(service) == "running" for service in OPENSEARCH_PROFILE_SERVICES):
+            shared += list(OPENSEARCH_PROFILE_SERVICES)
+            jobs += list(OPENSEARCH_PROFILE_JOBS)
+        else:
+            self.info(f"compose-health: {OPENSEARCH_PROFILE_OFF}; OpenSearch services are not expected")
         if states.get("langfuse-web") == "running":
             shared += ["langfuse-postgres", "langfuse-clickhouse", "langfuse-minio",
                        "langfuse-redis", "langfuse-worker", "langfuse-web"]
@@ -332,8 +377,7 @@ WHERE vector_store_id = 'sme-knowledge'
             if item.get("Health") == "unhealthy":
                 self.fail_(f"unhealthy service(s): {item.get('Service')}")
                 bad = True
-        for job in ("postgres-init", "pgvector-migrate", "opensearch-certs", "opensearch-setup",
-                    "opensearch-dashboards-setup", "lens-preflight"):
+        for job in jobs:
             for item in containers:
                 if item.get("Service") == job and str(item.get("ExitCode", "")) not in {"", "0"}:
                     self.fail_(f"one-off job '{job}' exited with code {item.get('ExitCode')}")
@@ -848,6 +892,62 @@ WHERE vector_store_id = 'sme-knowledge'
                     bad = True
         return int(bad)
 
+    @staticmethod
+    def xberg_resolves(name: str) -> bool:
+        """Whether Xberg's sandbox resolver answers `name` (seen from inside Xberg)."""
+        result = compose(["exec", "-T", "xberg", "getent", "hosts", name], capture_output=True, check=False)
+        return result.returncode == 0 and bool(str(result.stdout).strip())
+
+    def check_xberg_egress(self) -> int:
+        if not service_is_running("xberg"):
+            return self.skip("xberg-egress: xberg is not running")
+        root = SCRIPTS_DIR.parent
+        try:
+            policy = xberg_allowlist.load_policy(root)
+        except xberg_allowlist.DestinationError as error:
+            self.fail_(f"xberg-egress: security/xberg-destinations.toml is invalid: {error}")
+            return 1
+        bad = False
+        self.info(f"xberg-egress: mode is {policy.mode}")
+        probe = env_or_dotenv("XBERG_HEALTHCHECK_DOMAIN", "docs.xberg.io") or "docs.xberg.io"
+        if policy.mode == "denylist":
+            status = xberg_allowlist.list_zone_status(root)
+            if status is None:
+                self.fail_("xberg-egress: the deny lists are not downloaded; run `maintenance.py xberg-denylist update`")
+                return 1
+            self.pass_(f"xberg-egress: deny lists built {status.get('generated')} hold {status.get('entries')} names")
+            if self.xberg_resolves(probe):
+                self.pass_(f"xberg-egress: the resolver answers an allowed public name ({probe})")
+            else:
+                self.fail_(f"xberg-egress: the resolver does not answer {probe}; is xberg-dns running with its lists?")
+                bad = True
+            denied = [(item.get("name"), item.get("sample")) for item in status.get("lists", [])]
+            denied += [("manual [[deny]]", host) for host in policy.deny[:1]]
+            for label, name in denied:
+                if not isinstance(name, str) or not name:
+                    continue
+                for candidate in (name, f"www.{name}"):
+                    if self.xberg_resolves(candidate):
+                        self.fail_(f"xberg-egress: {candidate} from {label} resolves; the deny list is not in force")
+                        bad = True
+                    else:
+                        self.pass_(f"xberg-egress: {candidate} from {label} is denied by the resolver")
+        else:
+            if self.xberg_resolves(probe):
+                self.pass_(f"xberg-egress: the resolver answers the allowlisted {probe}")
+            else:
+                self.fail_(f"xberg-egress: the resolver does not answer the allowlisted {probe}")
+                bad = True
+            unlisted = "example.com"
+            if xberg_allowlist.host_allowed(policy, unlisted):
+                self.info(f"xberg-egress: {unlisted} is allowlisted; skipping the unlisted-name probe")
+            elif self.xberg_resolves(unlisted):
+                self.fail_(f"xberg-egress: unlisted {unlisted} resolves; the resolver is not deny-by-default")
+                bad = True
+            else:
+                self.pass_(f"xberg-egress: unlisted {unlisted} is not resolved")
+        return int(bad)
+
     def check_langfuse(self) -> int:
         if not service_is_running("langfuse-web"): return self.skip("langfuse: web service is not running")
         if not service_is_running("langfuse-worker"): self.fail_("langfuse: worker service is not running"); return 1
@@ -938,7 +1038,8 @@ WHERE vector_store_id = 'sme-knowledge'
                     self.fail_(f"observability: Grafana dashboard '{uid}' is not provisioned")
                     bad = True
         else:
-            self.info("observability: the optional grafana profile is not running; checking Prometheus directly")
+            self.fail_("observability: grafana (a core service) is not running; checking Prometheus directly")
+            bad = True
         demo_query = """WITH demo_spend AS (
   SELECT team_id, "user" AS user_id, api_key, SUM(spend) AS spend
   FROM "LiteLLM_SpendLogs"
@@ -999,7 +1100,7 @@ SELECT
             else:
                 self.fail_(f"observability: litellm_dev demo data result was '{counts}' (expected 2|4|12|2|4|4)")
                 bad = True
-        targets = self.prometheus_targets()
+        targets = self.prometheus_targets(headers)
         if targets is None:
             self.fail_("observability: could not query Prometheus targets")
             return 1
@@ -1030,9 +1131,9 @@ SELECT
             self.pass_("observability: expected Prometheus scrape targets are healthy")
         return int(bad)
 
-    @staticmethod
-    def prometheus_targets() -> dict[str, object] | None:
-        # Prometheus is internal-only; reuse a Python runtime on the same network.
+    def prometheus_targets(self, grafana_headers: dict[str, str] | None = None) -> dict[str, object] | None:
+        # Prometheus is internal-only; reuse a Python runtime on the same network
+        # (opensearch-bridge runs only with the opensearch profile).
         for service in ("opensearch-bridge", "litellm-prod", "litellm-dev"):
             if service_is_running(service):
                 status, body = container_http_request(service, "http://prometheus:9090/api/v1/targets")
@@ -1042,6 +1143,13 @@ SELECT
                     except json.JSONDecodeError:
                         return None
                     return parsed if isinstance(parsed, dict) else None
+        # Otherwise ask through Grafana's Prometheus data source proxy.
+        if grafana_headers:
+            status, parsed = self.request(
+                f"{self.grafana_url}/api/datasources/proxy/uid/prom/api/v1/targets", headers=grafana_headers
+            )
+            if status == 200 and isinstance(parsed, dict):
+                return parsed
         return None
 
     @staticmethod
@@ -1064,7 +1172,12 @@ SELECT
             return 0, None
 
     def check_opensearch(self) -> int:
-        if not service_is_running("opensearch"): return self.skip("opensearch: opensearch is not running")
+        if not self.opensearch_running:
+            return self.skip(f"opensearch: {OPENSEARCH_PROFILE_OFF}; OpenSearch, its Dashboards, Data Prepper, "
+                             "the bridge, and OpenSearch traces are not checked")
+        if not service_is_running("opensearch"):
+            self.fail_("opensearch: the opensearch profile is partly running, but opensearch is not running")
+            return 1
         bad = False
         status, health = self.opensearch_query("/_cluster/health")
         if status == 200 and isinstance(health, dict) and health.get("status") in {"green", "yellow"}:
@@ -1179,11 +1292,11 @@ SELECT
                     if count > before:
                         break
             if probe_status == 200 and count > before:
-                self.pass_(f"opensearch: {service} delivered a deterministic request trace")
+                self.pass_(f"opensearch: {service} delivered a deterministic request trace through alloy-opensearch")
             else:
                 self.fail_(
                     f"opensearch: {service} trace probe failed "
-                    f"(HTTP {probe_status}, span count {before} -> {count})"
+                    f"(HTTP {probe_status}, span count {before} -> {count}); {TRACE_ROUTE_HINT}"
                 )
                 bad = True
         if self.prod_running:
@@ -1200,7 +1313,11 @@ SELECT
         return int(bad)
 
     def check_opensearch_logs(self) -> int:
-        if not service_is_running("opensearch"): return self.skip("opensearch-logs: opensearch is not running")
+        if not self.opensearch_running:
+            return self.skip(f"opensearch-logs: {OPENSEARCH_PROFILE_OFF}; OpenSearch logs are not checked (see logs)")
+        if not service_is_running("opensearch"):
+            self.fail_("opensearch-logs: the opensearch profile is partly running, but opensearch is not running")
+            return 1
         bad = False
         field = "log.attributes.compose_service"
         status, result = self.opensearch_query(
@@ -1283,8 +1400,10 @@ SELECT
         return int(bad)
 
     def check_logs(self) -> int:
-        if not service_is_running("loki"): return self.skip("logs: the optional grafana profile (loki) is not running")
-        if not service_is_running("grafana"): return self.skip("logs: grafana is not running (used as the Loki query proxy)")
+        for service in ("loki", "alloy", "grafana"):
+            if not service_is_running(service):
+                self.fail_(f"logs: {service} (a core service) is not running")
+                return 1
         headers = self.grafana_headers()
         if not headers:
             self.fail_("logs: could not read Grafana admin password")
@@ -1308,15 +1427,55 @@ SELECT
                 bad = True
             else:
                 self.pass_("logs: Loki has log labels for every currently running Compose service that logs")
+        if self.opensearch_running:
+            self.info("logs: gateway spans go to OpenSearch while the opensearch profile runs; the opensearch check covers them")
+        else:
+            for service, url, running in (
+                ("litellm-prod", self.prod_url, self.prod_running),
+                ("litellm-dev", self.dev_url, self.dev_running),
+            ):
+                if not running:
+                    continue
+                # Alloy writes one Loki line per span, labelled job="traces"; the
+                # line carries the span's service name.
+                start = int(time.time()) - 2
+                service_headers = self.auth_headers(service)
+                probe_status, _ = self.request(
+                    f"{url}/v1/models",
+                    headers={"Authorization": service_headers["Authorization"]} if service_headers else {},
+                )
+                streams: list[object] | None = None
+                if probe_status == 200:
+                    for _ in range(12):
+                        time.sleep(5)
+                        streams = self.loki_streams(headers, f'{{job="traces"}} |= `{service}`',
+                                                    start, int(time.time()) + 1, 1)
+                        if streams:
+                            break
+                if probe_status == 200 and streams:
+                    self.pass_(f'logs: {service} spans reached Loki through alloy as {{job="traces"}} lines')
+                else:
+                    state = "query failed" if streams is None else "no span lines"
+                    self.fail_(
+                        f'logs: {service} trace probe found no {{job="traces"}} lines in Loki '
+                        f"(HTTP {probe_status}, {state}); {TRACE_ROUTE_HINT}"
+                    )
+                    bad = True
         if self.nonce and self.nonce_service:
-            query = f'{{compose_service="{self.nonce_service}"}} |= `{self.nonce}`'
-            url = f"{self.grafana_url}/api/datasources/proxy/uid/loki/loki/api/v1/query_range?{urlencode({'query': query, 'start': f'{now - 600}000000000', 'end': f'{now}000000000', 'limit': '5'})}"
-            _, response = self.request(url, headers=headers)
-            count = len(response.get("data", {}).get("result", [])) if isinstance(response, dict) else -1
+            response = self.loki_streams(headers, f'{{compose_service="{self.nonce_service}"}} |= `{self.nonce}`',
+                                         now - 600, now)
+            count = len(response) if response is not None else -1
             if count == 0:
                 self.pass_(f"logs: the chat probe text was not found in {self.nonce_service} logs (message logging stays off)")
             else:
                 self.fail_(f"logs: the chat probe text appeared in {self.nonce_service} logs; prompt content may be leaking into logs")
+                bad = True
+            response = self.loki_streams(headers, f'{{job="traces"}} |= `{self.nonce}`', now - 600, int(time.time()))
+            count = len(response) if response is not None else -1
+            if count == 0:
+                self.pass_('logs: the chat probe text was not found in {job="traces"} span lines')
+            else:
+                self.fail_('logs: the chat probe text appeared in {job="traces"} span lines or the query failed')
                 bad = True
         else:
             self.info("logs: skipping the log-leak probe because no deterministic chat probe ran")

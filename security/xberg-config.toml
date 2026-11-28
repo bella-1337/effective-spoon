@@ -4,17 +4,27 @@
 #
 # Xberg extracts untrusted, caller-chosen inputs. Local paths and file:// URIs
 # would expose the container filesystem to any MCP caller or injected prompt,
-# so only uploaded bytes and allowlisted remote URLs are accepted.
+# so only uploaded bytes and remote URLs are accepted.
 #
-# Xberg permits an allowlisted hostname before its built-in private-range
-# check, so the Squid proxy's destination-address ACLs are what keep an
-# allowlisted name from reaching a private address.
+# Denylist mode. Every request goes through the Squid egress proxy, which
+# performs the connection lookup, so Xberg cannot bind its own address check
+# to the real destination: with that check on, Xberg refuses every hostname
+# that is not allowlisted. It is therefore off here, and the layers that see
+# the real destination enforce the policy instead:
+#   - the sandbox resolver answers NXDOMAIN for every denied name;
+#   - Squid allows only HTTPS CONNECT to port 443, refuses IP-literal
+#     destinations, and refuses private, loopback, link-local (cloud
+#     metadata), and multicast addresses after resolving the name;
+#   - the xberg-sandbox network is internal: the proxy and the resolver
+#     are Xberg's only routes out.
+# Xberg itself still refuses non-HTTPS schemes and local files.
 [url]
 allow_local_file_inputs = false
 allow_file_uris = false
 
+[url.crawl]
+ssrf_deny_private_explicit = false
+
 [url.crawl.ssrf]
-# exact: only that host. suffix ".host": the host and its subdomains.
-allowlist = [
-  { type = "exact", value = "docs.xberg.io" },
-]
+deny_private = false
+scheme_allowlist = ["https"]

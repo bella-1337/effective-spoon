@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/component-versions.md sha256: 8885824589f55e7ffd715fbe83259453a8cff99a73875a48ff32e4343e9e2d58 -->
+<!-- human-version-of: docs/component-versions.md sha256: 10f1ec671ccd0dc63ead1c0e710dcd0d620c2915047da500f8e9c731565caf36 -->
 
 # Component versions
 
@@ -59,18 +59,18 @@ When you change a version:
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| OpenSearch | `3.9.0` | `opensearchproject/opensearch` | `opensearch` (core) |
-| OpenSearch Dashboards | `3.9.0` | `opensearchproject/opensearch-dashboards` | `opensearch-dashboards` (core) |
-| Data Prepper | `2.17.0` | `opensearchproject/data-prepper` | `data-prepper` (core) |
-| OpenSearch tools (local build) | `0.1.0` | `litellm-opensearch-tools` | `opensearch-certs`, `opensearch-setup`, `opensearch-dashboards-setup`, `opensearch-bridge` (core) |
+| OpenSearch | `3.9.0` | `opensearchproject/opensearch` | `opensearch` (opensearch) |
+| OpenSearch Dashboards | `3.9.0` | `opensearchproject/opensearch-dashboards` | `opensearch-dashboards` (opensearch) |
+| Data Prepper | `2.17.0` | `opensearchproject/data-prepper` | `data-prepper` (opensearch) |
+| OpenSearch tools (local build) | `0.1.0` | `litellm-opensearch-tools` | `opensearch-certs`, `opensearch-setup`, `opensearch-dashboards-setup`, `opensearch-bridge` (opensearch) |
 | Prometheus | `v3.16.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core) |
-| Grafana Alloy | `v1.22.0` | `grafana/alloy` | `alloy` (core); `alloy-loki` (grafana) |
+| Grafana Alloy | `v1.22.0` | `grafana/alloy` | `alloy` (core); `alloy-opensearch` (opensearch) |
 | Blackbox exporter | `v0.29.1` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
 | cAdvisor | `v0.55.1` | `gcr.io/cadvisor/cadvisor` | `cadvisor` (core) |
 | PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter`, `pgvector-exporter` (core) |
-| Grafana | `13.3.1` | `grafana/grafana` | `grafana` (grafana) |
-| Loki | `3.7.10` | `grafana/loki` | `loki` (grafana) |
+| Grafana | `13.3.1` | `grafana/grafana` | `grafana` (core) |
+| Loki | `3.7.10` | `grafana/loki` | `loki` (core) |
 
 ## Langfuse
 
@@ -78,7 +78,7 @@ When you change a version:
 | --- | --- | --- | --- |
 | Langfuse web | `4.80.0` | `docker.langfuse.com/langfuse/langfuse` | `langfuse-web` (langfuse) |
 | Langfuse worker | `4.80.0` | `docker.langfuse.com/langfuse/langfuse-worker` | `langfuse-worker` (langfuse) |
-| PostgreSQL 17 | `17.12` | `postgres` | `langfuse-postgres`, `langfuse-preflight` (langfuse); `grafana-db-init` (grafana); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
+| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `opensearch-preflight` (opensearch); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
 | ClickHouse | `26.3.64.3` | `clickhouse/clickhouse-server` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) |
 | Redis | `7.4.12` | `redis` | `langfuse-redis` (langfuse) |
 | MinIO (Chainguard) | `latest` | `cgr.dev/chainguard/minio` | `langfuse-minio` (langfuse) |

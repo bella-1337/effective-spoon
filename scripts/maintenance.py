@@ -101,11 +101,18 @@ Commands:
       drift, and service-selection options are delegated unchanged.
 
   xberg-allowlist render|check|apply
-      Manage Xberg's outbound destinations from the single source
-      security/xberg-destinations.toml. render rewrites the SSRF policy, DNS
-      zones, and Squid allowlist from it; check fails when they differ; apply
-      renders, then recreates the running xberg-dns, xberg-egress-proxy, and
-      xberg containers, which read their configuration only at startup.
+      Manage Xberg's outbound policy (denylist or allowlist mode) from the
+      single source security/xberg-destinations.toml. render rewrites the SSRF
+      policy, resolver, and Squid files from it; check fails when they differ;
+      apply renders, then recreates the running xberg-dns, xberg-egress-proxy,
+      and xberg containers, which read their configuration only at startup.
+
+  xberg-denylist update|status
+      update downloads the [[deny_list]] lists (adult content and computer
+      gaming by default) over HTTPS, validates every entry, writes them to
+      security/xberg-denylists/, and restarts a running xberg-dns. Run it
+      before the first start in denylist mode and regularly afterwards.
+      status shows the lists in use.
 
   lens secrets|status|smoke [OPTIONS]
       Operate the optional LiteLLM Lens profile: generate missing secrets,
@@ -219,9 +226,26 @@ def split_up_arguments(arguments: list[str]) -> tuple[list[str], list[str]]:
     return profiles, options
 
 
+def require_xberg_denylists() -> None:
+    """In denylist mode, Xberg's resolver needs the downloaded lists to start."""
+    try:
+        policy = xberg_allowlist_module.load_policy(ROOT)
+    except xberg_allowlist_module.DestinationError as error:
+        fail(f"Xberg destinations are invalid: {error}")
+    if policy.mode != "denylist":
+        return
+    if xberg_allowlist_module.list_zone_status(ROOT) is None:
+        fail(
+            "Xberg runs in denylist mode but its deny lists are not downloaded; "
+            "run `python3 scripts/maintenance.py xberg-denylist update` first"
+        )
+
+
 def up(arguments: list[str]) -> None:
     profiles, options = split_up_arguments(arguments)
     doctor()
+    if any(name in {"prod", "dev"} for name in profiles[1::2]):
+        require_xberg_denylists()
     LOG.info("\n== Starting the stack ==")
     result = compose([*profiles, "up", *options], check=False)
     if result.returncode:
@@ -303,6 +327,51 @@ def xberg_allowlist(arguments: list[str]) -> None:
     LOG.info("PASS: recreated " + ", ".join(services) + " with the new Xberg allowlists")
 
 
+def xberg_denylist(arguments: list[str]) -> None:
+    if len(arguments) != 1 or arguments[0] not in {"update", "status"}:
+        usage_error("xberg-denylist requires exactly one of: update, status")
+    try:
+        policy = xberg_allowlist_module.load_policy(ROOT)
+    except xberg_allowlist_module.DestinationError as error:
+        fail(f"Xberg destinations are invalid: {error}")
+    if arguments[0] == "status":
+        status = xberg_allowlist_module.list_zone_status(ROOT)
+        LOG.info(f"Xberg egress mode: {policy.mode}")
+        if status is None:
+            LOG.info("WARNING: no deny lists are downloaded; run `xberg-denylist update`")
+            return
+        LOG.info(f"Deny lists built {status.get('generated')}: {status.get('entries')} names")
+        for item in status.get("lists", []):
+            LOG.info(
+                f"  {item.get('name')} ({item.get('category')}, {item.get('licence')}): "
+                f"{item.get('entries')} entries, {item.get('rejected')} rejected"
+            )
+        return
+    LOG.info("Downloading Xberg deny lists: " + ", ".join(item.name for item in policy.deny_lists))
+    try:
+        zone, manifest = xberg_allowlist_module.build_list_zone(policy)
+        xberg_allowlist_module.write_list_zone(ROOT, zone, manifest)
+    except xberg_allowlist_module.DestinationError as error:
+        fail(f"Xberg deny lists were not updated; the previous lists stay in use: {error}")
+    for item in manifest["lists"]:
+        LOG.info(
+            f"PASS: {item['name']} ({item['category']}, {item['licence']}): "
+            f"{item['entries']} entries, {item['rejected']} rejected"
+        )
+    LOG.info(f"PASS: wrote {manifest['entries']} denied names to {xberg_allowlist_module.DENYLIST_ZONE}")
+    if policy.mode != "denylist":
+        LOG.info("Xberg runs in allowlist mode; the lists take effect in denylist mode")
+        return
+    require_docker()
+    running = compose(["ps", "--services", "--status", "running"], capture_output=True)
+    assert isinstance(running.stdout, str)
+    if "xberg-dns" not in set(running.stdout.splitlines()):
+        LOG.info("xberg-dns is not running; the next start uses the new lists")
+        return
+    compose(["restart", "xberg-dns"])
+    LOG.info("PASS: restarted xberg-dns with the new deny lists")
+
+
 def main() -> None:
     args = sys.argv[1:]
     command = args.pop(0) if args else "help"
@@ -353,6 +422,8 @@ def main() -> None:
         invoke("lens.py", args)
     elif command == "xberg-allowlist":
         xberg_allowlist(args)
+    elif command == "xberg-denylist":
+        xberg_denylist(args)
     else:
         usage_error(f"unknown command: {command}")
 

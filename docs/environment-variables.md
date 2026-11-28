@@ -2,7 +2,7 @@
 
 This document is the operator reference for configuration accepted by the
 LiteLLM stack. Copy `.env.example` to `.env` for the core stack. When enabling
-Grafana, Langfuse, or the image-security monitor, also copy
+OpenSearch, Langfuse, or the image-security monitor, also copy
 `.env.optional.example` to `.env.optional`. Replace every required placeholder
 and review every default before deployment.
 
@@ -35,8 +35,8 @@ units such as `30s`, `15m`, or `15d`.
 | `STACK_DOMAIN` | Required; example: `example.test` | DNS domain | Base domain of the deployment. Every public `*_HOST` example value is `<service>.${STACK_DOMAIN}`, so a new environment normally changes only this value. Docker Compose and the maintenance scripts expand the reference identically; Compose refuses to render without it. Use a domain you control and can issue certificates for; `.test` is reserved for local testing. Print every resolved hostname with `python3 scripts/maintenance.py stack-env`. |
 | `LITELLM_PROD_HOST` | Required; example: `llm.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the production-profile LiteLLM proxy. It must be covered by the TLS certificate. Do not include a scheme or path. |
 | `LITELLM_DEV_HOST` | Required; example: `llm-dev.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the development-profile LiteLLM proxy. It must be covered by the TLS certificate. |
-| `OPENSEARCH_DASHBOARDS_HOST` | Required; example: `opensearch.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname of OpenSearch Dashboards, the default multi-user observability UI. It must be covered by the TLS certificate. Changing it invalidates browser sessions. |
-| `GRAFANA_HOST` | Optional: `grafana.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `grafana` profile: public Traefik hostname and Grafana root URL. Changing it can invalidate generated links and browser sessions. |
+| `GRAFANA_HOST` | Required; example: `grafana.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and root URL of Grafana, the default dashboard and alerting UI. It must be covered by the TLS certificate. Changing it can invalidate generated links and browser sessions. |
+| `OPENSEARCH_DASHBOARDS_HOST` | Optional: `opensearch.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Set in `.env.optional`. Used only by the optional `opensearch` profile: public Traefik hostname of OpenSearch Dashboards, the multi-user dashboard UI. With the profile, it must be covered by the TLS certificate. Changing it invalidates browser sessions. |
 | `LANGFUSE_WEB_HOST` | Optional: `langfuse.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `langfuse` profile: public Traefik hostname for Langfuse web/API routing and `NEXTAUTH_URL`. |
 | `LANGFUSE_S3_HOST` | Optional: `langfuse-s3.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `langfuse` profile for signed media upload URLs. It must resolve to this stack and be covered by the TLS certificate. |
 | `DOCS_HOST` | Optional: `gateway-deployment-docs.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `docs` profile: public Traefik hostname of the [documentation site](documentation-site.md#serve-the-site-from-the-stack) built into the `docs` image. It must be covered by the TLS certificate. The site has no sign-in, so anyone who can reach Traefik can read it. Export `STACK_REPOSITORY_REVISION` before building the image so the pages name the deployed commit; see [Documentation site](documentation-site.md#serve-the-site-from-the-stack). |
@@ -122,12 +122,17 @@ image formats LiteLLM can serve.
 
 ## Credentials and cryptographic material
 
-All secret values in this section are required except the Grafana and Langfuse
-values, which are required only when their optional profiles are started.
-Langfuse infrastructure values live in `.env.optional`; the public key, secret
-key, and user-ID salt remain in `.env` because core services consume them.
-Preflight checks refuse to start an optional profile while a required value is
-empty. `GRAFANA_DATABASE_USER` has a fixed compatibility default. Recreate every
+All secret values in this section are required except the OpenSearch, Langfuse,
+and Lens values, which are required only when their optional profiles are
+started. The Grafana values are required in `.env`: Grafana is part of the
+default stack. OpenSearch and Langfuse infrastructure values live in
+`.env.optional`. `OPENSEARCH_DATABASE_PASSWORD` stays required in `.env`,
+because the core `postgres-init` creates the `opensearch_ro` account with it.
+The Langfuse public key, secret key, and user-ID salt remain in `.env` because
+core services consume them. Preflight checks refuse to start an optional
+profile while a required value is empty: `opensearch-preflight` exits with
+code 64 and `Set <variable> in .env.optional to use the opensearch profile`.
+`GRAFANA_DATABASE_USER` has a fixed compatibility default. Recreate every
 consumer after a rotation. For production, inject values from a secrets manager
 rather than persisting them in developer-managed environment files. Write that
 output to `.env` and `.env.optional` as private regular files, for example
@@ -141,24 +146,24 @@ validating placeholder values.
 | --- | --- | --- |
 | `PG_USER` | Sensitive; optional default `litellm`; PostgreSQL identifier | Owner used by both LiteLLM databases. The initialization SQL and existing volumes assume the configured identity. Do not change it after first initialization without a database migration. |
 | `PG_PASSWORD` | Secret; URL-safe random string | Password for `PG_USER`. It is embedded in PostgreSQL URLs, so use an unreserved value such as 32 or more random hexadecimal bytes. Rotate in PostgreSQL and all LiteLLM consumers together. |
-| `OPENSEARCH_DATABASE_PASSWORD` | Secret; URL-safe random string | Password for the read-only `opensearch_ro` LiteLLM database role used by `opensearch-bridge`. Rotate through `postgres-init` and recreate `opensearch-bridge`. |
-| `GRAFANA_DATABASE_USER` | Sensitive; default `grafana_ro`; `grafana` profile only | Read-only role consumed by Grafana datasource provisioning. Keep `grafana_ro`; the initialization SQL creates that fixed least-privilege role. |
-| `GRAFANA_DATABASE_PASSWORD` | Secret; URL-safe random string; `grafana` profile only | Password for Grafana's read-only LiteLLM database role. `grafana-db-init` creates or updates `grafana_ro`. Re-run that job and recreate Grafana when rotating the value. |
+| `OPENSEARCH_DATABASE_PASSWORD` | Secret; URL-safe random string; `.env`, required | Password for the read-only `opensearch_ro` LiteLLM database role used by `opensearch-bridge` in the optional `opensearch` profile. `postgres-init` creates the role even when the profile is off, so Compose requires the value. Rotate through `postgres-init` and recreate `opensearch-bridge`. |
+| `GRAFANA_DATABASE_USER` | Sensitive; default `grafana_ro`; `.env` | Read-only role consumed by Grafana datasource provisioning. Keep `grafana_ro`; the initialization SQL creates that fixed least-privilege role. |
+| `GRAFANA_DATABASE_PASSWORD` | Secret; URL-safe random string; `.env`, required | Password for Grafana's read-only LiteLLM database role. `grafana-db-init` creates or updates `grafana_ro`. Re-run that job and recreate Grafana when rotating the value. |
 | `PG_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the `litellm_exporter` monitoring role. Rotate through `postgres-init` and recreate `postgres-exporter`. |
 | `PG_VECTOR_PASSWORD` | Secret; URL-safe random string | Password for the isolated pgvector owner. Used by migrations, LiteLLM development, and the pgvector connector. Coordinate database-side and consumer changes. |
 | `PG_VECTOR_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the read-only `vector_exporter` monitoring role. Rotate through `pgvector-access-init` and recreate `pgvector-exporter`. |
 | `PG_VECTOR_API_KEY` | Secret; at least 32 random bytes | Shared authentication key between LiteLLM development and the internal pgvector service. Rotate both services together. |
 | `QDRANT_API_KEY` | Secret; at least 32 random bytes | API key protecting the development Qdrant service. Rotate Qdrant and LiteLLM development together. |
 | `LITELLM_MASTER_KEY` | Secret; `sk-` prefix recommended | Administrative and API authentication key for both LiteLLM profiles. It is also used by the internal pgvector connector. Rotate during a maintenance window and update clients. |
-| `OPENSEARCH_ADMIN_PASSWORD` | Secret; 16+ URL-safe characters | Password of the OpenSearch `admin` user (security all-access) used to sign in to OpenSearch Dashboards and to import saved objects. `opensearch-setup` re-applies it on every start through the admin certificate, so rotating `.env` and re-running `docker compose up -d opensearch-setup opensearch-dashboards-setup` rotates it. |
-| `OPENSEARCH_DASHBOARDS_SERVER_PASSWORD` | Secret; 16+ URL-safe characters | Password of the internal `kibanaserver` identity that OpenSearch Dashboards uses for its own system calls. Rotate by re-running `opensearch-setup`, then recreate `opensearch-dashboards`. |
-| `OPENSEARCH_DASHBOARDS_COOKIE_PASSWORD` | Secret; 32+ characters | Encrypts OpenSearch Dashboards session cookies. Rotation signs every user out. |
-| `OPENSEARCH_INGEST_PASSWORD` | Secret; 16+ characters from `[A-Za-z0-9._~-]` | Password of the `data_prepper` user, which may only write `litellm-logs-*`. Data Prepper rejects other characters. Re-run `opensearch-setup` and recreate `data-prepper` together. |
-| `OPENSEARCH_BRIDGE_PASSWORD` | Secret; 16+ URL-safe characters | Password of the `litellm_bridge` user, which may only write the bridge's `litellm-*` indices. Re-run `opensearch-setup` and recreate `opensearch-bridge` together. |
-| `OPENSEARCH_DATASOURCES_MASTER_KEY` | Secret; exactly 32 characters | Encrypts credentials of OpenSearch SQL/PPL direct-query data sources (the registered Prometheus source). Keep stable; changing it makes stored data-source credentials unreadable. Generate with `openssl rand -hex 16`. |
-| `OPENSEARCH_SESSION_ID_SALT` | Secret; 32+ random bytes | HMAC salt used to pseudonymize session identifiers stored by the default OpenSearch usage bridge. Keep stable to preserve longitudinal grouping; rotation changes all derived identifiers. During migration only, the stack falls back to `LANGFUSE_USER_ID_SALT` when this value is absent. |
-| `GRAFANA_ADMIN_PASSWORD` | Secret; strong random password; `grafana` profile only | Initial Grafana administrator password. Grafana persists credentials in its volume, so changing this value does not reset an already initialized administrator; use Grafana's supported reset workflow. |
-| `GRAFANA_SECURITY_SECRET_KEY` | Secret; stable 32+ byte value; `grafana` profile only | Encrypts Grafana datasource and alerting credentials. Back it up securely. Changing it can make existing encrypted values unreadable. |
+| `OPENSEARCH_ADMIN_PASSWORD` | Secret; 16+ URL-safe characters; `opensearch` profile only | Password of the OpenSearch `admin` user (security all-access) used to sign in to OpenSearch Dashboards and to import saved objects. `opensearch-setup` re-applies it on every start through the admin certificate, so rotating `.env.optional` and re-running `docker compose up -d opensearch-setup opensearch-dashboards-setup` rotates it. |
+| `OPENSEARCH_DASHBOARDS_SERVER_PASSWORD` | Secret; 16+ URL-safe characters; `opensearch` profile only | Password of the internal `kibanaserver` identity that OpenSearch Dashboards uses for its own system calls. Rotate by re-running `opensearch-setup`, then recreate `opensearch-dashboards`. |
+| `OPENSEARCH_DASHBOARDS_COOKIE_PASSWORD` | Secret; 32+ characters; `opensearch` profile only | Encrypts OpenSearch Dashboards session cookies. `opensearch-preflight` refuses a shorter value. Rotation signs every user out. |
+| `OPENSEARCH_INGEST_PASSWORD` | Secret; 16+ characters from `[A-Za-z0-9._~-]`; `opensearch` profile only | Password of the `data_prepper` user, which may only write `litellm-logs-*`. Data Prepper rejects other characters. Re-run `opensearch-setup` and recreate `data-prepper` together. |
+| `OPENSEARCH_BRIDGE_PASSWORD` | Secret; 16+ URL-safe characters; `opensearch` profile only | Password of the `litellm_bridge` user, which may only write the bridge's `litellm-*` indices. Re-run `opensearch-setup` and recreate `opensearch-bridge` together. |
+| `OPENSEARCH_DATASOURCES_MASTER_KEY` | Secret; exactly 32 characters; `opensearch` profile only | Encrypts credentials of OpenSearch SQL/PPL direct-query data sources (the registered Prometheus source). `opensearch-preflight` refuses any other length. Keep stable; changing it makes stored data-source credentials unreadable. Generate with `openssl rand -hex 16`. |
+| `OPENSEARCH_SESSION_ID_SALT` | Secret; 32+ random bytes; `opensearch` profile only | HMAC salt used to pseudonymize session identifiers stored by the OpenSearch usage bridge. Keep stable to preserve longitudinal grouping; rotation changes all derived identifiers. The bridge falls back to `LANGFUSE_USER_ID_SALT` from `.env` when this value is empty. |
+| `GRAFANA_ADMIN_PASSWORD` | Secret; strong random password; `.env`, required | Initial Grafana administrator password. Grafana persists credentials in its volume, so changing this value does not reset an already initialized administrator; use Grafana's supported reset workflow. |
+| `GRAFANA_SECURITY_SECRET_KEY` | Secret; stable 32+ byte value; `.env`, required | Encrypts Grafana datasource and alerting credentials. Back it up securely. Changing it can make existing encrypted values unreadable. |
 | `SEARXNG_SECRET` | Secret; 32+ random bytes | SearXNG signing secret. Rotation invalidates signed state and existing sessions. |
 | `LANGFUSE_POSTGRES_PASSWORD` | Secret; URL-safe random string; `langfuse` profile only | Password for Langfuse PostgreSQL. Rotate the database role and Langfuse web/worker configuration together. |
 | `LANGFUSE_CLICKHOUSE_PASSWORD` | Secret; URL-safe random string; `langfuse` profile only | Password for Langfuse ClickHouse trace storage. Rotate ClickHouse and both Langfuse application services together. |
@@ -203,9 +208,11 @@ printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 | `LITELLM_USE_V2_MIGRATION_RESOLVER` | `false`; boolean | Uses LiteLLM's documented legacy migration fallback. LiteLLM 1.108.x cannot verify and baseline this stack's fresh Wolfi-backed PostgreSQL databases with the default v2 resolver. Keep `false` until an upstream image passes both fresh-database startup and upgrade verification with the v2 resolver. |
 | `LITELLM_OTEL_V2` | `true`; boolean | Enables LiteLLM OpenTelemetry v2 behavior. Disable only after validating trace compatibility and accepting reduced observability. |
 | `LITELLM_FORWARDED_ALLOW_IPS` | `*`; comma-separated IPs or networks | Controls which forwarding proxies LiteLLM trusts for `X-Forwarded-For`. With the wildcard default, any container that reaches LiteLLM directly can choose the client address recorded in spend logs and checked by per-key `allowed_ips`; the 2026-11 probe confirmed this from the Xberg sandbox. Traefik itself discards client-supplied forwarding headers. Do not rely on per-key `allowed_ips` while the wildcard is set; set the `edge` network subnet (or a pinned Traefik address) when you need trustworthy client addresses. Never expose LiteLLM directly with wildcard trust. |
+| `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans besides Langfuse. `otlp_grpc` delivers them to the core `alloy`, which writes one log line per span to Loki (`job="traces"`). While the optional `opensearch` profile runs, the gateway launcher sends them to `alloy-opensearch` instead, which forwards them to Data Prepper and OpenSearch Trace Analytics; recreate the gateways after starting or stopping that profile. `console` prints every span as multi-line JSON to stdout and should be used only for short debugging sessions. |
 | `OTEL_GENAI_CAPTURE_MESSAGE_CONTENT` | `no_content`; enum supported by the installed OpenTelemetry instrumentation | Controls whether prompt and response content is captured in telemetry. Keep `no_content` to avoid recording credentials, personal data, or proprietary prompts. |
 | `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` | `.*`; regular expression | Excludes matching FastAPI URLs from automatic tracing. The default excludes all auto-instrumented routes because stack-owned callbacks provide controlled telemetry. Test regex changes to avoid sensitive or high-cardinality trace data. |
-| `GRAFANA_ALLOW_SIGN_UP` | `false`; boolean; `grafana` profile only | Enables self-service Grafana registration. Keep disabled; provision users through administrator-controlled workflows. |
+| `GRAFANA_ALLOW_SIGN_UP` | `false`; boolean | Enables self-service Grafana registration. Keep disabled; provision users through administrator-controlled workflows. |
+| `GRAFANA_TEAMS_WEBHOOK_URL` | empty; `https://` URL, secret | Microsoft Teams Workflows URL. When set, Grafana sends every `severity=critical` alert to that Teams channel; empty means no notification channel. Grafana refuses to start on a non-`https://` URL. See [Microsoft Teams notifications](observability.md#microsoft-teams-notifications). |
 | `ROI_MINUTES_SAVED_PER_REQUEST` | `15`; 0-1440 | Scenario minutes attributed to each successful request. Replace the default with locally measured evidence; set to `0` when session-level value captures the same work. |
 | `ROI_MINUTES_SAVED_PER_SESSION` | `0`; 0-10080 | Scenario minutes attributed once to each distinct successful `session_id`. The zero default prevents unsupported value and double counting until local session evidence exists. |
 | `ROI_LOADED_HOURLY_COST` | `75`; 0-10000 | Fully loaded hourly labor cost used by the scenario. Use a finance-approved regional value in the same currency as model spend. |
@@ -215,9 +222,9 @@ printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 | `PROMETHEUS_RETENTION_SIZE` | `10GB`; Prometheus size | Maximum Prometheus TSDB size. Keep headroom on the Docker volume filesystem; Prometheus treats this as an upper retention target, not a disk quota. |
 
 All variables in this section require recreation of their consuming service.
-ROI changes additionally require rerunning `postgres-init` and
-`opensearch-dashboards-setup`; recreate `opensearch-bridge` so new session
-pseudonyms are indexed.
+ROI changes additionally require rerunning `postgres-init` and, with the
+`opensearch` profile, `opensearch-dashboards-setup`; recreate
+`opensearch-bridge` so new session pseudonyms are indexed.
 Retention changes do not recover data already deleted.
 
 ## Resource limits
@@ -234,11 +241,11 @@ lists the [prod host values](hardware-sizing.md#resource-limits).
 | --- | --- | --- |
 | `RESOURCE_TINY_CPU_LIMIT` | `0.5`; positive decimal CPUs | Socket proxies, PostgreSQL and pgvector exporters, node-exporter, and blackbox. |
 | `RESOURCE_TINY_MEMORY_LIMIT` | `256m`; Docker size | Memory cap for the tiny tier. These services idle below 50 MiB. |
-| `RESOURCE_SMALL_CPU_LIMIT` | `1`; positive decimal CPUs | Traefik, Presidio Anonymizer, SearXNG, the Xberg egress proxy, `opensearch-bridge`, cAdvisor, `litellm-pgvector`, Grafana, and Langfuse Redis and MinIO. Raise for Traefik when TLS handshakes throttle at peak. |
+| `RESOURCE_SMALL_CPU_LIMIT` | `1`; positive decimal CPUs | Traefik, Presidio Anonymizer, SearXNG, the Xberg egress proxy, cAdvisor, `litellm-pgvector`, Grafana, the optional `opensearch-bridge`, and Langfuse Redis and MinIO. Raise for Traefik when TLS handshakes throttle at peak. |
 | `RESOURCE_SMALL_MEMORY_LIMIT` | `1g`; Docker size | Memory cap for the small tier. Raise with `PRESIDIO_ANONYMIZER_WORKERS` (about 80 MiB each). |
-| `RESOURCE_MEDIUM_CPU_LIMIT` | `2`; positive decimal CPUs | Prometheus, Alloy, OpenSearch Dashboards, Loki, `alloy-loki`, and Langfuse web and worker. Also caps Data Prepper CPU. |
+| `RESOURCE_MEDIUM_CPU_LIMIT` | `2`; positive decimal CPUs | Prometheus, Loki, `alloy`, the optional `alloy-opensearch` and OpenSearch Dashboards, and Langfuse web and worker. Also caps the optional Data Prepper CPU. |
 | `RESOURCE_MEDIUM_MEMORY_LIMIT` | `2g`; Docker size | Memory cap for the medium tier. Prometheus memory grows with active series; Alloy idles at about 0.5 GiB. |
-| `RESOURCE_DATABASE_CPU_LIMIT` | `2`; positive decimal CPUs | PostgreSQL, vector-postgres, Langfuse PostgreSQL and ClickHouse, and Lens ClickHouse. Also caps OpenSearch CPU. |
+| `RESOURCE_DATABASE_CPU_LIMIT` | `2`; positive decimal CPUs | PostgreSQL, vector-postgres, Langfuse PostgreSQL and ClickHouse, and Lens ClickHouse. Also caps the optional OpenSearch CPU. |
 | `RESOURCE_DATABASE_MEMORY_LIMIT` | `4g`; Docker size | Memory cap for each database in the tier. ClickHouse sizes its own memory and caches from this cap. Larger values let the databases keep more data in cache. |
 | `LITELLM_CPU_LIMIT` | `2`; positive decimal CPUs | Cap for each LiteLLM proxy (`litellm-prod` and `litellm-dev`). LiteLLM recommends 1 CPU per worker; the proxy runs one worker. |
 | `LITELLM_MEMORY_LIMIT` | `4g`; Docker size | Memory cap for each LiteLLM proxy. LiteLLM recommends at least 4 GiB per worker: the Prisma query engine keeps its largest-ever allocation, and the 2026-11 probe grew the proxy to 2.6 GiB with four large unauthenticated bodies. |
@@ -247,6 +254,12 @@ Recreate the affected services after changing a value. Check `docker stats`
 after a change and leave headroom above observed peaks.
 
 ## OpenSearch observability
+
+These values live in `.env.optional` and apply only to the optional
+`opensearch` profile, which adds OpenSearch and OpenSearch Dashboards for
+multi-user dashboards. Start it with `--profile opensearch` beside the default
+profiles, and recreate `litellm-prod` and `litellm-dev` after starting or
+stopping it so their spans go to the right collector.
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
@@ -258,7 +271,6 @@ after a change and leave headroom above observed peaks.
 | `OPENSEARCH_METRICS_RETENTION_DAYS` | `15`; days | ISM deletes `litellm-metrics-*` and `litellm-alert-state-*` after this age (matches Prometheus). |
 | `OPENSEARCH_USAGE_RETENTION_DAYS` | `180`; days | `opensearch-bridge` deletes spend, provider-error, and audit copies older than this (matches LiteLLM's spend-log cleanup). It is also the initial backfill window. |
 | `OPENSEARCH_TRACE_RETENTION_DAYS` | `15`; days | ISM rolls LiteLLM span indices (`otel-v1-apm-span-*`) over daily and deletes them after this age. |
-| `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans besides Langfuse. `otlp_grpc` delivers them to Data Prepper and OpenSearch Trace Analytics. `console` prints every span as multi-line JSON to stdout (the previous behavior) and should be used only for short debugging sessions. |
 | `OPENSEARCH_AUDIT_RETENTION_DAYS` | `90`; days | ISM deletes monthly `security-auditlog-*` indices this long after creation, so up to one extra month is retained. |
 | `OPENSEARCH_BRIDGE_INTERVAL_SECONDS` | `60`; 15-600 | Prometheus evaluation and usage-sync interval. Alert monitors assume one evaluation per interval; re-run `opensearch-setup` after changing it. |
 | `OPENSEARCH_USAGE_OVERLAP_MINUTES` | `30`; minutes | Window re-read on every sync to pick up spend rows LiteLLM writes after a request finishes. Rows written later than this after their start time are not copied. |
@@ -397,8 +409,9 @@ see [Remote BGE-M3 embeddings](search-extraction-and-caching.md#remote-bge-m3-em
 | `XBERG_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Xberg. |
 | `XBERG_MEMORY_LIMIT` | `1g`; Docker size | Memory limit for Xberg. Consider request-size limits when tuning it. |
 | `XBERG_SANDBOX_SUBNET` | `172.29.0.0/24`; private IPv4 CIDR | Dedicated internal subnet for Xberg and its restricted egress helpers. Change it if the default overlaps another Docker or host network. |
-| `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver. It must be an allowed destination in `security/xberg-destinations.toml`, so change it when you remove `docs.xberg.io` from that list; `python3 scripts/maintenance.py doctor` rejects any other value. |
-| `XBERG_DNS_IP` | `172.29.0.53`; IPv4 address within `XBERG_SANDBOX_SUBNET` | Fixed address of the DNS-only relay that lets Xberg's SSRF validator resolve public names without giving Xberg direct Internet access. |
+| `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver, so it must resolve in the current egress mode and, in denylist mode, must not be denied. While `security/xberg-destinations.toml` lists any `[[destination]]`, `python3 scripts/maintenance.py doctor` rejects a name that is not one of them, so change it when you remove `docs.xberg.io` from that list. See [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy). |
+| `XBERG_DNS_IP` | `172.29.0.53`; IPv4 address within `XBERG_SANDBOX_SUBNET` | Fixed address of the sandbox resolver, `xberg-dns`, which Xberg and the Squid egress proxy both resolve names through, so neither reaches a name the resolver denies. It applies the egress policy to DNS: in denylist mode it answers `NXDOMAIN` for denied names, in allowlist mode for every name that is not a destination. Xberg gets no direct Internet access. |
+| `XBERG_DNS_MEMORY_LIMIT` | `512m`; Docker size | Memory limit for `xberg-dns`. In denylist mode the downloaded deny lists (about 133,000 names) are held in memory; the resolver used about 262 MB with the default lists. Raise it when you add `[[deny_list]]` lists. |
 | `PGVECTOR_EMBEDDING_MODEL` | `openai/bge-m3`; connector model identifier | Model the pgvector connector requests from LiteLLM development. Keep aligned with LiteLLM model configuration. |
 | `PGVECTOR_EMBEDDING_DIMENSIONS` | `1024`; positive integer | Stored vector width. It must match model output and the database schema. Changing it requires a planned schema migration and re-index. |
 

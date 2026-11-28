@@ -3,7 +3,7 @@ apiVersion: 1
 groups:
   - orgId: 1
     name: image-security-findings
-    folder: Security
+    folder: LiteLLM
     interval: 1m
     rules:
       - uid: image-security-fixable-critical
@@ -60,7 +60,7 @@ groups:
 
   - orgId: 1
     name: image-security-health
-    folder: Security
+    folder: LiteLLM
     interval: 1m
     rules:
       - uid: image-security-service-scan-failed

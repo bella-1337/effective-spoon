@@ -2,7 +2,8 @@
 
 This register is the authoritative licence record for the LiteLLM stack. It
 covers every container image the stack runs or builds, the model weights it
-loads, and the Python packages the repository itself installs. Generated SBOMs
+loads, the data lists it downloads at runtime, and the Python packages the
+repository itself installs. Generated SBOMs
 (see [Generate SBOMs and licence evidence](image-security.md#generate-sboms-and-licence-evidence)) are
 supporting evidence; they cannot replace this register because scanners do not
 detect the licence of most single-binary applications (for example Grafana,
@@ -48,7 +49,7 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 | `litellm-pgvector:5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` (dev) | MIT (`BerriAI/litellm-pgvector`), built on the Python base below | Permissive | Local build from upstream commit `5bd8f3ab`; the image carries OCI source, revision, and licence labels. |
 | `litellm-lens:1.108.0-rc.1` | `lens` (lens) | MIT (`BerriAI/lens`; no `enterprise/` directory exists at the pinned commit), built on `cgr.dev/chainguard/wolfi-base` with Node.js (MIT) and Python 3.13 (PSF-2.0); bundled npm packages and Rust crates under their own licences | Permissive | Local build of upstream release-candidate commit `b2ac5f8a289c3f77f02b81d67ca1ee075bfead6d` (tag `v1.108.0-rc.1`) with the upstream `deploy/runtime/Dockerfile`, because Lens publishes no image yet; the image carries OCI source, revision, and licence labels. Investigations send selected trace content to the configured analysis model; see [LiteLLM Lens](lens.md#data-protection). |
 | `vllm/vllm-openai:v0.33.0` | `d3-mini`, `d3-mini-download` (d3) | vLLM: Apache-2.0; PyTorch (BSD-3-Clause), Triton (MIT), and other Python packages under their own licences; bundles NVIDIA CUDA 13.0 runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the bundled CUDA libraries is permitted without a fee. Re-review before redistributing the image. Pinned by digest. Usage statistics are turned off (`VLLM_NO_USAGE_STATS`, `DO_NOT_TRACK`). |
-| `litellm-opensearch-tools:0.1.0` | `opensearch-certs`, `opensearch-setup`, `opensearch-dashboards-setup`, `opensearch-bridge` (core) | Repository code under MIT; packages listed under [repository Python dependencies](#repository-python-dependencies) | Mixed; see below | Local build. Includes psycopg (LGPL-3.0); internal use only. |
+| `litellm-opensearch-tools:0.1.0` | `opensearch-certs`, `opensearch-setup`, `opensearch-dashboards-setup`, `opensearch-bridge` (opensearch) | Repository code under MIT; packages listed under [repository Python dependencies](#repository-python-dependencies) | Mixed; see below | Local build. Includes psycopg (LGPL-3.0); internal use only. |
 | `litellm-stack-docs:0.1.0` | `docs` (docs) | Repository documentation and code under MIT; the Zensical toolchain and Mermaid.js listed under [documentation toolchain](#documentation-toolchain); uv (MIT OR Apache-2.0), Python (PSF-2.0), and Debian packages under their own licences | Permissive base, mixed OS packages | Local build of `docs-site/Dockerfile`, which runs `zensical serve`. The build stage's Graphviz (EPL-1.0) renders the diagrams and is not copied into the image. |
 | `litellm-image-security-monitor:0.1.0` | `image-security-monitor` (security) | Repository code under MIT plus Trivy (Apache-2.0), Docker CLI and buildx (Apache-2.0), uv (MIT OR Apache-2.0) | Permissive | Local build. |
 | `docker.langfuse.com/langfuse/langfuse:4.80.0` | `langfuse-web` (langfuse) | MIT; `ee/` code under the Langfuse Enterprise licence | Permissive, with commercial add-ons | Enterprise features (project-level retention, SCIM, organisation APIs, fine-grained project access) need a licence key and are not used. |
@@ -57,15 +58,15 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 | `clickhouse/clickhouse-server:26.9.29.5` | `lens-clickhouse` (lens) | Apache-2.0 | Permissive | The latest patch of the 26.9 series that Lens pins (26.9.6.6) at its release-candidate commit; kept separate from the Langfuse ClickHouse so each upgrades with its own application. |
 | `cgr.dev/chainguard/minio:latest` | `langfuse-minio` (langfuse) | MinIO: AGPL-3.0; image distributed under Chainguard's free-tier terms | Strong copyleft | Unmodified internal use creates no AGPL obligation. Chainguard's free tier offers only the `latest` tag without support; pin by digest (done) and review the terms if a paid Chainguard or MinIO subscription is introduced. |
 | `redis:7.4.12` | `langfuse-redis` (langfuse) | RSALv2 or SSPLv1 (dual) | Source-available | Internal use is permitted. Offering Redis itself as a service to third parties is not. Valkey (BSD-3-Clause) is a drop-in alternative if legal policy rejects source-available licences. |
-| `postgres:17.12` | `grafana-db-init` (grafana); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) | PostgreSQL Licence | Permissive | None. |
+| `postgres:17.12` | `grafana-db-init` (core); `opensearch-preflight` (opensearch); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) | PostgreSQL Licence | Permissive | None. |
 | `postgres:16.16-alpine3.24` | `postgres`, `postgres-init`, `pgvector-access-init`, `pgvector-migrate` (core); `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) | PostgreSQL Licence | Permissive | None. |
 | `pgvector/pgvector:0.8.7-pg16` | `vector-postgres` (core) | PostgreSQL Licence | Permissive | None. |
-| `opensearchproject/opensearch:3.9.0` | `opensearch` (core) | Apache-2.0 | Permissive | The security plugin is included under Apache-2.0; no commercial licence exists or is needed. |
-| `opensearchproject/opensearch-dashboards:3.9.0` | `opensearch-dashboards` (core) | Apache-2.0 | Permissive | None. |
-| `opensearchproject/data-prepper:2.17.0` | `data-prepper` (core) | Apache-2.0 | Permissive | None. |
-| `grafana/grafana:13.3.1` | `grafana` (grafana) | AGPL-3.0 | Strong copyleft | Unmodified internal use creates no obligation. Do not patch Grafana source and expose it to external users without legal review. |
-| `grafana/loki:3.7.10` | `loki` (grafana) | AGPL-3.0 | Strong copyleft | Same as Grafana. |
-| `grafana/alloy:v1.22.0` | `alloy` (core); `alloy-loki` (grafana) | Apache-2.0 | Permissive | None. |
+| `opensearchproject/opensearch:3.9.0` | `opensearch` (opensearch) | Apache-2.0 | Permissive | The security plugin is included under Apache-2.0; no commercial licence exists or is needed. |
+| `opensearchproject/opensearch-dashboards:3.9.0` | `opensearch-dashboards` (opensearch) | Apache-2.0 | Permissive | None. |
+| `opensearchproject/data-prepper:2.17.0` | `data-prepper` (opensearch) | Apache-2.0 | Permissive | None. |
+| `grafana/grafana:13.3.1` | `grafana` (core) | AGPL-3.0 | Strong copyleft | Unmodified internal use creates no obligation. Do not patch Grafana source and expose it to external users without legal review. |
+| `grafana/loki:3.7.10` | `loki` (core) | AGPL-3.0 | Strong copyleft | Same as Grafana. |
+| `grafana/alloy:v1.22.0` | `alloy` (core); `alloy-opensearch` (opensearch) | Apache-2.0 | Permissive | None. |
 | `prom/prometheus:v3.16.0` | `prometheus`, `prometheus-secrets-init` (core) | Apache-2.0 | Permissive | None. |
 | `prom/node-exporter:v1.12.1` | `node-exporter` (core) | Apache-2.0 | Permissive | None. |
 | `prom/blackbox-exporter:v0.29.1` | `blackbox` (core) | Apache-2.0 | Permissive | None. |
@@ -111,6 +112,23 @@ Each model is pinned to an immutable revision.
 | `spacy/de_core_news_lg` | `3.8.0`, wheel SHA-256 `36fda650e476b54d5e87803635e36dadd1e8e034c4b5962088586d684f4c9fed` (`presidio/spacy-models.txt`) | `presidio-analyzer` | MIT | Trained on the TIGER Corpus, Tiger2Dep, and WikiNER; the released model package is MIT. |
 | `spacy/fr_core_news_lg` | `3.8.0`, wheel SHA-256 `da5bf7fc860af64293d88638b4416b3de3a29005b785bfff67d09b06c77345de` (`presidio/spacy-models.txt`) | `presidio-analyzer` | LGPL-LR (Lesser General Public License For Linguistic Resources) | Weak copyleft inherited from the UD French Sequoia corpus. Internal, unmodified use creates no obligation; distributing the analyzer image to third parties requires providing the model under LGPL-LR. Review with legal before such distribution. |
 | Operator-chosen model, served as `gemma4` by default | Chosen and pinned (`vllm serve --revision`) by the operator; not pinned by the stack | `pii-assist` model of both gateways, when `PII_ASSIST_API_BASE` is set | Depends on the model; earlier Gemma releases use Google's Gemma Terms of Use, not an OSI licence | Runs outside the stack on the operator's vLLM server (vLLM: Apache-2.0). Review the chosen model's licence and use restrictions before enabling it, and pin its revision. |
+
+## Runtime-downloaded data
+
+Xberg's default deny lists are downloaded at runtime by
+`python3 scripts/maintenance.py xberg-denylist update` from the URLs in
+`security/xberg-destinations.toml`; see
+[Deny lists](search-extraction-and-caching.md#deny-lists). They are written to
+`security/xberg-denylists/`, which Git ignores, so they are never committed,
+are not part of any release bundle or image, and are not redistributed by the
+repository. They are not pinned: each update fetches the current version, and
+`security/xberg-denylists/manifest.json` records the SHA-256 of what was
+downloaded.
+
+| Data | Source | Used by | Licence | Notes |
+| --- | --- | --- | --- | --- |
+| HaGeZi "NSFW" DNS blocklist (`hagezi-nsfw`, adult content) | `https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/rpz/nsfw.txt` | `xberg-dns` (denylist mode) | GPL-3.0 | Converted into a response-policy zone and used only within the organisation. Sharing the downloaded or converted list outside the organisation would be distribution under GPL-3.0. |
+| UT1 blacklists, "games" category (`ut1-games`, computer gaming), Université Toulouse Capitole | `https://raw.githubusercontent.com/olbat/ut1-blacklists/master/blacklists/games/domains` (GitHub mirror of <https://dsi.ut-capitole.fr/blacklists/>) | `xberg-dns` (denylist mode) | CC BY-SA 4.0 | Used within the organisation; no obligation arises without sharing. Sharing the list or an adaptation outside the organisation requires attribution and the same licence. |
 
 ## Repository Python dependencies
 
@@ -178,6 +196,7 @@ required for compliant operation.
 | Google Vertex AI (only when `VERTEX_MODELS` is set) | Google Cloud Platform Terms of Service, Service Specific Terms, and the Cloud Data Processing Addendum | A Google Cloud billing account under those terms; keep data logging and caching off unless they are documented. |
 | Lens analysis models (optional) | The terms of the provider behind the configured LiteLLM gateway model | Only when `LENS_GATEWAY_API_KEY` is set: investigations send selected trace content to that model. Cover it with the same agreements as gateway traffic. |
 | Search engines queried by SearXNG | Each engine's terms of service | Restrict engines, use contracted APIs, or formally accept the risk. See [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use). |
+| jsDelivr CDN and GitHub (Xberg deny lists) | Each service's terms of use and each list's licence | `xberg-denylist update` downloads the lists listed under [runtime-downloaded data](#runtime-downloaded-data) when an operator or a scheduled job runs it. |
 | Hugging Face Hub | Hugging Face terms of service and each model's licence | Download only the pinned revisions listed under [models](#models). |
 | Docker Hub, GHCR, MCR, Chainguard, Langfuse registry, GitHub (Lens source) | Each registry's terms of service | Anonymous pulls are rate-limited on Docker Hub; authenticate pulls if limits are reached. |
 

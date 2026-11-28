@@ -1,0 +1,9 @@
+; GENERATED from security/xberg-destinations.toml by
+; `python3 scripts/maintenance.py xberg-allowlist render`. Do not edit:
+; change the source file and run `xberg-allowlist apply`.
+;
+; Response-policy zone for the manual [[deny]] entries (denylist mode): each
+; name and every name below it answer NXDOMAIN.
+$TTL 300
+@  IN SOA  localhost. nobody.invalid. ( 1 3600 600 86400 300 )
+@  IN NS   localhost.

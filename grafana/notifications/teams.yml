@@ -1,0 +1,31 @@
+# Microsoft Teams notification channel. grafana/start.sh provisions this file
+# only while GRAFANA_TEAMS_WEBHOOK_URL is set in .env; Grafana reads the URL
+# from the environment, so it is never written to the repository.
+#
+# Critical alerts (severity=critical) go to the Teams channel; warning and info
+# alerts are visible in Grafana only.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Microsoft Teams
+    receivers:
+      - uid: litellm-teams
+        type: teams
+        settings:
+          # A Teams Workflows (Power Automate) URL from "Post to a channel when
+          # a webhook request is received".
+          url: $GRAFANA_TEAMS_WEBHOOK_URL
+        disableResolveMessage: false
+
+# Provisioning replaces the whole notification policy tree. The root stays on
+# Grafana's built-in "empty" receiver (no integrations; Grafana 13's default),
+# so warning and info alerts notify no one, as without Teams.
+policies:
+  - orgId: 1
+    receiver: empty
+    group_by: ["grafana_folder", "alertname"]
+    routes:
+      - receiver: Microsoft Teams
+        object_matchers:
+          - ["severity", "=", "critical"]

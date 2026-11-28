@@ -27,12 +27,26 @@ COMPOSE_PROFILES = (
     "dev",
     "demo",
     "security",
-    "grafana",
+    "opensearch",
     "langfuse",
     "lens",
     "d3",
     "docs",
 )
+OPENSEARCH_PROFILE_SERVICES = (
+    "opensearch-preflight",
+    "opensearch-certs",
+    "opensearch",
+    "opensearch-setup",
+    "opensearch-dashboards",
+    "opensearch-dashboards-setup",
+    "data-prepper",
+    "opensearch-bridge",
+    "alloy-opensearch",
+)
+# The opensearch profile's bridge reads LiteLLM through this account, which
+# postgres-init creates in the core stack, so its password stays in .env.
+OPENSEARCH_CORE_ENV_KEYS = {"OPENSEARCH_DATABASE_PASSWORD"}
 EXPECTED_ALERT_UIDS = {
     "litellm-prod-unavailable",
     "litellm-postgres-unavailable",
@@ -189,11 +203,12 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
     ) != "1":
         failures.append("Alloy Docker discovery lacks read-only network metadata access")
 
+    # Prometheus, Grafana, Loki, and Alloy are the default observability set.
     for name in (
-        "opensearch",
-        "opensearch-dashboards",
-        "opensearch-bridge",
-        "data-prepper",
+        "prometheus",
+        "grafana-db-init",
+        "grafana",
+        "loki",
         "alloy",
     ):
         service = services.get(name)
@@ -204,13 +219,14 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
                 f"Default observability service must not require a profile: {name}"
             )
 
-    for name in ("grafana-db-init", "grafana", "loki", "alloy-loki"):
+    # OpenSearch, for multi-user dashboards, is the optional opensearch profile.
+    for name in OPENSEARCH_PROFILE_SERVICES:
         service = services.get(name)
         if not isinstance(service, dict):
-            failures.append(f"Optional Grafana service is missing: {name}")
-        elif service.get("profiles") != ["grafana"]:
+            failures.append(f"OpenSearch profile service is missing: {name}")
+        elif service.get("profiles") != ["opensearch"]:
             failures.append(
-                f"Optional Grafana service must stay in the grafana profile: {name}"
+                f"OpenSearch service must stay in the opensearch profile: {name}"
             )
 
     langfuse_services = (
@@ -306,14 +322,16 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
             failures.append("Xberg healthcheck does not validate sandbox DNS resolution")
         else:
             try:
-                destinations = xberg_allowlist.load_destinations(ROOT)
+                policy = xberg_allowlist.load_policy(ROOT)
             except xberg_allowlist.DestinationError:
-                destinations = ()  # reported by the repository contracts
-            if destinations and not xberg_allowlist.host_allowed(destinations, probe.group(1)):
+                policy = None  # reported by the repository contracts
+            # Allowlist mode: the name must be a [[destination]]; denylist
+            # mode: it must not be denied by a [[deny]] entry.
+            if policy is not None and not xberg_allowlist.host_allowed(policy, probe.group(1)):
                 failures.append(
-                    f"Xberg healthcheck probes {probe.group(1)}, which is not an allowed "
-                    "destination in security/xberg-destinations.toml; set "
-                    "XBERG_HEALTHCHECK_DOMAIN to one that is"
+                    f"Xberg healthcheck probes {probe.group(1)}, which the {policy.mode} "
+                    "in security/xberg-destinations.toml does not allow; set "
+                    "XBERG_HEALTHCHECK_DOMAIN to a name it allows"
                 )
         xberg_dns = xberg.get("dns", [])
         if not isinstance(xberg_dns, list) or len(xberg_dns) != 1:
@@ -600,7 +618,7 @@ def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
 
     allowed = {
         # Telemetry collectors read d3-mini's /metrics and receive its spans.
-        "d3-local": {"d3-mini", *D3_GATEWAYS, "prometheus", "data-prepper"},
+        "d3-local": {"d3-mini", *D3_GATEWAYS, "prometheus", "alloy"},
         "d3-download": {"d3-mini-download"},
     }
     for network, members in allowed.items():
@@ -1192,6 +1210,54 @@ def alert_rule_uids(alert_directory: Path) -> set[str]:
     return uids
 
 
+GRAFANA_FOLDER = "LiteLLM"
+_FOLDER_RE = re.compile(r"^\s*folder:\s*(\S+)\s*$", re.MULTILINE)
+
+
+def grafana_folder_failures(root: Path) -> list[str]:
+    """Keep every provisioned dashboard and alert group in the one LiteLLM folder."""
+    failures: list[str] = []
+    provider = root / "grafana" / "dashboards" / "dashboards.yml"
+    source = provider.read_text(encoding="utf-8") if provider.is_file() else ""
+    if _FOLDER_RE.findall(source) != [GRAFANA_FOLDER]:
+        failures.append(f"Grafana dashboards must be provisioned into the single {GRAFANA_FOLDER} folder")
+    if not re.search(r"^\s*foldersFromFilesStructure:\s*false\s*$", source, re.MULTILINE):
+        failures.append(
+            "Grafana must not create a folder per dashboard directory "
+            "(set foldersFromFilesStructure: false)"
+        )
+    for path in sorted((root / "grafana" / "alerting").glob("*.yml")):
+        for folder in _FOLDER_RE.findall(path.read_text(encoding="utf-8")):
+            if folder != GRAFANA_FOLDER:
+                failures.append(
+                    f"Grafana alert groups in {path.name} must use the {GRAFANA_FOLDER} folder, not {folder}"
+                )
+    return failures
+
+
+def grafana_notification_failures(root: Path) -> list[str]:
+    """Keep the Teams channel env-only, critical-only, and assembled at start."""
+    failures: list[str] = []
+    teams = root / "grafana" / "notifications" / "teams.yml"
+    source = teams.read_text(encoding="utf-8") if teams.is_file() else ""
+    if not re.search(r"^\s*url:\s*\$GRAFANA_TEAMS_WEBHOOK_URL\s*$", source, re.MULTILINE):
+        failures.append("Grafana's Teams contact point must read its URL from GRAFANA_TEAMS_WEBHOOK_URL")
+    if re.search(r"https?://", "\n".join(line.partition("#")[0] for line in source.splitlines())):
+        failures.append("grafana/notifications/teams.yml must not contain a literal URL")
+    matchers = re.findall(r"^\s*-\s*\[(.+)\]\s*$", source, re.MULTILINE)
+    if matchers != ['"severity", "=", "critical"'] or not re.search(r"^\s*receiver:\s*empty\s*$", source, re.MULTILINE):
+        failures.append("Grafana must route only severity=critical alerts to Teams, with the built-in empty receiver as root")
+    compose_source = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    grafana_block = re.search(r"^  grafana:\n(.*?)(?=^  \S|\Z)", compose_source, re.MULTILINE | re.DOTALL)
+    block = grafana_block.group(1) if grafana_block else ""
+    if 'entrypoint: ["/bin/sh", "/etc/grafana/stack/start.sh"]' not in block or "- /etc/grafana/provisioning/alerting:" not in block:
+        failures.append("Grafana must assemble its alerting provisioning with grafana/start.sh in a tmpfs")
+    env_example = (root / ".env.example").read_text(encoding="utf-8")
+    if not re.search(r"^GRAFANA_TEAMS_WEBHOOK_URL=$", env_example, re.MULTILINE):
+        failures.append(".env.example must leave GRAFANA_TEAMS_WEBHOOK_URL empty")
+    return failures
+
+
 def traefik_dynamic_config_failures(source: str) -> list[str]:
     """Reject Traefik file-provider config that could route to SearXNG."""
     uncommented = "\n".join(line.partition("#")[0] for line in source.splitlines())
@@ -1296,33 +1362,66 @@ def xberg_sandbox_policy_failures(root: Path) -> list[str]:
         failures.append("Xberg egress proxy must allow only HTTPS CONNECT tunnels")
     if any(re.fullmatch(r"acl Safe_ports port 80", line) for line in squid):
         failures.append("Xberg egress proxy must not allow plaintext port 80")
+    # The mode's name-only rules (generated) must run before the dst ACLs,
+    # which resolve DNS.
     try:
-        allowlist_index = access.index("http_access deny !allowed_domains")
-        dst_index = min(
-            index for index, line in enumerate(access) if "blocked_ipv" in line
-        )
+        policy_index = squid.index("include /etc/squid/xberg-egress-policy.conf")
+        dst_index = min(index for index, line in enumerate(squid) if line.startswith("http_access") and "blocked_ipv" in line)
     except ValueError:
-        failures.append("Xberg egress proxy must deny unlisted names before resolving them")
+        failures.append("Xberg egress proxy must apply its name policy before resolving names")
     else:
-        if allowlist_index > dst_index:
-            failures.append("Xberg egress proxy must deny unlisted names before resolving them")
+        if policy_index > dst_index:
+            failures.append("Xberg egress proxy must apply its name policy before resolving names")
     if "pinger_enable off" not in squid:
         failures.append("Xberg egress proxy must disable the raw-socket ICMP pinger")
 
+    try:
+        policy = xberg_allowlist.load_policy(root)
+    except xberg_allowlist.DestinationError as error:
+        failures.append(f"Xberg destinations are invalid: {error}")
+        return failures
+    proxy_policy = (security / "xberg-egress-policy.conf").read_text(encoding="utf-8") if (security / "xberg-egress-policy.conf").is_file() else ""
     zones_source = (security / "xberg-dns-zones.conf").read_text(encoding="utf-8")
-    root_zone = (security / "xberg-dns-deny-root.zone").read_text(encoding="utf-8")
-    if not re.search(r'zone\s+"\."\s*\{[^}]*type\s+primary;', zones_source):
-        failures.append("Xberg DNS relay must serve an authoritative empty root")
-    forward_zones = set(
-        re.findall(r'zone\s+"([^"]+)"\s*\{[^}]*type\s+forward;', zones_source)
-    )
-    delegated = {
-        name.rstrip(".")
-        for name in re.findall(r"^(\S+)\s+IN\s+NS\s+", root_zone, re.MULTILINE)
-        if name not in {"@", "."}
-    }
-    if forward_zones != delegated:
-        failures.append("Xberg DNS forward zones and root delegations are not aligned")
+    options_source = (security / "xberg-dns.conf").read_text(encoding="utf-8")
+    compose_source = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    proxy_block = re.search(r"^  xberg-egress-proxy:\n(.*?)(?=^  \S)", compose_source, re.MULTILINE | re.DOTALL)
+    if not proxy_block or not re.search(r"^    dns:\n      - \"\$\{XBERG_DNS_IP", proxy_block.group(1), re.MULTILINE):
+        failures.append("Xberg egress proxy must resolve names through the sandbox resolver (dns: XBERG_DNS_IP)")
+
+    if policy.mode == "allowlist":
+        if "http_access deny !xberg_allowed" not in proxy_policy:
+            failures.append("Xberg egress proxy must deny unlisted names in allowlist mode")
+        root_zone = (security / "xberg-dns-deny-root.zone").read_text(encoding="utf-8")
+        if not re.search(r'zone\s+"\."\s*\{[^}]*type\s+primary;', zones_source):
+            failures.append("Xberg DNS relay must serve an authoritative empty root in allowlist mode")
+        forward_zones = set(
+            re.findall(r'zone\s+"([^"]+)"\s*\{[^}]*type\s+forward;', zones_source)
+        )
+        delegated = {
+            name.rstrip(".")
+            for name in re.findall(r"^(\S+)\s+IN\s+NS\s+", root_zone, re.MULTILINE)
+            if name not in {"@", "."}
+        }
+        if forward_zones != delegated:
+            failures.append("Xberg DNS forward zones and root delegations are not aligned")
+    else:
+        for rule, message in (
+            ("http_access deny xberg_denied", "deny the manual [[deny]] names"),
+            ("http_access deny xberg_ip_literal", "refuse IP-literal destinations"),
+        ):
+            if rule not in proxy_policy:
+                failures.append(f"Xberg egress proxy must {message} in denylist mode")
+        if not re.search(r'response-policy\s*\{[^}]*"xberg-deny-manual";[^}]*"xberg-deny-lists";', options_source):
+            failures.append("Xberg DNS relay must apply both deny response-policy zones in denylist mode")
+        # A missing include stops named, so the resolver never runs without the lists.
+        if 'include "/etc/bind/denylists/lists.conf";' not in zones_source:
+            failures.append("Xberg DNS relay must refuse to start without the downloaded deny lists")
+        with (security / "xberg-config.toml").open("rb") as handle:
+            ssrf = tomllib.load(handle).get("url", {}).get("crawl", {}).get("ssrf", {})
+        if ssrf.get("scheme_allowlist") != ["https"]:
+            failures.append("Xberg must accept only https:// URLs in denylist mode")
+        if not policy.deny_lists:
+            failures.append("Xberg denylist mode needs at least one [[deny_list]]")
     # The SSRF policy, both DNS files, and the Squid allowlist are generated
     # from one source; comparing the rendered text also catches mismatched
     # exact/subdomain semantics, which a name-only comparison cannot.
@@ -1457,10 +1556,19 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             failures.append(
                 "Core Compose does not include the optional module with safe defaults"
             )
+        core_services = ("prometheus", "grafana", "loki", "alloy")
+        for service in core_services:
+            declaration = re.compile(rf"^  {re.escape(service)}:\s*$", re.MULTILINE)
+            if not declaration.search(compose_source):
+                failures.append(
+                    f"Default observability service is missing from the core Compose file: {service}"
+                )
+            if declaration.search(optional_compose_source):
+                failures.append(
+                    f"Default observability service is in the optional Compose file: {service}"
+                )
         optional_services = (
-            "grafana",
-            "loki",
-            "alloy-loki",
+            *OPENSEARCH_PROFILE_SERVICES,
             "langfuse-web",
             "lens",
             "lens-clickhouse",
@@ -1522,9 +1630,10 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
         misplaced_optional_keys = {
             key
             for key in core_env_keys
-            if key.startswith(("GRAFANA_", "LANGFUSE_", "LENS_", "IMAGE_SECURITY_"))
+            if key.startswith(("OPENSEARCH_", "DATA_PREPPER_", "LANGFUSE_", "LENS_", "IMAGE_SECURITY_"))
             and key not in core_langfuse_keys
             and key not in LENS_CORE_ENV_KEYS
+            and key not in OPENSEARCH_CORE_ENV_KEYS
         } | {
             key for key in core_env_keys if key.startswith("D3_") and key not in D3_CORE_ENV_KEYS
         }
@@ -1532,6 +1641,20 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             failures.append(
                 "Optional variables remain in .env.example: "
                 + ", ".join(sorted(misplaced_optional_keys))
+            )
+        misplaced_core_keys = {
+            key for key in optional_env_keys if key.startswith("GRAFANA_")
+        } | (OPENSEARCH_CORE_ENV_KEYS & optional_env_keys)
+        if misplaced_core_keys:
+            failures.append(
+                "Core variables are in .env.optional.example: "
+                + ", ".join(sorted(misplaced_core_keys))
+            )
+        missing_core_keys = {"GRAFANA_ADMIN_PASSWORD", *OPENSEARCH_CORE_ENV_KEYS} - core_env_keys
+        if missing_core_keys:
+            failures.append(
+                "Core variables are missing from .env.example: "
+                + ", ".join(sorted(missing_core_keys))
             )
         missing_core_langfuse_keys = core_langfuse_keys - core_env_keys
         if missing_core_langfuse_keys:
@@ -1564,7 +1687,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 + ", ".join(sorted(duplicated_core_lens_keys))
             )
         required_optional_keys = {
-            "GRAFANA_ADMIN_PASSWORD",
+            "OPENSEARCH_ADMIN_PASSWORD",
             "LANGFUSE_POSTGRES_PASSWORD",
             "LENS_ADMIN_TOKEN",
             "LENS_CLICKHOUSE_PASSWORD",
@@ -1585,6 +1708,8 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             "Required production alerts are missing: "
             + ", ".join(sorted(missing_alerts))
         )
+    failures.extend(grafana_folder_failures(root))
+    failures.extend(grafana_notification_failures(root))
 
     # The helpers' behaviour is covered by unit tests; the workflow bindings
     # below make sure the scripts actually use them.

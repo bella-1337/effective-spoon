@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/image-security.md sha256: a46a479f5ca25766cb6e6b70b88516c2f601a66db64c5cebeb2729b28386de07 -->
+<!-- human-version-of: docs/image-security.md sha256: ad6d062f6ad3f0fa170c2e8f956da824ff2535f9d67c7c68b81022b993ab3f21 -->
 
 # Image security and supply-chain evidence
 
@@ -167,15 +167,17 @@ different gap:
 
 The Compose configuration enables node-exporter's official textfile collector
 and mounts `security-metrics/` read-only. The rules under `grafana/alerting/`
-become OpenSearch Alerting monitors by default. They are also provisioned
-into Grafana when the optional `grafana` profile runs.
+are provisioned into Grafana by default. While the optional `opensearch`
+profile runs, they also become OpenSearch Alerting monitors.
 
 Recreate these services after changing a rule:
 
 ```bash
-docker compose up -d --force-recreate node-exporter opensearch-setup opensearch-bridge
 docker compose --env-file .env --env-file .env.optional \
-  --profile grafana up -d --force-recreate grafana
+  up -d --force-recreate node-exporter grafana
+# Only while the optional opensearch profile runs:
+docker compose --env-file .env --env-file .env.optional \
+  --profile opensearch up -d --force-recreate opensearch-setup opensearch-bridge
 ```
 
 Provisioned rules alert on:
@@ -193,12 +195,12 @@ Provisioned rules alert on:
 
 !!! warning "Route the alerts to someone"
 
-    The repository deliberately does not commit notification credentials. Set
-    `OPENSEARCH_ALERT_CHANNEL_ID` to an OpenSearch Notifications channel (see
-    [Alerting](observability.md#alerting)). With the Grafana profile, also
-    configure a Grafana contact point and notification policy. A firing rule
-    without a routed channel is visible in the UI but cannot notify an
-    operator.
+    The repository deliberately does not commit notification credentials.
+    Configure a Grafana contact point and notification policy. With the
+    `opensearch` profile, also set `OPENSEARCH_ALERT_CHANNEL_ID` in
+    `.env.optional` to an OpenSearch Notifications channel (see
+    [Alerting](observability.md#alerting)). A firing rule without a routed
+    channel is visible in the UI but cannot notify an operator.
 
 Traefik and Alloy reach Docker metadata through dedicated read-only socket
 proxies with Docker API `POST` disabled. They do not mount the Docker socket

@@ -126,14 +126,16 @@ ignored series from remaining in service indefinitely.
 
 The Compose configuration enables node-exporter's official textfile collector
 and mounts `security-metrics/` read-only. The rules under `grafana/alerting/`
-become OpenSearch Alerting monitors by default and are also provisioned into
-Grafana when the optional `grafana` profile runs. Recreate these services after
-changing a rule:
+are provisioned into Grafana by default and, while the optional `opensearch`
+profile runs, also become OpenSearch Alerting monitors. Recreate these services
+after changing a rule:
 
 ```bash
-docker compose up -d --force-recreate node-exporter opensearch-setup opensearch-bridge
 docker compose --env-file .env --env-file .env.optional \
-  --profile grafana up -d --force-recreate grafana
+  up -d --force-recreate node-exporter grafana
+# Only while the optional opensearch profile runs:
+docker compose --env-file .env --env-file .env.optional \
+  --profile opensearch up -d --force-recreate opensearch-setup opensearch-bridge
 ```
 
 Provisioned rules alert on:
@@ -149,11 +151,12 @@ Provisioned rules alert on:
 - PostgreSQL exporter loss and host disk exhaustion; and
 - a missing or stale complete database backup.
 
-The repository deliberately does not commit notification credentials. Set
-`OPENSEARCH_ALERT_CHANNEL_ID` to an OpenSearch Notifications channel (see
-[Alerting](observability.md#alerting)); with the Grafana profile, also configure a Grafana
-contact point and notification policy. A firing rule without a routed channel is
-visible in the UI but cannot notify an operator.
+The repository deliberately does not commit notification credentials.
+Configure a Grafana contact point and notification policy; with the
+`opensearch` profile, also set `OPENSEARCH_ALERT_CHANNEL_ID` in `.env.optional`
+to an OpenSearch Notifications channel (see [Alerting](observability.md#alerting)).
+A firing rule without a routed channel is visible in the UI but cannot notify an
+operator.
 
 Traefik and Alloy reach Docker metadata through dedicated read-only socket
 proxies with Docker API `POST` disabled. They do not mount the Docker socket
