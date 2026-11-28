@@ -88,7 +88,11 @@ class MaintenanceUpTests(unittest.TestCase):
                     patch.object(self.module, "doctor"), \
                     patch.object(xberg, "load_policy", return_value=self.xberg_policy(mode)), \
                     patch.object(xberg, "list_zone_status", return_value=status), \
-                    patch.object(self.module, "compose", side_effect=lambda args, check: compose_calls.append(args) or result):
+                    patch.object(
+                        self.module,
+                        "compose",
+                        side_effect=lambda args, check, calls=compose_calls: calls.append(args) or result,
+                    ):
                 self.module.up(arguments)
             self.assertEqual(len(compose_calls), 1)
 
