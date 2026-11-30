@@ -31,6 +31,18 @@ jobs:
             exit 1
           fi
 
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # A tag cut without scripts/release.py can land before the changelog
+      # change is merged; refuse to publish such a release.
+      - name: Refuse a tag whose CHANGELOG.md does not record it
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: python3 scripts/release.py verify-changelog "$REF_NAME"
+
   validate:
     needs: release-tag
     uses: ./.github/workflows/validate.yml
