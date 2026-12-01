@@ -645,7 +645,7 @@ services:
   xberg:
     logging: *default-logging
     profiles: [prod, dev]
-    image: ghcr.io/xberg-io/xberg:1.4.2-core@sha256:9c09c5a7027e102653433bce458f05b88eaaf6d9c37e65583b9831bc47988935
+    image: ghcr.io/xberg-io/xberg:1.5.4-core@sha256:36b2612f5c17a62430d5b240ab1ee3b939c76f6a1ceea1c79cb06bbf69798a8b
     command:
       - mcp
       - --transport
