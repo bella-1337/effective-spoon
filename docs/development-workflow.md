@@ -224,7 +224,11 @@ Pull requests and pushes to `master` run the reusable CI workflow. Pushing a
 semantic-version tag such as `v1.2.3`, or running the Release workflow manually
 on an existing tag (`gh workflow run release.yml --ref v1.2.3`, or the tag
 under **Use workflow from**), reruns CI and the enforcing supply-chain checks
-on the tagged commit; a manual run on a branch fails at once. The publish job
+on the tagged commit; a manual run on a branch fails at once. It first runs
+`scripts/release.py verify-changelog` on the tag and fails unless the tagged
+`CHANGELOG.md` has an empty `[Unreleased]` section, a newest heading for that
+version, and its comparison links, so a tag cut before the changelog change was
+merged publishes nothing. The publish job
 then builds the bundle with `scripts/ci/release-bundle.sh` and creates a GitHub
 release containing the source bundle and `SHA256SUMS`. In a public repository
 it also records a build-provenance attestation for the bundle. The `release` GitHub environment admits only `v*.*.*` tags and can
@@ -235,7 +239,8 @@ moving or deleting a `v*` tag. Existing releases are never replaced.
 
 In GitLab, a semantic-version tag pipeline runs every check, then offers the
 manual `publish-release` job in the `release` environment. Protect that
-environment to restrict who may start it. The job refuses an existing release,
+environment to restrict who may start it. The job runs the same changelog
+check, refuses an existing release,
 uploads the same bundle and `SHA256SUMS` to the project's generic package
 registry (`litellm-stack/<tag>`), and creates a GitLab release linking both
 files.
@@ -251,18 +256,43 @@ TLS material, review the release, and follow the
 
 ### Cut a release
 
-1. On `master`, move the `[Unreleased]` entries in
-   [`CHANGELOG.md`](../CHANGELOG.md) under a new `[vMAJOR.MINOR.PATCH] -
-   YYYY-MM-DD` heading, update the comparison links at the end of the file,
-   and merge that change.
-2. Run `./scripts/ci/validate.sh` and `scripts/ci/docs.sh check` on the merged
-   commit.
-3. Create an annotated tag on that commit and push it:
+Always release with `scripts/release.py`; never create or push a release tag
+by hand. The script runs the steps in a fixed order and stops at the first
+failed precondition, before anything is tagged or pushed. It needs Git,
+Python 3.11 or newer, and Docker.
+
+1. Check out the latest `master` with a clean working tree, then prepare the
+   release branch:
 
    ```sh
-   git tag -a v1.2.3 -m "LiteLLM stack v1.2.3"
-   git push origin v1.2.3
+   ./scripts/release.py prepare --bump minor --push
    ```
+
+   Use `--bump major|minor|patch`, or `--version v1.2.3` for an exact version,
+   and `--date YYYY-MM-DD` for a date other than today. The script refuses
+   unless `HEAD` is `origin/master`, the tree is clean, the version is newer
+   than the latest `v*.*.*` tag and not yet tagged locally or on `origin`, and
+   `[Unreleased]` in [`CHANGELOG.md`](../CHANGELOG.md) has entries and a
+   comparison link from the latest tag. It then moves those entries under
+   `## [vX.Y.Z] - YYYY-MM-DD`, updates the comparison links, and commits that
+   as `Prepare the vX.Y.Z release` on a new `release/vX.Y.Z` branch. Without
+   `--push` it prints the push command instead.
+2. Open a pull request for `release/vX.Y.Z` and merge it into `master`.
+3. Check out the merged `master` and tag it:
+
+   ```sh
+   ./scripts/release.py tag v1.2.3 --push
+   ```
+
+   The script refuses unless `HEAD` is `origin/master` with a clean tree, the
+   tag is new, and the committed `CHANGELOG.md` records exactly this release
+   (the `verify-changelog` check that the release jobs also run). It then runs
+   `./scripts/ci/validate.sh` and `scripts/ci/docs.sh check`, the latter in the
+   `DOCS_IMAGE` pinned in `.github/workflows/docs.yml` and in a temporary clone,
+   so it also works from a Git worktree. If `master` moved during the checks,
+   it stops. Otherwise it creates the annotated tag `vX.Y.Z` with the message
+   `LiteLLM stack vX.Y.Z`. With `--push` it pushes the tag; without it, it
+   prints the push command.
 
 The tag push starts the release pipelines described above. Never move or
 delete a published tag; fix a bad release with a new patch version.

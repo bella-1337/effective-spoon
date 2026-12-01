@@ -8,6 +8,33 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/release.py` cuts every release in a fixed order, and the release
+  jobs refuse a tag whose changelog does not record it. See
+  [Cut a release](docs/development-workflow.md#cut-a-release).
+  - `prepare --bump major|minor|patch` (or `--version vX.Y.Z`) moves the
+    `[Unreleased]` entries under `## [vX.Y.Z] - YYYY-MM-DD`, updates the
+    comparison links, and commits that on a new `release/vX.Y.Z` branch.
+    `tag vX.Y.Z` then runs on the merged `master`: it checks the changelog,
+    runs `validate.sh` and `docs.sh check` (in the pinned `DOCS_IMAGE`, in a
+    temporary clone, so it also works from a Git worktree), and creates the
+    annotated tag. Both refuse a dirty tree, a `HEAD` that is not
+    `origin/master`, and a version that is not newer than the latest tag or
+    already exists. `--push` pushes the branch or tag.
+  - The GitHub `Release` workflow and the GitLab `publish-release` job run
+    `scripts/release.py verify-changelog` on the tag and stop unless
+    `CHANGELOG.md` has an empty `[Unreleased]` section, a newest heading for
+    that version, and its comparison links.
+  - Why: v0.6.0 was tagged by hand on the commit before its changelog change
+    was merged, so its bundle lists the release under `[Unreleased]`. Run
+    against that commit, `verify-changelog v0.6.0` fails.
+  - Approach: the BerriAI Inference Stack has no public release tooling (no
+    release script, Make target, or changelog; checked v0.4.2); its releases
+    come from a private pipeline. The user chose a local script plus the CI
+    changelog guard over a CI-driven release, which would need a token that
+    bypasses the `master` and tag rulesets.
+
 ## [v0.6.0] - 2026-11-28
 
 ### Added

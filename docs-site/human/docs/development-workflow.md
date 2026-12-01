@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/development-workflow.md sha256: e523b88ff2ed8e10d2e027b1c08cb1dc766c63325de025176fa91f43c63aeee6 -->
+<!-- human-version-of: docs/development-workflow.md sha256: 5ea7f067386a32c5cc49565af9f34298deba5c3a662e1de87e0959fdff58b965 -->
 
 # Development and delivery workflow
 
@@ -306,10 +306,15 @@ On GitHub, a release starts in one of two ways:
 
 Either way, the release runs these steps:
 
-1. It reruns CI and the enforcing supply-chain checks on the tagged commit.
-2. The publish job builds the bundle with `scripts/ci/release-bundle.sh`.
-3. It creates a GitHub release containing the source bundle and `SHA256SUMS`.
-4. In a public repository, it also records a build-provenance attestation for
+1. It checks the changelog with `scripts/release.py verify-changelog`. The
+   tagged `CHANGELOG.md` must have an empty `[Unreleased]` section, a newest
+   heading for this version, and its comparison links. Otherwise the release
+   stops, so a tag cut before the changelog change was merged publishes
+   nothing.
+2. It reruns CI and the enforcing supply-chain checks on the tagged commit.
+3. The publish job builds the bundle with `scripts/ci/release-bundle.sh`.
+4. It creates a GitHub release containing the source bundle and `SHA256SUMS`.
+5. In a public repository, it also records a build-provenance attestation for
    the bundle.
 
 The `release` GitHub environment admits only `v*.*.*` tags, and can also
@@ -326,10 +331,11 @@ In GitLab, a semantic-version tag pipeline runs every check, then offers the
 manual `publish-release` job in the `release` environment. Protect that
 environment to restrict who may start it. The job:
 
-1. refuses an existing release;
-2. uploads the same bundle and `SHA256SUMS` to the project's generic package
+1. runs the same changelog check;
+2. refuses an existing release;
+3. uploads the same bundle and `SHA256SUMS` to the project's generic package
    registry (`litellm-stack/<tag>`);
-3. creates a GitLab release linking both files.
+4. creates a GitLab release linking both files.
 
 The default branch and release tags also rebuild the versioned documentation
 site and publish it to GitHub Pages or GitLab Pages; see
@@ -342,18 +348,54 @@ TLS material, review the release, and follow the
 
 ### Cut a release
 
-1. On `master`, move the `[Unreleased]` entries in
-   [`CHANGELOG.md`](../CHANGELOG.md) under a new `[vMAJOR.MINOR.PATCH] -
-   YYYY-MM-DD` heading, update the comparison links at the end of the file,
-   and merge that change.
-2. Run `./scripts/ci/validate.sh` and `scripts/ci/docs.sh check` on the merged
-   commit.
-3. Create an annotated tag on that commit and push it:
+Always release with `scripts/release.py`. Never create or push a release tag
+by hand. The script runs each step in a fixed order. It stops at the first
+problem, before anything is tagged or pushed. It needs Git, Python 3.11 or
+newer, and Docker.
+
+1. Check out the latest `master` with no uncommitted changes. Then prepare the
+   release branch:
 
    ```sh
-   git tag -a v1.2.3 -m "LiteLLM stack v1.2.3"
-   git push origin v1.2.3
+   ./scripts/release.py prepare --bump minor --push
    ```
+
+   Choose `--bump major`, `minor`, or `patch`, or give an exact version with
+   `--version v1.2.3`. Add `--date YYYY-MM-DD` for a date other than today.
+
+   The script stops unless all of these hold:
+
+   - `HEAD` is `origin/master`, and nothing is uncommitted.
+   - The version is newer than the latest `v*.*.*` tag, and no tag with that
+     name exists locally or on `origin`.
+   - [`CHANGELOG.md`](../CHANGELOG.md) has entries under `[Unreleased]`, and
+     its comparison link starts at the latest tag.
+
+   It then moves those entries under `## [vX.Y.Z] - YYYY-MM-DD` and updates
+   the comparison links. It commits that as `Prepare the vX.Y.Z release` on a
+   new `release/vX.Y.Z` branch. Without `--push`, it prints the push command
+   instead.
+2. Open a pull request for `release/vX.Y.Z` and merge it into `master`.
+3. Check out the merged `master` and tag it:
+
+   ```sh
+   ./scripts/release.py tag v1.2.3 --push
+   ```
+
+   The script stops unless all of these hold:
+
+   - `HEAD` is `origin/master`, and nothing is uncommitted.
+   - The tag does not exist yet.
+   - The committed `CHANGELOG.md` records exactly this release. This is the
+     same `verify-changelog` check the release jobs run.
+
+   It then runs `./scripts/ci/validate.sh` and `scripts/ci/docs.sh check`. The
+   documentation build runs in the `DOCS_IMAGE` pinned in
+   `.github/workflows/docs.yml`, in a temporary clone, so it also works from a
+   Git worktree. If `master` moved during the checks, the script stops.
+   Otherwise it creates the annotated tag `vX.Y.Z` with the message
+   `LiteLLM stack vX.Y.Z`. With `--push` it pushes the tag. Without it, it
+   prints the push command.
 
 The tag push starts the release pipelines described above.
 

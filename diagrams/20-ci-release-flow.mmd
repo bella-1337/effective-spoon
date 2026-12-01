@@ -14,6 +14,9 @@ sequenceDiagram
   participant PAGES as GitHub or GitLab Pages
   actor OP as Operator
 
+  opt release
+    DEV->>DEV: scripts/release.py prepare, merge, then tag on master
+  end
   DEV->>CI: PR, MR, push, tag, or schedule
   par checks
     CI->>CI: scripts/ci/validate.sh
@@ -38,8 +41,12 @@ sequenceDiagram
   else all checks pass
     alt semantic-version tag
       CI->>REL: release environment admits v*.*.* tags only
-      REL->>REL: publish immutable source bundle, SHA256SUMS, and attestation
-      REL-)OP: operator deploys on-prem
+      alt CHANGELOG.md does not record the tag
+        REL--xDEV: release refused by verify-changelog
+      else changelog records the tag
+        REL->>REL: publish immutable source bundle, SHA256SUMS, and attestation
+        REL-)OP: operator deploys on-prem
+      end
     else no tag
       CI-->>DEV: ready to merge
     end
