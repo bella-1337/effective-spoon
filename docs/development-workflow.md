@@ -63,6 +63,7 @@ workflow of the same name:
 | `validate.yml` | `validate.yml` | Hermetic validation, linters, secret scan |
 | `supply-chain.yml` | `supply-chain.yml` | Image build and vulnerability gate, dependency scan |
 | `devcontainer.yml` | `devcontainer.yml` | Development container build |
+| `gateway-modules.yml` | `gateway-modules.yml` | Imports `litellm/modules` and resolves every configured `modules.*` reference in both pinned gateway images (`scripts/check-gateway-modules.py`), when the modules, configs, or a gateway pin change |
 | `release.yml` | `release.yml` | Release publication |
 | `docs.yml` | `docs.yml` | Documentation site build and Pages publication |
 | `scorecard.yml` | None (GitHub only) | OpenSSF Scorecard |

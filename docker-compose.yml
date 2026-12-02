@@ -247,8 +247,6 @@ services:
       XBERG_INDEX_EMBEDDING_API_BASE: ${BGE_M3_API_BASE:?Set BGE_M3_API_BASE in .env}
       XBERG_INDEX_EMBEDDING_API_KEY: ${BGE_M3_API_KEY:?Set BGE_M3_API_KEY in .env}
       XBERG_AUTO_INDEX_ENABLED: ${XBERG_AUTO_INDEX_ENABLED:-false}
-      PRESIDIO_ANALYZER_API_BASE: http://presidio-analyzer:3000
-      PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
     depends_on:
       # Dev starts without waiting for a healthy Presidio and needs its
       # feature services.
@@ -644,6 +642,8 @@ services:
 
   vector-postgres:
     logging: *default-logging
+    # Only the development gateway uses the vector store (dev-to-prod D2P-010).
+    profiles: [dev]
     image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     environment:
       POSTGRES_DB: vector_store
@@ -663,6 +663,8 @@ services:
 
   pgvector-migrate:
     logging: *default-logging
+    # Only the development gateway uses the vector store (dev-to-prod D2P-010).
+    profiles: [dev]
     image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
     environment:
       PGHOST: vector-postgres
@@ -686,6 +688,8 @@ services:
 
   pgvector-access-init:
     logging: *default-logging
+    # Only the development gateway uses the vector store (dev-to-prod D2P-010).
+    profiles: [dev]
     image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
     environment:
       PGHOST: vector-postgres
@@ -851,6 +855,8 @@ services:
 
   pgvector-exporter:
     logging: *default-logging
+    # Only the development gateway uses the vector store (dev-to-prod D2P-010).
+    profiles: [dev]
     image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
     environment:
       DATA_SOURCE_NAME: postgresql://vector_exporter:${PG_VECTOR_EXPORTER_PASSWORD:?Set PG_VECTOR_EXPORTER_PASSWORD in .env}@vector-postgres:5432/vector_store?sslmode=disable

@@ -34,7 +34,7 @@ Planning peaks, not idle use. The core and prod profile idles at about 7 GiB.
 
 | Block | Services | RAM | vCPU |
 | --- | --- | --- | --- |
-| Edge and data | Traefik, socket proxies, PostgreSQL, vector-postgres, SearXNG, Xberg sandbox | 7 GB | 4 |
+| Edge and data | Traefik, socket proxies, PostgreSQL, SearXNG, Xberg sandbox | 7 GB | 4 |
 | Presidio | Analyzer (English, German, French; 5 GB limit) and anonymizer, 4 workers each | 5.5 GB | 4 |
 | Metrics and logs | Prometheus, `alloy`, exporters, cAdvisor, blackbox | 4 GB | 2 |
 | Dashboards and log store | Grafana, Loki | 3 GB | 1.5 |

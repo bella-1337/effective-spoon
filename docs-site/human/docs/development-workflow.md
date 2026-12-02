@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/development-workflow.md sha256: 315b2e9c970ff9e52506f1d1f69cadcf7e06cae89fc0b9949c53cf0c7579774c -->
+<!-- human-version-of: docs/development-workflow.md sha256: e897b5c05f0510da5a8b5c15cc9408019f82cd4ca85d3ebc19d44611345ab86b -->
 
 # Development and delivery workflow
 
@@ -99,6 +99,7 @@ GitHub workflow of the same name:
 | `validate.yml` | `validate.yml` | Hermetic validation, linters, secret scan |
 | `supply-chain.yml` | `supply-chain.yml` | Image build and vulnerability gate, dependency scan |
 | `devcontainer.yml` | `devcontainer.yml` | Development container build |
+| `gateway-modules.yml` | `gateway-modules.yml` | Imports `litellm/modules` in both pinned gateway images and resolves every configured `modules.*` reference, when the modules, configs, or a gateway pin change |
 | `release.yml` | `release.yml` | Release publication |
 | `docs.yml` | `docs.yml` | Documentation site build and Pages publication |
 | `scorecard.yml` | None (GitHub only) | OpenSSF Scorecard |

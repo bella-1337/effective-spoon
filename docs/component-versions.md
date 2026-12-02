@@ -40,8 +40,8 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init`, `pgvector-access-init`, `pgvector-migrate` (core); `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
-| PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (core) |
+| PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
+| PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
 | LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
 | Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
 
@@ -58,7 +58,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | Blackbox exporter | `v0.29.1` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
 | cAdvisor | `v0.55.1` | `gcr.io/cadvisor/cadvisor` | `cadvisor` (core) |
-| PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter`, `pgvector-exporter` (core) |
+| PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter` (core); `pgvector-exporter` (dev) |
 | Grafana | `13.3.1` | `grafana/grafana` | `grafana` (core) |
 | Loki | `3.7.10` | `grafana/loki` | `loki` (core) |
 

@@ -494,6 +494,9 @@ def docker_run_validation(image: str, config: Path, network: str, extra_environm
         "-v", f"{MODULES}:{PurePosixPath(PREPARED_CONFIG).parent / 'modules'}:ro",
         "-e", "DATABASE_URL=postgresql://upgrade-check-placeholder@127.0.0.1:5432/upgrade-check",
         "-e", "LITELLM_MASTER_KEY=sk-upgrade-check-placeholder",
+        # As compose.gateway.yml sets them; the guardrail reads them at start.
+        "-e", "PRESIDIO_ANALYZER_API_BASE=http://presidio-analyzer:3000",
+        "-e", "PRESIDIO_ANONYMIZER_API_BASE=http://presidio-anonymizer:3000",
         "-e", "LITELLM_LOCAL_MODEL_COST_MAP=True", *sovereign_validation_environment(),
         *optional_integration_environment(), *extra_environment,
         "--entrypoint", "python", image,

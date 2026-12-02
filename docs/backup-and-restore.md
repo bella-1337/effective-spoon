@@ -2,8 +2,8 @@
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
-Run the repository-owned backup script while `postgres` and `vector-postgres`
-are healthy:
+Run the repository-owned backup script while `postgres`, and `vector-postgres`
+where the `dev` profile is deployed, are healthy:
 
 ```bash
 ./scripts/backup-databases.py
@@ -15,6 +15,12 @@ SHA-256 checksums, and atomically publishes the completed directory under
 `backups/`. Backup directories and files are private to the current operating
 system user. Partial backups are removed on failure and are never published as
 complete.
+
+`vector-postgres` belongs to the `dev` profile. On a host where it was never
+created, such as a production-only deployment, the script records
+`vector_store` under `databases_not_deployed` in `metadata.txt` and the backup
+still counts as complete. If the container exists but is stopped, the backup is
+partial, as for any other unavailable database.
 
 The script covers PostgreSQL only. Optional profiles keep their own state:
 see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens
@@ -69,7 +75,7 @@ To restore into a new instance, copy the complete timestamped backup directory
 to the target host, configure its `.env`, and start only the database services:
 
 ```bash
-docker compose up -d --wait postgres vector-postgres
+docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
 ./scripts/restore-databases.py \
   --confirm-restore \
   /secure/litellm-backups/<backup>

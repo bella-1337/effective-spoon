@@ -730,6 +730,7 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "security/xberg-egress-squid.conf",
             *(str(path) for path in xberg_allowlist.GENERATED_FILES),
             "docker-compose.yml",
+            "compose.gateway.yml",
             "litellm/config.base.yaml",
             "litellm/config.prod.yaml",
             "litellm/config.dev.yaml",

@@ -94,6 +94,11 @@ services:
       # keeps them AES-GCM encrypted with a per-request key. See
       # litellm/modules/pii_vault.py.
       PII_REVERSIBLE_MASKING: "${PII_REVERSIBLE_MASKING:-false}"
+      # The one source of the Presidio endpoints: the presidio-pii guardrail
+      # (LiteLLM reads these when presidio.yaml sets none) and the Xberg
+      # auto-index callback both use them.
+      PRESIDIO_ANALYZER_API_BASE: http://presidio-analyzer:3000
+      PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
       # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"

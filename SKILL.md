@@ -126,8 +126,8 @@ message prefixes. Help text and machine-readable output stay on stdout.
 Example: changing a Presidio endpoint requires all of the following:
 
 ```yaml
-# LiteLLM guardrail
-presidio_anonymizer_api_base: http://presidio-anonymizer:3000
+# compose.gateway.yml, read by the presidio-pii guardrail and Xberg indexing
+PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
 
 # Prometheus blackbox target
 - http://presidio-anonymizer:3000/health

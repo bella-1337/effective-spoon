@@ -22,11 +22,11 @@ flowchart TD
     subgraph DEV["dev profile only"]
       QD[("Qdrant<br/>semantic cache")]:::database
       CON["litellm-pgvector<br/>vector-store connector"]:::backend
+      VP[("vector-postgres<br/>sme-knowledge")]:::database
     end
     PR["Presidio<br/>PII masking"]:::security
     XB["Xberg MCP<br/>filtered-egress extraction"]:::backend
     PG[("PostgreSQL<br/>litellm_dev database")]:::database
-    VP[("vector-postgres<br/>sme-knowledge")]:::database
     OBS[("Prometheus + Loki<br/>default metrics, logs, and traces")]:::database
   end
   subgraph EX["External services — outside the stack"]

@@ -31,6 +31,7 @@ from maintenance_common import (
     run_python_script,
     safe_output_root,
     secure_tempdir,
+    service_is_created,
     service_is_running,
     utc_timestamp,
     verify_checksum_manifest,
@@ -303,7 +304,9 @@ def main() -> None:
                 for service in ("litellm-prod", "litellm-dev", "litellm-pgvector", "opensearch-bridge"):
                     stop_if_running(service)
                 failed_stage = "database-startup"
-                compose(["up", "-d", "--wait", "postgres", "vector-postgres"])
+                # vector-postgres exists only where the dev profile was deployed.
+                databases = ["postgres", *(["vector-postgres"] if service_is_created("vector-postgres") else [])]
+                compose(["up", "-d", "--wait", *databases])
                 failed_stage = "database-restore"
                 LOG.info(f"Restoring database backup: {backup}")
                 restore = run_python_script(

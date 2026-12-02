@@ -71,6 +71,21 @@ def litellm_guardrail_failures(root: Path) -> list[str]:
     )
     if not _positive_int(chunk) or chunk > 200_000:
         failures.append("Presidio analysis must chunk prompts at 200 KB or less")
+    presidio = _guardrail_params(stack_yaml.load(modules / "presidio.yaml"), "presidio-pii")
+    if "presidio_analyzer_api_base" in presidio or "presidio_anonymizer_api_base" in presidio:
+        failures.append(
+            "presidio.yaml must not set the Presidio endpoints; compose.gateway.yml's "
+            "PRESIDIO_ANALYZER_API_BASE and PRESIDIO_ANONYMIZER_API_BASE are their one source"
+        )
+    gateway = stack_yaml.mapping(
+        stack_yaml.mapping(stack_yaml.mapping(stack_yaml.load(root / "compose.gateway.yml")).get("services")).get(
+            "litellm-gateway"
+        )
+    )
+    environment = stack_yaml.mapping(gateway.get("environment"))
+    for name in ("PRESIDIO_ANALYZER_API_BASE", "PRESIDIO_ANONYMIZER_API_BASE"):
+        if not str(environment.get(name, "")).startswith("http://presidio-"):
+            failures.append(f"compose.gateway.yml must set {name} for both gateways")
     for config_name in PROFILE_CONFIGS:
         config = effective_config(root, config_name)
         if "modules/guardrails/prompt-injection.yaml" not in stack_yaml.sequence(config.get("include")):

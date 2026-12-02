@@ -258,8 +258,10 @@ Promotion plan:
 Tags: `register-added:v1.0.0`, `state:dev-only-function`,
 `stable-support:not-litellm-only`, `activation:service`.
 
-`vector-postgres`, its migration job, volume, and exporter are currently
-unprofiled even though the feature is consumed only by dev.
+`vector-postgres`, its migration and access jobs, and its exporter run with the
+`dev` profile only, as does the `litellm-pgvector` connector. Production-only
+deployments do not start them, and the backup records `vector_store` as not
+deployed there.
 
 Promotion plan:
 

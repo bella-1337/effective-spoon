@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: f5488b6ce5eb669ee3cdd94e41002b1782c6a4d8d81dba7476656db38e05b009 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 9a2ebc5f66899a607dceeb327cc823e5748d96094ed8c4ca504e5f6c948e3259 -->
 
 # Back up and restore the databases
 
@@ -10,8 +10,8 @@ scheduled backups, plan for host loss, or need to recover data.
 
 ## Take a backup
 
-Run the repository-owned backup script while `postgres` and `vector-postgres`
-are healthy:
+Run the repository-owned backup script while `postgres` is healthy, and
+`vector-postgres` too where the `dev` profile is deployed:
 
 ```bash
 ./scripts/backup-databases.py
@@ -24,6 +24,12 @@ The script:
 2. validates that `pg_restore` can read each archive;
 3. writes SHA-256 checksums; and
 4. atomically publishes the completed directory under `backups/`.
+
+`vector-postgres` belongs to the `dev` profile. On a host that never created
+it, such as a production-only deployment, the script lists `vector_store` under
+`databases_not_deployed` in `metadata.txt`, and the backup still counts as
+complete. If the container exists but is stopped, the backup is partial, as for
+any other unavailable database.
 
 Backup directories and files are private to the current operating system user.
 If the run fails, the script removes the partial backup and never publishes it
@@ -120,7 +126,7 @@ designed for them.
 3. Start only the database services, then run the restore:
 
 ```bash
-docker compose up -d --wait postgres vector-postgres
+docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
 ./scripts/restore-databases.py \
   --confirm-restore \
   /secure/litellm-backups/<backup>

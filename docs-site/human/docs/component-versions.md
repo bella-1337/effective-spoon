@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/component-versions.md sha256: 10f1ec671ccd0dc63ead1c0e710dcd0d620c2915047da500f8e9c731565caf36 -->
+<!-- human-version-of: docs/component-versions.md sha256: 2b4368632a1691670a5a070cd20fb151a48bfe7cc07a6d4aa47361c517e5487c -->
 
 # Component versions
 
@@ -50,8 +50,8 @@ When you change a version:
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init`, `pgvector-access-init`, `pgvector-migrate` (core); `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
-| PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (core) |
+| PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
+| PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
 | LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
 | Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
 
@@ -68,7 +68,7 @@ When you change a version:
 | Blackbox exporter | `v0.29.1` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
 | cAdvisor | `v0.55.1` | `gcr.io/cadvisor/cadvisor` | `cadvisor` (core) |
-| PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter`, `pgvector-exporter` (core) |
+| PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter` (core); `pgvector-exporter` (dev) |
 | Grafana | `13.3.1` | `grafana/grafana` | `grafana` (core) |
 | Loki | `3.7.10` | `grafana/loki` | `loki` (core) |
 

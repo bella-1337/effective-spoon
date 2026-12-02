@@ -408,6 +408,13 @@ def compose_from_file(
     return run_from_file(compose_command(args), source, check=check)
 
 
+def service_is_created(service: str) -> bool:
+    """Whether the project has a container for the service, running or not."""
+    result = compose(["ps", "--all", "--services"], capture_output=True, check=False)
+    assert isinstance(result.stdout, str)
+    return service in result.stdout.splitlines()
+
+
 def service_is_running(service: str) -> bool:
     result = compose(["ps", "--services", "--status", "running"], capture_output=True, check=False)
     assert isinstance(result.stdout, str)

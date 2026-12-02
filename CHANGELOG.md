@@ -10,6 +10,19 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- The pgvector data services (`vector-postgres`, `pgvector-migrate`,
+  `pgvector-access-init`, `pgvector-exporter`) run with the `dev` profile only,
+  like the connector that uses them, so production-only deployments no longer
+  start them. Their volume is kept.
+  - `backup-databases.py` records a database whose service this deployment
+    never created under `databases_not_deployed` and still publishes a
+    complete backup; a created but stopped service still makes it partial.
+    `rollback-litellm-upgrade.py` starts `vector-postgres` only where it
+    exists.
+- The Presidio endpoints have one source: `PRESIDIO_ANALYZER_API_BASE` and
+  `PRESIDIO_ANONYMIZER_API_BASE` in `compose.gateway.yml`, which the
+  `presidio-pii` guardrail and Xberg indexing both read. `presidio.yaml` no
+  longer repeats them, and a contract keeps it that way.
 - Both LiteLLM gateways are layers on one shared definition instead of two
   near-identical copies. See
   [Gateway Configuration](ARCHITECTURE.md#gateway-configuration).
@@ -42,6 +55,11 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- `scripts/check-gateway-modules.py` imports every module in `litellm/modules`
+  and resolves every configured `modules.*` reference inside both pinned
+  gateway images (stable prod, nightly dev), offline. The new
+  `gateway-modules` CI job (GitHub and GitLab) runs it when the modules, the
+  configs, or a gateway pin change.
 - Both LiteLLM profiles set defaults for new teams and users in the YAML, so
   they are reviewed, versioned, and survive database restores. See
   [LiteLLM](docs/edge-and-abuse-protection.md#litellm).

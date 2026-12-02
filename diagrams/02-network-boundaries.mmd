@@ -27,7 +27,7 @@ flowchart TD
     subgraph INT["internal network — service-to-service"]
       PR["Presidio<br/>analyzer · anonymizer"]:::security
       SX["SearXNG<br/>no Traefik route"]:::backend
-      DB[("PostgreSQL · pgvector<br/>no host ports")]:::database
+      DB[("PostgreSQL · pgvector (dev)<br/>no host ports")]:::database
       OBS[("Loki · Alloy<br/>logs and OTLP spans")]:::database
       OS[("OpenSearch · Data Prepper<br/>opensearch profile · private-CA TLS")]:::database
       PM["Prometheus · exporters<br/>scrapes every job"]:::backend

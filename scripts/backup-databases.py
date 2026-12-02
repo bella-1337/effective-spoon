@@ -28,6 +28,7 @@ from maintenance_common import (
     run_to_file,
     safe_output_root,
     secure_tempdir,
+    service_is_created,
     service_is_running,
     utc_timestamp,
     write_checksum_manifest,
@@ -163,10 +164,18 @@ def main() -> None:
         fail(f"backup destination already exists: {final}")
     backed_up: list[str] = []
     skipped: list[str] = []
+    not_deployed: list[str] = []
     with secure_tempdir(root, ".litellm-stack-backup.") as staging:
         dumps: list[str] = []
         for service, database, filename in DATABASES:
             if not service_is_running(service):
+                if not service_is_created(service):
+                    # A database whose service this deployment never created,
+                    # such as vector_store without the dev profile, is not
+                    # part of it; skipping it does not make the backup partial.
+                    LOG.info(f"Not backing up {database}: service {service} is not deployed")
+                    not_deployed.append(database)
+                    continue
                 LOG.warning(f"WARNING: skipping {database} because service {service} is unavailable")
                 skipped.append(f"{database}:service-unavailable")
                 continue
@@ -185,7 +194,8 @@ def main() -> None:
         write_private_file(
             staging / "metadata.txt",
             f"created_at_utc={timestamp}\nformat=postgresql-custom\n"
-            f"databases_backed_up={','.join(backed_up)}\ndatabases_skipped={','.join(skipped)}\n",
+            f"databases_backed_up={','.join(backed_up)}\ndatabases_skipped={','.join(skipped)}\n"
+            f"databases_not_deployed={','.join(not_deployed)}\n",
         )
         write_checksum_manifest(staging, [*dumps, "metadata.txt"])
         staging.rename(final)

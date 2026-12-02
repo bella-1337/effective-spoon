@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/hardware-sizing.md sha256: 8ad4aad30d8a8ae4cc1e5edcb4d28d7a9391a3b9a2bf98e1a29518791dd0c41b -->
+<!-- human-version-of: docs/hardware-sizing.md sha256: 848fe4e7a5e0f46593a562e53d687820083c11ed0cdc12796b22c99f2328f408 -->
 
 # Hardware sizing
 
@@ -44,7 +44,7 @@ about 7 GiB.
 
 | Block | Services | RAM | vCPU |
 | --- | --- | --- | --- |
-| Edge and data | Traefik, socket proxies, PostgreSQL, vector-postgres, SearXNG, Xberg sandbox | 7 GB | 4 |
+| Edge and data | Traefik, socket proxies, PostgreSQL, SearXNG, Xberg sandbox | 7 GB | 4 |
 | Presidio | Analyzer (English, German, French; 5 GB limit) and anonymizer, 4 workers each | 5.5 GB | 4 |
 | Metrics and logs | Prometheus, `alloy`, exporters, cAdvisor, blackbox | 4 GB | 2 |
 | Dashboards and log store | Grafana, Loki | 3 GB | 1.5 |
