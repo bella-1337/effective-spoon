@@ -906,6 +906,27 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 
+    def test_creation_defaults_are_set_and_match_between_profiles(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._copy_policy_files(root)
+            self.assertEqual(contracts.creation_default_failures(root), [])
+
+            prod = root / "litellm" / "config.prod.yaml"
+            dev = root / "litellm" / "config.dev.yaml"
+            self._replace(prod, "    rpm_limit: 6000\n", "")
+            self._replace(dev, "    max_budget: 500\n", "    max_budget: 900\n")
+            self._replace(dev, "    user_role: internal_user\n", "    user_role: proxy_admin\n")
+
+            failures = contracts.creation_default_failures(root)
+        for expected in (
+            "config.prod.yaml must set litellm_settings.default_team_params",
+            "default_team_params differs between",
+            "config.dev.yaml default_internal_user_params must default new users to internal_user",
+            "default_internal_user_params differs between",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
 
 if __name__ == "__main__":
     unittest.main()

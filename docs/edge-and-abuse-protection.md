@@ -72,6 +72,27 @@ after their first HTTPS visit; API SDKs do not honour HSTS.
   scripts. No default token limit is set, because spend is governed by
   budgets. Give shared service or team keys explicit, higher values. Keys
   created before this change keep their stored limits.
+- `default_team_params` and `default_internal_user_params` in both profile
+  configurations fill the fields a creation request leaves empty, through
+  `/team/new`, `/user/new`, or SSO, JWT, and SCIM auto-creation:
+  - New teams get `max_budget: 500` (USD), `budget_duration: 30d`, and
+    `rpm_limit: 6000`. No default token limit is set, for the same reason as
+    for keys.
+  - New users get `user_role: internal_user`, `max_budget: 50` (USD), and
+    `budget_duration: 30d`. Proxy admins are not given these defaults.
+  - An explicit value in the request wins, including an explicit
+    `budget_duration: null` on a team. Teams and users created earlier keep
+    their stored values.
+  - Because the keys are set in the YAML, the config file owns them. LiteLLM
+    ignores any values stored for them in the database (the admin UI's default
+    team and user settings, or a restored backup), logs a warning at startup
+    when a stored value differs, and refuses UI changes to them. Change them
+    in both files instead.
+  - A dev-to-prod move carries them only as a reviewed change to
+    `config.prod.yaml`, never through the `litellm_dev` database. The
+    `creation_default_failures` contract in `scripts/maintenance_contracts.py`
+    fails when either key is missing from a profile or the two profiles
+    differ.
 - `presidio_analyze_chunk_size_bytes: 100000` in
   `litellm/modules/guardrails/presidio.yaml` splits large prompts so a single
   request cannot exhaust the analyzer's memory.

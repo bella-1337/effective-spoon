@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 8631cf47c501e8b6fcc1e6b0439340f4a358983e3104d7b3a3cd0ba37283f6c5 -->
+<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 6b846e167e0edd8015e958aac0939c1990735ec55341556582ad3f349a13ea49 -->
 
 # Edge and abuse protection
 
@@ -96,6 +96,21 @@ do not honour HSTS.
     - No default token limit is set, because spend is governed by budgets.
     - Give shared service or team keys explicit, higher values.
     - Keys created before this change keep their stored limits.
+- Both profile configurations also set defaults for new teams and new users.
+  They fill only the fields that a create request leaves empty:
+    - Teams: a budget of 500 USD every 30 days and `rpm_limit: 6000`. There is
+      no default token limit, as for keys.
+    - Users: the `internal_user` role and a budget of 50 USD every 30 days.
+      Proxy admins don't get these defaults.
+    - A value given in the request wins. Teams and users that already exist
+      keep their values.
+    - The YAML owns these settings. Values stored in the database, from the
+      admin UI or a restored backup, are ignored, and the UI can't change
+      them. To change a default, edit `default_team_params` or
+      `default_internal_user_params` in both config files.
+    - They reach production only through a reviewed change to
+      `config.prod.yaml`, never by copying the dev database. A contract check
+      fails if either profile is missing them or the two differ.
 - `presidio_analyze_chunk_size_bytes: 100000` in
   `litellm/modules/guardrails/presidio.yaml` splits large prompts, so a single
   request cannot exhaust the analyzer's memory.

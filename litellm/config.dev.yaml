@@ -66,6 +66,21 @@ litellm_settings:
   default_key_generate_params:
     max_parallel_requests: 32
     rpm_limit: 1200
+  # Defaults for teams and internal users created without these fields
+  # (POST /team/new, /user/new, and SSO, JWT, or SCIM auto-creation). They
+  # apply only at creation: existing teams and users keep their stored values,
+  # and an explicit value in the request wins. Keys set here are owned by this
+  # file, so LiteLLM ignores the same defaults stored in the database through
+  # the admin UI, and a backup restore does not change them. Keep both profile
+  # configs in step; see docs/edge-and-abuse-protection.md#litellm.
+  default_team_params:
+    max_budget: 500
+    budget_duration: 30d
+    rpm_limit: 6000
+  default_internal_user_params:
+    user_role: internal_user
+    max_budget: 50
+    budget_duration: 30d
   callbacks:
     - modules.langfuse_user_attribution.proxy_handler_instance
     - langfuse_otel

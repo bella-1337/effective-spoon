@@ -1457,6 +1457,47 @@ def litellm_guardrail_failures(root: Path) -> list[str]:
             for key in ("max_parallel_requests", "rpm_limit")
         ):
             failures.append(f"{config_name} must set default per-key request limits")
+    failures.extend(creation_default_failures(root))
+    return failures
+
+
+CREATION_DEFAULT_KEYS: Mapping[str, tuple[str, ...]] = {
+    "default_team_params": ("max_budget", "budget_duration", "rpm_limit"),
+    "default_internal_user_params": ("user_role", "max_budget", "budget_duration"),
+}
+
+
+def _settings_block(source: str, key: str) -> str | None:
+    match = re.search(rf"^  {key}:\s*\n((?:    \S.*\n)+)", source, re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def creation_default_failures(root: Path) -> list[str]:
+    """Keep team and user creation defaults set, and the same, in both profiles.
+
+    The YAML owns these keys, so the admin UI cannot change them and a database
+    restore does not either; a dev-to-prod move carries them only through
+    config.prod.yaml, so a drift between the files would go unnoticed.
+    """
+    failures: list[str] = []
+    blocks: dict[str, dict[str, str | None]] = {}
+    for config_name in ("config.prod.yaml", "config.dev.yaml"):
+        source = (root / "litellm" / config_name).read_text(encoding="utf-8")
+        blocks[config_name] = {}
+        for key, fields in CREATION_DEFAULT_KEYS.items():
+            block = _settings_block(source, key)
+            blocks[config_name][key] = block
+            if block is None or not all(
+                re.search(rf"^    {field}:\s*\S", block, re.MULTILINE) for field in fields
+            ):
+                failures.append(f"{config_name} must set litellm_settings.{key} ({', '.join(fields)})")
+            elif (role := re.search(r"^    user_role:[ \t]*(\S+)", block, re.MULTILINE)) and role.group(
+                1
+            ) != "internal_user":
+                failures.append(f"{config_name} {key} must default new users to internal_user")
+    for key in CREATION_DEFAULT_KEYS:
+        if blocks["config.prod.yaml"][key] != blocks["config.dev.yaml"][key]:
+            failures.append(f"litellm_settings.{key} differs between config.prod.yaml and config.dev.yaml")
     return failures
 
 

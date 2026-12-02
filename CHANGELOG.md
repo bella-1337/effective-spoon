@@ -10,6 +10,23 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- Both LiteLLM profiles set defaults for new teams and users in the YAML, so
+  they are reviewed, versioned, and survive database restores. See
+  [LiteLLM](docs/edge-and-abuse-protection.md#litellm).
+  - `default_team_params`: `max_budget: 500`, `budget_duration: 30d`,
+    `rpm_limit: 6000`. `default_internal_user_params`:
+    `user_role: internal_user`, `max_budget: 50`, `budget_duration: 30d`.
+    They apply only when a team or user is created without these fields.
+  - The config file now owns these keys: defaults set earlier in the admin UI
+    and stored in the database are ignored, and the UI can no longer change
+    them.
+  - A new contract check fails when either key is missing from a profile or
+    the prod and dev values differ.
+  - Approach: the BerriAI Inference Stack sets no team or user defaults
+    (checked `compose/litellm/config.yaml` on `main`, latest tag v0.4.2). The
+    user chose YAML-owned defaults, identical in both profiles, over defaults
+    managed per database in the admin UI, which a dev-to-prod move would not
+    carry.
 - `scripts/release.py` cuts every release in a fixed order, and the release
   jobs refuse a tag whose changelog does not record it. See
   [Cut a release](docs/development-workflow.md#cut-a-release).
