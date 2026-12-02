@@ -15,7 +15,7 @@ flowchart TD
     VP[("vector-postgres · dev profile<br/>vector_store · pgvector")]:::database
     EXP["postgres / pgvector exporters<br/>metrics only"]:::backend
     GF["Grafana<br/>grafana_ro"]:::frontend
-    BD[("backups/ directory<br/>SHA256SUMS · 0700")]:::database
+    BD[("var/backups/ directory<br/>SHA256SUMS · 0700")]:::database
   end
   subgraph EX["External services — outside the stack"]
     OFF["Off-host backup storage<br/>encrypted · access-controlled"]:::external

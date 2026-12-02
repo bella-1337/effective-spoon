@@ -28,7 +28,7 @@ See `docs/development-workflow.md`.
 3. When a service, network, profile, data store, external dependency, or flow
    step changes, edit the Mermaid sources in `diagrams/*.mmd` (standard
    Mermaid; the documentation site draws them) and preview them with
-   `./scripts/build-docs.py serve`.
+   `./scripts/maintenance.py docs serve`.
 4. When you add, move, or remove a Markdown file, update `nav:` in
    `mkdocs.yml`.
 5. Add the change under `[Unreleased]` in `CHANGELOG.md`.
@@ -39,7 +39,7 @@ Run before you open a pull request:
 
 ```sh
 ./scripts/ci/validate.sh
-./scripts/build-docs.py build      # when Markdown or mkdocs.yml changed
+./scripts/maintenance.py docs build      # when Markdown or mkdocs.yml changed
 python3 scripts/ci/images.py build # when a Dockerfile or image input changed
 python3 scripts/ci/images.py scan --report-only
 ```

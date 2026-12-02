@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 56b7ab0e15c79a1a6bac54fa1e788273d9862034ca82a87aa41555180b8403e7 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 1be18ccaac9db884a2adfa0302f4aee58251e1f0072244fa61010d2bf3c17653 -->
 
 # Back up and restore the databases
 
@@ -10,11 +10,11 @@ scheduled backups, plan for host loss, or need to recover data.
 
 ## Take a backup
 
-Run the repository-owned backup script while `postgres` is healthy, and
+Run the repository-owned backup command while `postgres` is healthy, and
 `vector-postgres` too where the `dev` profile is deployed:
 
 ```bash
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 The script:
@@ -23,7 +23,7 @@ The script:
    and `vector_store`;
 2. validates that `pg_restore` can read each archive;
 3. writes SHA-256 checksums; and
-4. atomically publishes the completed directory under `backups/`.
+4. atomically publishes the completed directory under `var/backups/`.
 
 `vector-postgres` belongs to the `dev` profile. On a host that never created
 it, such as a production-only deployment, the script lists `vector_store` under
@@ -64,7 +64,7 @@ reported as successful.
 
 After a complete backup, the script atomically publishes
 `litellm_backup_last_success_timestamp_seconds` in
-`security-metrics/litellm_backup.prom`. Node exporter exposes that value to
+`var/security-metrics/litellm_backup.prom`. Node exporter exposes that value to
 Prometheus.
 
 Partial and failed backups do not advance it. That is how the provisioned
@@ -78,7 +78,7 @@ change it when needed:
 ```bash
 BACKUP_DIR=/secure/litellm-backups \
 BACKUP_RETENTION_DAYS=30 \
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 Retention cleanup deletes only directories that the script created, with:
@@ -99,7 +99,7 @@ cron job:
 
 ```cron
 CRON_TZ=UTC
-15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/backup-databases.py >>/var/log/litellm-backup.log 2>&1
+15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py backup >>/var/log/litellm-backup.log 2>&1
 ```
 
 ## What the backup leaves out
@@ -127,7 +127,7 @@ designed for them.
 
 ```bash
 docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
-./scripts/restore-databases.py \
+./scripts/maintenance.py restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
 ```

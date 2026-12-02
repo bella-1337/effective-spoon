@@ -41,7 +41,7 @@ Requirements:
 4. Review the candidate release notes, but do not claim stable support from
    release notes alone. Run:
 
-   ./scripts/check-litellm-upgrade-compatibility.py \
+   ./scripts/maintenance.py upgrade-check \
      --candidate-image "<CANDIDATE_IMAGE>" \
      --pull
 

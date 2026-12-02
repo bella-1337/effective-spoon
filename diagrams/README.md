@@ -620,7 +620,7 @@ includes its source:
 
 (Without the leading `;`, which keeps this example from being included.)
 
-Preview with `./scripts/build-docs.py serve`, or paste the source into any
+Preview with `./scripts/maintenance.py docs serve`, or paste the source into any
 Mermaid editor. Use standard Mermaid syntax only (`flowchart` or
 `sequenceDiagram`, `subgraph`, `classDef`); there is no separate renderer or
 build step, so a source that Mermaid cannot parse shows its error on the

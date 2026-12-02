@@ -45,9 +45,9 @@ Runtime output is ignored by Git and separated by sensitivity:
 
 | Directory | Mode | Contents |
 |---|---:|---|
-| `security-state/` | `0700` | Private state, Trivy and uv caches, and scheduler lock |
-| `security-reports/` | `0700` | Timestamped private Trivy JSON and KEV evidence; files are `0600` |
-| `security-metrics/` | `0755` | One aggregate `0644` Prometheus textfile with no CVE IDs or secrets |
+| `var/security-state/` | `0700` | Private state, Trivy and uv caches, and scheduler lock |
+| `var/security-reports/` | `0700` | Timestamped private Trivy JSON and KEV evidence; files are `0600` |
+| `var/security-metrics/` | `0755` | One aggregate `0644` Prometheus textfile with no CVE IDs or secrets |
 
 Override these roots with `IMAGE_SECURITY_STATE_DIR`,
 `IMAGE_SECURITY_REPORT_DIR`, and `IMAGE_SECURITY_METRICS_DIR`. Set
@@ -124,7 +124,7 @@ ignored series from remaining in service indefinitely.
 ### Prometheus and Grafana alerts
 
 The Compose configuration enables node-exporter's official textfile collector
-and mounts `security-metrics/` read-only. The rules under `grafana/alerting/`
+and mounts `var/security-metrics/` read-only. The rules under `grafana/alerting/`
 are provisioned into Grafana, the only place they are evaluated. Recreate these
 services after changing a rule:
 
@@ -256,7 +256,7 @@ rather than relying on environment preservation through `sudo`:
 ```bash
 --state-dir /var/lib/litellm-security/state \
 --report-dir /var/lib/litellm-security/reports \
---metrics-dir /srv/litellm-stack/security-metrics \
+--metrics-dir /srv/litellm-stack/var/security-metrics \
 --exceptions-file /srv/litellm-stack/security/exceptions.toml
 ```
 
@@ -275,7 +275,7 @@ sudo /usr/local/bin/uv run --script scripts/maintenance.py \
 
 The scanner service fails if the selected account cannot access Docker. Verify
 that access before installation with `sudo -u litellm docker info`. Keep the
-working tree and `security-metrics/` path accessible to both that account and
+working tree and `var/security-metrics/` path accessible to both that account and
 Docker.
 
 Use either the Compose scheduler or the systemd timer for a deployment, not both.
@@ -310,14 +310,14 @@ platform are reflected exactly:
   `litellm-presidio-analyzer`, `litellm-image-security-monitor`, and the
   optional `litellm-lens`) are exported
   with `docker image save` to a temporary archive below
-  `security-state/trivy-cache/sbom-input/` and keyed by their local image ID.
+  `var/security-state/trivy-cache/sbom-input/` and keyed by their local image ID.
   The archive is deleted after the scan. Reserve free disk space of about the
   largest local image's size.
 - Each new digest produces one CycloneDX JSON SBOM and, unless
   `IMAGE_SECURITY_SBOM_LICENCE_SCAN=false`, one raw Trivy full licence scan.
   Evidence for an existing digest is reused; `--refresh` regenerates it.
 - Every run writes a stack-level CycloneDX SBOM under
-  `security-reports/sbom/runs/` that lists each running image with its services,
+  `var/security-reports/sbom/runs/` that lists each running image with its services,
   digest, platform, OCI labels, and a BOM-Link to its image SBOM, plus a
   summary of licence categories. This file is the audit snapshot of the stack
   on that date.
@@ -330,8 +330,8 @@ platform are reflected exactly:
 
 | Path | Mode | Contents |
 |---|---:|---|
-| `security-reports/sbom/images/` | `0700` | Per-image `*.cdx.json`, `*.licences.json`, and `*.meta.json`; files are `0600` |
-| `security-reports/sbom/runs/` | `0700` | One `stack-<UTC timestamp>.cdx.json` per run; files are `0600` |
+| `var/security-reports/sbom/images/` | `0700` | Per-image `*.cdx.json`, `*.licences.json`, and `*.meta.json`; files are `0600` |
+| `var/security-reports/sbom/runs/` | `0700` | One `stack-<UTC timestamp>.cdx.json` per run; files are `0600` |
 
 SBOMs reveal exact package versions and therefore remain private and are never
 committed. `IMAGE_SECURITY_SBOM_RETENTION_DAYS` (default 400) removes older

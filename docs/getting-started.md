@@ -142,7 +142,7 @@ own mkcert CA (see the [GPU host guide](../gpu-host/README.md)). Copy its public
 build the bundle that `GPU_HOST_CA_BUNDLE` mounts into both LiteLLM containers:
 
 ```sh
-./scripts/build-gpu-host-ca-bundle.py --root-ca /path/to/rootCA.pem
+./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
 ```
 
 The LiteLLM containers resolve the GPU host's names through DNS; entries in this
@@ -188,7 +188,7 @@ dashboards are already in `grafana/dashboards/`. Run it before the first start
 and whenever you intentionally want to refresh those upstream assets:
 
 ```sh
-./scripts/fetch-dashboards.py
+./scripts/maintenance.py fetch-dashboards
 ```
 
 The script uses Python's HTTPS client with certificate verification, immutable
@@ -310,13 +310,13 @@ inside the LiteLLM dashboard. Lens has no published image yet, so the first
 start builds it from a pinned upstream commit, which takes several minutes:
 
 ```sh
-./scripts/lens.py secrets
+./scripts/maintenance.py lens secrets
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile lens up -d --build --wait
-./scripts/lens.py status
+./scripts/maintenance.py lens status
 ```
 
-`scripts/lens.py secrets` fills the two gateway connection secrets in `.env`
+`./scripts/maintenance.py lens secrets` fills the two gateway connection secrets in `.env`
 and the Lens administrator token and ClickHouse password in `.env.optional`,
 without rotating existing values. Start Lens together with the gateways, or
 recreate the gateways after Lens is healthy: a gateway that started without

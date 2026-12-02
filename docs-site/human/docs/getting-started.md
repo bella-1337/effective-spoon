@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: ef1069e8997cff29b1d7d3648c07de4e504f8e682be0c8adcf2b88dd95ecc519 -->
+<!-- human-version-of: docs/getting-started.md sha256: cd5795b5913b64049b22551cbbc9c7a4bd30c8c30bf90b4f475836ef1ebcebd5 -->
 
 # Getting started
 
@@ -174,7 +174,7 @@ host's own mkcert CA (see the [GPU host guide](../gpu-host/README.md)).
    containers:
 
 ```sh
-./scripts/build-gpu-host-ca-bundle.py --root-ca /path/to/rootCA.pem
+./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
 ```
 
 The LiteLLM containers resolve the GPU host's names through DNS. Entries in
@@ -225,7 +225,7 @@ Run the script before the first start, and whenever you intentionally want to
 refresh those upstream assets:
 
 ```sh
-./scripts/fetch-dashboards.py
+./scripts/maintenance.py fetch-dashboards
 ```
 
 The script uses Python's HTTPS client with certificate verification, immutable
@@ -369,13 +369,13 @@ the first start builds it from a pinned upstream commit. That takes several
 minutes:
 
 ```sh
-./scripts/lens.py secrets
+./scripts/maintenance.py lens secrets
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile lens up -d --build --wait
-./scripts/lens.py status
+./scripts/maintenance.py lens status
 ```
 
-`scripts/lens.py secrets` fills these values, without rotating existing ones:
+`./scripts/maintenance.py lens secrets` fills these values, without rotating existing ones:
 
 - the two gateway connection secrets in `.env`;
 - the Lens administrator token and ClickHouse password in `.env.optional`.

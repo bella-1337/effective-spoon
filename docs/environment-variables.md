@@ -90,7 +90,7 @@ locations, model-name aliases, and provider-side controls are in
 | `CODING_ROUTER_ADAPTIVE` | Optional: `false` | `true` or `false` | Learns which model in a tier works best and stores what it learns in the gateway's PostgreSQL database. |
 | `CODING_ROUTER_SESSION_AFFINITY` | Optional: `false` | `true` or `false` | Keeps a conversation that sends a `session_id` on one model and deployment, so provider prompt caches are reused. |
 | `CODING_ROUTER_STALL_ESCALATION` | Optional: `false` | `true` or `false` | Moves an agent task up one tier when its recent tool calls repeat or fail. Cannot be combined with `CODING_ROUTER_SESSION_AFFINITY`. |
-| `VERIFY_CHAT_MODEL` | Optional: the first provider model | Configured model name | Model that `verify-litellm-upgrade.py` and `verify-semantic-cache.py` send test prompts to. Read by those scripts only, not by the gateways. |
+| `VERIFY_CHAT_MODEL` | Optional: the first provider model | Configured model name | Model that `./scripts/maintenance.py upgrade-verify` and `./scripts/maintenance.py verify-semantic-cache` send test prompts to. Read by those scripts only, not by the gateways. |
 
 ## Corporate branding
 
@@ -186,7 +186,7 @@ printf 'pk-lf-%s\n' "$(openssl rand -hex 16)"
 printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 
 # Every empty LiteLLM Lens secret, written into .env and .env.optional
-./scripts/lens.py secrets
+./scripts/maintenance.py lens secrets
 ```
 
 ## LiteLLM and observability
@@ -348,7 +348,7 @@ see [Remote BGE-M3 embeddings](search-extraction-and-caching.md#remote-bge-m3-em
 | `QDRANT_MEMORY_LIMIT` | `2g`; Docker size | Memory limit for Qdrant. Keep enough headroom for indexes and query peaks. |
 | `D3_DECISION_API_BASE` | Required; HTTPS base URL without a path, or exactly `http://d3-mini:8000`; example: `https://d3-mini.${STACK_DOMAIN}:8443` | D3-mini endpoint for `coding-router`, without `/v1/systemone`. LiteLLM appends the path. For the remote GPU host, use its HTTPS address, allowlist it in network policy, and use a certificate trusted by the LiteLLM host. For the optional [on-host `d3` profile](d3-mini-on-host.md), use `http://d3-mini:8000`, which is reachable only on the internal `d3-local` network. The gateways refuse to start with any other plain-HTTP, credential-bearing, or path-bearing value. |
 | `D3_DECISION_API_KEY` | Required secret, at least 32 random characters; 32-512 URL-safe characters with the `d3` profile | Bearer credential shared only by LiteLLM and the D3-mini listener (the remote GPU host, or vLLM's `VLLM_API_KEY` in the `d3` profile). Rotate it independently of LiteLLM client keys. |
-| `GPU_HOST_CA_BUNDLE` | Required host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Build it with `scripts/build-gpu-host-ca-bundle.py --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
+| `GPU_HOST_CA_BUNDLE` | Required host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Build it with `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
 
 ### Presidio, Xberg, and pgvector connector
 
@@ -386,7 +386,7 @@ The Compose scheduler variables in this table live in `.env.optional`.
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `IMAGE_SECURITY_UID` | `1000`; Linux UID | Runtime UID for the monitor container. It must own or be able to write `security-state/`, `security-reports/`, and `security-metrics/`. |
+| `IMAGE_SECURITY_UID` | `1000`; Linux UID | Runtime UID for the monitor container. It must own or be able to write `var/security-state/`, `var/security-reports/`, and `var/security-metrics/`. |
 | `IMAGE_SECURITY_GID` | `1000`; Linux GID | Runtime GID for the monitor container and writable security directories. |
 | `IMAGE_SECURITY_SCHEDULE_HOUR` | `2`; integer `0-23` | Local-time hour for the daily scan in `STACK_TIMEZONE`. |
 | `IMAGE_SECURITY_SCHEDULE_MINUTE` | `45`; integer `0-59` | Local-time minute for the daily scan. |
@@ -406,9 +406,9 @@ invoking shell or the generated service definition.
 
 | Variable | Default | Description and guidance |
 | --- | --- | --- |
-| `IMAGE_SECURITY_STATE_DIR` | `./security-state` | Absolute or repository-relative private state directory. Must not be `/` or a symbolic link. |
-| `IMAGE_SECURITY_REPORT_DIR` | `./security-reports` | Private report output directory. Reports can disclose image inventory and vulnerability details. |
-| `IMAGE_SECURITY_METRICS_DIR` | `./security-metrics` | Directory for node-exporter textfile metrics. Must not be `/` or a symbolic link. |
+| `IMAGE_SECURITY_STATE_DIR` | `./var/security-state` | Absolute or repository-relative private state directory. Must not be `/` or a symbolic link. |
+| `IMAGE_SECURITY_REPORT_DIR` | `./var/security-reports` | Private report output directory. Reports can disclose image inventory and vulnerability details. |
+| `IMAGE_SECURITY_METRICS_DIR` | `./var/security-metrics` | Directory for node-exporter textfile metrics. Must not be `/` or a symbolic link. |
 | `IMAGE_SECURITY_EXCEPTIONS_FILE` | `./security/exceptions.toml` | Reviewed vulnerability exception policy. Restrict write access and require change review. |
 | `IMAGE_SECURITY_TRIVY_EXECUTABLE` | Auto-detected | Optional absolute path to an executable Trivy binary. Do not point it to a user-writable or untrusted binary. |
 | `IMAGE_SECURITY_COMMAND_TIMEOUT_SECONDS` | `900` | Positive integer command timeout. Keep finite so stalled scans fail visibly. |
@@ -424,10 +424,10 @@ Export them in the shell, scheduler, or service that invokes the script.
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `BACKUP_DIR` | `./backups`; private directory path | Root for database backup sets. Prefer an absolute path on encrypted storage outside the repository. The script rejects unsafe roots and symbolic-link traversal. |
+| `BACKUP_DIR` | `./var/backups`; private directory path | Root for database backup sets. Prefer an absolute path on encrypted storage outside the repository. The script rejects unsafe roots and symbolic-link traversal. |
 | `BACKUP_RETENTION_DAYS` | `14`; non-negative integer | Age after which complete backup sets are removed. Set from recovery objectives and compliance policy; verify off-host copies before reducing retention. |
-| `UPGRADE_STATE_DIR` | `./upgrade-state`; private directory path | Stores upgrade preparation and rollback state. Protect it with the same controls as backups because it contains operational metadata and database backup material. |
-| `MAINTENANCE_LOG_DIR` | `./logs`; private directory path | Where every maintenance script also writes its output, one human-readable `<script>.log` per script. Relative paths resolve against the repository root. The scheduled image-security unit sets it to `<state>/logs`. See [Script logs](maintenance-runtime.md#script-logs). |
+| `UPGRADE_STATE_DIR` | `./var/upgrade-state`; private directory path | Stores upgrade preparation and rollback state. Protect it with the same controls as backups because it contains operational metadata and database backup material. |
+| `MAINTENANCE_LOG_DIR` | `./var/logs`; private directory path | Where every maintenance command also writes its output, one human-readable `<module>.log` per command module, for example `backup_databases.log`. Relative paths resolve against the repository root. The scheduled image-security unit sets it to `<state>/logs`. See [Script logs](maintenance-runtime.md#script-logs). |
 | `MAINTENANCE_FILE_LOGGING` | `true`; `true` or `false` | Set `false` to keep script output on the console only. The `image-security` container sets it, because its output already reaches the log collectors and its root filesystem is read-only. `gpu-host/deploy.py` honours it too. |
 
 Standard operating-system variables such as `SUDO_USER`, `CAROOT`,

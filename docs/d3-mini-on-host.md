@@ -204,7 +204,7 @@ cap, the image, or the model revision.
 Before choosing between LiteLLM's heuristic, its trained `heuristic_v2`
 predictor, D3-mini, and the smaller d3-nano, measure them on your own
 prompts. No published benchmark compares them for tier routing.
-`scripts/compare-coding-router-classifiers.py` classifies a labelled prompt
+`./scripts/maintenance.py coding-router-compare` classifies a labelled prompt
 file with each of them. It runs inside the pinned prod LiteLLM image, with
 the same code, tier descriptions, timeout, and heuristic fallback as the
 gateways.
@@ -232,13 +232,13 @@ in `scripts/tests/fixtures/coding-router-eval.example.jsonl`.
 The heuristics alone need no GPU and no network:
 
 ```sh
-./scripts/compare-coding-router-classifiers.py --prompts ~/router-eval.jsonl
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl
 ```
 
 With the `d3` profile running, add D3-mini:
 
 ```sh
-./scripts/compare-coding-router-classifiers.py --prompts ~/router-eval.jsonl \
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl \
   --d3 d3-mini=vllm-sr/d3-mini@http://d3-mini:8000 --report ~/router-eval-d3-mini.json
 ```
 
@@ -264,7 +264,7 @@ $COMPOSE run --rm --no-deps -d --name d3-nano d3-mini vllm-sr/d3-nano --revision
   --host 0.0.0.0 --port 8000 --max-model-len 8192 --gpu-memory-utilization 0.90 --enforce-eager
 docker logs --follow d3-nano   # wait for "Application startup complete", then Ctrl-C
 # 3. Compare, then put D3-mini back.
-./scripts/compare-coding-router-classifiers.py --prompts ~/router-eval.jsonl \
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl \
   --d3 d3-nano=vllm-sr/d3-nano@http://d3-nano:8000 --report ~/router-eval-d3-nano.json
 docker stop d3-nano
 $COMPOSE up -d d3-mini

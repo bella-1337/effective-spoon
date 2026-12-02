@@ -190,7 +190,7 @@ recent tool calls keep repeating or failing. It needs every turn classified, so
 it cannot be combined with `CODING_ROUTER_SESSION_AFFINITY`.
 
 The router itself is beta in LiteLLM, and its settings can change between
-releases. `check-litellm-upgrade-compatibility.py` starts the candidate image
+releases. `./scripts/maintenance.py upgrade-check` starts the candidate image
 with tier pools, keywords, adaptive selection, and session affinity enabled, so
 an upgrade that drops one of them fails the check.
 
@@ -208,7 +208,7 @@ an upgrade that drops one of them fails the check.
    or the region lock is bypassed:
 
    ```sh
-   ./scripts/check-litellm-upgrade-compatibility.py --candidate-image <pinned image>
+   ./scripts/maintenance.py upgrade-check --candidate-image <pinned image>
    ```
 
 ## What this does not cover

@@ -48,7 +48,7 @@ Update this section when a later release changes a row.
 | Team fairness | Not implemented | A LiteLLM callback sends the team ID to llm-d (`x-llm-d-inference-fairness-id`) so capacity is shared between teams |
 | Deployment | Docker Compose with `prod`, `dev`, and optional profiles | Docker Compose with one model at a time, or Kubernetes with Helm |
 | Network edge | Traefik with HTTPS and named hosts | Ports bound to `127.0.0.1` over plain HTTP; HTTPS left to your own reverse proxy |
-| LiteLLM image | Pinned by digest; `check-litellm-upgrade-compatibility.py` tests each upgrade | `main-stable` tag, which is not pinned |
+| LiteLLM image | Pinned by digest; `./scripts/maintenance.py upgrade-check` tests each upgrade | `main-stable` tag, which is not pinned |
 | Data protection | Presidio policy, spend logs without prompts, message logging off | None configured |
 | Observability | Prometheus, Grafana, and Loki by default, as in the reference, with gateway spans in Loki through Alloy; optional Langfuse and Lens | Prometheus and Grafana with the LiteLLM and llm-d upstream dashboards |
 | Tools | SearXNG search, Xberg MCP extraction, Qdrant semantic cache in development, pgvector | None |

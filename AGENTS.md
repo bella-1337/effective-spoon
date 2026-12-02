@@ -7,9 +7,10 @@ Before implementing a feature request, compare it with
 the user which approach to implement, following
 [Reference stack](docs/reference-inference-stack.md#feature-requests).
 
-Release only with `scripts/release.py`, as in
+Release only with `./scripts/maintenance.py release`, as in
 [Cut a release](docs/development-workflow.md#cut-a-release): run
-`prepare`, merge its pull request, then run `tag` on the merged `master`. Never
+`./scripts/maintenance.py release prepare`, merge its pull request, then run
+`./scripts/maintenance.py release tag` on the merged `master`. Never
 create, move, or push a release tag with `git tag` or `git push`; a tag cut
 before the changelog change is merged publishes a release whose changelog does
 not record it, and a published tag can never be moved.
@@ -19,7 +20,7 @@ a service, network, profile, data store, external dependency, or flow step,
 update the affected Mermaid sources in [diagrams/](diagrams/README.md) in the
 same change. Use standard Mermaid syntax: the documentation site draws the
 sources itself, and a new diagram also gets a section in `diagrams/README.md`.
-Preview with `./scripts/build-docs.py serve`.
+Preview with `./scripts/maintenance.py docs serve`.
 
 The Markdown guides are the reference text for agents and AI models. Five
 core guides also have a plainer reader version in `docs-site/human/` at the
@@ -30,8 +31,8 @@ stamp it, as described in
 [Reader versions](docs/documentation-site.md#reader-versions-and-copy-for-llm):
 
 ```sh
-./scripts/build-docs.py human-stamp docs/<changed-guide>.md
-./scripts/build-docs.py human-status
+./scripts/maintenance.py docs human-stamp docs/<changed-guide>.md
+./scripts/maintenance.py docs human-status
 ```
 
 Other guides have no reader version; do not add one.

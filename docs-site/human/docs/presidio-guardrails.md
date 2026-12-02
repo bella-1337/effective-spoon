@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 757ce75d4c95e0a1c917fd54bba0ff107c0fde000c5d5f622826c8e7f3da7f4f -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 80f4ca739e707b0853b4c8657f203dbe6462816c4c1392c0393d50195241a875 -->
 
 # Presidio PII masking and guardrails
 
@@ -26,7 +26,7 @@ through the `presidio-pii` guardrail:
 - The analyzer's NLP configuration maps spaCy's person, place, date, and
   nationality labels to `PERSON`, `LOCATION`, `DATE_TIME`, and `NRP`.
 - It intentionally does not map organisation names (`ORG`), so the gateway
-  does not mask company or client names. `scripts/verify-litellm-upgrade.py`
+  does not mask company or client names. `./scripts/maintenance.py upgrade-verify`
   checks this.
 
 Clients may also select the guardrail explicitly by including:
@@ -110,7 +110,7 @@ path passes no per-request config, checked up to 1.111.0-dev.4).
 
     If a LiteLLM upgrade changes the patched method, the shim is not
     installed, a warning is logged, and requests are analysed in English.
-    `scripts/verify-litellm-upgrade.py` checks German and French analysis and
+    `./scripts/maintenance.py upgrade-verify` checks German and French analysis and
     the guardrail order.
 
 ### German and French street addresses

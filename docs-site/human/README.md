@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 2d51260b25b0f4e803539886d0168555231595fc0963a5cbff28e6bf14cf53ec -->
+<!-- human-version-of: README.md sha256: 0d1408c4ebfefe13a17b5386e10525c3bc259f433e6fe8e1da99ccb5d4ffba4e -->
 
 # Sovereign LLM Gateway
 
@@ -57,14 +57,16 @@ Have these ready before your first deployment:
 - Docker Engine or Docker Desktop with Docker Compose v2.20.0 or newer. The
   stack needs that version for the top-level `include` model.
 - Python 3.11 or newer and [`uv`](https://docs.astral.sh/uv/), for the
-  maintenance scripts. They declare their one dependency, PyYAML, inline.
+  maintenance tools in `./scripts/maintenance.py`. It declares their
+  dependencies inline (PyYAML for the repository contracts, truststore for the
+  HTTPS checks) and locks them in `scripts/maintenance.py.lock`.
 - A remote GPU host, deployed with the separate
   [`gpu-host/`](gpu-host/README.md) stack. It serves the D3-mini Decisions
   endpoint and, for the development profile, the BGE-M3 embedding endpoint.
   Both use TLS with a certificate from the host's mkcert CA. See
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host).
 - `GPU_HOST_CA_BUNDLE`: the public roots plus that mkcert CA. Build it with
-  `./scripts/build-gpu-host-ca-bundle.py --root-ca rootCA.pem`.
+  `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`.
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/), for the
   maintenance scripts.
 - A delivered TLS certificate and matching private key. For local development
@@ -120,7 +122,7 @@ The guides below are also published as a versioned documentation site on
 GitHub Pages or GitLab Pages. It has a version selector for each release and
 for the unreleased `dev` branch. You can view it two other ways:
 
-- Preview it locally with `./scripts/build-docs.py serve`.
+- Preview it locally with `./scripts/maintenance.py docs serve`.
 - Serve the deployed revision from the stack with the optional `docs` profile.
   It runs `zensical serve` at `gateway-deployment-docs.${STACK_DOMAIN}`.
 
@@ -145,7 +147,7 @@ See [Documentation site](docs/documentation-site.md).
 | [Edge and abuse protection](docs/edge-and-abuse-protection.md) | TLS policy, HSTS, per-client rate limits, per-key defaults, Xberg sandbox egress and DNS, prompt-injection screening, and residual risks |
 | [EU technical-control baseline](docs/eu-technical-controls.md) | Modular policy configuration, data minimisation and retention, integrity and transport, deployment decisions outside this repository |
 | [Databases and pgvector storage](docs/databases-and-pgvector.md) | LiteLLM schema verification, pgvector store, opt-in Xberg auto-indexing |
-| [Maintenance runtime](docs/maintenance-runtime.md) | Installing `uv` for the maintenance scripts, why they use Python, and where their logs are kept for review |
+| [Maintenance runtime](docs/maintenance-runtime.md) | Installing `uv` for the maintenance tools, the `./scripts/maintenance.py` entry point, why they use Python, and the runtime state and logs they keep in `var/` |
 | [Image security and supply-chain evidence](docs/image-security.md) | Trivy and CISA KEV image scanning, exceptions, alerts, scheduling, SBOMs, licence evidence, OCI image labels |
 | [Remote GPU host](gpu-host/README.md) | D3-mini and BGE-M3 on one shared GPU: engine choice, memory budget, deployment, network security |
 | [On-host D3-mini](docs/d3-mini-on-host.md) | Optional `d3` profile: D3-mini on the stack host's NVIDIA GPU (sized for a 16 GB RTX PRO 2000 Blackwell), settings, GPU memory, verification on the card |

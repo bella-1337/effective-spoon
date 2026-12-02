@@ -166,7 +166,7 @@ share exists once:
   differs. `prepare_runtime_config.py` merges them at start with
   `litellm/modules/config_layers.py`: mappings merge, lists extend, and other
   values in the profile replace the base value. The contracts and
-  `check-litellm-upgrade-compatibility.py` build the same effective config.
+  `./scripts/maintenance.py upgrade-check` build the same effective config.
 - Each development feature bundle is a capability module in
   `litellm/modules/capabilities/` (`embeddings`, `semantic-cache`,
   `vector-store`, `mcp-tool-filter`, `xberg-index`), one per dev-to-prod
@@ -246,7 +246,7 @@ this Compose project's persistence. That host must expose only authenticated
 Decisions routes over verified TLS and should firewall access to the LiteLLM host.
 Both LiteLLM containers mount `GPU_HOST_CA_BUNDLE`, the standard public roots plus
 the GPU host's dedicated mkcert CA, as `SSL_CERT_FILE`, so private-PKI trust does
-not break provider TLS. `scripts/build-gpu-host-ca-bundle.py` builds it.
+not break provider TLS. `./scripts/maintenance.py gpu-host-ca-bundle` builds it.
 
 The development BGE-M3 embedding model and its cache live on the same remote GPU
 host, served by Text Embeddings Inference from the same `gpu-host/` project

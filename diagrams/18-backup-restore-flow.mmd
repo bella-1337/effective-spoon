@@ -3,10 +3,10 @@ title: Backup and restore
 ---
 sequenceDiagram
   actor OP as Operator
-  participant BS as backup-databases.py
+  participant BS as maintenance.py backup
   participant PG as PostgreSQL<br/>litellm_prod · litellm_dev · vector_store
-  participant BK as backups/
-  participant RS as restore-databases.py
+  participant BK as var/backups/
+  participant RS as maintenance.py restore
 
   OP->>BS: run a backup
   par each database

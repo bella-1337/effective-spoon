@@ -130,15 +130,15 @@ downloaded.
 
 | Package | Version | Used by | Licence | Notes |
 | --- | --- | --- | --- | --- |
-| `pyyaml` | 6.0.3 | The maintenance scripts that run the repository contracts (host tooling, `scripts/requirements.txt` and the scripts' lock files) | MIT | None. |
+| `pyyaml` | 6.0.3 | The maintenance scripts that run the repository contracts (host tooling, `scripts/requirements.txt` and `scripts/maintenance.py.lock`) | MIT | None. |
 | `tzdata` | 2026.6 | Windows only; never installed on Linux | Apache-2.0 | Not deployed. |
-| `truststore` | 0.10.5 | `scripts/verify-litellm-upgrade.py`, `scripts/verify-pgvector.py` (host tooling) | MIT | Not deployed in any image. |
+| `truststore` | 0.10.5 | `./scripts/maintenance.py upgrade-verify` and `verify-pgvector` (host tooling, `scripts/maintenance.py.lock`) | MIT | Not deployed in any image. |
 
 All other repository scripts use only the Python standard library.
 
 ## Documentation toolchain
 
-`scripts/build-docs.py` installs these packages from the hash-locked
+`./scripts/maintenance.py docs` installs these packages from the hash-locked
 `docs-site/requirements.txt` into a local virtual environment to build the
 [documentation site](documentation-site.md) with Zensical. They run only at
 build time, on a workstation or CI runner, and are neither deployed with the
@@ -197,7 +197,7 @@ required for compliant operation.
 1. When Dependabot or an operator changes an image tag, model revision, or
    Python dependency, update the matching row in the same change.
 2. Confirm the licence from the upstream `LICENSE` file or model card, and check
-   the SBOM licence evidence under `security-reports/sbom/` for unexpected
+   the SBOM licence evidence under `var/security-reports/sbom/` for unexpected
    `forbidden`, `restricted`, `reciprocal`, or `unknown` findings. The generator
    prints these as `REVIEW:` lines.
 3. Re-review the whole register when the [usage basis](#usage-basis) changes,

@@ -72,8 +72,8 @@ Map the change across these surfaces:
 - `mkdocs.yml` `nav:` when a Markdown file is added, moved, or removed, so the
   [documentation site](docs/documentation-site.md) strict build keeps passing;
 - the reader version in `docs-site/human/` of a changed core guide (only the
-  pages in `WITH_READER_VERSION` in `scripts/build-docs.py` have one), stamped
-  with `./scripts/build-docs.py human-stamp`,
+  pages in `WITH_READER_VERSION` in `scripts/commands/build_docs.py` have one), stamped
+  with `./scripts/maintenance.py docs human-stamp`,
   as described in
   [Reader versions](docs/documentation-site.md#reader-versions-and-copy-for-llm);
 - the optional `docs` profile (`docs-site/Dockerfile` and its
@@ -115,9 +115,17 @@ launcher. A development feature bundle belongs in a capability module under
 `litellm/modules/capabilities/`, named after its dev-to-prod register entry
 and listed in the profile config's `x-capabilities`.
 
-Maintenance scripts report through `LOG` from `scripts/maintenance_common.py`,
+A maintenance tool is a module in `scripts/commands/`, listed in `COMMANDS` in
+`scripts/commands/__init__.py`, and runs as a subcommand of
+`./scripts/maintenance.py`; document the subcommand, never a new
+`scripts/<name>.py` path. Declare a new dependency only in the inline metadata
+of `scripts/maintenance.py` and relock `scripts/maintenance.py.lock`. Runtime
+state a tool writes goes under `var/` (`runtime_dir()` in
+`scripts/maintenance_common.py`).
+
+Maintenance tools report through `LOG` from `scripts/maintenance_common.py`,
 not `print()`, so their output reaches both the console and the private
-`logs/<script>.log` file; keep the existing `PASS:`/`WARNING:`/`ERROR:`/`FAIL:`
+`var/logs/<module>.log` file; keep the existing `PASS:`/`WARNING:`/`ERROR:`/`FAIL:`
 message prefixes. Help text and machine-readable output stay on stdout.
 
 Example: changing a Presidio endpoint requires all of the following:
@@ -142,7 +150,7 @@ Mermaid syntax; the documentation site draws the sources on
 `diagrams/README.md`, where a new diagram also needs a section. Preview with:
 
 ```sh
-./scripts/build-docs.py serve
+./scripts/maintenance.py docs serve
 ```
 
 See [diagrams/README.md](diagrams/README.md#updating-diagrams).
@@ -164,7 +172,7 @@ Validate changed YAML with an installed YAML parser when available. When
 Markdown files or `mkdocs.yml` change, also run the strict documentation build:
 
 ```sh
-./scripts/build-docs.py build
+./scripts/maintenance.py docs build
 ```
 
 ### 5. Deploy and validate runtime behavior
@@ -197,7 +205,7 @@ docker compose exec -T prometheus wget -qO- \
 Run the observability checks of the regression suite:
 
 ```sh
-./scripts/verify-litellm-upgrade.py --only observability,logs
+./scripts/maintenance.py upgrade-verify --only observability,logs
 ```
 
 In Grafana Explore, query Loki for a service's logs and for the gateways'

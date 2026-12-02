@@ -76,7 +76,7 @@ When the optional `lens` profile is enabled, repeat the drill for LiteLLM Lens:
 stop `lens` with `--profile lens stop lens`, confirm production completions
 still succeed and that the gateway logs Lens export failures without request
 content, then start it with `--profile lens up -d --wait lens` and confirm
-`./scripts/lens.py status` reports both gateways connected. A gateway keeps its
+`./scripts/maintenance.py lens status` reports both gateways connected. A gateway keeps its
 Lens connection across a Lens restart; it does not need to be recreated.
 
 ## 4. Backup and restore recovery
@@ -96,7 +96,7 @@ Do not run this drill against production volumes.
 4. Restore the backup:
 
    ```bash
-   ./scripts/restore-databases.py \
+   ./scripts/maintenance.py restore \
      --confirm-restore \
      /path/to/isolated-backup
    ```
@@ -155,7 +155,7 @@ Use a planned test upgrade or an isolated project with representative data.
 3. Invoke image-only rollback:
 
    ```bash
-   ./scripts/rollback-litellm-upgrade.py \
+   ./scripts/maintenance.py rollback \
      --confirm-rollback \
      --mode image-only
    ```

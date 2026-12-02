@@ -117,7 +117,7 @@ Dev uses a prerelease image while prod uses an older stable image.
 Promotion plan:
 
 1. Select a stable tag and digest.
-2. Run `scripts/check-litellm-upgrade-compatibility.py` before editing Compose.
+2. Run `./scripts/maintenance.py upgrade-check` before editing Compose.
 3. Run dev on that exact stable digest and complete the regression suite.
 4. Prepare a rollback point and database backup.
 5. Deploy the stable image to prod without enabling new capabilities.

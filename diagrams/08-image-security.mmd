@@ -13,8 +13,8 @@ flowchart TD
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     DOCK["Docker Engine<br/>running containers + digests"]:::cloud
-    RPT[("Reports and state<br/>security-reports · security-state")]:::database
-    TXT[("Textfile metrics<br/>security-metrics/*.prom")]:::database
+    RPT[("Reports and state<br/>var/security-reports · var/security-state")]:::database
+    TXT[("Textfile metrics<br/>var/security-metrics/*.prom")]:::database
     NE["node-exporter<br/>textfile collector"]:::backend
     PM[("Prometheus<br/>scrapes image-security series")]:::database
     ALR["Grafana alerts<br/>KEV · critical · staleness"]:::backend

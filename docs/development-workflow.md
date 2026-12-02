@@ -63,7 +63,7 @@ workflow of the same name:
 | `validate.yml` | `validate.yml` | Hermetic validation, linters, secret scan |
 | `supply-chain.yml` | `supply-chain.yml` | Image build and vulnerability gate, dependency scan |
 | `devcontainer.yml` | `devcontainer.yml` | Development container build |
-| `gateway-modules.yml` | `gateway-modules.yml` | Imports `litellm/modules` and resolves every configured `modules.*` reference in both pinned gateway images (`scripts/check-gateway-modules.py`), when the modules, configs, or a gateway pin change |
+| `gateway-modules.yml` | `gateway-modules.yml` | Imports `litellm/modules` and resolves every configured `modules.*` reference in both pinned gateway images (`./scripts/maintenance.py gateway-modules`), when the modules, configs, or a gateway pin change |
 | `release.yml` | `release.yml` | Release publication |
 | `docs.yml` | `docs.yml` | Documentation site build and Pages publication |
 | `scorecard.yml` | None (GitHub only) | OpenSSF Scorecard |
@@ -227,7 +227,7 @@ semantic-version tag such as `v1.2.3`, or running the Release workflow manually
 on an existing tag (`gh workflow run release.yml --ref v1.2.3`, or the tag
 under **Use workflow from**), reruns CI and the enforcing supply-chain checks
 on the tagged commit; a manual run on a branch fails at once. It first runs
-`scripts/release.py verify-changelog` on the tag and fails unless the tagged
+`./scripts/maintenance.py release verify-changelog` on the tag and fails unless the tagged
 `CHANGELOG.md` has an empty `[Unreleased]` section, a newest heading for that
 version, and its comparison links, so a tag cut before the changelog change was
 merged publishes nothing. The publish job
@@ -258,7 +258,7 @@ TLS material, review the release, and follow the
 
 ### Cut a release
 
-Always release with `scripts/release.py`; never create or push a release tag
+Always release with `./scripts/maintenance.py release`; never create or push a release tag
 by hand. The script runs the steps in a fixed order and stops at the first
 failed precondition, before anything is tagged or pushed. It needs Git,
 Python 3.11 or newer, and Docker.
@@ -267,7 +267,7 @@ Python 3.11 or newer, and Docker.
    release branch:
 
    ```sh
-   ./scripts/release.py prepare --bump minor --push
+   ./scripts/maintenance.py release prepare --bump minor --push
    ```
 
    Use `--bump major|minor|patch`, or `--version v1.2.3` for an exact version,
@@ -283,7 +283,7 @@ Python 3.11 or newer, and Docker.
 3. Check out the merged `master` and tag it:
 
    ```sh
-   ./scripts/release.py tag v1.2.3 --push
+   ./scripts/maintenance.py release tag v1.2.3 --push
    ```
 
    The script refuses unless `HEAD` is `origin/master` with a clean tree, the

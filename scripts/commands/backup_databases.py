@@ -48,7 +48,7 @@ Unavailable services and missing databases are recorded and skipped. The
 command fails when no configured database can be backed up.
 
 Environment:
-  BACKUP_DIR             Destination directory (default: ./backups)
+  BACKUP_DIR             Destination directory (default: ./var/backups)
   BACKUP_RETENTION_DAYS  Remove complete backups older than this many days
                          (default: 14)
 """

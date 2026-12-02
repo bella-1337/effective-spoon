@@ -2,17 +2,17 @@
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
-Run the repository-owned backup script while `postgres`, and `vector-postgres`
+Run the repository-owned backup command while `postgres`, and `vector-postgres`
 where the `dev` profile is deployed, are healthy:
 
 ```bash
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 It creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`, and
 `vector_store`, validates that each archive can be read by `pg_restore`, writes
 SHA-256 checksums, and atomically publishes the completed directory under
-`backups/`. Backup directories and files are private to the current operating
+`var/backups/`. Backup directories and files are private to the current operating
 system user. Partial backups are removed on failure and are never published as
 complete.
 
@@ -38,7 +38,7 @@ so a corrupt archive is never reported as successful.
 
 After a complete backup, the script atomically publishes
 `litellm_backup_last_success_timestamp_seconds` in
-`security-metrics/litellm_backup.prom`. Node exporter exposes that value to
+`var/security-metrics/litellm_backup.prom`. Node exporter exposes that value to
 Prometheus. Partial and failed backups do not advance it, so the provisioned
 backup-age alert detects a stale recovery point.
 
@@ -48,7 +48,7 @@ retention when needed:
 ```bash
 BACKUP_DIR=/secure/litellm-backups \
 BACKUP_RETENTION_DAYS=30 \
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 Only directories created by the script with the expected name, metadata,
@@ -61,7 +61,7 @@ Find the latter with `command -v uv` in the account that owns the cron job:
 
 ```cron
 CRON_TZ=UTC
-15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/backup-databases.py >>/var/log/litellm-backup.log 2>&1
+15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py backup >>/var/log/litellm-backup.log 2>&1
 ```
 
 The script intentionally does not copy `.env`, TLS private keys, or live
@@ -76,7 +76,7 @@ to the target host, configure its `.env`, and start only the database services:
 
 ```bash
 docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
-./scripts/restore-databases.py \
+./scripts/maintenance.py restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
 ```

@@ -395,7 +395,7 @@ GPU host. Copy its public `rootCA.pem` (never `rootCA-key.pem`) to each LiteLLM
 host and build the combined bundle:
 
 ```sh
-./scripts/build-gpu-host-ca-bundle.py --root-ca /path/to/rootCA.pem
+./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
 ```
 
 The script joins the operating system's public roots with that CA in
@@ -498,7 +498,7 @@ match replays the earlier answer without calling the model.
 After the remote BGE-M3 and D3-mini endpoints are healthy, run the end-to-end verification:
 
 ```sh
-./scripts/verify-semantic-cache.py
+./scripts/maintenance.py verify-semantic-cache
 ```
 
 The check authenticates to Qdrant, sends two different but semantically similar

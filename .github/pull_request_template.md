@@ -17,7 +17,7 @@
       profile, data store, or flow changed.
 - [ ] A changed core guide's reader version in `docs-site/human/` is updated and
       stamped, or none of the five core guides changed.
-- [ ] `mkdocs.yml` `nav:` is updated and `./scripts/build-docs.py build` passes,
+- [ ] `mkdocs.yml` `nav:` is updated and `./scripts/maintenance.py docs build` passes,
       or no Markdown file was added, moved, or removed.
 - [ ] New images are pinned by digest and new actions by commit SHA.
 - [ ] `CHANGELOG.md` has an entry under `[Unreleased]`.

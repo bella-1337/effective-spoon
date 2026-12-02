@@ -1,4 +1,4 @@
-<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 0dc5790c72dcb1e0e7c26e4bc4e3f04405b82377a60eb429f621c42b84499e0b -->
+<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 1ae194465a94a485d3f72ba10784ea0b57558ca0353c5cbdd2e9a50aef5e9baa -->
 
 # LiteLLM Operations Game Day
 
@@ -95,7 +95,7 @@ When the optional `lens` profile is enabled, repeat the drill for LiteLLM Lens:
 2. Confirm production completions still succeed, and that the gateway logs Lens
    export failures without request content.
 3. Start it with `--profile lens up -d --wait lens`.
-4. Confirm `./scripts/lens.py status` reports both gateways connected.
+4. Confirm `./scripts/maintenance.py lens status` reports both gateways connected.
 
 A gateway keeps its Lens connection across a Lens restart; it does not need to
 be recreated.
@@ -118,7 +118,7 @@ be recreated.
 4. Restore the backup:
 
    ```bash
-   ./scripts/restore-databases.py \
+   ./scripts/maintenance.py restore \
      --confirm-restore \
      /path/to/isolated-backup
    ```
@@ -181,7 +181,7 @@ Use a planned test upgrade, or an isolated project with representative data.
 3. Invoke image-only rollback:
 
    ```bash
-   ./scripts/rollback-litellm-upgrade.py \
+   ./scripts/maintenance.py rollback \
      --confirm-rollback \
      --mode image-only
    ```

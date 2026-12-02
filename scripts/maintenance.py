@@ -86,7 +86,7 @@ Commands:
 
   restore --confirm-restore BACKUP_DIRECTORY
       Restore a complete or partial backup into stopped application services.
-      The explicit confirmation is enforced by restore-databases.py.
+      The explicit confirmation is enforced by the restore tool itself.
 
   upgrade-check --candidate-image IMAGE_REF [--pull]
       Validate an immutable candidate image without touching live services.
@@ -147,7 +147,7 @@ Commands:
   gpu-host-ca-bundle [OPTIONS]
       Build the CA bundle the gateways trust for the remote GPU host.
 
-  docs build|serve|stage|build-site|human-status|human-stamp|versions [OPTIONS]
+  docs build|serve|site|stage|versions|verify-private|human-status|human-stamp [OPTIONS]
       Preview, build, and stage the documentation site.
 
   release prepare|tag|verify-changelog [OPTIONS]
