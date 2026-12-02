@@ -24,10 +24,21 @@ regexes = ['''^\s*key:\s*["']?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+["']?\s*$''']
 # for example D3_CORE_ENV_KEYS = frozenset({"D3_DECISION_API_BASE",
 # "D3_DECISION_API_KEY"}), and the generic-api-key rule reads the second name
 # as a key. Only a "secret" that is itself an upper-case variable name with at
-# least one underscore is skipped, only in scripts/maintenance_contracts.py,
-# and only for that rule; a real key there is still reported.
+# least one underscore is skipped, only in scripts/maintenance_contracts.py and
+# the scripts/stack_contracts/ modules split from it, and only for that rule; a
+# real key there is still reported. Gitleaks scans the full history, so keep
+# every path that ever held these constants.
 description = "Environment variable names in maintenance contract constants, not credentials"
 targetRules = ["generic-api-key"]
 condition = "AND"
-paths = ['''^scripts/maintenance_contracts\.py$''']
+paths = ['''^scripts/(?:maintenance_contracts|stack_contracts/[a-z_]+)\.py$''']
 regexes = ['''^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$''']
+
+[[allowlists]]
+# The retired OpenSearch profile kept stable notebook saved-object UUIDs in
+# this file. The file is gone, but Gitleaks scans the full history, so the
+# allowlist stays. Only a bare UUID in that one path is skipped.
+description = "Stable OpenSearch notebook saved-object UUIDs in Git history, not credentials"
+condition = "AND"
+paths = ['''^opensearch/tools/litellm_opensearch/notebooks\.py$''']
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
