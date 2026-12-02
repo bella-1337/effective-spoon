@@ -2,19 +2,10 @@
 title: Alerting
 ---
 sequenceDiagram
-  %% Source for 15-alerting-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle Grafana rule files stay the single source; Grafana evaluates them and sends critical alerts to Microsoft Teams when GRAFANA_TEAMS_WEBHOOK_URL is set; the opensearch profile also turns them into OpenSearch monitors
-  %% @type database: G OS P
-  %% @type external: CH TM
   participant G as grafana/alerting<br/>rule files
   participant GF as Grafana
-  participant SET as opensearch-setup
-  participant BR as opensearch-bridge
   participant P as Prometheus
-  participant OS as OpenSearch<br/>monitors
   participant TM as Microsoft Teams<br/>channel
-  participant CH as Alert channel
   actor OP as Operator
 
   GF->>G: provision every rule at start
@@ -33,20 +24,5 @@ sequenceDiagram
       end
     else condition not held
       Note over GF: no alert
-    end
-  end
-  opt opensearch profile running
-    SET->>G: read every rule
-    SET->>OS: create one monitor per rule
-    loop every minute
-      BR->>P: evaluate each PromQL rule
-      P-->>BR: result
-      BR->>OS: write litellm-alert-state-*
-      alt condition held and OPENSEARCH_ALERT_CHANNEL_ID set
-        OS-)CH: notification, one-hour throttle
-        CH-)OP: operator notified
-      else no channel
-        Note over OS: visible in OpenSearch Dashboards only
-      end
     end
   end

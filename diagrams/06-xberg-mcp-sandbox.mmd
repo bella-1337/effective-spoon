@@ -2,15 +2,6 @@
 title: Xberg MCP extraction sandbox
 ---
 flowchart TD
-  %% Source for 06-xberg-mcp-sandbox.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @mode architecture
-  %% @subtitle LiteLLM is the authentication boundary; Xberg fetches remote documents only through a filtering resolver and proxy
-  %% @card cyan | Request path | Clients call /mcp-rest/tools/call on LiteLLM, never Xberg directly | Only extract, detect_mime_type, get_version, and list_formats are exposed | Explicit injection phrases in tool results are redacted before return
-  %% @card violet | Sandbox | Xberg has no route to the internal network or the Internet | Local paths and file:// URIs are disabled; only uploads and https:// URLs | In dev, extraction results can feed opt-in pgvector auto-indexing
-  %% @card rose | Egress control | Default denylist mode: any public HTTPS host except the adult-content and gaming lists and manual deny entries | xberg-dns answers NXDOMAIN for denied names; Squid resolves through it and denies private ranges and IP addresses | Allowlist mode allows only listed hosts; all files are generated from security/xberg-destinations.toml
-  %% @journey #22d3ee: AG TR LL XB SQ WEB
-  %% @journey #fb7185: XB DNS PDNS
 
   subgraph CL["Clients — outside the stack"]
     AG["MCP client / agent<br/>trusted key or team"]:::frontend

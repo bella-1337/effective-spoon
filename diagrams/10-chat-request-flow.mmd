@@ -2,13 +2,6 @@
 title: Chat completion request flow
 ---
 sequenceDiagram
-  %% Source for 10-chat-request-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle From the client's HTTPS call to the response, through edge limits, authentication, policy, PII masking, routing, and telemetry
-  %% @type cloud: TR
-  %% @type security: PR
-  %% @type external: D3 EUP VLM
-  %% @type database: OBS
   actor C as Client
   participant TR as Traefik<br/>TLS + edge limits
   participant LL as LiteLLM proxy<br/>auth · policy · routing

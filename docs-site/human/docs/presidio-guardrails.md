@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 76efc54e585de5cbc4cdb495dfb0f92ec70df630cfc179a518ab6b608b386180 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 80f4ca739e707b0853b4c8657f203dbe6462816c4c1392c0393d50195241a875 -->
 
 # Presidio PII masking and guardrails
 
@@ -26,7 +26,7 @@ through the `presidio-pii` guardrail:
 - The analyzer's NLP configuration maps spaCy's person, place, date, and
   nationality labels to `PERSON`, `LOCATION`, `DATE_TIME`, and `NRP`.
 - It intentionally does not map organisation names (`ORG`), so the gateway
-  does not mask company or client names. `scripts/verify-litellm-upgrade.py`
+  does not mask company or client names. `./scripts/maintenance.py upgrade-verify`
   checks this.
 
 Clients may also select the guardrail explicitly by including:
@@ -110,7 +110,7 @@ path passes no per-request config, checked up to 1.111.0-dev.4).
 
     If a LiteLLM upgrade changes the patched method, the shim is not
     installed, a warning is logged, and requests are analysed in English.
-    `scripts/verify-litellm-upgrade.py` checks German and French analysis and
+    `./scripts/maintenance.py upgrade-verify` checks German and French analysis and
     the guardrail order.
 
 ### German and French street addresses
@@ -329,8 +329,8 @@ Guardrail behavior is owned by three repository files:
 3. `presidio/analyzer.yaml` controls the analyzer's NLP model and maps model
    labels such as `PER` and `ORG` to Presidio entities.
 
-Both `litellm/config.prod.yaml` and `litellm/config.dev.yaml` include the
-guardrail and policy modules. A name must match exactly across the guardrail
+`litellm/config.base.yaml`, which both profile configurations extend,
+includes the guardrail and policy modules. A name must match exactly across the guardrail
 definition, policy, and any request that selects it explicitly.
 
 ### Change the existing Presidio guardrail
@@ -394,7 +394,7 @@ results for indirect prompt injection; see
 
 1. Add a new item under `guardrails:` in a file under
    `litellm/modules/guardrails/`. Or create a separate module and add its path
-   to the `include:` list in both profile configurations.
+   to the `include:` list in `litellm/config.base.yaml`.
 2. Give it a unique `guardrail_name`, and use only parameters supported by the
    selected LiteLLM guardrail provider.
 

@@ -1,0 +1,23 @@
+# Mirrors .github/workflows/gateway-modules.yml: imports litellm/modules and
+# resolves every configured modules.* reference in both pinned gateway images
+# when the modules, the configs, or a gateway image pin change.
+
+gateway-modules:
+  extends: .docker-in-docker
+  stage: validate
+  needs: []
+  timeout: 30m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - changes:
+        - litellm/modules/**/*
+        - litellm/config*.yaml
+        - compose.gateway.yml
+        - docker-compose.yml
+        - scripts/commands/check_gateway_modules.py
+        - .gitlab/ci/gateway-modules.yml
+  before_script:
+    - apk add --no-cache python3 py3-yaml
+    - sh scripts/ci/wait-for-docker.sh
+  script:
+    - python3 scripts/maintenance.py gateway-modules --pull

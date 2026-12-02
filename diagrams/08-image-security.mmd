@@ -2,15 +2,6 @@
 title: Image-security monitor
 ---
 flowchart TD
-  %% Source for 08-image-security.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @mode architecture
-  %% @subtitle Scheduled Trivy and CISA KEV scanning of the digests actually running, with private reports and Prometheus alerts
-  %% @card cyan | Scan scope | Every running service, using the platform-specific digest | Registry images are scanned remotely without the Docker socket | Local or mutable images are reported unknown, not clean
-  %% @card violet | Evidence | Private Trivy JSON and KEV evidence (0700 / 0600) | One aggregate textfile with no CVE IDs or secrets | SBOMs and licence evidence are generated after each scan
-  %% @card rose | Policy | Scheduled mode fails only on operational errors | --enforce also fails on an unexcepted KEV or fixable Critical | Exceptions are time-limited and alert before expiry
-  %% @journey #22d3ee: OP MON TV REG
-  %% @journey #fb7185: MON TXT NE PM ALR NC
 
   subgraph CL["Clients — outside the stack"]
     OP["Operator<br/>manual scan · systemd timer"]:::frontend
@@ -22,11 +13,11 @@ flowchart TD
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     DOCK["Docker Engine<br/>running containers + digests"]:::cloud
-    RPT[("Reports and state<br/>security-reports · security-state")]:::database
-    TXT[("Textfile metrics<br/>security-metrics/*.prom")]:::database
+    RPT[("Reports and state<br/>var/security-reports · var/security-state")]:::database
+    TXT[("Textfile metrics<br/>var/security-metrics/*.prom")]:::database
     NE["node-exporter<br/>textfile collector"]:::backend
     PM[("Prometheus<br/>scrapes image-security series")]:::database
-    ALR["Grafana alerts (and OpenSearch monitors)<br/>KEV · critical · staleness"]:::backend
+    ALR["Grafana alerts<br/>KEV · critical · staleness"]:::backend
   end
   subgraph EX["External services — outside the stack"]
     REG["Container registries<br/>remote digest scans"]:::external

@@ -26,7 +26,8 @@ Requirements:
 1. Read the promotion register and preserve every permanent D2P identifier.
 2. Inspect, rather than assume, all relevant repository surfaces:
    - docker-compose.yml;
-   - litellm/config.prod.yaml and litellm/config.dev.yaml;
+   - litellm/config.base.yaml and its profile layers litellm/config.prod.yaml
+     and litellm/config.dev.yaml;
    - litellm/modules/**;
    - vllm-semantic-router/**;
    - pgvector/**;
@@ -40,7 +41,7 @@ Requirements:
 4. Review the candidate release notes, but do not claim stable support from
    release notes alone. Run:
 
-   ./scripts/check-litellm-upgrade-compatibility.py \
+   ./scripts/maintenance.py upgrade-check \
      --candidate-image "<CANDIDATE_IMAGE>" \
      --pull
 

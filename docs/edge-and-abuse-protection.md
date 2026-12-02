@@ -13,7 +13,7 @@ behind each control.
 
 `traefik/dynamic.yml` defines the controls, and the `websecure` entrypoint in
 `docker-compose.yml` attaches the edge middlewares to every route, including
-Grafana and the optional OpenSearch Dashboards, Langfuse, and Lens routes.
+Grafana and the optional Langfuse and Lens routes.
 Lens trace uploads share the uploading client's budget; agents that batch their exports stay far below it.
 
 | Control | Setting | Effect |
@@ -66,12 +66,34 @@ after their first HTTPS visit; API SDKs do not honour HSTS.
 
 ## LiteLLM
 
-- `default_key_generate_params` in both profile configurations gives keys
+- `default_key_generate_params` in `litellm/config.base.yaml`, which both
+  profile configurations extend, gives keys
   created without explicit limits `max_parallel_requests: 32` and
   `rpm_limit: 1200`, well above a busy coding agent. They only stop runaway
   scripts. No default token limit is set, because spend is governed by
   budgets. Give shared service or team keys explicit, higher values. Keys
   created before this change keep their stored limits.
+- `default_team_params` and `default_internal_user_params` in
+  `litellm/config.base.yaml` fill the fields a creation request leaves empty, through
+  `/team/new`, `/user/new`, or SSO, JWT, and SCIM auto-creation:
+  - New teams get `max_budget: 500` (USD), `budget_duration: 30d`, and
+    `rpm_limit: 6000`. No default token limit is set, for the same reason as
+    for keys.
+  - New users get `user_role: internal_user`, `max_budget: 50` (USD), and
+    `budget_duration: 30d`. Proxy admins are not given these defaults.
+  - An explicit value in the request wins, including an explicit
+    `budget_duration: null` on a team. Teams and users created earlier keep
+    their stored values.
+  - Because the keys are set in the YAML, the config file owns them. LiteLLM
+    ignores any values stored for them in the database (the admin UI's default
+    team and user settings, or a restored backup), logs a warning at startup
+    when a stored value differs, and refuses UI changes to them. Change them
+    in `litellm/config.base.yaml` instead.
+  - Both profiles get them from the one base file, so a dev-to-prod move
+    never has to carry them, and never does so through the `litellm_dev`
+    database. The `creation_default_failures` contract in
+    `scripts/stack_contracts/gateway.py` fails when either key is missing
+    from the base or set in a profile config.
 - `presidio_analyze_chunk_size_bytes: 100000` in
   `litellm/modules/guardrails/presidio.yaml` splits large prompts so a single
   request cannot exhaust the analyzer's memory.
@@ -163,9 +185,8 @@ service-to-service traffic. cAdvisor remains privileged by design.
   container that reaches LiteLLM directly, including Xberg, choose the client
   address. Do not rely on per-key `allowed_ips` until it is narrowed; see
   [Environment variables](environment-variables.md).
-- **Plaintext internal links.** PostgreSQL, Presidio, Loki, Alloy (OTLP
-  spans), and, with the `opensearch` profile, Data Prepper traffic on the
-  `internal` network is not encrypted. OpenSearch uses TLS.
+- **Plaintext internal links.** PostgreSQL, Presidio, Loki, and Alloy (OTLP
+  spans) traffic on the `internal` network is not encrypted.
 - **Unconstrained GPU host CA.** LiteLLM trusts the GPU host's mkcert CA for
   all outbound TLS, and mkcert CAs have no name constraints, so its private key
   could impersonate a completion provider. It never leaves the GPU host; see the

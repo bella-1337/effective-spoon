@@ -29,7 +29,7 @@ From the repository root:
 
 ```bash
 ./scripts/maintenance.py game-day-preflight --env-file .env
-python3 -m unittest discover -s scripts/tests -v
+uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests -v
 ```
 
 The preflight renders every Compose profile and verifies the contracts required
@@ -45,8 +45,7 @@ access-controlled off-host storage and that its `SHA256SUMS` verifies.
 
 This drill applies only when the optional `langfuse` profile is enabled. It
 proves that the production proxy remains available when the secondary tracing
-backend is unavailable; request traces keep flowing through Alloy to Loki
-(or to OpenSearch while the optional `opensearch` profile runs).
+backend is unavailable; request traces keep flowing through Alloy to Loki.
 
 1. Send a known, non-sensitive completion through the production proxy and
    record the response status and latency.
@@ -77,7 +76,7 @@ When the optional `lens` profile is enabled, repeat the drill for LiteLLM Lens:
 stop `lens` with `--profile lens stop lens`, confirm production completions
 still succeed and that the gateway logs Lens export failures without request
 content, then start it with `--profile lens up -d --wait lens` and confirm
-`./scripts/lens.py status` reports both gateways connected. A gateway keeps its
+`./scripts/maintenance.py lens status` reports both gateways connected. A gateway keeps its
 Lens connection across a Lens restart; it does not need to be recreated.
 
 ## 4. Backup and restore recovery
@@ -97,7 +96,7 @@ Do not run this drill against production volumes.
 4. Restore the backup:
 
    ```bash
-   ./scripts/restore-databases.py \
+   ./scripts/maintenance.py restore \
      --confirm-restore \
      /path/to/isolated-backup
    ```
@@ -118,9 +117,8 @@ or the measured recovery time exceeds the objective.
 
 Coordinate with the notification recipient before triggering alerts.
 
-1. In Grafana (**Alerting → Alert rules**), and in OpenSearch Dashboards
-   (**Alerting → Monitors**, prefixed `[LiteLLM]`) when the optional
-   `opensearch` profile runs, confirm these provisioned rules are healthy:
+1. In Grafana (**Alerting → Alert rules**), confirm these provisioned rules
+   are healthy:
    - Production LiteLLM is unavailable
    - LiteLLM PostgreSQL is unavailable
    - LiteLLM host disk space is low
@@ -141,10 +139,8 @@ Coordinate with the notification recipient before triggering alerts.
 4. Validate the backup-stale rule in a non-production Prometheus and Grafana pair by
    withholding the complete-backup metric beyond its threshold. A partial
    backup must not advance the metric.
-5. Review the disk and PostgreSQL rules in Grafana's expression preview, or,
-   with the `opensearch` profile, in the **Security, Backups & Alerts**
-   dashboard (latest evaluated state). Trigger
-   them only in an isolated project; do not fill a production disk or stop the
+5. Review the disk and PostgreSQL rules in Grafana's expression preview.
+   Trigger them only in an isolated project; do not fill a production disk or stop the
    production database for this exercise.
 
 Record pending, firing, delivered, acknowledged, and resolved timestamps.
@@ -159,7 +155,7 @@ Use a planned test upgrade or an isolated project with representative data.
 3. Invoke image-only rollback:
 
    ```bash
-   ./scripts/rollback-litellm-upgrade.py \
+   ./scripts/maintenance.py rollback \
      --confirm-rollback \
      --mode image-only
    ```

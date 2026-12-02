@@ -15,6 +15,10 @@ enforces the dated runtime policy in `security/runtime-lifecycle.toml`. When a
 runtime review is due, complete the
 [runtime lifecycle upgrade](image-security.md#runtime-lifecycle-upgrades) in
 the same tested rollout; do not postpone it by changing only the review date.
+A checkout deployed before runtime state moved to `var/` must first run
+`./scripts/maintenance.py migrate-layout`, because `doctor` fails while the old
+folders at the repository root hold data; follow
+[Moving runtime state to var/](maintenance-runtime.md#moving-runtime-state-to-var).
 
 The single maintenance entry point exposes the routine operational workflows:
 
@@ -28,8 +32,9 @@ The single maintenance entry point exposes the routine operational workflows:
 ./scripts/maintenance.py post-upgrade
 ```
 
-It delegates to the focused scripts below without weakening their validation,
-confirmation flags, or exit codes. Restore and rollback remain explicit:
+Every maintenance tool is a subcommand of it, with its own validation,
+confirmation flags, and exit codes; `./scripts/maintenance.py help` lists them.
+Restore and rollback remain explicit:
 
 ```bash
 ./scripts/maintenance.py restore \
@@ -48,7 +53,7 @@ only when the candidate is not already present locally:
 ```bash
 CANDIDATE_IMAGE='ghcr.io/berriai/litellm-database:<version>@sha256:<digest>'
 
-./scripts/check-litellm-upgrade-compatibility.py \
+./scripts/maintenance.py upgrade-check \
   --candidate-image "$CANDIDATE_IMAGE" \
   --pull
 ```
@@ -62,7 +67,7 @@ fail-fast command:
   --pull
 ```
 
-The compatibility script never reads `.env`, connects to the stack databases,
+The compatibility check never reads `.env`, connects to the stack databases,
 or changes running services. It performs static configuration checks, confirms
 that the candidate image provides a launcher the gateway start commands use,
 and runs the candidate's own configuration validator in network-isolated,
@@ -80,11 +85,11 @@ Immediately before changing the image digest, capture the deployed images,
 configuration checksums, and a fresh database backup:
 
 ```bash
-./scripts/prepare-litellm-upgrade.py
+./scripts/maintenance.py upgrade-prepare
 ```
 
-The resulting private state is stored under ignored `upgrade-state/`. Do not
-edit or move its files independently: the rollback script validates their
+The resulting private state is stored under ignored `var/upgrade-state/`. Do not
+edit or move its files independently: the rollback command validates their
 checksums and configuration drift. `--skip-backup` is available only when an
 image-only rollback is sufficient and the database schema cannot become
 incompatible.
@@ -93,32 +98,28 @@ After updating both LiteLLM image references to the tested digest and recreating
 the proxies, run the complete regression suite:
 
 ```bash
-./scripts/verify-litellm-upgrade.py
+./scripts/maintenance.py upgrade-verify
 ```
 
 List or select checks when diagnosing a failure:
 
 ```bash
-./scripts/verify-litellm-upgrade.py --list
-./scripts/verify-litellm-upgrade.py --only compose-health,prod-auth,logs
+./scripts/maintenance.py upgrade-verify --list
+./scripts/maintenance.py upgrade-verify --only compose-health,prod-auth,logs
 ```
 
 The suite checks Compose health and exposure, authentication, prod/dev
 isolation, vLLM embeddings, vLLM Semantic Router routing,
 pgvector, Presidio behavior, SearXNG, Xberg MCP extraction, Prometheus targets,
-the Grafana data sources, and Loki log delivery (and, while the optional
-`opensearch` profile is off, gateway spans reaching Loki through Alloy), plus
-OpenSearch health, dashboards, monitors, data sources, bridge freshness, and log
-delivery when the optional `opensearch` profile runs. Recreate the gateways
-after starting or stopping the `opensearch` profile, so their spans go to the
-right collector. A
+the Grafana data sources, Loki log delivery, and gateway spans reaching Loki
+through Alloy. A
 missing optional prerequisite is reported as `SKIP`; once a prerequisite is
 present, a failed assertion makes the command exit nonzero.
 
 If the prior image can read the current schema, roll back images only:
 
 ```bash
-./scripts/rollback-litellm-upgrade.py \
+./scripts/maintenance.py rollback \
   --confirm-rollback \
   --mode image-only
 ```
@@ -127,7 +128,7 @@ If the upgrade migrated the database incompatibly, restore the pre-upgrade
 backup and images together:
 
 ```bash
-./scripts/rollback-litellm-upgrade.py \
+./scripts/maintenance.py rollback \
   --confirm-rollback \
   --mode restore-db
 ```

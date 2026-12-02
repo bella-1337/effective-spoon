@@ -49,8 +49,7 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 | `litellm-pgvector:5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` (dev) | MIT (`BerriAI/litellm-pgvector`), built on the Python base below | Permissive | Local build from upstream commit `5bd8f3ab`; the image carries OCI source, revision, and licence labels. |
 | `litellm-lens:1.108.0-rc.1` | `lens` (lens) | MIT (`BerriAI/lens`; no `enterprise/` directory exists at the pinned commit), built on `cgr.dev/chainguard/wolfi-base` with Node.js (MIT) and Python 3.13 (PSF-2.0); bundled npm packages and Rust crates under their own licences | Permissive | Local build of upstream release-candidate commit `b2ac5f8a289c3f77f02b81d67ca1ee075bfead6d` (tag `v1.108.0-rc.1`) with the upstream `deploy/runtime/Dockerfile`, because Lens publishes no image yet; the image carries OCI source, revision, and licence labels. Investigations send selected trace content to the configured analysis model; see [LiteLLM Lens](lens.md#data-protection). |
 | `vllm/vllm-openai:v0.33.0` | `d3-mini`, `d3-mini-download` (d3) | vLLM: Apache-2.0; PyTorch (BSD-3-Clause), Triton (MIT), and other Python packages under their own licences; bundles NVIDIA CUDA 13.0 runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the bundled CUDA libraries is permitted without a fee. Re-review before redistributing the image. Pinned by digest. Usage statistics are turned off (`VLLM_NO_USAGE_STATS`, `DO_NOT_TRACK`). |
-| `litellm-opensearch-tools:0.1.0` | `opensearch-certs`, `opensearch-setup`, `opensearch-dashboards-setup`, `opensearch-bridge` (opensearch) | Repository code under MIT; packages listed under [repository Python dependencies](#repository-python-dependencies) | Mixed; see below | Local build. Includes psycopg (LGPL-3.0); internal use only. |
-| `litellm-stack-docs:0.1.0` | `docs` (docs) | Repository documentation and code under MIT; the Zensical toolchain and Mermaid.js listed under [documentation toolchain](#documentation-toolchain); uv (MIT OR Apache-2.0), Python (PSF-2.0), and Debian packages under their own licences | Permissive base, mixed OS packages | Local build of `docs-site/Dockerfile`, which runs `zensical serve`. The build stage's Graphviz (EPL-1.0) renders the diagrams and is not copied into the image. |
+| `litellm-stack-docs:0.1.0` | `docs` (docs) | Repository documentation and code under MIT; the Zensical toolchain and Mermaid.js listed under [documentation toolchain](#documentation-toolchain); uv (MIT OR Apache-2.0), Python (PSF-2.0), and Debian packages under their own licences | Permissive base, mixed OS packages | Local build of `docs-site/Dockerfile`, which runs `zensical serve`. |
 | `litellm-image-security-monitor:0.1.0` | `image-security-monitor` (security) | Repository code under MIT plus Trivy (Apache-2.0), Docker CLI and buildx (Apache-2.0), uv (MIT OR Apache-2.0) | Permissive | Local build. |
 | `docker.langfuse.com/langfuse/langfuse:4.80.0` | `langfuse-web` (langfuse) | MIT; `ee/` code under the Langfuse Enterprise licence | Permissive, with commercial add-ons | Enterprise features (project-level retention, SCIM, organisation APIs, fine-grained project access) need a licence key and are not used. |
 | `docker.langfuse.com/langfuse/langfuse-worker:4.80.0` | `langfuse-worker` (langfuse) | Same as above | Permissive, with commercial add-ons | Same as above. |
@@ -58,19 +57,16 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 | `clickhouse/clickhouse-server:26.9.29.5` | `lens-clickhouse` (lens) | Apache-2.0 | Permissive | The latest patch of the 26.9 series that Lens pins (26.9.6.6) at its release-candidate commit; kept separate from the Langfuse ClickHouse so each upgrades with its own application. |
 | `cgr.dev/chainguard/minio:latest` | `langfuse-minio` (langfuse) | MinIO: AGPL-3.0; image distributed under Chainguard's free-tier terms | Strong copyleft | Unmodified internal use creates no AGPL obligation. Chainguard's free tier offers only the `latest` tag without support; pin by digest (done) and review the terms if a paid Chainguard or MinIO subscription is introduced. |
 | `redis:7.4.12` | `langfuse-redis` (langfuse) | RSALv2 or SSPLv1 (dual) | Source-available | Internal use is permitted. Offering Redis itself as a service to third parties is not. Valkey (BSD-3-Clause) is a drop-in alternative if legal policy rejects source-available licences. |
-| `postgres:17.12` | `grafana-db-init` (core); `opensearch-preflight` (opensearch); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) | PostgreSQL Licence | Permissive | None. |
-| `postgres:16.16-alpine3.24` | `postgres`, `postgres-init`, `pgvector-access-init`, `pgvector-migrate` (core); `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) | PostgreSQL Licence | Permissive | None. |
-| `pgvector/pgvector:0.8.7-pg16` | `vector-postgres` (core) | PostgreSQL Licence | Permissive | None. |
-| `opensearchproject/opensearch:3.9.0` | `opensearch` (opensearch) | Apache-2.0 | Permissive | The security plugin is included under Apache-2.0; no commercial licence exists or is needed. |
-| `opensearchproject/opensearch-dashboards:3.9.0` | `opensearch-dashboards` (opensearch) | Apache-2.0 | Permissive | None. |
-| `opensearchproject/data-prepper:2.17.0` | `data-prepper` (opensearch) | Apache-2.0 | Permissive | None. |
+| `postgres:17.12` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) | PostgreSQL Licence | Permissive | None. |
+| `postgres:16.16-alpine3.24` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) | PostgreSQL Licence | Permissive | None. |
+| `pgvector/pgvector:0.8.7-pg16` | `vector-postgres` (`dev` profile) | PostgreSQL Licence | Permissive | None. |
 | `grafana/grafana:13.3.1` | `grafana` (core) | AGPL-3.0 | Strong copyleft | Unmodified internal use creates no obligation. Do not patch Grafana source and expose it to external users without legal review. |
 | `grafana/loki:3.7.10` | `loki` (core) | AGPL-3.0 | Strong copyleft | Same as Grafana. |
-| `grafana/alloy:v1.22.0` | `alloy` (core); `alloy-opensearch` (opensearch) | Apache-2.0 | Permissive | None. |
+| `grafana/alloy:v1.22.0` | `alloy` (core) | Apache-2.0 | Permissive | None. |
 | `prom/prometheus:v3.16.0` | `prometheus`, `prometheus-secrets-init` (core) | Apache-2.0 | Permissive | None. |
 | `prom/node-exporter:v1.12.1` | `node-exporter` (core) | Apache-2.0 | Permissive | None. |
 | `prom/blackbox-exporter:v0.29.1` | `blackbox` (core) | Apache-2.0 | Permissive | None. |
-| `prometheuscommunity/postgres-exporter:v0.20.1` | `postgres-exporter`, `pgvector-exporter` (core) | Apache-2.0 | Permissive | None. |
+| `prometheuscommunity/postgres-exporter:v0.20.1` | `postgres-exporter` (core); `pgvector-exporter` (dev) | Apache-2.0 | Permissive | None. |
 | `gcr.io/cadvisor/cadvisor:v0.55.1` | `cadvisor` (core) | Apache-2.0 | Permissive | None. |
 | `ghcr.io/tecnativa/docker-socket-proxy:v0.5.0` | `traefik-docker-proxy`, `alloy-docker-proxy` (core); `image-security-docker-proxy` (security) | Apache-2.0; bundles HAProxy (GPL-2.0-or-later) | Permissive, with GPL component | Unmodified internal use creates no GPL obligation. |
 | `traefik:v3.7.19` | `traefik` (core) | MIT | Permissive | None. |
@@ -91,7 +87,7 @@ stack is built, scanned, or extended.
 | --- | --- | --- | --- | --- |
 | `python:3.11-slim-bookworm` | Base of `pgvector/Dockerfile` | Python: PSF-2.0; Debian packages under their own licences | Permissive base, mixed OS packages | None for internal use. |
 | `mcr.microsoft.com/presidio-analyzer:2.2.362` | Base of `presidio/Dockerfile` | MIT; includes the spaCy `en_core_web_lg` model (see [models](#models)) | Permissive | None. |
-| `ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim` | Base of `opensearch/tools/Dockerfile`, `security/image-monitor.Dockerfile`, and `docs-site/Dockerfile` | uv: MIT OR Apache-2.0; Python: PSF-2.0; Debian packages under their own licences | Permissive base, mixed OS packages | None for internal use. |
+| `ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim` | Base of `security/image-monitor.Dockerfile` and `docs-site/Dockerfile` | uv: MIT OR Apache-2.0; Python: PSF-2.0; Debian packages under their own licences | Permissive base, mixed OS packages | None for internal use. |
 | `docker:29.9.3-cli` | Docker CLI and buildx copied into `security/image-monitor.Dockerfile` | Apache-2.0 | Permissive | None. |
 | `aquasec/trivy:0.76.2` | Trivy copied into the monitor image; also run directly by host-mode scans | Apache-2.0 | Permissive | Trivy vulnerability and Java databases are downloaded at scan time under Aqua's database terms; internal use is permitted. |
 | `ghcr.io/huggingface/text-embeddings-inference:cuda-1.9.4` | `gpu-host/compose.yml` (`bge-m3`, remote GPU host) | Text Embeddings Inference: Apache-2.0; bundles NVIDIA CUDA runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the bundled CUDA libraries is permitted without a fee. Re-review before redistributing the image. |
@@ -134,19 +130,15 @@ downloaded.
 
 | Package | Version | Used by | Licence | Notes |
 | --- | --- | --- | --- | --- |
-| `orjson` | 3.13.0 | `litellm-opensearch-tools` image (JSON log serialiser) | MPL-2.0 AND (Apache-2.0 OR MIT) | Used unmodified as a library; MPL-2.0 file-level obligations apply only on distribution of modified files. |
-| `psycopg` | 3.3.6 | `litellm-opensearch-tools` image | LGPL-3.0-only | Used unmodified as a library; LGPL obligations apply only on distribution. |
-| `psycopg-binary` | 3.3.6 | `litellm-opensearch-tools` image | LGPL-3.0-only; bundles libpq (PostgreSQL Licence) and OpenSSL (Apache-2.0) | Same as `psycopg`. |
-| `python-json-logger` | 4.2.0 | `litellm-opensearch-tools` image (JSON log formatter) | BSD-2-Clause | None. |
-| `pyyaml` | 6.0.3 | `litellm-opensearch-tools` image | MIT | None. |
+| `pyyaml` | 6.0.3 | The maintenance scripts that run the repository contracts (host tooling, `scripts/requirements.txt` and `scripts/maintenance.py.lock`) | MIT | None. |
 | `tzdata` | 2026.6 | Windows only; never installed on Linux | Apache-2.0 | Not deployed. |
-| `truststore` | 0.10.5 | `scripts/verify-litellm-upgrade.py`, `scripts/verify-pgvector.py` (host tooling) | MIT | Not deployed in any image. |
+| `truststore` | 0.10.5 | `./scripts/maintenance.py upgrade-verify` and `verify-pgvector` (host tooling, `scripts/maintenance.py.lock`) | MIT | Not deployed in any image. |
 
 All other repository scripts use only the Python standard library.
 
 ## Documentation toolchain
 
-`scripts/build-docs.py` installs these packages from the hash-locked
+`./scripts/maintenance.py docs` installs these packages from the hash-locked
 `docs-site/requirements.txt` into a local virtual environment to build the
 [documentation site](documentation-site.md) with Zensical. They run only at
 build time, on a workstation or CI runner, and are neither deployed with the
@@ -176,8 +168,8 @@ except for Mermaid.js, which the diagram viewer pages run in the browser.
 
 | Tool | Version | Licence | Notes |
 | --- | --- | --- | --- |
-| dashmotion `layout.py` and `check_diagram.py` | 2.2.4, commit `ae2fe4f` | MIT | Downloaded by `scripts/render-diagrams.py` and checked against pinned SHA-256 digests; not redistributed. |
-| Graphviz (`dot`) | Debian bookworm package in CI and in the docs image's build stage | EPL-1.0 | Installed by `scripts/ci/docs.sh` in the CI image and by the build stage of `docs-site/Dockerfile`, which does not copy it into the `docs` image; a workstation uses its own. |
+| dashmotion `layout.py` and `check_diagram.py` | 2.2.4, commit `ae2fe4f` | MIT | Downloaded by the `scripts/render-diagrams.py` of releases tagged before the site drew diagrams with Mermaid, when the versioned site builds them; not redistributed. |
+| Graphviz (`dot`) | Debian bookworm package in CI | EPL-1.0 | Installed by `scripts/ci/docs.sh` in the CI image to build the diagrams of releases tagged before the site drew them with Mermaid; not in the `docs` image. |
 | Mermaid.js (`mermaid` npm package, `dist/mermaid.min.js`) | 12.3.0 | MIT | Downloaded by `scripts/mermaid_viewer.py` and checked against pinned SHA-256 digests. Published unmodified on the site, with its licence as `diagrams/assets/mermaid-LICENSE.txt`, for the diagram viewer pages. The bundle includes libraries under their own licences, such as DOMPurify (Apache-2.0 or MPL-2.0), d3 (ISC), and lodash-es and Cytoscape.js (MIT), and keeps the licence comments its build preserves. |
 
 The CI jobs build the site in `ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm`
@@ -205,7 +197,7 @@ required for compliant operation.
 1. When Dependabot or an operator changes an image tag, model revision, or
    Python dependency, update the matching row in the same change.
 2. Confirm the licence from the upstream `LICENSE` file or model card, and check
-   the SBOM licence evidence under `security-reports/sbom/` for unexpected
+   the SBOM licence evidence under `var/security-reports/sbom/` for unexpected
    `forbidden`, `restricted`, `reciprocal`, or `unknown` findings. The generator
    prints these as `REVIEW:` lines.
 3. Re-review the whole register when the [usage basis](#usage-basis) changes,

@@ -8,8 +8,161 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The optional `opensearch` profile is retired: OpenSearch, OpenSearch
+  Dashboards, Data Prepper, `opensearch-bridge`, `alloy-opensearch`, their
+  setup, preflight, and certificate jobs, the `litellm-opensearch-tools`
+  image, `alloy/opensearch.alloy`, and every `OPENSEARCH_*` and
+  `DATA_PREPPER_*` variable, including `OPENSEARCH_DASHBOARDS_HOST`.
+  - Prometheus, Loki, Alloy, and Grafana are the one observability plane.
+    Gateway spans always go through `alloy` to Loki, so starting or stopping a
+    profile no longer requires recreating the gateways for tracing. Grafana
+    alert rules are the only alerting path.
+  - `postgres-init` no longer creates the `opensearch_ro` role and disables
+    it (`NOLOGIN`, no password) where an earlier release created it.
+  - The `opensearch` and `opensearch-logs` upgrade checks and the
+    OpenSearch contracts are removed; a contract fails if an OpenSearch or
+    Data Prepper service is defined again.
+  - Upgrade note: remove the OpenSearch settings from `.env.optional` and the
+    `OPENSEARCH_DATABASE_PASSWORD` line from `.env`, and delete the
+    OpenSearch Dashboards DNS entry. The `opensearch-*` and
+    `alloy-opensearch-data` volumes are no longer used; remove them with
+    `docker volume rm` once you no longer need their data.
+  - Why: a stack review found four observability systems, with the
+    OpenSearch profile carrying the most custom code (about 4,650 lines,
+    including a Grafana-to-OpenSearch alert translator). The user chose to
+    retire it rather than freeze it.
+
+### Changed
+
+- **Upgrade action required.** `./scripts/maintenance.py` is the one entry
+  point for every maintenance tool, and runtime state moved under `var/`.
+  - Each tool is a module in `scripts/commands/` and runs as a subcommand
+    (`backup`, `restore`, `upgrade-check`, `docs`, `release`, `lens`,
+    `gateway-modules`, and the rest; see `./scripts/maintenance.py help`) in
+    one uv environment with one lock file, `scripts/maintenance.py.lock`. The
+    eight per-script lock files are removed.
+  - The old `scripts/<name>.py` paths are shims that forward to their
+    subcommand, so runbooks, CI, and installed timers keep working.
+  - Logs, backups, upgrade state, and the image-security state, reports, and
+    metrics now default to `var/logs`, `var/backups`, `var/upgrade-state`,
+    and `var/security-*`; their environment overrides are unchanged. After
+    updating a deployed checkout, stop `node-exporter` and
+    `image-security-monitor`, run `./scripts/maintenance.py migrate-layout`,
+    and start them again; reinstall an installed image-security timer with
+    `sudo ./scripts/maintenance.py security-schedule install`. `doctor`
+    refuses to pass while the old folders still hold data.
+  - The image-security monitor and docs images run their tools as modules
+    of the `commands` package; the docs image no longer needs the renderer.
+  - Why: the stack review found 23 hyphenated, non-importable scripts with
+    their own lock files, and runtime output mixed into the repository root.
+- Diagrams are drawn by the documentation site with Mermaid.js instead of the
+  custom animated renderer. `diagrams/README.md` now shows every diagram,
+  with each diagram's summary and notes as text, and includes its `.mmd`
+  source into a `mermaid` fence. `scripts/build-docs.py` downloads the pinned
+  Mermaid.js and `mkdocs.yml` loads it locally, so the site makes no
+  third-party request. All 27 sources parse with that Mermaid.
+  - Removed `scripts/render-diagrams.py`, `sequence_diagrams.py`,
+    `diagram_layout.py`, `diagram_controls.py`, `mermaid_viewer.py`, their
+    tests, and the renderer-only `%% @` directives; the `docs` profile image
+    no longer installs Graphviz. CI still installs it to build the diagrams of
+    releases tagged before this change.
+- Only the five core guides keep a reader version in `docs-site/human/`:
+  `README.md`, `docs/getting-started.md`, `OPERATIONS-GAME-DAY.md`,
+  `docs/presidio-guardrails.md`, and `docs/backup-and-restore.md`. The
+  other 24 reader versions are removed and those pages are shown as written.
+  `WITH_READER_VERSION` in `scripts/build-docs.py` replaces the exemption
+  list, and the unit tests reject a reader version for any other page.
+  - Why: the stack review found about 9,200 lines of reader text kept in
+    step with about 9,300 lines of guides, plus a 2,000-line diagram renderer.
+    The user chose to trim both.
+- The gateway launcher reads its optional integrations and the config's
+  capabilities from registries instead of hard-coding each one. See
+  [Gateway Configuration](ARCHITECTURE.md#gateway-configuration).
+  - Langfuse and Lens each have a switch, `LITELLM_LANGFUSE` and
+    `LITELLM_LENS`: `auto` (default, the previous behaviour) follows whether
+    the profile's service resolves at gateway start, `on` refuses to start
+    without it, and `off` never enables it.
+  - The development features are capability modules in
+    `litellm/modules/capabilities/` (`embeddings`, `semantic-cache`,
+    `vector-store`, `mcp-tool-filter`, `xberg-index`), one per dev-to-prod
+    register entry, listed in `config.dev.yaml`'s `x-capabilities`. The
+    effective dev config is unchanged. The launcher refuses to start when a
+    listed capability's environment is missing, and
+    `LITELLM_DEV_CAPABILITIES` narrows the list for a run. Promoting one is a
+    reviewed change to `config.prod.yaml`.
+  - `qdrant` also has the `semantic-cache` profile, and the pgvector services
+    and connector the `vector-store` profile, so a promoted capability's
+    services can run without the whole `dev` profile.
+  - A new contract ties every capability module to its register entry.
+- The pgvector data services (`vector-postgres`, `pgvector-migrate`,
+  `pgvector-access-init`, `pgvector-exporter`) run with the `dev` profile only,
+  like the connector that uses them, so production-only deployments no longer
+  start them. Their volume is kept.
+  - `backup-databases.py` records a database whose service this deployment
+    never created under `databases_not_deployed` and still publishes a
+    complete backup; a created but stopped service still makes it partial.
+    `rollback-litellm-upgrade.py` starts `vector-postgres` only where it
+    exists.
+- The Presidio endpoints have one source: `PRESIDIO_ANALYZER_API_BASE` and
+  `PRESIDIO_ANONYMIZER_API_BASE` in `compose.gateway.yml`, which the
+  `presidio-pii` guardrail and Xberg indexing both read. `presidio.yaml` no
+  longer repeats them, and a contract keeps it that way.
+- Both LiteLLM gateways are layers on one shared definition instead of two
+  near-identical copies. See
+  [Gateway Configuration](ARCHITECTURE.md#gateway-configuration).
+  - `compose.gateway.yml` defines the `litellm-gateway` service, which
+    `litellm-prod` and `litellm-dev` extend; each now sets only its image,
+    profile, config file, database, trace name, host, routes, and dev's
+    feature settings. The rendered Compose model is unchanged. A new contract
+    rejects a gateway that redefines a shared key.
+  - `litellm/config.base.yaml` holds the shared LiteLLM settings;
+    `config.prod.yaml` and `config.dev.yaml` extend it with `x-extends` and
+    hold only what differs. `litellm/modules/config_layers.py` merges them at
+    gateway start, and the contracts and the upgrade compatibility check use
+    the same merge. The effective configs are unchanged apart from the order of
+    the dev models.
+  - The team and user creation defaults now live only in the base, so the
+    contract that compared the two copies is replaced by one that keeps them
+    out of the profile configs.
+- The repository contracts parse YAML instead of matching its text with
+  regular expressions, so a check no longer breaks on indentation, quoting,
+  key order, or comments. They live in `scripts/stack_contracts/`, one module
+  per area; `scripts/maintenance_contracts.py` runs them all and re-exports
+  their names for the maintenance scripts.
+  - PyYAML is now a tooling dependency. The scripts that run the contracts
+    declare `pyyaml==6.0.3` inline with uv lock files, `scripts/requirements.txt`
+    pins it with hashes for `validate.sh` on hosts without it, and both CI
+    systems install the distribution package.
+  - Why: a stack review found the 1,800-line contracts module to be a second,
+    regex-based YAML parser; the first contract written against it in this
+    change cycle had a regex bug that only its test caught.
+
 ### Added
 
+- `scripts/check-gateway-modules.py` imports every module in `litellm/modules`
+  and resolves every configured `modules.*` reference inside both pinned
+  gateway images (stable prod, nightly dev), offline. The new
+  `gateway-modules` CI job (GitHub and GitLab) runs it when the modules, the
+  configs, or a gateway pin change.
+- Both LiteLLM profiles set defaults for new teams and users in the YAML, so
+  they are reviewed, versioned, and survive database restores. See
+  [LiteLLM](docs/edge-and-abuse-protection.md#litellm).
+  - `default_team_params`: `max_budget: 500`, `budget_duration: 30d`,
+    `rpm_limit: 6000`. `default_internal_user_params`:
+    `user_role: internal_user`, `max_budget: 50`, `budget_duration: 30d`.
+    They apply only when a team or user is created without these fields.
+  - The config file now owns these keys: defaults set earlier in the admin UI
+    and stored in the database are ignored, and the UI can no longer change
+    them.
+  - A new contract check fails when either key is missing from a profile or
+    the prod and dev values differ.
+  - Approach: the BerriAI Inference Stack sets no team or user defaults
+    (checked `compose/litellm/config.yaml` on `main`, latest tag v0.4.2). The
+    user chose YAML-owned defaults, identical in both profiles, over defaults
+    managed per database in the admin UI, which a dev-to-prod move would not
+    carry.
 - `scripts/release.py` cuts every release in a fixed order, and the release
   jobs refuse a tag whose changelog does not record it. See
   [Cut a release](docs/development-workflow.md#cut-a-release).

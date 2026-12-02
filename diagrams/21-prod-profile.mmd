@@ -2,16 +2,6 @@
 title: LiteLLM production profile
 ---
 flowchart TD
-  %% Source for 21-prod-profile.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @mode architecture
-  %% @subtitle Stable production serving with PII controls, isolated state, the region-locked providers, tools, and default observability
-  %% @card cyan | Request path | Clients reach litellm-prod only through Traefik on the production hostname | The eu-data-protection policy applies Presidio before and after every model call | coding-router asks D3-mini for a tier (remote GPU host, or this host with the d3 profile), then calls that tier's model from .env
-  %% @card violet | State and telemetry | litellm_prod keeps keys, budgets, and spend without prompt content | Prometheus scrapes metrics; Loki stores container logs and traces through Alloy | OpenSearch, Langfuse, and Lens are optional profiles, not part of the default path
-  %% @card rose | Production limits | No Qdrant cache, pgvector store, or BGE-M3 embeddings in production | Xberg reaches the Internet only through the Squid proxy and its filtering resolver | The Chat UI is disabled; the demo profile seeds data only when explicitly enabled
-  %% @journey #22d3ee: USR TR LP EUP
-  %% @journey #fb7185: LP PR
-  %% @journey #fb923c: LP LK
 
   subgraph CL["Clients — outside the stack"]
     USR["Users and applications<br/>SDKs · agents · Admin UI"]:::frontend

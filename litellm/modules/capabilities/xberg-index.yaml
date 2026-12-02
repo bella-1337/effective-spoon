@@ -1,0 +1,17 @@
+# Xberg automatic indexing: successful extractions are anonymized with
+# Presidio and written to the vector store in the background. The callback
+# still does nothing unless XBERG_AUTO_INDEX_ENABLED=true.
+x-capability:
+  register: D2P-012
+  requires: [vector-store, embeddings]
+  env:
+    - VECTOR_DATABASE_URL
+    - XBERG_INDEX_EMBEDDING_API_BASE
+    - XBERG_INDEX_EMBEDDING_API_KEY
+    - PRESIDIO_ANALYZER_API_BASE
+    - PRESIDIO_ANONYMIZER_API_BASE
+
+litellm_settings:
+  # Extends the base success_callback (prometheus).
+  success_callback:
+    - modules.xberg_auto_index.proxy_handler_instance

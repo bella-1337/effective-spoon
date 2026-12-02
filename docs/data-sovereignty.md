@@ -5,8 +5,8 @@
 This stack is a region-locked AI gateway. You choose one data-sovereignty region
 and then choose which models to serve from it. Prompts and responses are then
 processed only by provider locations inside that region. Everything else in the
-stack (LiteLLM, PostgreSQL, Prometheus, Grafana, Loki, Presidio, the optional
-OpenSearch, and the GPU host) runs on infrastructure you operate.
+stack (LiteLLM, PostgreSQL, Prometheus, Grafana, Loki, Presidio, and the GPU
+host) runs on infrastructure you operate.
 
 ## How it works
 
@@ -17,8 +17,9 @@ OpenSearch, and the GPU host) runs on infrastructure you operate.
    `test-model` in development).
 3. Both gateways start through `litellm/modules/prepare_runtime_config.py`. It
    calls `litellm/modules/sovereign_models.py`, which turns the lists into
-   LiteLLM model entries and adds them to the static model list in
-   `litellm/config.prod.yaml` and `litellm/config.dev.yaml`.
+   LiteLLM model entries and adds them to the static model list of the
+   gateway's profile config (`litellm/config.prod.yaml` or
+   `litellm/config.dev.yaml`, each layered on `litellm/config.base.yaml`).
 4. The launcher refuses to start the gateway, and logs the reason, if a
    configured provider has a missing credential, or if its location could
    process a prompt outside the region. It never writes secret values into the
@@ -189,7 +190,7 @@ recent tool calls keep repeating or failing. It needs every turn classified, so
 it cannot be combined with `CODING_ROUTER_SESSION_AFFINITY`.
 
 The router itself is beta in LiteLLM, and its settings can change between
-releases. `check-litellm-upgrade-compatibility.py` starts the candidate image
+releases. `./scripts/maintenance.py upgrade-check` starts the candidate image
 with tier pools, keywords, adaptive selection, and session affinity enabled, so
 an upgrade that drops one of them fails the check.
 
@@ -207,7 +208,7 @@ an upgrade that drops one of them fails the check.
    or the region lock is bypassed:
 
    ```sh
-   ./scripts/check-litellm-upgrade-compatibility.py --candidate-image <pinned image>
+   ./scripts/maintenance.py upgrade-check --candidate-image <pinned image>
    ```
 
 ## What this does not cover

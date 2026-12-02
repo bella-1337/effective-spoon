@@ -24,9 +24,9 @@ require. The first run installs the hash-locked toolchain from
 `docs-site/requirements.txt` into `.docs-cache/`.
 
 ```sh
-./scripts/build-docs.py serve      # live preview on http://127.0.0.1:8000
-./scripts/build-docs.py build      # strict build of the working tree into site/
-./scripts/build-docs.py human-status   # which pages have a current reader version
+./scripts/maintenance.py docs serve          # live preview on http://127.0.0.1:8000
+./scripts/maintenance.py docs build          # strict build of the working tree into site/
+./scripts/maintenance.py docs human-status   # which pages have a current reader version
 ```
 
 Both build a staged copy of the published files in a temporary directory, with
@@ -42,9 +42,9 @@ To build the full versioned site the way CI does, from committed revisions
 only:
 
 ```sh
-./scripts/build-docs.py versions                 # the versions it would build
-./scripts/build-docs.py site --dev-ref HEAD      # into public/
-python3 -m http.server --directory public 8000   # browse it
+./scripts/maintenance.py docs versions              # the versions it would build
+./scripts/maintenance.py docs site --dev-ref HEAD   # into public/
+python3 -m http.server --directory public 8000      # browse it
 ```
 
 ## Versions and the dev switch
@@ -57,7 +57,7 @@ The version selector next to the site title switches between:
 | `vMAJOR.MINOR.PATCH` | Each release tag that contains `mkdocs.yml` | Older releases show a banner that links to the latest release. |
 | `latest` | A copy of the newest release | The site root redirects here, or to `dev` until the first release exists. |
 
-`scripts/build-docs.py site` builds each version from its own committed tree
+`./scripts/maintenance.py docs site` builds each version from its own committed tree
 (`git archive`) with the toolchain pinned in that revision, so an old release
 renders as it did when it was tagged. It then writes `versions.json`, which
 the theme's version selector reads, the root redirect, a `404.html`, and a
@@ -80,13 +80,13 @@ file at the release tag for a release.
 | `docs-site/human/` | [Reader versions](#reader-versions-and-copy-for-llm) of pages, at the same paths as the pages they replace on the site |
 | `docs-site/assets/` | Logo, favicon, banner illustration, and stylesheet |
 | `docs-site/requirements.in`, `requirements.txt` | The toolchain and its hash-locked pins |
-| `scripts/build-docs.py` | Installs the toolchain, stages the pages with their reader versions, previews, builds, and assembles the versioned site |
+| `scripts/commands/build_docs.py` | Installs the toolchain, stages the pages with their reader versions, previews, builds, and assembles the versioned site |
 | `scripts/ci/docs.sh` | The single build entry point shared by GitHub Actions and GitLab CI |
 | `docs-site/Dockerfile`, `Dockerfile.dockerignore` | The image of the optional [`docs` profile](#serve-the-site-from-the-stack), which runs `zensical serve` |
 
 Zensical reads `mkdocs.yml` with the repository root as its `docs_dir`, so
 every page keeps its repository path and the relative links between guides
-work unchanged. `scripts/build-docs.py` runs it on a staged copy of the
+work unchanged. `./scripts/maintenance.py docs` runs it on a staged copy of the
 published files, so always build through that script. `README.md` is the home page, and each other `README.md` is the
 index page of its directory. `exclude_docs` first excludes everything, then
 re-includes only Markdown, the rendered diagrams, their Mermaid sources and
@@ -107,11 +107,9 @@ page views to third parties.
    `docs/`, and link it from the [README](../README.md#documentation) table.
 2. Add it to `nav:` in `mkdocs.yml`; the unit tests fail on a Markdown file
    that is not in the navigation.
-3. Write its [reader version](#reader-versions-and-copy-for-llm) at the same
-   path under `docs-site/human/` and stamp it with
-   `./scripts/build-docs.py human-stamp <path>`; the unit tests fail on a guide
-   without one.
-4. Run `./scripts/build-docs.py build`.
+3. Run `./scripts/maintenance.py docs build`. A new guide has no reader version
+   unless it is added to `WITH_READER_VERSION`; see
+   [Reader versions](#reader-versions-and-copy-for-llm).
 
 Use relative links between Markdown files, as GitHub and GitLab expect, and
 link to a heading with its GitHub-style anchor; the site uses the same
@@ -122,22 +120,23 @@ with a relative link: neither exists on the site.
 
 Each guide is written as complete reference text: every rule, default, and
 exception, in the order an operator or an AI model needs them. That makes a
-good source for agents, and a slow read for a person. So a guide can also
-have a reader version, a rewrite in plainer and shorter language with the
-same facts, which the site shows in its place.
+good source for agents, and a slow read for a person. So the guides people
+read from start to finish also have a reader version, a rewrite in plainer
+and shorter language with the same facts, which the site shows in their place.
 
 - **The guide stays the source of truth.** Agents, GitHub, and GitLab read the
   guide itself. Change the guide first, then its reader version.
 - **The reader version lives at the same path** under `docs-site/human/`, for
   example `docs-site/human/docs/getting-started.md` for
   `docs/getting-started.md`.
-- **Every guide has one.** A new guide ships with its reader version in the
-  same change, and the unit tests fail on a guide without one. Only the pages
-  matched by `WITHOUT_READER_VERSION` in `scripts/build-docs.py` are shown as
-  written: the agent instructions (`AGENTS.md`, `SKILL.md`), the changelog,
-  the dated reports, the dev-to-prod promotion register, and the prompts
-  under `docs/prompts/`. `./scripts/build-docs.py human-status` shows each
-  page as `fresh`, `stale`, `missing`, or `as-is`.
+- **Only the core guides have one.** `WITH_READER_VERSION` in
+  `scripts/commands/build_docs.py` lists them: `README.md`, `docs/getting-started.md`, `OPERATIONS-GAME-DAY.md`,
+  `docs/presidio-guardrails.md`, and `docs/backup-and-restore.md`.
+  Every other page is shown as written. The unit tests fail on a core guide
+  without a reader version and on a reader version for any other page; older
+  releases keep the reader versions they were tagged with.
+  `./scripts/maintenance.py docs human-status` shows each page as `fresh`, `stale`,
+  `missing`, or `as-is`.
 - **Copy for LLM** on every page copies the guide's own Markdown, not the
   reader text. The build publishes it at `llm/<page>/index.md.txt` (for
   example `llm/docs/getting-started/index.md.txt`), and each page links it in
@@ -152,9 +151,9 @@ same facts, which the site shows in its place.
 After changing a guide that has a reader version:
 
 1. Update `docs-site/human/<same path>` to match the new text.
-2. Run `./scripts/build-docs.py human-stamp <path>`, for example
-   `./scripts/build-docs.py human-stamp docs/getting-started.md`.
-3. Run `./scripts/build-docs.py build`.
+2. Run `./scripts/maintenance.py docs human-stamp <path>`, for example
+   `./scripts/maintenance.py docs human-stamp docs/getting-started.md`.
+3. Run `./scripts/maintenance.py docs build`.
 
 Rules for a reader version:
 
@@ -197,14 +196,13 @@ revision is unknown; a value that is not a commit SHA fails the build.
 
 How it works:
 
-- `docs-site/Dockerfile` renders the diagrams, stages the published files with
-  their reader versions (`scripts/build-docs.py stage`), installs the
+- `docs-site/Dockerfile` stages the published files with their reader
+  versions and the pinned Mermaid.js (`python3 -m commands.build_docs stage`), installs the
   hash-locked toolchain from `docs-site/requirements.txt` in a build stage,
   outside the docs directory, and runs the same strict build as `build`, because
   `zensical serve` does not support strict mode. A broken link therefore fails
-  the image build. Graphviz stays in the build stage. The build needs network
-  access to install the toolchain and to download the pinned diagram renderer
-  and Mermaid.js, as `build` does.
+  the image build. The build needs network access to install the toolchain
+  and to download the pinned Mermaid.js, as `build` does.
 - `docs-site/Dockerfile.dockerignore` limits the build context to the
   published files and the build scripts, so `.env`, certificates, and runtime
   state never reach the image.
@@ -312,16 +310,12 @@ publish unchecked.
   supports neither Material nor plugins. Zensical reads the same `mkdocs.yml`
   and theme overrides. It does not run MkDocs plugins or hooks, so the site
   uses none.
-- **Diagrams.** The build renders `diagrams/*.mmd` into animated HTML with
-  `scripts/render-diagrams.py` before Zensical runs, so the HTML is never
-  committed. Rendering needs Graphviz (`dot`): `scripts/ci/docs.sh` installs
-  it in the CI image, and a local `build` or `serve` needs it on the
-  workstation. The same script writes a viewer page for each source,
-  `NN-name.mmd.html`, which draws it with Mermaid.js served from the site,
-  because GitHub Pages serves a bare `.mmd` file as a download. Mermaid.js is
-  downloaded once at a pinned version, checked against its SHA-256 digests,
-  and copied into the ignored `diagrams/assets/` directory. Every diagram
-  page, animated or Mermaid, has zoom controls and SVG, PNG, and source
-  downloads.
-  Releases that committed their HTML are published as tagged. See the
+- **Diagrams.** `diagrams/README.md` includes each source `diagrams/*.mmd`
+  into a `mermaid` fence (`pymdownx.snippets`), and the theme draws it in the
+  browser with Mermaid.js. `./scripts/maintenance.py docs` downloads Mermaid.js once at
+  a pinned version, checks it against its SHA-256 digests, and copies it into
+  the ignored `diagrams/assets/` directory; `mkdocs.yml` loads it before the
+  theme, so the site makes no third-party request. Releases tagged while the
+  stack rendered animated HTML are still built with their own renderer, which
+  needs Graphviz (`dot`); `scripts/ci/docs.sh` installs it in CI. See the
   [diagram guide](../diagrams/README.md#updating-diagrams).

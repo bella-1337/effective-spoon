@@ -1,0 +1,14 @@
+# BGE-M3 embeddings from the remote GPU host (gpu-host/), served through the
+# gateway as bge-m3. The semantic cache, the vector store, and MCP tool
+# filtering embed through it.
+x-capability:
+  register: D2P-008
+  requires: []
+  env: [BGE_M3_API_BASE, BGE_M3_API_KEY]
+
+model_list:
+  - model_name: bge-m3
+    litellm_params:
+      model: hosted_vllm/bge-m3
+      api_base: os.environ/BGE_M3_API_BASE
+      api_key: os.environ/BGE_M3_API_KEY

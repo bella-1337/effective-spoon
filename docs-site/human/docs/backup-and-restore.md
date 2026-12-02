@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: f5488b6ce5eb669ee3cdd94e41002b1782c6a4d8d81dba7476656db38e05b009 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 1be18ccaac9db884a2adfa0302f4aee58251e1f0072244fa61010d2bf3c17653 -->
 
 # Back up and restore the databases
 
@@ -10,11 +10,11 @@ scheduled backups, plan for host loss, or need to recover data.
 
 ## Take a backup
 
-Run the repository-owned backup script while `postgres` and `vector-postgres`
-are healthy:
+Run the repository-owned backup command while `postgres` is healthy, and
+`vector-postgres` too where the `dev` profile is deployed:
 
 ```bash
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 The script:
@@ -23,7 +23,13 @@ The script:
    and `vector_store`;
 2. validates that `pg_restore` can read each archive;
 3. writes SHA-256 checksums; and
-4. atomically publishes the completed directory under `backups/`.
+4. atomically publishes the completed directory under `var/backups/`.
+
+`vector-postgres` belongs to the `dev` profile. On a host that never created
+it, such as a production-only deployment, the script lists `vector_store` under
+`databases_not_deployed` in `metadata.txt`, and the backup still counts as
+complete. If the container exists but is stopped, the backup is partial, as for
+any other unavailable database.
 
 Backup directories and files are private to the current operating system user.
 If the run fails, the script removes the partial backup and never publishes it
@@ -58,7 +64,7 @@ reported as successful.
 
 After a complete backup, the script atomically publishes
 `litellm_backup_last_success_timestamp_seconds` in
-`security-metrics/litellm_backup.prom`. Node exporter exposes that value to
+`var/security-metrics/litellm_backup.prom`. Node exporter exposes that value to
 Prometheus.
 
 Partial and failed backups do not advance it. That is how the provisioned
@@ -72,7 +78,7 @@ change it when needed:
 ```bash
 BACKUP_DIR=/secure/litellm-backups \
 BACKUP_RETENTION_DAYS=30 \
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 Retention cleanup deletes only directories that the script created, with:
@@ -93,7 +99,7 @@ cron job:
 
 ```cron
 CRON_TZ=UTC
-15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/backup-databases.py >>/var/log/litellm-backup.log 2>&1
+15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py backup >>/var/log/litellm-backup.log 2>&1
 ```
 
 ## What the backup leaves out
@@ -102,7 +108,7 @@ The script intentionally does not copy:
 
 - `.env`;
 - TLS private keys; or
-- live OpenSearch, Grafana, Loki, and Prometheus volume files.
+- live Grafana, Loki, and Prometheus volume files.
 
 Keep secrets in their existing secret-management system. If you must keep the
 historical data of those observability volumes, use storage-level snapshots
@@ -120,8 +126,8 @@ designed for them.
 3. Start only the database services, then run the restore:
 
 ```bash
-docker compose up -d --wait postgres vector-postgres
-./scripts/restore-databases.py \
+docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
+./scripts/maintenance.py restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
 ```
@@ -132,8 +138,8 @@ backup replaces its current target.
 ### Checks before anything changes
 
 The restore script refuses to run while any of these is running:
-`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana,
-`opensearch-bridge`, or the pgvector exporter.
+`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, or the pgvector
+exporter.
 
 Before it changes a target database, it rejects:
 

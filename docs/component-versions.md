@@ -40,8 +40,8 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init`, `pgvector-access-init`, `pgvector-migrate` (core); `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
-| PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (core) |
+| PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
+| PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
 | LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
 | Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
 
@@ -49,16 +49,12 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| OpenSearch | `3.9.0` | `opensearchproject/opensearch` | `opensearch` (opensearch) |
-| OpenSearch Dashboards | `3.9.0` | `opensearchproject/opensearch-dashboards` | `opensearch-dashboards` (opensearch) |
-| Data Prepper | `2.17.0` | `opensearchproject/data-prepper` | `data-prepper` (opensearch) |
-| OpenSearch tools (local build) | `0.1.0` | `litellm-opensearch-tools` | `opensearch-certs`, `opensearch-setup`, `opensearch-dashboards-setup`, `opensearch-bridge` (opensearch) |
 | Prometheus | `v3.16.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core) |
-| Grafana Alloy | `v1.22.0` | `grafana/alloy` | `alloy` (core); `alloy-opensearch` (opensearch) |
+| Grafana Alloy | `v1.22.0` | `grafana/alloy` | `alloy` (core) |
 | Blackbox exporter | `v0.29.1` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
 | cAdvisor | `v0.55.1` | `gcr.io/cadvisor/cadvisor` | `cadvisor` (core) |
-| PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter`, `pgvector-exporter` (core) |
+| PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter` (core); `pgvector-exporter` (dev) |
 | Grafana | `13.3.1` | `grafana/grafana` | `grafana` (core) |
 | Loki | `3.7.10` | `grafana/loki` | `loki` (core) |
 
@@ -68,7 +64,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | --- | --- | --- | --- |
 | Langfuse web | `4.80.0` | `docker.langfuse.com/langfuse/langfuse` | `langfuse-web` (langfuse) |
 | Langfuse worker | `4.80.0` | `docker.langfuse.com/langfuse/langfuse-worker` | `langfuse-worker` (langfuse) |
-| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `opensearch-preflight` (opensearch); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
+| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
 | ClickHouse | `26.3.64.3` | `clickhouse/clickhouse-server` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) |
 | Redis | `7.4.12` | `redis` | `langfuse-redis` (langfuse) |
 | MinIO (Chainguard) | `latest` | `cgr.dev/chainguard/minio` | `langfuse-minio` (langfuse) |
@@ -117,7 +113,7 @@ listed under Langfuse. See [On-host D3-mini](d3-mini-on-host.md).
 | --- | --- | --- | --- |
 | Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile` |
 | Presidio analyzer (upstream) | `2.2.362` | `mcr.microsoft.com/presidio-analyzer` | Base of `presidio/Dockerfile` |
-| uv with Python 3.13 | `0.9.30-python3.13-bookworm-slim` | `ghcr.io/astral-sh/uv` | Base of `opensearch/tools/Dockerfile`, `security/image-monitor.Dockerfile`, and `docs-site/Dockerfile` |
+| uv with Python 3.13 | `0.9.30-python3.13-bookworm-slim` | `ghcr.io/astral-sh/uv` | Base of `security/image-monitor.Dockerfile` and `docs-site/Dockerfile` |
 
 ## Remote GPU host
 
@@ -148,4 +144,4 @@ Deployed separately with [`gpu-host/`](../gpu-host/README.md).
 | Python | `3.11` or newer | `scripts/ci/validate.sh` and the maintenance scripts |
 | uv | See [Maintenance runtime](maintenance-runtime.md) | Maintenance scripts with pinned dependencies |
 | mkcert | Any current release | Local TLS certificates only |
-| Graphviz | Any current release with `dot -Tjson` | Rendering `diagrams/*.mmd` locally; CI installs it for the documentation build |
+| Graphviz | Any current release with `dot -Tjson` | Building the diagrams of releases tagged before the site drew them with Mermaid; CI installs it for the versioned documentation build |

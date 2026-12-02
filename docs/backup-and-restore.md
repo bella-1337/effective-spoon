@@ -2,19 +2,25 @@
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
-Run the repository-owned backup script while `postgres` and `vector-postgres`
-are healthy:
+Run the repository-owned backup command while `postgres`, and `vector-postgres`
+where the `dev` profile is deployed, are healthy:
 
 ```bash
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 It creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`, and
 `vector_store`, validates that each archive can be read by `pg_restore`, writes
 SHA-256 checksums, and atomically publishes the completed directory under
-`backups/`. Backup directories and files are private to the current operating
+`var/backups/`. Backup directories and files are private to the current operating
 system user. Partial backups are removed on failure and are never published as
 complete.
+
+`vector-postgres` belongs to the `dev` profile. On a host where it was never
+created, such as a production-only deployment, the script records
+`vector_store` under `databases_not_deployed` in `metadata.txt` and the backup
+still counts as complete. If the container exists but is stopped, the backup is
+partial, as for any other unavailable database.
 
 The script covers PostgreSQL only. Optional profiles keep their own state:
 see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens
@@ -32,7 +38,7 @@ so a corrupt archive is never reported as successful.
 
 After a complete backup, the script atomically publishes
 `litellm_backup_last_success_timestamp_seconds` in
-`security-metrics/litellm_backup.prom`. Node exporter exposes that value to
+`var/security-metrics/litellm_backup.prom`. Node exporter exposes that value to
 Prometheus. Partial and failed backups do not advance it, so the provisioned
 backup-age alert detects a stale recovery point.
 
@@ -42,7 +48,7 @@ retention when needed:
 ```bash
 BACKUP_DIR=/secure/litellm-backups \
 BACKUP_RETENTION_DAYS=30 \
-./scripts/backup-databases.py
+./scripts/maintenance.py backup
 ```
 
 Only directories created by the script with the expected name, metadata,
@@ -55,11 +61,11 @@ Find the latter with `command -v uv` in the account that owns the cron job:
 
 ```cron
 CRON_TZ=UTC
-15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/backup-databases.py >>/var/log/litellm-backup.log 2>&1
+15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py backup >>/var/log/litellm-backup.log 2>&1
 ```
 
 The script intentionally does not copy `.env`, TLS private keys, or live
-OpenSearch, Grafana, Loki, and Prometheus volume files. Keep secrets in their existing
+Grafana, Loki, and Prometheus volume files. Keep secrets in their existing
 secret-management system. Use storage-level snapshots designed for those
 observability volumes if their historical data must be retained. Replicate
 completed backups to access-controlled, encrypted off-host storage and test
@@ -69,16 +75,16 @@ To restore into a new instance, copy the complete timestamped backup directory
 to the target host, configure its `.env`, and start only the database services:
 
 ```bash
-docker compose up -d --wait postgres vector-postgres
-./scripts/restore-databases.py \
+docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
+./scripts/maintenance.py restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
 ```
 
 The confirmation flag is mandatory because each database found in the backup
 replaces its current target. The restore script refuses to run while
-`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, `opensearch-bridge`,
-or the pgvector exporter is running. It rejects symbolic links, unexpected files, unknown
+`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, or the pgvector
+exporter is running. It rejects symbolic links, unexpected files, unknown
 databases, malformed metadata, unsafe checksum entries, and checksum mismatches
 before changing a target database.
 

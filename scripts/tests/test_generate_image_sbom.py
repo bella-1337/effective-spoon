@@ -17,7 +17,7 @@ from maintenance_common import ScriptError  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location(
     "generate_image_sbom",
-    SCRIPTS / "generate-image-sbom.py",
+    SCRIPTS / "commands" / "generate_image_sbom.py",
 )
 assert SPEC is not None and SPEC.loader is not None
 sbom = importlib.util.module_from_spec(SPEC)
@@ -66,7 +66,7 @@ def local_entry(*services: str) -> object:
         key=sbom.image_key("local", LOCAL_DIGEST),
         source="local",
         digest=LOCAL_DIGEST,
-        configured_reference="litellm-opensearch-tools:0.1.0",
+        configured_reference="litellm-pgvector:0.1.0",
         scan_reference="",
         local_image_id=LOCAL_DIGEST,
         platform="linux/arm64",
@@ -177,7 +177,7 @@ class GenerateImageSbomTests(unittest.TestCase):
             ) as run, patch.object(sbom, "run_trivy", side_effect=fake_trivy):
                 os.environ.pop("IMAGE_SECURITY_TRIVY_EXECUTABLE", None)
                 sbom.generate_evidence(
-                    local_entry("opensearch-setup"),
+                    local_entry("litellm-pgvector"),
                     cache=cache,
                     input_root=input_root,
                     image_root=images,
@@ -200,7 +200,7 @@ class GenerateImageSbomTests(unittest.TestCase):
             "licences": {"categories": {"notice": 2}, "review": {"unknown": ["Custom"]}},
         }
         ok = sbom.stack_component(registry_entry("prometheus", "prometheus-secrets-init"), meta, {"org.opencontainers.image.revision": "abc"}, "")
-        failed = sbom.stack_component(local_entry("opensearch-setup"), None, {}, "export failed")
+        failed = sbom.stack_component(local_entry("litellm-pgvector"), None, {}, "export failed")
         with patch.object(sbom, "repository_revision", return_value="cb9576b"):
             stack = sbom.build_stack_bom(project="litellm-stack", scope="all-running", version="0.76.1", components=[ok, failed])
         self.assertEqual(stack["specVersion"], "1.6")
@@ -268,12 +268,12 @@ class GenerateImageSbomTests(unittest.TestCase):
             platform="linux/amd64",
         )
         tools = monitor.RunningImage(
-            service="opensearch-setup",
-            configured_reference="litellm-opensearch-tools:0.1.0",
+            service="litellm-pgvector",
+            configured_reference="litellm-pgvector:0.1.0",
             local_image_id=LOCAL_DIGEST,
             platform="linux/amd64",
         )
-        inventory = {"prometheus": prometheus, "opensearch-setup": tools}
+        inventory = {"prometheus": prometheus, "litellm-pgvector": tools}
 
         def fake_trivy(_cache: Path, arguments: list[str], _timeout: int, _label: str) -> str:
             return LICENCES if "--license-full" in arguments else CYCLONEDX

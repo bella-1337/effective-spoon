@@ -62,7 +62,8 @@ Email is not enabled by default because this repository has no mail credentials.
 LiteLLM's
 [email notification documentation](https://docs.litellm.ai/docs/proxy/email)
 supports SMTP, Resend, and SendGrid callbacks. For SMTP, add the callback to
-`litellm_settings` in both profile configuration files:
+`litellm_settings` in the shared `litellm/config.base.yaml`, which both
+profile configurations extend:
 
 ```yaml
 litellm_settings:

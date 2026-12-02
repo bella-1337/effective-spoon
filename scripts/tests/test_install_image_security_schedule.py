@@ -16,7 +16,7 @@ from maintenance_common import ScriptError
 
 SPEC = importlib.util.spec_from_file_location(
     "install_image_security_schedule",
-    SCRIPTS / "install-image-security-schedule.py",
+    SCRIPTS / "commands" / "install_image_security_schedule.py",
 )
 assert SPEC is not None and SPEC.loader is not None
 schedule = importlib.util.module_from_spec(SPEC)
@@ -59,8 +59,8 @@ class InstallImageSecurityScheduleTests(unittest.TestCase):
         self.assertIn('ExecStart="/usr/local/bin/uv" "run" "--script"', service)
         exec_lines = [line for line in service.splitlines() if line.startswith("ExecStart=")]
         self.assertEqual(len(exec_lines), 2)
-        self.assertTrue(exec_lines[0].endswith('monitor-image-vulnerabilities.py"'))
-        self.assertTrue(exec_lines[1].endswith('generate-image-sbom.py"'))
+        self.assertTrue(exec_lines[0].endswith('maintenance.py" "security-scan"'))
+        self.assertTrue(exec_lines[1].endswith('maintenance.py" "sbom"'))
         self.assertNotIn("WantedBy=multi-user.target", service)
         self.assertIn("OnCalendar=*-*-* 03:30:00", timer)
         self.assertIn("Persistent=true", timer)

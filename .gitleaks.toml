@@ -8,12 +8,6 @@ description = "Documented placeholders in the committed example environment file
 stopwords = ['''replace_with_''']
 
 [[allowlists]]
-description = "Stable OpenSearch notebook saved-object UUIDs, not credentials"
-condition = "AND"
-paths = ['''^opensearch/tools/litellm_opensearch/notebooks\.py$''']
-regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
-
-[[allowlists]]
 # In a Helm secretKeyRef, `key: D3_DECISION_API_KEY` names an entry in a
 # Kubernetes Secret; the value lives in the cluster, not in Git. Only whole
 # lines of that shape are skipped: an upper-case environment-variable name with

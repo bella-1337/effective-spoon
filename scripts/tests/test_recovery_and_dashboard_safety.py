@@ -25,9 +25,57 @@ def load_script(name: str) -> ModuleType:
     return module
 
 
+class BackupDeploymentTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.module = load_script("commands/backup_databases.py")
+
+    def run_backup(self, running: set[str], created: set[str]) -> tuple[str, MagicMock, int]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            publish = MagicMock()
+            with (
+                patch.object(sys, "argv", ["backup-databases.py"]),
+                patch.object(self.module, "require_docker"),
+                patch.object(self.module, "compose"),
+                patch.object(self.module, "safe_output_root", return_value=root),
+                patch.object(self.module, "service_is_running", side_effect=lambda name: name in running),
+                patch.object(self.module, "service_is_created", side_effect=lambda name: name in created),
+                patch.object(self.module, "database_exists", return_value=0),
+                patch.object(
+                    self.module,
+                    "dump_database",
+                    side_effect=lambda _service, _database, destination: destination.write_bytes(b"dump"),
+                ),
+                patch.object(self.module, "publish_success_metric", publish),
+                patch.object(self.module, "prune_old_backups"),
+            ):
+                code = 0
+                try:
+                    self.module.main()
+                except SystemExit as error:
+                    code = int(error.code or 0)
+                metadata = next(root.glob("litellm-stack-*/metadata.txt")).read_text(encoding="utf-8")
+        return metadata, publish, code
+
+    def test_a_database_whose_service_was_never_created_is_not_a_partial_backup(self) -> None:
+        metadata, publish, code = self.run_backup(running={"postgres"}, created={"postgres"})
+        self.assertEqual(code, 0)
+        self.assertIn("databases_not_deployed=vector_store\n", metadata)
+        self.assertIn("databases_skipped=\n", metadata)
+        publish.assert_called_once()
+
+    def test_a_created_but_stopped_database_service_still_makes_the_backup_partial(self) -> None:
+        metadata, publish, code = self.run_backup(
+            running={"postgres"}, created={"postgres", "vector-postgres"}
+        )
+        self.assertEqual(code, 3)
+        self.assertIn("databases_skipped=vector_store:service-unavailable\n", metadata)
+        publish.assert_not_called()
+
+
 class RestoreSafetyTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.module = load_script("restore-databases.py")
+        self.module = load_script("commands/restore_databases.py")
         self.archive_dir = tempfile.TemporaryDirectory()
         self.archive = Path(self.archive_dir.name) / "database.dump"
         self.archive.write_bytes(b"archive")
@@ -149,9 +197,9 @@ class RestoreSafetyTests(unittest.TestCase):
         with patch.object(
             self.module,
             "service_is_running",
-            side_effect=lambda service: service == "opensearch-bridge",
+            side_effect=lambda service: service == "litellm-pgvector",
         ):
-            with self.assertRaisesRegex(RuntimeError, "opensearch-bridge"):
+            with self.assertRaisesRegex(RuntimeError, "litellm-pgvector"):
                 self.module.require_application_services_stopped()
 
 
@@ -190,14 +238,14 @@ class DashboardSupplyChainTests(unittest.TestCase):
         self.assertNotIn("${roi_", sql)
 
     def test_dashboard_sources_are_immutable_and_checksummed(self) -> None:
-        module = load_script("fetch-dashboards.py")
+        module = load_script("commands/fetch_dashboards.py")
         for url, _relative, checksum in module.DASHBOARDS:
             self.assertNotIn("/latest/", url)
             self.assertNotIn("/main/", url)
             self.assertRegex(checksum, r"^[0-9a-f]{64}$")
 
     def test_fetched_dashboard_is_readable_by_grafana(self) -> None:
-        module = load_script("fetch-dashboards.py")
+        module = load_script("commands/fetch_dashboards.py")
         content = b'{"title":"test"}'
         response = MagicMock()
         response.__enter__.return_value.read.return_value = content

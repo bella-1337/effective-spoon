@@ -2,12 +2,6 @@
 title: Xberg auto-indexing
 ---
 sequenceDiagram
-  %% Source for 13-xberg-auto-index-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle The caller always gets the extraction; indexing into pgvector runs as a bounded background task in dev
-  %% @type security: PR
-  %% @type external: BGE
-  %% @type database: PG
   actor C as MCP client
   participant LL as litellm-dev<br/>MCP gateway + index hook
   participant XB as Xberg<br/>egress through Squid

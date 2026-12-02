@@ -50,7 +50,33 @@ def fail(message: str, exit_code: int = 1) -> "None":
 LOG = logging.getLogger("litellm_stack.maintenance")
 LOG_DIR_VARIABLE = "MAINTENANCE_LOG_DIR"
 FILE_LOGGING_VARIABLE = "MAINTENANCE_FILE_LOGGING"
-DEFAULT_LOG_DIR = ROOT / "logs"
+# Runtime state the tools write: one ignored folder, var/, outside the
+# repository's own files. Each folder keeps its environment override
+# (MAINTENANCE_LOG_DIR, BACKUP_DIR, UPGRADE_STATE_DIR, IMAGE_SECURITY_*_DIR).
+# Releases before this layout wrote them at the repository root; run
+# `maintenance.py migrate-layout` once to move them.
+VAR_DIR = ROOT / "var"
+RUNTIME_DIRS = ("logs", "backups", "upgrade-state", "security-state", "security-reports", "security-metrics")
+
+
+def runtime_dir(name: str) -> Path:
+    """The default location of one runtime folder, under var/."""
+    if name not in RUNTIME_DIRS:
+        raise ValueError(f"unknown runtime folder: {name}")
+    return VAR_DIR / name
+
+
+def legacy_runtime_dirs(root: Path = ROOT) -> list[str]:
+    """Runtime folders still at the repository root with data in them."""
+    found: list[str] = []
+    for name in RUNTIME_DIRS:
+        old = root / name
+        if old.is_dir() and not old.is_symlink() and any(entry.name != ".gitkeep" for entry in old.iterdir()):
+            found.append(name)
+    return found
+
+
+DEFAULT_LOG_DIR = runtime_dir("logs")
 LOG_FILE_MAX_BYTES = 5 * 1024 * 1024
 LOG_FILE_BACKUPS = 5
 
@@ -408,6 +434,13 @@ def compose_from_file(
     return run_from_file(compose_command(args), source, check=check)
 
 
+def service_is_created(service: str) -> bool:
+    """Whether the project has a container for the service, running or not."""
+    result = compose(["ps", "--all", "--services"], capture_output=True, check=False)
+    assert isinstance(result.stdout, str)
+    return service in result.stdout.splitlines()
+
+
 def service_is_running(service: str) -> bool:
     result = compose(["ps", "--services", "--status", "running"], capture_output=True, check=False)
     assert isinstance(result.stdout, str)
@@ -607,7 +640,6 @@ def parse_key_values(path: Path, allowed: set[str], label: str) -> dict[str, str
 PUBLIC_HOST_VARIABLES = (
     "LITELLM_PROD_HOST",
     "LITELLM_DEV_HOST",
-    "OPENSEARCH_DASHBOARDS_HOST",
     "GRAFANA_HOST",
     "LANGFUSE_WEB_HOST",
     "LANGFUSE_S3_HOST",
@@ -799,7 +831,7 @@ def http_request(
         return 0, b""
 
 
-def run_main(main: Callable[[], None]) -> None:
+def run_main(main: Callable[[], None], *, script: str | None = None) -> None:
     handled_signals = [
         sig
         for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None))
@@ -812,7 +844,7 @@ def run_main(main: Callable[[], None]) -> None:
 
     for sig in handled_signals:
         signal.signal(sig, terminate)
-    script = getattr(getattr(main, "__code__", None), "co_filename", None) or sys.argv[0]
+    script = script or getattr(getattr(main, "__code__", None), "co_filename", None) or sys.argv[0]
     try:
         with file_logging(script):
             try:

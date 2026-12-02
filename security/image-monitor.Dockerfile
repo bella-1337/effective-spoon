@@ -21,9 +21,12 @@ ENV DOCKER_CONFIG=/tmp/docker-config \
     XDG_CACHE_HOME=/tmp/xdg-cache \
     XDG_DATA_HOME=/tmp/xdg-data
 
-WORKDIR /app
-COPY --chown=65532:65532 scripts/maintenance_common.py scripts/monitor-image-vulnerabilities.py scripts/generate-image-sbom.py scripts/run-image-security-scheduler.py /app/scripts/
+WORKDIR /app/scripts
+COPY --chown=65532:65532 scripts/maintenance_common.py /app/scripts/
+COPY --chown=65532:65532 scripts/commands/__init__.py scripts/commands/monitor_image_vulnerabilities.py scripts/commands/generate_image_sbom.py scripts/commands/run_image_security_scheduler.py /app/scripts/commands/
 COPY --chown=65532:65532 security/exceptions.toml /app/security/exceptions.toml
 
 USER 65532:65532
-ENTRYPOINT ["uv", "run", "--script", "/app/scripts/run-image-security-scheduler.py"]
+# The tools are modules of the commands package; run from /app/scripts so
+# their imports of maintenance_common resolve.
+ENTRYPOINT ["python", "-m", "commands.run_image_security_scheduler"]

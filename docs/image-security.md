@@ -45,9 +45,9 @@ Runtime output is ignored by Git and separated by sensitivity:
 
 | Directory | Mode | Contents |
 |---|---:|---|
-| `security-state/` | `0700` | Private state, Trivy and uv caches, and scheduler lock |
-| `security-reports/` | `0700` | Timestamped private Trivy JSON and KEV evidence; files are `0600` |
-| `security-metrics/` | `0755` | One aggregate `0644` Prometheus textfile with no CVE IDs or secrets |
+| `var/security-state/` | `0700` | Private state, Trivy and uv caches, and scheduler lock |
+| `var/security-reports/` | `0700` | Timestamped private Trivy JSON and KEV evidence; files are `0600` |
+| `var/security-metrics/` | `0755` | One aggregate `0644` Prometheus textfile with no CVE IDs or secrets |
 
 Override these roots with `IMAGE_SECURITY_STATE_DIR`,
 `IMAGE_SECURITY_REPORT_DIR`, and `IMAGE_SECURITY_METRICS_DIR`. Set
@@ -74,9 +74,8 @@ applied, and Grafana warns seven days before the earliest active exception
 expires.
 
 The CI image gate (`scripts/ci/images.py scan`) reads the same file for the
-four images this repository builds. Because one image can serve several
-services (for example the OpenSearch tools image), CI accepts a finding only
-when exceptions cover every service that runs the image. See
+images this repository builds. CI accepts a finding only when exceptions cover
+every service that runs the image. See
 [Local and continuous integration](development-workflow.md#local-and-continuous-integration).
 
 ### Runtime lifecycle upgrades
@@ -122,20 +121,16 @@ reproducibility, Dependabot supplies same-series security refreshes, Trivy/KEV
 detect known vulnerable packages, and the dated lifecycle gate prevents an
 ignored series from remaining in service indefinitely.
 
-### Prometheus, OpenSearch, and Grafana alerts
+### Prometheus and Grafana alerts
 
 The Compose configuration enables node-exporter's official textfile collector
-and mounts `security-metrics/` read-only. The rules under `grafana/alerting/`
-are provisioned into Grafana by default and, while the optional `opensearch`
-profile runs, also become OpenSearch Alerting monitors. Recreate these services
-after changing a rule:
+and mounts `var/security-metrics/` read-only. The rules under `grafana/alerting/`
+are provisioned into Grafana, the only place they are evaluated. Recreate these
+services after changing a rule:
 
 ```bash
 docker compose --env-file .env --env-file .env.optional \
   up -d --force-recreate node-exporter grafana
-# Only while the optional opensearch profile runs:
-docker compose --env-file .env --env-file .env.optional \
-  --profile opensearch up -d --force-recreate opensearch-setup opensearch-bridge
 ```
 
 Provisioned rules alert on:
@@ -152,9 +147,8 @@ Provisioned rules alert on:
 - a missing or stale complete database backup.
 
 The repository deliberately does not commit notification credentials.
-Configure a Grafana contact point and notification policy; with the
-`opensearch` profile, also set `OPENSEARCH_ALERT_CHANNEL_ID` in `.env.optional`
-to an OpenSearch Notifications channel (see [Alerting](observability.md#alerting)).
+Configure a Grafana contact point and notification policy (see
+[Alerting](observability.md#alerting)).
 A firing rule without a routed channel is visible in the UI but cannot notify an
 operator.
 
@@ -262,7 +256,7 @@ rather than relying on environment preservation through `sudo`:
 ```bash
 --state-dir /var/lib/litellm-security/state \
 --report-dir /var/lib/litellm-security/reports \
---metrics-dir /srv/litellm-stack/security-metrics \
+--metrics-dir /srv/litellm-stack/var/security-metrics \
 --exceptions-file /srv/litellm-stack/security/exceptions.toml
 ```
 
@@ -281,7 +275,7 @@ sudo /usr/local/bin/uv run --script scripts/maintenance.py \
 
 The scanner service fails if the selected account cannot access Docker. Verify
 that access before installation with `sudo -u litellm docker info`. Keep the
-working tree and `security-metrics/` path accessible to both that account and
+working tree and `var/security-metrics/` path accessible to both that account and
 Docker.
 
 Use either the Compose scheduler or the systemd timer for a deployment, not both.
@@ -312,19 +306,18 @@ platform are reflected exactly:
 ```
 
 - Registry images are resolved to their platform-specific digest and read
-  remotely. The five locally built images (`litellm-pgvector`,
-  `litellm-opensearch-tools`, `litellm-presidio-analyzer`,
-  `litellm-image-security-monitor`, and the optional `litellm-lens`) are
-  exported
+  remotely. Locally built images (for example `litellm-pgvector`,
+  `litellm-presidio-analyzer`, `litellm-image-security-monitor`, and the
+  optional `litellm-lens`) are exported
   with `docker image save` to a temporary archive below
-  `security-state/trivy-cache/sbom-input/` and keyed by their local image ID.
+  `var/security-state/trivy-cache/sbom-input/` and keyed by their local image ID.
   The archive is deleted after the scan. Reserve free disk space of about the
   largest local image's size.
 - Each new digest produces one CycloneDX JSON SBOM and, unless
   `IMAGE_SECURITY_SBOM_LICENCE_SCAN=false`, one raw Trivy full licence scan.
   Evidence for an existing digest is reused; `--refresh` regenerates it.
 - Every run writes a stack-level CycloneDX SBOM under
-  `security-reports/sbom/runs/` that lists each running image with its services,
+  `var/security-reports/sbom/runs/` that lists each running image with its services,
   digest, platform, OCI labels, and a BOM-Link to its image SBOM, plus a
   summary of licence categories. This file is the audit snapshot of the stack
   on that date.
@@ -337,8 +330,8 @@ platform are reflected exactly:
 
 | Path | Mode | Contents |
 |---|---:|---|
-| `security-reports/sbom/images/` | `0700` | Per-image `*.cdx.json`, `*.licences.json`, and `*.meta.json`; files are `0600` |
-| `security-reports/sbom/runs/` | `0700` | One `stack-<UTC timestamp>.cdx.json` per run; files are `0600` |
+| `var/security-reports/sbom/images/` | `0700` | Per-image `*.cdx.json`, `*.licences.json`, and `*.meta.json`; files are `0600` |
+| `var/security-reports/sbom/runs/` | `0700` | One `stack-<UTC timestamp>.cdx.json` per run; files are `0600` |
 
 SBOMs reveal exact package versions and therefore remain private and are never
 committed. `IMAGE_SECURITY_SBOM_RETENTION_DAYS` (default 400) removes older
@@ -359,9 +352,9 @@ pinned to immutable revisions (BGE-M3 in `gpu-host/compose.yml` and
 
 ## Labels of locally built images
 
-The four images this repository builds carry the standard OCI image labels,
-set in the Compose `build.labels` of `litellm-opensearch-tools`,
-`litellm-pgvector`, `litellm-image-security-monitor`, and `lens`:
+The images this repository builds carry the standard OCI image labels, set in
+the Compose `build.labels` of `presidio-analyzer`, `litellm-pgvector`, `lens`,
+`docs`, and `image-security-monitor`:
 
 | Label | Value |
 |---|---|
@@ -380,7 +373,7 @@ Build with the repository commit recorded:
 export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"
 docker compose --env-file .env --env-file .env.optional \
   --profile dev --profile security build
-docker image inspect --format '{{json .Config.Labels}}' litellm-opensearch-tools:0.1.0
+docker image inspect --format '{{json .Config.Labels}}' litellm-image-security-monitor:0.1.0
 ```
 
 `doctor`, the game-day preflight, and `scripts/ci/validate.sh` fail when a

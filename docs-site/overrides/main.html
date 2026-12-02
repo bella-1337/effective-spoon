@@ -1,6 +1,6 @@
 {#-
   Theme overrides for the LiteLLM stack documentation.
-  The banners read extra.build, which scripts/build-docs.py fills per version.
+  The banners read extra.build, which scripts/maintenance.py docs fills per version.
 -#}
 {% extends "base.html" %}
 
@@ -60,7 +60,7 @@
         <p class="docs-hero__title">Every prompt stays in the region you choose.</p>
         <p class="docs-hero__lead">
           Region-locked LiteLLM proxies on Docker Compose: pick a data-sovereignty
-          region, wire only the models you name, and keep PII masking, sandboxed tools, a remote GPU host, and OpenSearch for every
+          region, wire only the models you name, and keep PII masking, sandboxed tools, a remote GPU host, and Prometheus, Loki, and Grafana for every
           log, metric, trace, and alert.
         </p>
         <div class="docs-hero__actions">
@@ -77,7 +77,7 @@
         <ul class="docs-hero__chips">
           <li><strong>prod</strong> and <strong>dev</strong> proxies</li>
           <li><strong>7</strong> isolated networks</li>
-          <li><strong>OpenSearch</strong> by default</li>
+          <li><strong>Grafana</strong> dashboards and alerts</li>
         </ul>
       </div>
       <div class="docs-hero__art">

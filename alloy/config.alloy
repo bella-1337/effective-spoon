@@ -1,7 +1,6 @@
 // Default pipeline: container logs to Loki, and OTLP spans from the gateways
 // and the optional on-host D3-mini to Loki as one log line per span, for
-// Grafana Explore. The optional opensearch profile runs alloy-opensearch with
-// opensearch.alloy beside it.
+// Grafana Explore.
 
 loki.write "default" {
   endpoint {

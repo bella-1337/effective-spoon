@@ -37,15 +37,12 @@ updates:
       # locally, so there is nothing upstream to compare them with.
       - dependency-name: "*litellm*"
       # A major version of a stateful or pinned-format service (PostgreSQL,
-      # OpenSearch, ClickHouse, Redis, Grafana) needs a planned migration.
+      # ClickHouse, Redis, Grafana) needs a planned migration.
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
     groups:
       # Components that must run the same version move together.
-      opensearch:
-        patterns:
-          - "opensearchproject/opensearch*"
       langfuse:
         patterns:
           - "*langfuse*"
@@ -57,7 +54,6 @@ updates:
     directories:
       - /.devcontainer
       - /docs-site
-      - /opensearch/tools
       - /presidio
       - /security
     schedule:
@@ -86,17 +82,6 @@ updates:
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
-
-  - package-ecosystem: pip
-    directory: /opensearch/tools
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - python
 
   - package-ecosystem: pip
     directory: /docs-site

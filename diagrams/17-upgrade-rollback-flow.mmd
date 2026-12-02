@@ -2,17 +2,12 @@
 title: Upgrade and rollback
 ---
 sequenceDiagram
-  %% Source for 17-upgrade-rollback-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle Compatibility check, rollback point, regression suite, and the two rollback modes
-  %% @type security: CHK
-  %% @type database: STATE
   actor OP as Operator
   participant CHK as Compatibility check<br/>isolated, read-only
-  participant STATE as upgrade-state/<br/>images · checksums · backup
+  participant STATE as var/upgrade-state/<br/>images · checksums · backup
   participant ST as LiteLLM proxies
-  participant V as verify-litellm-upgrade.py
-  participant RB as rollback-litellm-upgrade.py
+  participant V as maintenance.py upgrade-verify
+  participant RB as maintenance.py rollback
 
   OP->>CHK: candidate tag@digest
   alt not compatible

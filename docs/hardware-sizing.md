@@ -3,9 +3,8 @@
 [← Back to the README](../README.md#documentation).
 
 Rough planning figures for two environments, each running every optional
-profile (`opensearch`, `langfuse`, `lens`, `security`). Prometheus, Grafana,
-Loki, and Alloy are part of the default stack; OpenSearch, for multi-user
-dashboards, is the optional `opensearch` profile. They assume:
+profile (`langfuse`, `lens`, `security`). Prometheus, Grafana, Loki, and Alloy
+are part of the default stack. They assume:
 
 - about 100,000 production requests a day with 30–60 in flight at peak;
 - prompts are not stored in spend logs, and completions run at the cloud
@@ -20,7 +19,7 @@ Validate these figures with a load test before purchasing.
 
 | Host | Runs | CPU | RAM | Disk | GPU |
 | --- | --- | --- | --- | --- | --- |
-| **Prod** | Shared services, `prod`, all optional profiles | 24 cores / 48 threads (16 / 32 minimum) | 128 GB (96 GB minimum) | 2 × 2 TB NVMe, RAID 1 | None |
+| **Prod** | Shared services, `prod`, all optional profiles | 24 cores / 48 threads (16 / 32 minimum) | 128 GB (84 GB minimum) | 2 × 2 TB NVMe, RAID 1 | None |
 | **Dev** | Shared services, `prod` and `dev`, all optional profiles | 12 cores / 24 threads (8 / 16 minimum) | 64 GB (48 GB minimum) | 2 × 1 TB NVMe, RAID 1 | None |
 | **Remote GPU** | [`gpu-host/`](../gpu-host/README.md): D3-mini for both environments, BGE-M3 for dev | 16 cores | 64 GB | 1 TB NVMe | 1 × 48 GB (L40S, RTX 6000 Ada, or A6000) shared by both models |
 
@@ -34,26 +33,22 @@ Planning peaks, not idle use. The core and prod profile idles at about 7 GiB.
 
 | Block | Services | RAM | vCPU |
 | --- | --- | --- | --- |
-| Edge and data | Traefik, socket proxies, PostgreSQL, vector-postgres, SearXNG, Xberg sandbox | 7 GB | 4 |
+| Edge and data | Traefik, socket proxies, PostgreSQL, SearXNG, Xberg sandbox | 7 GB | 4 |
 | Presidio | Analyzer (English, German, French; 5 GB limit) and anonymizer, 4 workers each | 5.5 GB | 4 |
 | Metrics and logs | Prometheus, `alloy`, exporters, cAdvisor, blackbox | 4 GB | 2 |
 | Dashboards and log store | Grafana, Loki | 3 GB | 1.5 |
 | LiteLLM prod | 4 workers × (1 vCPU, 4 GB) | 16 GB | 4 |
-| `opensearch` | OpenSearch (4 GB heap, 8 GB limit), Dashboards, Data Prepper, `opensearch-bridge`, `alloy-opensearch` | 12 GB | 5 |
 | `langfuse` | Web, worker, PostgreSQL, ClickHouse, Redis, MinIO | 11 GB | 4 |
 | `lens` | Lens (2 GB limit), ClickHouse | 6 GB | 3 |
 | `security` | Image scanner (bursty) | 2.5 GB | 2 |
-| **Total** | | **~67 GB** | **~30** |
+| **Total** | | **~55 GB** | **~25** |
 
-The `opensearch` row also covers the profile's bridge and its second Alloy;
-without the profile, leave that row out. Add about 4 GB for the OS and Docker
-and at least 25 GB of page cache for PostgreSQL, ClickHouse, and, with the
-`opensearch` profile, OpenSearch. That makes 96 GB the minimum. At
-128 GB, LiteLLM can grow to 8 workers.
+Add about 4 GB for the OS and Docker and at least 25 GB of page cache for
+PostgreSQL and ClickHouse. That makes 84 GB the minimum. At 128 GB, LiteLLM
+can grow to 8 workers.
 
 | Prod data | Retention | Disk |
 | --- | --- | --- |
-| OpenSearch, `opensearch` profile only (single node; stay under the 85% watermark) | Logs 7 d, metrics and traces 15 d, audit 90 d, usage 180 d | 150–200 GB |
 | PostgreSQL spend logs | 180 d | 50–100 GB |
 | Langfuse ClickHouse and MinIO | Unbounded by default | 200–400 GB |
 | Lens ClickHouse | `LENS_TRACE_RETENTION_DAYS` (14 d) of agent traces with full content | 20–100 GB, depending on agent trace volume |
@@ -63,11 +58,12 @@ and at least 25 GB of page cache for PostgreSQL, ClickHouse, and, with the
 
 ## Resource limits
 
-Every long-running service has a CPU and memory cap set from `.env` (the
-OpenSearch and Data Prepper sizing from `.env.optional`). Most use
-one of four tiers (`RESOURCE_TINY_*`, `RESOURCE_SMALL_*`, `RESOURCE_MEDIUM_*`,
-`RESOURCE_DATABASE_*`); LiteLLM and services that size a JVM heap or worker
-pool have their own variables. The `.env.example` defaults suit the dev host.
+Every long-running service has a CPU and memory cap set from `.env` or, for
+optional profiles such as `lens`, `d3`, and `security`, from `.env.optional`.
+Most use one of four tiers (`RESOURCE_TINY_*`,
+`RESOURCE_SMALL_*`, `RESOURCE_MEDIUM_*`, `RESOURCE_DATABASE_*`); LiteLLM and
+the services that need their own size or worker count have their own
+variables. The `.env.example` defaults suit the dev host.
 On the prod host, set:
 
 | Variable | Dev host (default) | Prod host |
@@ -79,13 +75,11 @@ On the prod host, set:
 | `LITELLM_CPU_LIMIT` / `LITELLM_MEMORY_LIMIT` | `2` / `4g` | `4` / `16g` |
 | `PRESIDIO_ANALYZER_CPU_LIMIT` / `_MEMORY_LIMIT` | `2` / `4g` | `4` / `5g` |
 | `PRESIDIO_ANALYZER_WORKERS` / `PRESIDIO_ANONYMIZER_WORKERS` | `2` / `2` | `4` / `4` |
-| `OPENSEARCH_JAVA_HEAP` / `OPENSEARCH_MEMORY_LIMIT` (`opensearch` profile) | `1g` / `3g` | `4g` / `8g` |
-| `DATA_PREPPER_JAVA_OPTS` / `DATA_PREPPER_MEMORY_LIMIT` (`opensearch` profile) | `-Xms256m -Xmx512m` / `2g` | `-Xms1g -Xmx2g` / `3g` |
 
 - **Each cap contains one runaway service.** On prod, all memory caps together
-  come to about 112 GB, under the 128 GB host, so even every service at its cap
-  cannot exhaust host memory. On the dev host they come to about 62 GB, which is
-  nearly the whole 64 GB host.
+  come to about 92 GB, under the 128 GB host, so even every service at its cap
+  cannot exhaust host memory. On the dev host they come to about 52 GB, under
+  the 64 GB host.
 - **CPU caps are oversubscribed on purpose.** CPU is shared, not lost, so a cap
   only stops one service from taking every core.
 - **Database memory caps include the page cache.** A smaller cap costs cache
@@ -108,12 +102,11 @@ the default resource limits.
 | --- | --- | --- |
 | Edge, data, and Presidio (2 workers each) | 9.5 GB | 5 |
 | Metrics and logs | 3 GB | 1.5 |
-| `opensearch` profile: OpenSearch and Data Prepper defaults | 6 GB | 3 |
 | LiteLLM prod and dev, 1 worker each | 8 GB | 2 |
 | Qdrant (2 GB limit plus 1 GB `tmpfs`) and litellm-pgvector | 3.5 GB | 1.5 |
 | Grafana and Loki, `langfuse`, `security` | 11.5 GB | 5 |
 | `lens` with the default limits | 4 GB | 2 |
-| **Total** | **~46 GB** | **~20** |
+| **Total** | **~40 GB** | **~17** |
 
 BGE-M3 runs on the remote GPU host, so the dev host needs no GPU. The optional
 local `pii-assist` model runs outside the stack, in your own vLLM server on

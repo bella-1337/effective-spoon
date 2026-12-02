@@ -43,8 +43,10 @@ Run the core hermetic checks used by both CI systems:
 ./scripts/ci/validate.sh
 ```
 
-The command requires Python 3.11 or newer. It compiles Python, runs the
-standard-library unit suite, parses JSON and TOML, enforces immutable GitHub
+The command requires Python 3.11 or newer with PyYAML, or `uv`, which then runs
+the checks with the hash-locked `scripts/requirements.txt`; CI installs the
+distribution package (`python3-yaml`, `py3-yaml`). It compiles Python, runs the
+unit suite, parses JSON and TOML, enforces immutable GitHub
 Action references and digest-pinned GitLab CI images, checks that the GitLab
 entry point includes every file under `.gitlab/ci/`, validates every Compose
 profile without starting containers, and runs the game-day safety checks. It
@@ -61,6 +63,7 @@ workflow of the same name:
 | `validate.yml` | `validate.yml` | Hermetic validation, linters, secret scan |
 | `supply-chain.yml` | `supply-chain.yml` | Image build and vulnerability gate, dependency scan |
 | `devcontainer.yml` | `devcontainer.yml` | Development container build |
+| `gateway-modules.yml` | `gateway-modules.yml` | Imports `litellm/modules` and resolves every configured `modules.*` reference in both pinned gateway images (`./scripts/maintenance.py gateway-modules`), when the modules, configs, or a gateway pin change |
 | `release.yml` | `release.yml` | Release publication |
 | `docs.yml` | `docs.yml` | Documentation site build and Pages publication |
 | `scorecard.yml` | None (GitHub only) | OpenSSF Scorecard |
@@ -207,11 +210,10 @@ For the Compose files:
 
 - LiteLLM and the locally built `litellm-*` images are ignored. LiteLLM moves
   through the [upgrade and rollback procedure](upgrades-and-rollback.md).
-- Major versions are ignored: a new PostgreSQL, OpenSearch, ClickHouse, Redis,
-  or Grafana major needs a planned migration.
-- OpenSearch with OpenSearch Dashboards, the two Langfuse images, and the two
-  Presidio images each move in one pull request, because each pair must run
-  the same version.
+- Major versions are ignored: a new PostgreSQL, ClickHouse, Redis, or Grafana
+  major needs a planned migration.
+- The two Langfuse images and the two Presidio images each move in one pull
+  request, because each pair must run the same version.
 - A digest-only update passes CI unchanged. A pull request that moves a tag
   fails validation until you update its row in the
   [component versions](component-versions.md) table and the
@@ -225,7 +227,7 @@ semantic-version tag such as `v1.2.3`, or running the Release workflow manually
 on an existing tag (`gh workflow run release.yml --ref v1.2.3`, or the tag
 under **Use workflow from**), reruns CI and the enforcing supply-chain checks
 on the tagged commit; a manual run on a branch fails at once. It first runs
-`scripts/release.py verify-changelog` on the tag and fails unless the tagged
+`./scripts/maintenance.py release verify-changelog` on the tag and fails unless the tagged
 `CHANGELOG.md` has an empty `[Unreleased]` section, a newest heading for that
 version, and its comparison links, so a tag cut before the changelog change was
 merged publishes nothing. The publish job
@@ -256,7 +258,7 @@ TLS material, review the release, and follow the
 
 ### Cut a release
 
-Always release with `scripts/release.py`; never create or push a release tag
+Always release with `./scripts/maintenance.py release`; never create or push a release tag
 by hand. The script runs the steps in a fixed order and stops at the first
 failed precondition, before anything is tagged or pushed. It needs Git,
 Python 3.11 or newer, and Docker.
@@ -265,7 +267,7 @@ Python 3.11 or newer, and Docker.
    release branch:
 
    ```sh
-   ./scripts/release.py prepare --bump minor --push
+   ./scripts/maintenance.py release prepare --bump minor --push
    ```
 
    Use `--bump major|minor|patch`, or `--version v1.2.3` for an exact version,
@@ -281,7 +283,7 @@ Python 3.11 or newer, and Docker.
 3. Check out the merged `master` and tag it:
 
    ```sh
-   ./scripts/release.py tag v1.2.3 --push
+   ./scripts/maintenance.py release tag v1.2.3 --push
    ```
 
    The script refuses unless `HEAD` is `origin/master` with a clean tree, the
@@ -311,7 +313,7 @@ gh repo edit "$REPO" \
   --description "Self-hosted LiteLLM gateway stack on Docker Compose: prod and dev proxies, PII guardrails, Prometheus and Grafana observability, and supply-chain-gated releases." \
   --homepage "https://bella-1337.github.io/effective-spoon/" \
   --add-topic litellm,llm-gateway,ai-gateway,llmops,docker-compose,self-hosted \
-  --add-topic observability,prometheus,grafana,loki,grafana-alloy,opensearch,presidio,pgvector
+  --add-topic observability,prometheus,grafana,loki,grafana-alloy,presidio,pgvector
 
 # The security policy routes reports to private vulnerability reporting.
 gh api -X PUT "repos/$REPO/private-vulnerability-reporting"

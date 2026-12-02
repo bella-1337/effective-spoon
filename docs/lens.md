@@ -11,8 +11,7 @@ under **Lens**.
 
 Enable it when you build or operate agents and want trace review inside the
 gateway. It does not replace the gateway request spans for every caller (in
-Loki through Alloy by default, or in OpenSearch Trace Analytics with the
-optional `opensearch` profile) or Langfuse (LLM trace UI, prompts, and evaluations): Lens
+Loki through Alloy) or Langfuse (LLM trace UI, prompts, and evaluations): Lens
 stores the traces that *agents* send it, with their full inputs, outputs, and
 tool calls.
 
@@ -55,7 +54,9 @@ LiteLLM starts its Lens exporter whenever `LITELLM_LENS_URL` is set. Both
 gateways therefore start through `litellm/modules/prepare_runtime_config.py`,
 which:
 
-1. enables Lens only while the `lens` service resolves on the Compose network;
+1. enables Lens according to `LITELLM_LENS`: by default (`auto`) only while
+   the `lens` service resolves on the Compose network, always with `on` (the
+   gateway does not start without it), never with `off`;
 2. then fails closed (the gateway does not start) when either connection secret
    is missing, outside 32-512 characters, or equal to the other, or when
    `LENS_HOST` is empty;
@@ -80,7 +81,7 @@ Lens, or reaches it through anything but the private Compose address.
    prints existing ones, and rewrites both files with mode `0600`:
 
    ```sh
-   ./scripts/lens.py secrets
+   ./scripts/maintenance.py lens secrets
    ```
 
    It sets `LITELLM_LENS_SERVICE_TOKEN` and `LENS_GATEWAY_SECRET` in `.env`
@@ -116,8 +117,8 @@ Lens, or reaches it through anything but the private Compose address.
    smoke test:
 
    ```sh
-   ./scripts/lens.py status
-   ./scripts/lens.py smoke
+   ./scripts/maintenance.py lens status
+   ./scripts/maintenance.py lens smoke
    ```
 
    Each gateway logs `LiteLLM Lens tracing is enabled` at start.
@@ -200,13 +201,13 @@ profile; see also the [EU technical-control baseline](eu-technical-controls.md).
 
 | Task | Command or location |
 | --- | --- |
-| Profile and gateway status | `./scripts/lens.py status` (also `./scripts/maintenance.py lens status`) |
-| End-to-end ingestion check | `./scripts/lens.py smoke` |
-| Post-upgrade regression check | `./scripts/verify-litellm-upgrade.py --only compose-health,lens,observability` |
+| Profile and gateway status | `./scripts/maintenance.py lens status` |
+| End-to-end ingestion check | `./scripts/maintenance.py lens smoke` |
+| Post-upgrade regression check | `./scripts/maintenance.py upgrade-verify --only compose-health,lens,observability` |
 | Readiness through Traefik | `curl --fail "https://$LENS_HOST/health/ready"` |
 | Gateway connection (API) | `GET /lens/service` on a gateway with an administrator key: expect `connected: true`, `status.storage_ready: true`, `status.credentials_ready: true`, `status.public_contract: 1` |
-| Logs | Grafana Explore on Loki `{compose_service="lens"}` (or `"lens-clickhouse"`); with the `opensearch` profile, also OpenSearch Discover `log.attributes.compose_service:"lens"`; `docker compose logs --tail=100 lens lens-clickhouse` |
-| Monitoring | Prometheus job `lens` probes `/health/ready` through blackbox while the profile runs; alert **LiteLLM Lens is not ready** (warning) fires after five minutes of failure, in Grafana and, with the `opensearch` profile, OpenSearch |
+| Logs | Grafana Explore on Loki `{compose_service="lens"}` (or `"lens-clickhouse"`); `docker compose logs --tail=100 lens lens-clickhouse` |
+| Monitoring | Prometheus job `lens` probes `/health/ready` through blackbox while the profile runs; alert **LiteLLM Lens is not ready** (warning) fires after five minutes of failure, in Grafana |
 
 The smoke test creates a temporary tracing key, uploads one OTLP trace for the
 agent `litellm-stack-smoke`, reads it back with the administrator token, and
@@ -218,7 +219,7 @@ ClickHouse volume; ClickHouse system logs are kept for one day.
 
 ### Back up and restore
 
-`scripts/backup-databases.py` does not include Lens. Lens state is the
+`./scripts/maintenance.py backup` does not include Lens. Lens state is the
 `lens-clickhouse-data` volume (traces, investigations, datasets, sessions, and
 Keeper coordination state) plus `LENS_ADMIN_TOKEN` and
 `LENS_CLICKHOUSE_PASSWORD`. For a consistent copy, stop both services and
@@ -243,7 +244,7 @@ docker run --rm -v "${COMPOSE_PROJECT_NAME:-litellm-stack}_lens-clickhouse-data:
   -v "$PWD/backups:/backup:ro" alpine:3 \
   sh -c 'find /data -mindepth 1 -delete && tar -xzpf /backup/lens-clickhouse-YYYYMMDDTHHMMSSZ.tar.gz -C /data'
 docker compose --env-file .env --env-file .env.optional --profile lens up -d --wait lens
-./scripts/lens.py smoke
+./scripts/maintenance.py lens smoke
 ```
 
 Use the same `LENS_ADMIN_TOKEN` and `LENS_CLICKHOUSE_PASSWORD` as the backed-up
@@ -272,7 +273,7 @@ version. To move to a new pin:
    [licence register](third-party-licences.md); `./scripts/maintenance.py doctor`
    fails until the image tag, revision label, build commit, and register agree.
 5. Build, recreate `lens` (and the gateways when the paired LiteLLM version
-   changes), and run `./scripts/lens.py smoke`. The supply-chain CI job
+   changes), and run `./scripts/maintenance.py lens smoke`. The supply-chain CI job
    (`scripts/ci/images.py build` and `scan`) builds the new image, checks its
    labels, and applies the KEV and fixable-Critical release gate, as for every
    locally built image; the runtime `security-scan` covers only registry
@@ -285,7 +286,7 @@ Stop the profile, then recreate the gateways so they run without Lens:
 ```sh
 docker compose --env-file .env --env-file .env.optional --profile lens stop lens lens-clickhouse
 docker compose --profile prod up -d --force-recreate --no-deps litellm-prod
-./scripts/lens.py status
+./scripts/maintenance.py lens status
 ```
 
 The data stays in `lens-clickhouse-data`. Delete that volume only to erase all
@@ -295,10 +296,10 @@ Lens traces, investigations, and datasets.
 
 | Symptom | Check and action |
 | --- | --- |
-| `lens-preflight` exits with code 64 | Its log names the missing or invalid secret. Run `./scripts/lens.py secrets` and start again with both env files. |
+| `lens-preflight` exits with code 64 | Its log names the missing or invalid secret. Run `./scripts/maintenance.py lens secrets` and start again with both env files. |
 | A gateway exits with `Lens is running but LiteLLM is missing required environment variables` | The connection secrets are not in `.env`, or `LENS_HOST` is empty because `.env.optional` was not loaded. Start the gateway with `--env-file .env --env-file .env.optional`. |
-| The gateway's **Lens** page shows installation instructions | The gateway started before Lens. Recreate it with the `lens` profile; `./scripts/lens.py status` reports this case. |
-| **Lens** is configured but unavailable | Check `./scripts/lens.py status`, `lens` logs, and that Lens and the gateways use the same two secrets (recreate all three after changing them). |
+| The gateway's **Lens** page shows installation instructions | The gateway started before Lens. Recreate it with the `lens` profile; `./scripts/maintenance.py lens status` reports this case. |
+| **Lens** is configured but unavailable | Check `./scripts/maintenance.py lens status`, `lens` logs, and that Lens and the gateways use the same two secrets (recreate all three after changing them). |
 | Agents cannot upload traces | Use `https://$LENS_HOST/v1/traces` with a tracing key, not either connection secret or the admin token. Check that the agent trusts the stack's certificate and resolves `LENS_HOST`. |
 | `lens-clickhouse` is unhealthy | `docker compose logs --tail=100 lens-clickhouse`; check disk space and the mounted Keeper configuration. |
 | Investigations do not start | Configure an analysis model (`LENS_GATEWAY_API_*`) and check **Settings > Analysis**. Calculation steps need Linux Landlock ABI 3 and seccomp, provided by current Docker Engine hosts. |

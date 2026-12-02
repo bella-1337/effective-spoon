@@ -9,6 +9,7 @@ include:
   - local: .gitlab/ci/images.yml
   - local: .gitlab/ci/templates.yml
   - local: .gitlab/ci/validate.yml
+  - local: .gitlab/ci/gateway-modules.yml
   - local: .gitlab/ci/supply-chain.yml
   - local: .gitlab/ci/devcontainer.yml
   - local: .gitlab/ci/release.yml

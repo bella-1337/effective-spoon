@@ -13,7 +13,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 SPEC = importlib.util.spec_from_file_location(
     "run_image_security_scheduler",
-    SCRIPTS / "run-image-security-scheduler.py",
+    SCRIPTS / "commands" / "run_image_security_scheduler.py",
 )
 assert SPEC is not None and SPEC.loader is not None
 scheduler = importlib.util.module_from_spec(SPEC)
@@ -67,7 +67,7 @@ class RunImageSecuritySchedulerTests(unittest.TestCase):
             def poll(self):
                 return 0
 
-        scanner = Path("/app/scripts/monitor-image-vulnerabilities.py")
+        scanner = Path("/app/scripts/commands/monitor_image_vulnerabilities.py")
         with patch.object(
             scheduler.subprocess,
             "Popen",
@@ -75,7 +75,8 @@ class RunImageSecuritySchedulerTests(unittest.TestCase):
         ) as popen:
             self.assertEqual(scheduler.run_monitor(scanner, ["--all"]), 0)
         popen.assert_called_once_with(
-            [sys.executable, str(scanner), "--all"],
+            [sys.executable, "-m", "commands.monitor_image_vulnerabilities", "--all"],
+            cwd=Path("/app/scripts"),
             shell=False,
             text=True,
         )

@@ -13,6 +13,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import maintenance_common as common  # noqa: E402
 import maintenance_contracts as contracts  # noqa: E402
+import stack_contracts.compose as compose_contracts  # noqa: E402
 import xberg_allowlist  # noqa: E402
 
 
@@ -29,8 +30,8 @@ class MaintenanceContractTests(unittest.TestCase):
                 else:
                     optional.mkdir()
 
-                with patch.object(contracts, "ROOT", root), patch.object(
-                    contracts, "compose_capture"
+                with patch.object(compose_contracts, "ROOT", root), patch.object(
+                    compose_contracts, "compose_capture"
                 ) as compose_capture:
                     with self.assertRaisesRegex(
                         common.ScriptError, "environment file is unsafe.*install -m 600"
@@ -46,9 +47,9 @@ class MaintenanceContractTests(unittest.TestCase):
                 if present:
                     (root / ".env.optional").write_text("OPTIONAL=value\n", encoding="utf-8")
                 with self.subTest(present=present), patch.object(
-                    contracts, "ROOT", root
+                    compose_contracts, "ROOT", root
                 ), patch.object(
-                    contracts, "compose_capture", return_value='{"services": {}}'
+                    compose_contracts, "compose_capture", return_value='{"services": {}}'
                 ) as compose_capture:
                     contracts.load_compose_config(root / ".env")
 
@@ -57,7 +58,7 @@ class MaintenanceContractTests(unittest.TestCase):
 
     def test_compose_render_enables_every_profile_once(self) -> None:
         with patch.object(
-            contracts,
+            compose_contracts,
             "compose_capture",
             return_value='{"services": {}}',
         ) as compose_capture:
@@ -107,7 +108,7 @@ class MaintenanceContractTests(unittest.TestCase):
             "pg_terminate_backend",
             contracts.terminate_database_connections_sql("litellm_prod"),
         )
-        self.assertIn("opensearch-bridge", contracts.RESTORE_DATABASE_CLIENTS)
+        self.assertIn("litellm-pgvector", contracts.RESTORE_DATABASE_CLIENTS)
         self.assertIn("pgvector-exporter", contracts.RESTORE_DATABASE_CLIENTS)
         with self.assertRaises(ValueError):
             contracts.restore_database_names("litellm-prod", 42)
@@ -318,6 +319,23 @@ updates:
             )
             self.assertEqual(contracts.licence_register_failures({}, root), [])
 
+    def test_gateways_must_extend_the_shared_definition(self) -> None:
+        gateway = (SCRIPTS.parent / "compose.gateway.yml").read_text(encoding="utf-8")
+        core = (SCRIPTS.parent / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertEqual(contracts.gateway_extension_failures(core, gateway), [])
+
+        drifted = core.replace(
+            "  litellm-dev:\n    extends:\n",
+            "  litellm-dev:\n    restart: always\n    extends:\n",
+        ).replace("      service: litellm-gateway\n", "      service: other\n", 1)
+        failures = contracts.gateway_extension_failures(drifted, "services: {}\n")
+        for expected in (
+            "must define the litellm-gateway service",
+            "litellm-prod must extend litellm-gateway",
+            "litellm-dev redefines shared gateway settings; change them in compose.gateway.yml: restart",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
     def test_shared_compose_fragments_must_match_across_include(self) -> None:
         fragments = "".join(
             f"{key}: &{key.removeprefix('x-')}\n  value: 1\n\n"
@@ -353,7 +371,6 @@ updates:
                 "STACK_DOMAIN": "example.test",
                 "LITELLM_PROD_HOST": "llm.${STACK_DOMAIN}",
                 "LITELLM_DEV_HOST": "llm-dev.example.test",
-                "OPENSEARCH_DASHBOARDS_HOST": "opensearch.${STACK_DOMAIN}",
             },
             ".env.optional.example": {
                 "GRAFANA_HOST": "grafana.${STACK_DOMAIN}",
@@ -475,7 +492,7 @@ updates:
         )
         for relative, base in (
             ("pgvector/Dockerfile", "python:3.11@sha256:" + "a" * 64),
-            ("opensearch/tools/Dockerfile", "base:1"),
+            ("docs-site/Dockerfile", "base:1"),
             ("security/image-monitor.Dockerfile", "base:1 AS builder"),
             ("presidio/Dockerfile", "base:1"),
             ("docs-site/Dockerfile", "base:1 AS build"),
@@ -712,8 +729,15 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "security/xberg-egress-squid.conf",
             *(str(path) for path in xberg_allowlist.GENERATED_FILES),
             "docker-compose.yml",
+            "compose.gateway.yml",
+            "litellm/config.base.yaml",
             "litellm/config.prod.yaml",
             "litellm/config.dev.yaml",
+            "docs/dev-to-prod-promotion-register.md",
+            *(
+                str(path.relative_to(self.REPO))
+                for path in sorted((self.REPO / "litellm" / "modules" / "capabilities").glob("*.yaml"))
+            ),
             "litellm/modules/guardrails/presidio.yaml",
             "litellm/modules/guardrails/prompt-injection.yaml",
         ):
@@ -893,7 +917,7 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
                 "presidio_analyze_chunk_size_bytes: 500000",
             )
             self._replace(
-                root / "litellm" / "config.prod.yaml",
+                root / "litellm" / "config.base.yaml",
                 "    max_parallel_requests: 32\n",
                 "",
             )
@@ -906,6 +930,43 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 
+    def test_capabilities_name_their_register_entry_and_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._copy_policy_files(root)
+            self.assertEqual(contracts.capability_failures(root), [])
+            capability = root / "litellm" / "modules" / "capabilities" / "semantic-cache.yaml"
+            self._replace(capability, "register: D2P-006", "register: D2P-999")
+            self._replace(root / "litellm" / "config.dev.yaml", "  - xberg-index\n", "  - xberg-index\n  - unknown-thing\n")
+            failures = contracts.capability_failures(root)
+        for expected in (
+            "capability semantic-cache must name its dev-to-prod register entry",
+            "config.dev.yaml lists capability unknown-thing, which has no module",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
+    def test_creation_defaults_live_only_in_the_shared_base(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._copy_policy_files(root)
+            self.assertEqual(contracts.creation_default_failures(root), [])
+            self.assertEqual(contracts.profile_config_failures(root), [])
+
+            base = root / "litellm" / "config.base.yaml"
+            self._replace(base, "    rpm_limit: 6000\n", "")
+            self._replace(base, "    user_role: internal_user\n", "    user_role: proxy_admin\n")
+            dev = root / "litellm" / "config.dev.yaml"
+            self._replace(dev, "litellm_settings:\n", "litellm_settings:\n  default_team_params:\n    max_budget: 900\n")
+            self._replace(root / "litellm" / "config.prod.yaml", "x-extends: config.base.yaml\n", "")
+
+            failures = contracts.creation_default_failures(root) + contracts.profile_config_failures(root)
+        for expected in (
+            "config.base.yaml must set litellm_settings.default_team_params",
+            "config.base.yaml default_internal_user_params must default new users to internal_user",
+            "litellm_settings.default_team_params belongs in config.base.yaml only, not in config.dev.yaml",
+            "litellm/config.prod.yaml must start with x-extends: config.base.yaml",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 
 if __name__ == "__main__":
     unittest.main()

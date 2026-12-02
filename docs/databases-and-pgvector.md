@@ -68,7 +68,7 @@ credentials, capacity, and availability independently.
 Validate the store and rejection controls with:
 
 ```sh
-./scripts/verify-pgvector.py
+./scripts/maintenance.py verify-pgvector
 ```
 
 The check verifies unauthenticated rejection at LiteLLM and the connector,

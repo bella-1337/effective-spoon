@@ -36,12 +36,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # A tag cut without scripts/release.py can land before the changelog
+      # A tag cut without `maintenance.py release` can land before the changelog
       # change is merged; refuse to publish such a release.
       - name: Refuse a tag whose CHANGELOG.md does not record it
         env:
           REF_NAME: ${{ github.ref_name }}
-        run: python3 scripts/release.py verify-changelog "$REF_NAME"
+        run: python3 scripts/maintenance.py release verify-changelog "$REF_NAME"
 
   validate:
     needs: release-tag

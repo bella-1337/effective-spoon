@@ -13,8 +13,9 @@
 # GitLab CI uses the same image as the job image. Both need the full Git
 # history with the default branch and every release tag fetched.
 #
-# The build renders the diagrams from diagrams/*.mmd, which needs Graphviz.
-# Started as root, this installs it from the image's Debian repositories; with
+# Releases tagged before the site drew diagrams with its own Mermaid render
+# them with their scripts/render-diagrams.py, which needs Graphviz. Started as
+# root, this installs it from the image's Debian repositories; with
 # DOCS_RUN_AS=UID:GID it then drops to that user, so the files it writes into
 # a bind-mounted checkout belong to the runner.
 
@@ -53,15 +54,15 @@ fi
 case "$1" in
   check)
     [ "$#" -eq 1 ] || usage
-    python3 scripts/build-docs.py site --dev-ref HEAD --output public
+    python3 scripts/maintenance.py docs site --dev-ref HEAD --output public
     ;;
   publish)
     [ "$#" -le 2 ] || usage
     site_url=${2:-}
     if [ -n "$site_url" ]; then
-      python3 scripts/build-docs.py site --output public --site-url "$site_url"
+      python3 scripts/maintenance.py docs site --output public --site-url "$site_url"
     else
-      python3 scripts/build-docs.py site --output public
+      python3 scripts/maintenance.py docs site --output public
     fi
     ;;
   *)

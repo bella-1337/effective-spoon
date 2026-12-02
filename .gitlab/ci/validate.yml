@@ -9,7 +9,8 @@ validate:
     # The CLI image already has Docker Compose and Git; validation runs
     # `docker compose config` only, so no Docker daemon is needed. OpenSSL
     # enables the certificate tests that the GitHub runner also executes.
-    - apk add --no-cache bash openssl python3 tzdata
+    # py3-yaml: the repository contracts parse YAML.
+    - apk add --no-cache bash openssl python3 py3-yaml tzdata
   script:
     - ./scripts/ci/validate.sh
 

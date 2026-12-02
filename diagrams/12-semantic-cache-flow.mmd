@@ -2,11 +2,6 @@
 title: Semantic cache
 ---
 sequenceDiagram
-  %% Source for 12-semantic-cache-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle How litellm-dev decides between replaying a cached answer from Qdrant and calling the model
-  %% @type external: BGE GEN
-  %% @type database: Q
   actor C as Client
   participant LL as litellm-dev<br/>semantic cache default off
   participant BGE as bge-m3<br/>remote GPU host

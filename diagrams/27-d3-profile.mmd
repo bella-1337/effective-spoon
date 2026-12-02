@@ -2,15 +2,6 @@
 title: Optional on-host D3-mini profile
 ---
 flowchart TD
-  %% Source for 27-d3-profile.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @mode architecture
-  %% @subtitle coding-router decisions on the stack host's own NVIDIA GPU, sized for a single 16 GB RTX PRO 2000 Blackwell
-  %% @card cyan | Decision path | coding-router sends each prompt to http://d3-mini:8000/v1/systemone with D3_DECISION_API_KEY | Inputs over D3_MAX_INPUT_TOKENS are rejected and scored by the local heuristic | A failure or timeout falls back to the heuristic too; the gateways never wait for d3-mini
-  %% @card violet | Isolation | d3-mini sits on the internal d3-local network with the two gateways, Prometheus, and Alloy | It runs offline, without root, with a read-only model volume | No host port and no Traefik route
-  %% @card rose | Start-up | d3-mini-preflight rejects out-of-range settings with no network | d3-mini-download alone reaches Hugging Face, for the pinned revision | vLLM reserves D3_GPU_MEMORY_UTILIZATION and checks the cap before serving
-  %% @journey #22d3ee: LL D3 GPU
-  %% @journey #fb7185: PF DL HF
 
   subgraph ST["LiteLLM stack — Docker Compose host"]
     LL["LiteLLM prod / dev<br/>coding-router"]:::backend

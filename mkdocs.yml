@@ -2,9 +2,9 @@
 #
 # The pages are the repository's own Markdown files, published from where
 # they live: docs_dir is the repository root and exclude_docs keeps everything
-# except Markdown, the rendered diagrams with their Mermaid viewer pages and
-# self-hosted Mermaid.js, and the site assets out of the site.
-# Build and preview with scripts/build-docs.py, which installs the hash-locked
+# except Markdown, the diagram sources with the self-hosted Mermaid.js that
+# draws them, and the site assets out of the site.
+# Build and preview with scripts/maintenance.py docs, which installs the hash-locked
 # toolchain from docs-site/requirements.txt and builds a staged copy: it shows
 # the reader version of a page from docs-site/human/ when one is current, and
 # publishes the page's own Markdown under llm/ for the "Copy for LLM" button.
@@ -18,7 +18,7 @@ site_description: >-
 site_url: !ENV [DOCS_SITE_URL, ""]
 repo_url: !ENV [DOCS_REPO_URL, "https://github.com/bella-1337/effective-spoon"]
 repo_name: !ENV [DOCS_REPO_NAME, "litellm-stack"]
-# Edit links open the file on the default branch; scripts/build-docs.py
+# Edit links open the file on the default branch; scripts/maintenance.py docs
 # points release versions at the file in the release tag instead.
 edit_uri: !ENV [DOCS_EDIT_URI, "edit/master/"]
 # The licence line below it is in docs-site/overrides/partials/copyright.html.
@@ -37,7 +37,6 @@ exclude_docs: |
   *
   !*/
   !*.md
-  !/diagrams/*.html
   !/diagrams/*.mmd
   !/diagrams/assets/**
   !/docs/**/*.png
@@ -49,6 +48,7 @@ exclude_docs: |
   /site/**
   /public/**
   /dist/**
+  /var/**
   /logs/**
   /backups/**
   /upgrade-state/**
@@ -111,7 +111,7 @@ plugins:
   - search
 
 extra:
-  # Version selector: scripts/build-docs.py writes versions.json next to the
+  # Version selector: scripts/maintenance.py docs writes versions.json next to the
   # version directories. Pages of any version other than the latest release
   # and dev show the "outdated" banner (patterns are regular expressions).
   # The docs profile serves one version and sets DOCS_VERSION_PROVIDER=none,
@@ -122,7 +122,7 @@ extra:
       - ^latest$
       - ^dev$
   generator: false
-  # Filled by scripts/build-docs.py; the defaults describe a local preview.
+  # Filled by scripts/maintenance.py docs; the defaults describe a local preview.
   build:
     version: !ENV [DOCS_VERSION, local]
     kind: !ENV [DOCS_VERSION_KIND, local]
@@ -134,6 +134,11 @@ extra:
 
 extra_css:
   - docs-site/assets/stylesheets/extra.css
+
+# Mermaid.js from the repository (diagrams/assets), loaded before the theme
+# draws `mermaid` fences, so the theme does not fetch it from a CDN.
+extra_javascript:
+  - diagrams/assets/mermaid.min.js
 
 markdown_extensions:
   - abbr
@@ -159,7 +164,16 @@ markdown_extensions:
   - pymdownx.keys
   - pymdownx.mark
   - pymdownx.smartsymbols
-  - pymdownx.superfences
+  # diagrams/README.md includes each diagram source into a mermaid fence.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+      restrict_base_path: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
       slugify: !!python/object/apply:pymdownx.slugs.slugify

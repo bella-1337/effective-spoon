@@ -16,16 +16,28 @@ litellm/provider-secrets/*
 
 # Runtime output
 *.log
-logs/
-backups/
-upgrade-state/
 docker-compose.override.yml
-security-metrics/*
-!security-metrics/.gitkeep
-security-reports/*
-!security-reports/.gitkeep
-security-state/*
-!security-state/.gitkeep
+# Runtime state lives in var/ (scripts/maintenance_common.py RUNTIME_DIRS).
+# The folders Compose bind-mounts are kept with a .gitkeep, so they exist
+# with the checkout's owner before Docker would create them as root.
+/var/*
+!/var/security-metrics/
+/var/security-metrics/*
+!/var/security-metrics/.gitkeep
+!/var/security-reports/
+/var/security-reports/*
+!/var/security-reports/.gitkeep
+!/var/security-state/
+/var/security-state/*
+!/var/security-state/.gitkeep
+# The same folders at the repository root, left by releases before var/
+# until `maintenance.py migrate-layout` moves them.
+/logs/
+/backups/
+/upgrade-state/
+/security-metrics/
+/security-reports/
+/security-state/
 
 # Python runtime artifacts
 __pycache__/
@@ -50,7 +62,8 @@ dist/
 # gitlab-ci-local state
 .gitlab-ci-local/
 
-# Diagrams rendered from diagrams/*.mmd by scripts/render-diagrams.py
+# Pinned Mermaid.js that scripts/maintenance.py docs installs for the site, and HTML
+# left in older checkouts by the former diagram renderer
 /diagrams/*.html
 /diagrams/assets/
 

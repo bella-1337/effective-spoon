@@ -80,7 +80,7 @@ class MaintenanceUpTests(unittest.TestCase):
         cases = (
             ("denylist", {"entries": 1}, ["--profile", "prod", "-d"]),
             ("allowlist", None, ["--profile", "prod", "-d"]),
-            ("denylist", None, ["--profile", "opensearch", "-d"]),
+            ("denylist", None, ["--profile", "langfuse", "-d"]),
         )
         for mode, status, arguments in cases:
             compose_calls: list[object] = []
@@ -108,7 +108,7 @@ class MaintenanceUpTests(unittest.TestCase):
 class UpgradeCheckRuntimeConfigTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.module = load_script("check-litellm-upgrade-compatibility.py", "upgrade_check_under_test")
+        cls.module = load_script("commands/check_litellm_upgrade_compatibility.py", "upgrade_check_under_test")
 
     def test_validator_starts_through_the_runtime_config_launcher(self) -> None:
         captured: list[list[str]] = []

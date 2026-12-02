@@ -204,7 +204,7 @@ cap, the image, or the model revision.
 Before choosing between LiteLLM's heuristic, its trained `heuristic_v2`
 predictor, D3-mini, and the smaller d3-nano, measure them on your own
 prompts. No published benchmark compares them for tier routing.
-`scripts/compare-coding-router-classifiers.py` classifies a labelled prompt
+`./scripts/maintenance.py coding-router-compare` classifies a labelled prompt
 file with each of them. It runs inside the pinned prod LiteLLM image, with
 the same code, tier descriptions, timeout, and heuristic fallback as the
 gateways.
@@ -232,13 +232,13 @@ in `scripts/tests/fixtures/coding-router-eval.example.jsonl`.
 The heuristics alone need no GPU and no network:
 
 ```sh
-./scripts/compare-coding-router-classifiers.py --prompts ~/router-eval.jsonl
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl
 ```
 
 With the `d3` profile running, add D3-mini:
 
 ```sh
-./scripts/compare-coding-router-classifiers.py --prompts ~/router-eval.jsonl \
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl \
   --d3 d3-mini=vllm-sr/d3-mini@http://d3-mini:8000 --report ~/router-eval-d3-mini.json
 ```
 
@@ -264,7 +264,7 @@ $COMPOSE run --rm --no-deps -d --name d3-nano d3-mini vllm-sr/d3-nano --revision
   --host 0.0.0.0 --port 8000 --max-model-len 8192 --gpu-memory-utilization 0.90 --enforce-eager
 docker logs --follow d3-nano   # wait for "Application startup complete", then Ctrl-C
 # 3. Compare, then put D3-mini back.
-./scripts/compare-coding-router-classifiers.py --prompts ~/router-eval.jsonl \
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl \
   --d3 d3-nano=vllm-sr/d3-nano@http://d3-nano:8000 --report ~/router-eval-d3-nano.json
 docker stop d3-nano
 $COMPOSE up -d d3-mini
@@ -299,32 +299,28 @@ gateway's connection to D3.
 ## Observe
 
 By default, Prometheus holds the D3-mini metrics and Loki holds the D3-mini
-spans and logs; query them in Grafana Explore. With the optional `opensearch`
-profile, the **Coding Router and D3-mini** dashboard in OpenSearch Dashboards
-shows the routing decisions, metrics, and logs together. None of these signals
-contains prompt text.
+spans and logs; query them in Grafana Explore. None of these signals contains
+prompt text.
 
 | Signal | Path | Where to look |
 | --- | --- | --- |
-| Routing decisions | Each gateway request span carries LiteLLM's `litellm.routing.*` attributes (tier, deciding mechanism, classifier model, confidence, failure reason, routed model). The gateways send spans to `alloy:4317`; Alloy writes each one to Loki as a log line that keeps only the model, token, and HTTP status attributes, so the routing attributes are not in Loki. While the `opensearch` profile runs, the gateways send their spans to `alloy-opensearch` instead, which forwards them to Data Prepper and OpenSearch with every attribute. | `opensearch` profile only: dashboard; Discover on `otel-v1-apm-span-*`, for example `span.attributes.litellm@routing@cause:"jev_classifier"` |
-| D3-mini metrics | Prometheus scrapes vLLM's `/metrics` as job `d3-mini` on `d3-local`. With the `opensearch` profile, `opensearch-bridge` mirrors the `vllm:*` series and adds the `d3_*` expressions (request rate by HTTP status, latency, queue and prefill time, requests running and waiting). | Grafana Explore on the Prometheus data source, for example `vllm:num_requests_running{job="d3-mini"}`; with the `opensearch` profile, the dashboard, Metric Explorer, and `litellm-metrics-*` |
-| D3-mini spans | vLLM sends one `llm_request` span per decision, as service `d3-mini`, with queue, prefill, and total time and the input token count, to `alloy:4317` on `d3-local`. Alloy writes each span to Loki as one log line, also while the `opensearch` profile runs, so D3-mini spans never reach OpenSearch. | Grafana Explore on Loki: `{job="traces"} \|= "d3-mini"` |
-| D3-mini logs | Alloy collects the container log, including the access line for each `POST /v1/systemone`. | Grafana Explore on Loki: `{compose_service="d3-mini"}`; with the `opensearch` profile, also the Container Logs dashboard and Discover `log.attributes.compose_service:"d3-mini"` |
+| Routing decisions | Each gateway request span carries LiteLLM's `litellm.routing.*` attributes (tier, deciding mechanism, classifier model, confidence, failure reason, routed model). The gateways send spans to `alloy:4317`; Alloy writes each one to Loki as a log line that keeps only the model, token, and HTTP status attributes, so the routing attributes are not in Loki. | Not stored by the stack |
+| D3-mini metrics | Prometheus scrapes vLLM's `/metrics` as job `d3-mini` on `d3-local`. | Grafana Explore on the Prometheus data source, for example `vllm:num_requests_running{job="d3-mini"}` |
+| D3-mini spans | vLLM sends one `llm_request` span per decision, as service `d3-mini`, with queue, prefill, and total time and the input token count, to `alloy:4317` on `d3-local`. Alloy writes each span to Loki as one log line. | Grafana Explore on Loki: `{job="traces"} \|= "d3-mini"` |
+| D3-mini logs | Alloy collects the container log, including the access line for each `POST /v1/systemone`. | Grafana Explore on Loki: `{compose_service="d3-mini"}` |
 
 The **On-host D3-mini is unavailable** alert fires when Prometheus cannot
 scrape `d3-mini` for 20 minutes. Without the `d3` profile the job has no
 target and the alert stays quiet.
 
-- **Fallbacks.** With the `opensearch` profile, the dashboard panel "D3-mini
-  failed, heuristic used" counts requests whose routing span has a
-  `classifier_failure_reason`: `timeout`, or
-  `classifier_error`, for example a 400 for a prompt over
-  `D3_MAX_INPUT_TOKENS`. The 4xx share of `d3_requests_per_second` shows the
-  over-cap rejections on the D3-mini side.
+- **Fallbacks.** When D3-mini times out or returns an error, for example a
+  400 for a prompt over `D3_MAX_INPUT_TOKENS`, `coding-router` uses its
+  heuristic. The D3-mini access lines in Loki show the HTTP status of each
+  `POST /v1/systemone`, so they show the over-cap rejections on the D3-mini
+  side.
 - **Spans are not linked.** LiteLLM sends no trace context with its D3-mini
   call, so a D3-mini span is a separate trace. Match it to the gateway request
-  by time. With the `opensearch` profile, the two spans are also in different
-  stores: the gateway span in OpenSearch, the D3-mini span in Loki.
+  by time.
 - **GPU memory** is not collected: there is no NVIDIA DCGM exporter. Use
   `nvidia-smi` on the host.
 
@@ -332,7 +328,7 @@ target and the alert stays quiet.
 
 | Task | Command or action |
 | --- | --- |
-| Logs | Grafana Explore on Loki `{compose_service="d3-mini"}` (with the `opensearch` profile, also OpenSearch Discover `log.attributes.compose_service:"d3-mini"`); `docker compose --profile d3 logs --tail=100 d3-mini` |
+| Logs | Grafana Explore on Loki `{compose_service="d3-mini"}`; `docker compose --profile d3 logs --tail=100 d3-mini` |
 | Change a setting | Edit `.env.optional`, then `docker compose --env-file .env --env-file .env.optional --profile d3 up -d d3-mini`. The preflight checks the new value first. |
 | Stop D3-mini | `docker compose --profile d3 stop d3-mini`. `coding-router` classifies locally until it is back. |
 | Rotate the key | Set a new `D3_DECISION_API_KEY` in `.env`, recreate `d3-mini`, then recreate both gateways. Requests between the two steps fall back to the heuristic. |

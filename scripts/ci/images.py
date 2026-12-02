@@ -65,7 +65,7 @@ def load_monitor() -> ModuleType:
     if existing is not None:
         return existing
     spec = importlib.util.spec_from_file_location(
-        name, ROOT / "scripts" / "monitor-image-vulnerabilities.py"
+        name, ROOT / "scripts" / "commands" / "monitor_image_vulnerabilities.py"
     )
     if spec is None or spec.loader is None:
         fail("could not load the image-security monitor helpers")

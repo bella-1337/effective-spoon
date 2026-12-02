@@ -2,16 +2,6 @@
 title: Docker network boundaries
 ---
 flowchart TD
-  %% Source for 02-network-boundaries.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @mode architecture
-  %% @subtitle Each Compose network is a trust zone; only Traefik publishes host ports
-  %% @card cyan | Ingress | Only Traefik publishes host ports 80 and 443 | edge members are reachable only through a Traefik host rule | SearXNG, databases, and telemetry have no route from clients
-  %% @card violet | Isolation | Xberg sits alone on xberg-sandbox with LiteLLM and its proxies; the optional d3-mini shares d3-local only with the gateways | Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses | opensearch-preflight and opensearch-certs (opensearch profile) run with no network at all
-  %% @card rose | Docker socket | Traefik, Alloy, and the image scanner never mount the socket | Each reaches Docker through its own socket proxy on a dedicated network | The proxies allow read-only GET calls; POST is disabled
-  %% @journey #22d3ee: CLI TR LL PROV
-  %% @journey #34d399: LL XB SQ NET
-  %% @journey #fb7185: TR TDP DOCK
 
   subgraph CL["Clients — outside the stack"]
     CLI["Client<br/>browser · SDK · agent"]:::frontend
@@ -21,15 +11,14 @@ flowchart TD
       TR["Traefik<br/>publishes :80 and :443"]:::cloud
       LL["LiteLLM prod / dev<br/>also on internal + xberg-sandbox + d3-local"]:::backend
       GF["Grafana<br/>also on internal"]:::frontend
-      WEBUI["OpenSearch Dashboards · Langfuse web · docs site<br/>optional profiles"]:::frontend
+      WEBUI["Langfuse web · docs site<br/>optional profiles"]:::frontend
       LENS["Lens (optional)<br/>also on internal + lens-storage"]:::backend
     end
     subgraph INT["internal network — service-to-service"]
       PR["Presidio<br/>analyzer · anonymizer"]:::security
       SX["SearXNG<br/>no Traefik route"]:::backend
-      DB[("PostgreSQL · pgvector<br/>no host ports")]:::database
+      DB[("PostgreSQL · pgvector (dev)<br/>no host ports")]:::database
       OBS[("Loki · Alloy<br/>logs and OTLP spans")]:::database
-      OS[("OpenSearch · Data Prepper<br/>opensearch profile · private-CA TLS")]:::database
       PM["Prometheus · exporters<br/>scrapes every job"]:::backend
     end
     subgraph LSN["lens-storage — internal, Lens only"]
@@ -69,7 +58,6 @@ flowchart TD
   LL --> SX
   LL --> DB
   GF --> OBS
-  WEBUI --> OS
   LL -->|"http://d3-mini:8000"| D3M
   PM -->|"scrape /metrics"| D3M
   D3M -.->|"OTLP spans"| OBS
