@@ -27,6 +27,7 @@ from typing import Any, Mapping, MutableMapping, Sequence
 from urllib.parse import urlsplit
 
 import yaml
+from config_layers import layered
 from sovereign_models import sovereign_model_list
 
 LANGFUSE_CALLBACKS = {
@@ -303,6 +304,11 @@ def with_pii_assist(config: dict[str, Any], environ: Mapping[str, str]) -> str |
     return model
 
 
+def _read_yaml(path: Path) -> Any:
+    with path.open(encoding="utf-8") as stream:
+        return yaml.safe_load(stream)
+
+
 def prepare_config(
     source: Path,
     destination: Path,
@@ -315,10 +321,7 @@ def prepare_config(
     and OTEL_ENDPOINT points at alloy-opensearch while the opensearch profile
     runs.
     """
-    with source.open(encoding="utf-8") as stream:
-        config = yaml.safe_load(stream)
-    if not isinstance(config, dict):
-        raise ValueError("LiteLLM config must be a YAML mapping")
+    config = layered(source, _read_yaml)
     current = os.environ if environ is None else environ
     validate_d3_endpoint(current)
     region, models = with_sovereign_models(config, current)

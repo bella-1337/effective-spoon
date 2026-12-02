@@ -17,8 +17,9 @@ OpenSearch, and the GPU host) runs on infrastructure you operate.
    `test-model` in development).
 3. Both gateways start through `litellm/modules/prepare_runtime_config.py`. It
    calls `litellm/modules/sovereign_models.py`, which turns the lists into
-   LiteLLM model entries and adds them to the static model list in
-   `litellm/config.prod.yaml` and `litellm/config.dev.yaml`.
+   LiteLLM model entries and adds them to the static model list of the
+   gateway's profile config (`litellm/config.prod.yaml` or
+   `litellm/config.dev.yaml`, each layered on `litellm/config.base.yaml`).
 4. The launcher refuses to start the gateway, and logs the reason, if a
    configured provider has a missing credential, or if its location could
    process a prompt outside the region. It never writes secret values into the

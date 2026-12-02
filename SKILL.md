@@ -34,7 +34,7 @@ configuration, observability, TLS, runtime profiles, or dependency images.
 7. Do not remove services, exporters, databases, datasources, or volumes just
    because they have no recent activity. Trace their consumers first.
 8. Keep the stack region-locked. Never list a cloud provider model in
-   `litellm/config.*.yaml` or hard-code a provider credential: cloud models come
+   `litellm/config.*.yaml` (base or profile) or hard-code a provider credential: cloud models come
    only from the environment through `litellm/modules/sovereign_models.py`,
    which locks them to `DATA_SOVEREIGNTY_REGION`. Add a region or provider
    location only to `REGION_POLICIES`, after confirming that location in the
@@ -53,8 +53,14 @@ configuration, observability, TLS, runtime profiles, or dependency images.
 
 Map the change across these surfaces:
 
-- `docker-compose.yml` and its included `compose.optional.yml`;
-- `litellm/config.prod.yaml` and `litellm/config.dev.yaml`;
+- `docker-compose.yml`, its included `compose.optional.yml`, and
+  `compose.gateway.yml`, the shared `litellm-gateway` service that both
+  gateways extend (a gateway sets only image, profile, config file, database,
+  trace name, host, routes, and its own extra settings);
+- `litellm/config.base.yaml`, the settings both gateways share, and the
+  profile layers `litellm/config.prod.yaml` and `litellm/config.dev.yaml`,
+  which extend it (`x-extends`) with only what differs; a shared setting goes
+  in the base, never in both profile files;
 - `litellm/prometheus.yml`;
 - `opensearch/` (cluster, security, Dashboards, Data Prepper, and the
   `opensearch/tools` setup/bridge package, metric catalog, and saved objects);

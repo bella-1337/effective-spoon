@@ -168,6 +168,27 @@ It also refuses a `D3_DECISION_API_BASE` that is not an HTTPS base URL, except
 proxy's OTLP exporter at `alloy-opensearch` when that service resolves (the
 `opensearch` profile runs), and otherwise leaves it at Alloy.
 
+## Gateway Configuration
+
+Both LiteLLM gateways are layers on one shared definition, so a setting they
+share exists once:
+
+- `compose.gateway.yml` defines the `litellm-gateway` service: launcher
+  command, shared mounts and environment, dependencies, networks, healthcheck,
+  and hardening. `litellm-prod` and `litellm-dev` in `docker-compose.yml`
+  extend it and set only their image, profile, config file, database, trace
+  name, public host, Traefik routes, and dev's feature settings. Compose
+  merges `environment`, `depends_on`, `volumes`, and `labels` across
+  `extends`. A contract rejects a gateway that redefines any other key.
+- `litellm/config.base.yaml` holds the LiteLLM settings both gateways share:
+  module includes, the D3-mini model, the Xberg MCP server, privacy, key,
+  team, and user defaults, callbacks, and retention. `config.prod.yaml` and
+  `config.dev.yaml` start with `x-extends: config.base.yaml` and add only what
+  differs. `prepare_runtime_config.py` merges them at start with
+  `litellm/modules/config_layers.py`: mappings merge, lists extend, and other
+  values in the profile replace the base value. The contracts and
+  `check-litellm-upgrade-compatibility.py` build the same effective config.
+
 ## Request and PII Flow
 
 1. A client connects to a configured hostname over HTTPS.

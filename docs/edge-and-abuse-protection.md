@@ -66,14 +66,15 @@ after their first HTTPS visit; API SDKs do not honour HSTS.
 
 ## LiteLLM
 
-- `default_key_generate_params` in both profile configurations gives keys
+- `default_key_generate_params` in `litellm/config.base.yaml`, which both
+  profile configurations extend, gives keys
   created without explicit limits `max_parallel_requests: 32` and
   `rpm_limit: 1200`, well above a busy coding agent. They only stop runaway
   scripts. No default token limit is set, because spend is governed by
   budgets. Give shared service or team keys explicit, higher values. Keys
   created before this change keep their stored limits.
-- `default_team_params` and `default_internal_user_params` in both profile
-  configurations fill the fields a creation request leaves empty, through
+- `default_team_params` and `default_internal_user_params` in
+  `litellm/config.base.yaml` fill the fields a creation request leaves empty, through
   `/team/new`, `/user/new`, or SSO, JWT, and SCIM auto-creation:
   - New teams get `max_budget: 500` (USD), `budget_duration: 30d`, and
     `rpm_limit: 6000`. No default token limit is set, for the same reason as
@@ -87,12 +88,12 @@ after their first HTTPS visit; API SDKs do not honour HSTS.
     ignores any values stored for them in the database (the admin UI's default
     team and user settings, or a restored backup), logs a warning at startup
     when a stored value differs, and refuses UI changes to them. Change them
-    in both files instead.
-  - A dev-to-prod move carries them only as a reviewed change to
-    `config.prod.yaml`, never through the `litellm_dev` database. The
-    `creation_default_failures` contract in `scripts/maintenance_contracts.py`
-    fails when either key is missing from a profile or the two profiles
-    differ.
+    in `litellm/config.base.yaml` instead.
+  - Both profiles get them from the one base file, so a dev-to-prod move
+    never has to carry them, and never does so through the `litellm_dev`
+    database. The `creation_default_failures` contract in
+    `scripts/stack_contracts/gateway.py` fails when either key is missing
+    from the base or set in a profile config.
 - `presidio_analyze_chunk_size_bytes: 100000` in
   `litellm/modules/guardrails/presidio.yaml` splits large prompts so a single
   request cannot exhaust the analyzer's memory.

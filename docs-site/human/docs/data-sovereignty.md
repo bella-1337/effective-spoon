@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/data-sovereignty.md sha256: fd51269e61b801120f6aac7378a1f42083b0c01c506c11812311f92ef91db06f -->
+<!-- human-version-of: docs/data-sovereignty.md sha256: a73ff83250e53252167e82743eec985456d8c12ae66f93379621d33c8a79e955 -->
 
 # Data sovereignty and regional models
 
@@ -27,8 +27,9 @@ In short:
    `test-model` in development).
 3. Both gateways start through `litellm/modules/prepare_runtime_config.py`. It
    calls `litellm/modules/sovereign_models.py`, which turns the lists into
-   LiteLLM model entries and adds them to the static model list in
-   `litellm/config.prod.yaml` and `litellm/config.dev.yaml`.
+   LiteLLM model entries and adds them to the static model list of the
+   gateway's profile config (`litellm/config.prod.yaml` or
+   `litellm/config.dev.yaml`, each layered on `litellm/config.base.yaml`).
 4. The launcher refuses to start the gateway, and logs the reason, if:
     - a configured provider has a missing credential, or
     - its location could process a prompt outside the region.

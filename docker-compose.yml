@@ -169,153 +169,20 @@ services:
   # ---------------------------------------------------------------------------
 
   litellm-prod:
+    extends:
+      file: compose.gateway.yml
+      service: litellm-gateway
     logging: *default-logging
     profiles: [prod]
     image: ghcr.io/berriai/litellm:v1.108.9@sha256:d817e8e4d6698aad9f3d40b6ccbcaa1cde6c8256cb59867553f07383da3d6608
-    entrypoint: ["/bin/sh", "-ec"]
-    # LiteLLM v1.111 replaced docker/prod_entrypoint.sh with
-    # docker-entrypoint.sh (proxy component). Use whichever the image has, so
-    # an image-only upgrade or rollback across that release keeps working.
-    command:
-      - |
-        if [ -x /app/docker-entrypoint.sh ]; then set -- /app/docker-entrypoint.sh proxy; else set -- /app/docker/prod_entrypoint.sh; fi
-        exec python /app/modules/prepare_runtime_config.py /app/config.yaml /app/runtime-config.yaml \
-          -- "$$@" --config=/app/runtime-config.yaml --port=4000
     volumes:
       - ./litellm/config.prod.yaml:/app/config.yaml:ro
-      - ./litellm/modules:/app/modules:ro
-      - ${BRAND_ASSETS_DIR:-./branding/foo-bar}:/app/branding:ro
-      - ${GPU_HOST_CA_BUNDLE:?Set GPU_HOST_CA_BUNDLE in .env}:/etc/ssl/certs/gpu-host-ca-bundle.pem:ro
-      - ${PROVIDER_SECRETS_DIR:-./litellm/provider-secrets}:/app/secrets:ro
     environment:
-      # LiteLLM-native branding. Logo and favicon accept a local PNG/JPEG/WEBP/ICO
-      # path under /app/branding or an https:// URL; the rest are LiteLLM
-      # Enterprise options and are passed only when set in .env.
-      UI_LOGO_PATH: ${UI_LOGO_PATH:-/app/branding/logo.png}
-      UI_LOGO_PATH_DARK: ${UI_LOGO_PATH_DARK:-/app/branding/logo-dark.png}
-      LITELLM_FAVICON_URL: ${LITELLM_FAVICON_URL:-/app/branding/favicon.png}
-      DOCS_TITLE:
-      DOCS_DESCRIPTION:
-      EMAIL_LOGO_URL:
-      EMAIL_SUPPORT_CONTACT:
-      EMAIL_SIGNATURE:
-      EMAIL_SUBJECT_INVITATION:
-      EMAIL_SUBJECT_KEY_CREATED:
-      EMAIL_SUBJECT_KEY_ROTATED:
       DATABASE_URL: postgresql://${PG_USER:-litellm}:${PG_PASSWORD:?Set PG_PASSWORD in .env}@postgres:5432/litellm_prod
-      STORE_MODEL_IN_DB: "${LITELLM_STORE_MODEL_IN_DB:-True}"
-      USE_V2_MIGRATION_RESOLVER: "${LITELLM_USE_V2_MIGRATION_RESOLVER:-false}"
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
-      # Data sovereignty: the region every model must stay in, and the optional
-      # provider models that prepare_runtime_config.py wires into LiteLLM at
-      # startup. A provider is enabled only when its model list is set; see
-      # docs/data-sovereignty.md.
-      DATA_SOVEREIGNTY_REGION: ${DATA_SOVEREIGNTY_REGION:?Set DATA_SOVEREIGNTY_REGION in .env}
-      BEDROCK_MODELS: ${BEDROCK_MODELS:-}
-      BEDROCK_AWS_REGION: ${BEDROCK_AWS_REGION:-}
-      BEDROCK_ACCESS_KEY_ID: ${BEDROCK_ACCESS_KEY_ID:-}
-      BEDROCK_SECRET_ACCESS_KEY: ${BEDROCK_SECRET_ACCESS_KEY:-}
-      AZURE_OPENAI_DEPLOYMENTS: ${AZURE_OPENAI_DEPLOYMENTS:-}
-      AZURE_OPENAI_REGION: ${AZURE_OPENAI_REGION:-}
-      AZURE_OPENAI_API_BASE: ${AZURE_OPENAI_API_BASE:-}
-      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
-      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-}
-      VERTEX_MODELS: ${VERTEX_MODELS:-}
-      VERTEX_LOCATION: ${VERTEX_LOCATION:-}
-      VERTEX_PROJECT: ${VERTEX_PROJECT:-}
-      VERTEX_CREDENTIALS_FILE: ${VERTEX_CREDENTIALS_FILE:-}
-      CODING_ROUTER_DEFAULT_MODEL: ${CODING_ROUTER_DEFAULT_MODEL:-}
-      CODING_ROUTER_SIMPLE_MODEL: ${CODING_ROUTER_SIMPLE_MODEL:-}
-      CODING_ROUTER_MEDIUM_MODEL: ${CODING_ROUTER_MEDIUM_MODEL:-}
-      CODING_ROUTER_COMPLEX_MODEL: ${CODING_ROUTER_COMPLEX_MODEL:-}
-      CODING_ROUTER_REASONING_MODEL: ${CODING_ROUTER_REASONING_MODEL:-}
-      CODING_ROUTER_SIMPLE_KEYWORDS: ${CODING_ROUTER_SIMPLE_KEYWORDS:-}
-      CODING_ROUTER_MEDIUM_KEYWORDS: ${CODING_ROUTER_MEDIUM_KEYWORDS:-}
-      CODING_ROUTER_COMPLEX_KEYWORDS: ${CODING_ROUTER_COMPLEX_KEYWORDS:-}
-      CODING_ROUTER_REASONING_KEYWORDS: ${CODING_ROUTER_REASONING_KEYWORDS:-}
-      CODING_ROUTER_CLASSIFIER: ${CODING_ROUTER_CLASSIFIER:-}
-      CODING_ROUTER_CLASSIFIER_TIMEOUT_MS: ${CODING_ROUTER_CLASSIFIER_TIMEOUT_MS:-}
-      CODING_ROUTER_ADAPTIVE: ${CODING_ROUTER_ADAPTIVE:-}
-      CODING_ROUTER_SESSION_AFFINITY: ${CODING_ROUTER_SESSION_AFFINITY:-}
-      CODING_ROUTER_STALL_ESCALATION: ${CODING_ROUTER_STALL_ESCALATION:-}
-      D3_DECISION_API_BASE: ${D3_DECISION_API_BASE:?Set D3_DECISION_API_BASE in .env}
-      D3_DECISION_API_KEY: ${D3_DECISION_API_KEY:?Set D3_DECISION_API_KEY in .env}
-      # Optional local model, served by your own vLLM server, for language and
-      # personal-data detection before Presidio (pii-assist guardrail); empty
-      # disables it. Never a cloud API. The key is required when it is set.
-      PII_ASSIST_API_BASE: ${PII_ASSIST_API_BASE:-}
-      PII_ASSIST_API_KEY: ${PII_ASSIST_API_KEY:-}
-      PII_ASSIST_VLLM_MODEL: ${PII_ASSIST_VLLM_MODEL:-gemma4}
-      PII_ASSIST_MAX_CHUNK_CHARS: "${PII_ASSIST_MAX_CHUNK_CHARS:-4000}"
-      PII_ASSIST_MAX_CALLS: "${PII_ASSIST_MAX_CALLS:-3}"
-      PII_ASSIST_TIMEOUT_SECONDS: "${PII_ASSIST_TIMEOUT_SECONDS:-20}"
-      # true: masked values go to the provider as numbered tokens (<PERSON_1>)
-      # and come back as the original values in the response; the request
-      # keeps them AES-GCM encrypted with a per-request key. See
-      # litellm/modules/pii_vault.py.
-      PII_REVERSIBLE_MASKING: "${PII_REVERSIBLE_MASKING:-false}"
-      # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
-      SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
-      LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
-      # Request and service spans go to Alloy, which writes them to Loki. While
-      # the opensearch profile runs, prepare_runtime_config.py sends them to
-      # alloy-opensearch instead, for OpenSearch Trace Analytics. Langfuse keeps
-      # its own exporter.
-      OTEL_EXPORTER: ${LITELLM_OTEL_TRACE_EXPORTER:-otlp_grpc}
-      OTEL_ENDPOINT: http://alloy:4317
       OTEL_SERVICE_NAME: litellm-prod
       OTEL_ENVIRONMENT_NAME: production
-      LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS: ""
-      LITELLM_OTEL_BAGGAGE_METADATA_KEYS: ""
-      LITELLM_OTEL_BAGGAGE_TEAM_METADATA_KEYS: ""
-      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: ${OTEL_GENAI_CAPTURE_MESSAGE_CONTENT:-no_content}
-      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "${OTEL_PYTHON_FASTAPI_EXCLUDED_URLS:-.*}"
-      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
-      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_USER_ID_SALT: ${LANGFUSE_USER_ID_SALT:-}
-      LANGFUSE_HOST: http://langfuse-web:3000
-      # Optional LiteLLM Lens connection (lens profile). The runtime-config
-      # launcher removes these when the lens service is not running.
-      LITELLM_LENS_URL: http://lens:4318
-      LITELLM_LENS_PUBLIC_URL: https://${LENS_HOST:-}
-      LITELLM_LENS_SERVICE_TOKEN: ${LITELLM_LENS_SERVICE_TOKEN:-}
-      LENS_GATEWAY_SECRET: ${LENS_GATEWAY_SECRET:-}
       PROXY_BASE_URL: https://${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}
-      FORWARDED_ALLOW_IPS: "${LITELLM_FORWARDED_ALLOW_IPS:-*}"
-    depends_on:
-      postgres-init:
-        condition: service_completed_successfully
-      presidio-analyzer:
-        condition: service_healthy
-      presidio-anonymizer:
-        condition: service_healthy
-      langfuse-web:
-        condition: service_healthy
-        required: false
-      lens:
-        condition: service_healthy
-        required: false
-      # Started first while the opensearch profile runs, so the launcher finds
-      # it and sends traces there.
-      alloy-opensearch:
-        condition: service_started
-        required: false
-    cap_drop: [NET_RAW]
-    # Reaches a model server on the Docker host, such as the vLLM server for
-    # PII_ASSIST_API_BASE (built in on Docker Desktop; needed on Linux).
-    extra_hosts:
-      - host.docker.internal:host-gateway
-    # d3-local reaches the optional on-host D3-mini (d3 profile). No
-    # dependency: until it is healthy, coding-router classifies locally.
-    networks: [edge, internal, xberg-sandbox, d3-local]
-    restart: unless-stopped
     deploy: *resources-litellm
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5)"]
-      interval: 10s
-      timeout: 5s
-      retries: 18
-      start_period: 30s
     labels:
       - traefik.enable=true
       - traefik.http.routers.litellm-prod.rule=Host(`${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}`)
@@ -355,117 +222,19 @@ services:
     restart: "no"
 
   litellm-dev:
+    extends:
+      file: compose.gateway.yml
+      service: litellm-gateway
     logging: *default-logging
     profiles: [dev]
     image: ghcr.io/berriai/litellm:v1.111.0-dev.4@sha256:f38bf0888c091db9079396e17fc8f028d6b75cd26c3e8cb45c5fbdd1f3b66f87
-    entrypoint: ["/bin/sh", "-ec"]
-    # LiteLLM v1.111 replaced docker/prod_entrypoint.sh with
-    # docker-entrypoint.sh (proxy component). Use whichever the image has, so
-    # an image-only upgrade or rollback across that release keeps working.
-    command:
-      - |
-        if [ -x /app/docker-entrypoint.sh ]; then set -- /app/docker-entrypoint.sh proxy; else set -- /app/docker/prod_entrypoint.sh; fi
-        exec python /app/modules/prepare_runtime_config.py /app/config.yaml /app/runtime-config.yaml \
-          -- "$$@" --config=/app/runtime-config.yaml --port=4000
     volumes:
       - ./litellm/config.dev.yaml:/app/config.yaml:ro
-      - ./litellm/modules:/app/modules:ro
-      - ${BRAND_ASSETS_DIR:-./branding/foo-bar}:/app/branding:ro
-      - ${GPU_HOST_CA_BUNDLE:?Set GPU_HOST_CA_BUNDLE in .env}:/etc/ssl/certs/gpu-host-ca-bundle.pem:ro
-      - ${PROVIDER_SECRETS_DIR:-./litellm/provider-secrets}:/app/secrets:ro
     environment:
-      # LiteLLM-native branding. Logo and favicon accept a local PNG/JPEG/WEBP/ICO
-      # path under /app/branding or an https:// URL; the rest are LiteLLM
-      # Enterprise options and are passed only when set in .env.
-      UI_LOGO_PATH: ${UI_LOGO_PATH:-/app/branding/logo.png}
-      UI_LOGO_PATH_DARK: ${UI_LOGO_PATH_DARK:-/app/branding/logo-dark.png}
-      LITELLM_FAVICON_URL: ${LITELLM_FAVICON_URL:-/app/branding/favicon.png}
-      DOCS_TITLE:
-      DOCS_DESCRIPTION:
-      EMAIL_LOGO_URL:
-      EMAIL_SUPPORT_CONTACT:
-      EMAIL_SIGNATURE:
-      EMAIL_SUBJECT_INVITATION:
-      EMAIL_SUBJECT_KEY_CREATED:
-      EMAIL_SUBJECT_KEY_ROTATED:
       DATABASE_URL: postgresql://${PG_USER:-litellm}:${PG_PASSWORD:?Set PG_PASSWORD in .env}@postgres:5432/litellm_dev
-      STORE_MODEL_IN_DB: "${LITELLM_STORE_MODEL_IN_DB:-True}"
-      USE_V2_MIGRATION_RESOLVER: "${LITELLM_USE_V2_MIGRATION_RESOLVER:-false}"
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
-      # Data sovereignty: the region every model must stay in, and the optional
-      # provider models that prepare_runtime_config.py wires into LiteLLM at
-      # startup. A provider is enabled only when its model list is set; see
-      # docs/data-sovereignty.md.
-      DATA_SOVEREIGNTY_REGION: ${DATA_SOVEREIGNTY_REGION:?Set DATA_SOVEREIGNTY_REGION in .env}
-      BEDROCK_MODELS: ${BEDROCK_MODELS:-}
-      BEDROCK_AWS_REGION: ${BEDROCK_AWS_REGION:-}
-      BEDROCK_ACCESS_KEY_ID: ${BEDROCK_ACCESS_KEY_ID:-}
-      BEDROCK_SECRET_ACCESS_KEY: ${BEDROCK_SECRET_ACCESS_KEY:-}
-      AZURE_OPENAI_DEPLOYMENTS: ${AZURE_OPENAI_DEPLOYMENTS:-}
-      AZURE_OPENAI_REGION: ${AZURE_OPENAI_REGION:-}
-      AZURE_OPENAI_API_BASE: ${AZURE_OPENAI_API_BASE:-}
-      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
-      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-}
-      VERTEX_MODELS: ${VERTEX_MODELS:-}
-      VERTEX_LOCATION: ${VERTEX_LOCATION:-}
-      VERTEX_PROJECT: ${VERTEX_PROJECT:-}
-      VERTEX_CREDENTIALS_FILE: ${VERTEX_CREDENTIALS_FILE:-}
-      CODING_ROUTER_DEFAULT_MODEL: ${CODING_ROUTER_DEFAULT_MODEL:-}
-      CODING_ROUTER_SIMPLE_MODEL: ${CODING_ROUTER_SIMPLE_MODEL:-}
-      CODING_ROUTER_MEDIUM_MODEL: ${CODING_ROUTER_MEDIUM_MODEL:-}
-      CODING_ROUTER_COMPLEX_MODEL: ${CODING_ROUTER_COMPLEX_MODEL:-}
-      CODING_ROUTER_REASONING_MODEL: ${CODING_ROUTER_REASONING_MODEL:-}
-      CODING_ROUTER_SIMPLE_KEYWORDS: ${CODING_ROUTER_SIMPLE_KEYWORDS:-}
-      CODING_ROUTER_MEDIUM_KEYWORDS: ${CODING_ROUTER_MEDIUM_KEYWORDS:-}
-      CODING_ROUTER_COMPLEX_KEYWORDS: ${CODING_ROUTER_COMPLEX_KEYWORDS:-}
-      CODING_ROUTER_REASONING_KEYWORDS: ${CODING_ROUTER_REASONING_KEYWORDS:-}
-      CODING_ROUTER_CLASSIFIER: ${CODING_ROUTER_CLASSIFIER:-}
-      CODING_ROUTER_CLASSIFIER_TIMEOUT_MS: ${CODING_ROUTER_CLASSIFIER_TIMEOUT_MS:-}
-      CODING_ROUTER_ADAPTIVE: ${CODING_ROUTER_ADAPTIVE:-}
-      CODING_ROUTER_SESSION_AFFINITY: ${CODING_ROUTER_SESSION_AFFINITY:-}
-      CODING_ROUTER_STALL_ESCALATION: ${CODING_ROUTER_STALL_ESCALATION:-}
-      D3_DECISION_API_BASE: ${D3_DECISION_API_BASE:?Set D3_DECISION_API_BASE in .env}
-      D3_DECISION_API_KEY: ${D3_DECISION_API_KEY:?Set D3_DECISION_API_KEY in .env}
-      # Optional local model, served by your own vLLM server, for language and
-      # personal-data detection before Presidio (pii-assist guardrail); empty
-      # disables it. Never a cloud API. The key is required when it is set.
-      PII_ASSIST_API_BASE: ${PII_ASSIST_API_BASE:-}
-      PII_ASSIST_API_KEY: ${PII_ASSIST_API_KEY:-}
-      PII_ASSIST_VLLM_MODEL: ${PII_ASSIST_VLLM_MODEL:-gemma4}
-      PII_ASSIST_MAX_CHUNK_CHARS: "${PII_ASSIST_MAX_CHUNK_CHARS:-4000}"
-      PII_ASSIST_MAX_CALLS: "${PII_ASSIST_MAX_CALLS:-3}"
-      PII_ASSIST_TIMEOUT_SECONDS: "${PII_ASSIST_TIMEOUT_SECONDS:-20}"
-      # true: masked values go to the provider as numbered tokens (<PERSON_1>)
-      # and come back as the original values in the response; the request
-      # keeps them AES-GCM encrypted with a per-request key. See
-      # litellm/modules/pii_vault.py.
-      PII_REVERSIBLE_MASKING: "${PII_REVERSIBLE_MASKING:-false}"
-      # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
-      SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
-      LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
-      # Request and service spans go to Alloy, which writes them to Loki. While
-      # the opensearch profile runs, prepare_runtime_config.py sends them to
-      # alloy-opensearch instead, for OpenSearch Trace Analytics. Langfuse keeps
-      # its own exporter.
-      OTEL_EXPORTER: ${LITELLM_OTEL_TRACE_EXPORTER:-otlp_grpc}
-      OTEL_ENDPOINT: http://alloy:4317
       OTEL_SERVICE_NAME: litellm-dev
       OTEL_ENVIRONMENT_NAME: development
-      LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS: ""
-      LITELLM_OTEL_BAGGAGE_METADATA_KEYS: ""
-      LITELLM_OTEL_BAGGAGE_TEAM_METADATA_KEYS: ""
-      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: ${OTEL_GENAI_CAPTURE_MESSAGE_CONTENT:-no_content}
-      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "${OTEL_PYTHON_FASTAPI_EXCLUDED_URLS:-.*}"
-      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
-      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_USER_ID_SALT: ${LANGFUSE_USER_ID_SALT:-}
-      LANGFUSE_HOST: http://langfuse-web:3000
-      # Optional LiteLLM Lens connection (lens profile). The runtime-config
-      # launcher removes these when the lens service is not running.
-      LITELLM_LENS_URL: http://lens:4318
-      LITELLM_LENS_PUBLIC_URL: https://${LENS_HOST:-}
-      LITELLM_LENS_SERVICE_TOKEN: ${LITELLM_LENS_SERVICE_TOKEN:-}
-      LENS_GATEWAY_SECRET: ${LENS_GATEWAY_SECRET:-}
+      PROXY_BASE_URL: https://${LITELLM_DEV_HOST:?Set LITELLM_DEV_HOST in .env}
       PG_VECTOR_API_BASE: http://litellm-pgvector:8000
       PG_VECTOR_API_KEY: ${PG_VECTOR_API_KEY:?Set PG_VECTOR_API_KEY in .env}
       VECTOR_DATABASE_URL: postgresql://vector:${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}@vector-postgres:5432/vector_store
@@ -480,11 +249,9 @@ services:
       XBERG_AUTO_INDEX_ENABLED: ${XBERG_AUTO_INDEX_ENABLED:-false}
       PRESIDIO_ANALYZER_API_BASE: http://presidio-analyzer:3000
       PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
-      PROXY_BASE_URL: https://${LITELLM_DEV_HOST:?Set LITELLM_DEV_HOST in .env}
-      FORWARDED_ALLOW_IPS: "${LITELLM_FORWARDED_ALLOW_IPS:-*}"
     depends_on:
-      postgres-init:
-        condition: service_completed_successfully
+      # Dev starts without waiting for a healthy Presidio and needs its
+      # feature services.
       presidio-analyzer:
         condition: service_started
       presidio-anonymizer:
@@ -493,33 +260,7 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
-      langfuse-web:
-        condition: service_healthy
-        required: false
-      lens:
-        condition: service_healthy
-        required: false
-      # Started first while the opensearch profile runs, so the launcher finds
-      # it and sends traces there.
-      alloy-opensearch:
-        condition: service_started
-        required: false
-    cap_drop: [NET_RAW]
-    # Reaches a model server on the Docker host, such as the vLLM server for
-    # PII_ASSIST_API_BASE (built in on Docker Desktop; needed on Linux).
-    extra_hosts:
-      - host.docker.internal:host-gateway
-    # d3-local reaches the optional on-host D3-mini (d3 profile). No
-    # dependency: until it is healthy, coding-router classifies locally.
-    networks: [edge, internal, xberg-sandbox, d3-local]
-    restart: unless-stopped
     deploy: *resources-litellm
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5)"]
-      interval: 10s
-      timeout: 5s
-      retries: 18
-      start_period: 30s
     labels:
       - traefik.enable=true
       - traefik.http.routers.litellm-dev.rule=Host(`${LITELLM_DEV_HOST:?Set LITELLM_DEV_HOST in .env}`)

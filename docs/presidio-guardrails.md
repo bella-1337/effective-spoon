@@ -279,8 +279,8 @@ Guardrail behavior is owned by three repository files:
 3. `presidio/analyzer.yaml` controls the analyzer's NLP model and maps model
    labels such as `PER` and `ORG` to Presidio entities.
 
-Both `litellm/config.prod.yaml` and `litellm/config.dev.yaml` include the
-guardrail and policy modules. A name must match exactly across the guardrail
+`litellm/config.base.yaml`, which both profile configurations extend,
+includes the guardrail and policy modules. A name must match exactly across the guardrail
 definition, policy, and any request that selects it explicitly.
 
 ### Change the existing Presidio guardrail
@@ -336,7 +336,7 @@ results for indirect prompt injection; see
 
 Add a new item under `guardrails:` in a file under
 `litellm/modules/guardrails/`, or create a separate module and add its path to
-the `include:` list in both profile configurations. Give it a unique
+the `include:` list in `litellm/config.base.yaml`. Give it a unique
 `guardrail_name` and use only parameters supported by the selected LiteLLM
 guardrail provider.
 

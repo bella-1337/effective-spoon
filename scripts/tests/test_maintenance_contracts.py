@@ -319,6 +319,23 @@ updates:
             )
             self.assertEqual(contracts.licence_register_failures({}, root), [])
 
+    def test_gateways_must_extend_the_shared_definition(self) -> None:
+        gateway = (SCRIPTS.parent / "compose.gateway.yml").read_text(encoding="utf-8")
+        core = (SCRIPTS.parent / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertEqual(contracts.gateway_extension_failures(core, gateway), [])
+
+        drifted = core.replace(
+            "  litellm-dev:\n    extends:\n",
+            "  litellm-dev:\n    restart: always\n    extends:\n",
+        ).replace("      service: litellm-gateway\n", "      service: other\n", 1)
+        failures = contracts.gateway_extension_failures(drifted, "services: {}\n")
+        for expected in (
+            "must define the litellm-gateway service",
+            "litellm-prod must extend litellm-gateway",
+            "litellm-dev redefines shared gateway settings; change them in compose.gateway.yml: restart",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
     def test_shared_compose_fragments_must_match_across_include(self) -> None:
         fragments = "".join(
             f"{key}: &{key.removeprefix('x-')}\n  value: 1\n\n"
@@ -713,6 +730,7 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "security/xberg-egress-squid.conf",
             *(str(path) for path in xberg_allowlist.GENERATED_FILES),
             "docker-compose.yml",
+            "litellm/config.base.yaml",
             "litellm/config.prod.yaml",
             "litellm/config.dev.yaml",
             "litellm/modules/guardrails/presidio.yaml",
@@ -894,7 +912,7 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
                 "presidio_analyze_chunk_size_bytes: 500000",
             )
             self._replace(
-                root / "litellm" / "config.prod.yaml",
+                root / "litellm" / "config.base.yaml",
                 "    max_parallel_requests: 32\n",
                 "",
             )
@@ -907,27 +925,28 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 
-    def test_creation_defaults_are_set_and_match_between_profiles(self) -> None:
+    def test_creation_defaults_live_only_in_the_shared_base(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self._copy_policy_files(root)
             self.assertEqual(contracts.creation_default_failures(root), [])
+            self.assertEqual(contracts.profile_config_failures(root), [])
 
-            prod = root / "litellm" / "config.prod.yaml"
+            base = root / "litellm" / "config.base.yaml"
+            self._replace(base, "    rpm_limit: 6000\n", "")
+            self._replace(base, "    user_role: internal_user\n", "    user_role: proxy_admin\n")
             dev = root / "litellm" / "config.dev.yaml"
-            self._replace(prod, "    rpm_limit: 6000\n", "")
-            self._replace(dev, "    max_budget: 500\n", "    max_budget: 900\n")
-            self._replace(dev, "    user_role: internal_user\n", "    user_role: proxy_admin\n")
+            self._replace(dev, "litellm_settings:\n", "litellm_settings:\n  default_team_params:\n    max_budget: 900\n")
+            self._replace(root / "litellm" / "config.prod.yaml", "x-extends: config.base.yaml\n", "")
 
-            failures = contracts.creation_default_failures(root)
+            failures = contracts.creation_default_failures(root) + contracts.profile_config_failures(root)
         for expected in (
-            "config.prod.yaml must set litellm_settings.default_team_params",
-            "default_team_params differs between",
-            "config.dev.yaml default_internal_user_params must default new users to internal_user",
-            "default_internal_user_params differs between",
+            "config.base.yaml must set litellm_settings.default_team_params",
+            "config.base.yaml default_internal_user_params must default new users to internal_user",
+            "litellm_settings.default_team_params belongs in config.base.yaml only, not in config.dev.yaml",
+            "litellm/config.prod.yaml must start with x-extends: config.base.yaml",
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
-
 
 if __name__ == "__main__":
     unittest.main()

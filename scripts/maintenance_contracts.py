@@ -35,8 +35,10 @@ from stack_contracts.compose import (
     _command_option,
     d3_compose_failures,
     SHARED_COMPOSE_FRAGMENTS,
-    top_level_block,
     shared_compose_fragment_failures,
+    GATEWAY_BASE,
+    GATEWAY_OWN_KEYS,
+    gateway_extension_failures,
 )
 from stack_contracts.supply_chain import (
     LICENCE_REGISTER,
@@ -107,6 +109,10 @@ from stack_contracts.edge import (
     xberg_sandbox_policy_failures,
 )
 from stack_contracts.gateway import (
+    profile_config_failures,
+    effective_config,
+    BASE_CONFIG,
+    PROFILE_CONFIGS,
     _litellm_settings,
     _positive_int,
     _guardrail_params,
@@ -118,7 +124,15 @@ from stack_contracts.gateway import (
     data_protection_policy_failures,
 )
 
+# Both LiteLLM gateways extend the litellm-gateway service in this file.
+GATEWAY_COMPOSE_FILE = "compose.gateway.yml"
+
 __all__ = [
+    "profile_config_failures",
+    "effective_config",
+    "BASE_CONFIG",
+    "PROFILE_CONFIGS",
+    "GATEWAY_COMPOSE_FILE",
     "COMPOSE_PROFILES",
     "OPENSEARCH_PROFILE_SERVICES",
     "OPENSEARCH_CORE_ENV_KEYS",
@@ -138,8 +152,10 @@ __all__ = [
     "_command_option",
     "d3_compose_failures",
     "SHARED_COMPOSE_FRAGMENTS",
-    "top_level_block",
     "shared_compose_fragment_failures",
+    "GATEWAY_BASE",
+    "GATEWAY_OWN_KEYS",
+    "gateway_extension_failures",
     "LICENCE_REGISTER",
     "LICENCE_REGISTER_IMAGE_SECTIONS",
     "RUNTIME_LIFECYCLE_POLICY",
@@ -310,12 +326,22 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
         failures.extend(
             shared_compose_fragment_failures(compose_source, optional_compose_source)
         )
+        gateway_compose = root / GATEWAY_COMPOSE_FILE
+        failures.extend(
+            gateway_extension_failures(
+                compose_source,
+                gateway_compose.read_text(encoding="utf-8") if gateway_compose.is_file() else "",
+            )
+        )
         failures.extend(brand_asset_failures(root, env_values(core_env_example)))
         failures.extend(
             public_hostname_source_failures(
                 {
                     compose_file.name: compose_source,
                     optional_compose_file.name: optional_compose_source,
+                    GATEWAY_COMPOSE_FILE: (root / GATEWAY_COMPOSE_FILE).read_text(encoding="utf-8")
+                    if (root / GATEWAY_COMPOSE_FILE).is_file()
+                    else "",
                 },
                 {
                     core_env_example.name: env_values(core_env_example),

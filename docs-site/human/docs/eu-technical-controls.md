@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/eu-technical-controls.md sha256: a4172a1f144a2ac7e3f1ccb142ea0c8f27a059a888ee5350d95b3f0b3f646d8b -->
+<!-- human-version-of: docs/eu-technical-controls.md sha256: 0dfb09811c007718c9b54683e25716957c44e16bc884b2df2e390a83babc1ca3 -->
 
 # EU technical-control baseline
 
@@ -33,8 +33,9 @@ Both profile roots use LiteLLM's native `include` support:
 - `litellm/modules/guardrails/presidio.yaml` defines bidirectional PII masking.
 - `litellm/modules/policies/eu-data-protection.yaml` defines and globally
   attaches the `eu-data-protection` policy.
-- `litellm/config.prod.yaml` and `litellm/config.dev.yaml` retain only
-  profile-specific models, timeouts, UI behavior, and shared privacy settings.
+- `litellm/config.base.yaml` holds the shared privacy settings and module
+  includes. `litellm/config.prod.yaml` and `litellm/config.dev.yaml` extend it
+  with only profile-specific models, timeouts, and UI behavior.
 
 A policy must be attached to take effect: defining a policy without attaching
 it does not apply its guardrails. Check the live configuration with:

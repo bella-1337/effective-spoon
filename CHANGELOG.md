@@ -10,6 +10,23 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- Both LiteLLM gateways are layers on one shared definition instead of two
+  near-identical copies. See
+  [Gateway Configuration](ARCHITECTURE.md#gateway-configuration).
+  - `compose.gateway.yml` defines the `litellm-gateway` service, which
+    `litellm-prod` and `litellm-dev` extend; each now sets only its image,
+    profile, config file, database, trace name, host, routes, and dev's
+    feature settings. The rendered Compose model is unchanged. A new contract
+    rejects a gateway that redefines a shared key.
+  - `litellm/config.base.yaml` holds the shared LiteLLM settings;
+    `config.prod.yaml` and `config.dev.yaml` extend it with `x-extends` and
+    hold only what differs. `litellm/modules/config_layers.py` merges them at
+    gateway start, and the contracts and the upgrade compatibility check use
+    the same merge. The effective configs are unchanged apart from the order of
+    the dev models.
+  - The team and user creation defaults now live only in the base, so the
+    contract that compared the two copies is replaced by one that keeps them
+    out of the profile configs.
 - The repository contracts parse YAML instead of matching its text with
   regular expressions, so a check no longer breaks on indentation, quoting,
   key order, or comments. They live in `scripts/stack_contracts/`, one module

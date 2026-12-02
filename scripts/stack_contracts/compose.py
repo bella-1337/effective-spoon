@@ -12,6 +12,7 @@ from maintenance_common import (
     compose_capture,
     env_file_is_present,
 )
+import stack_yaml
 import xberg_allowlist
 from stack_contracts.edge import edge_and_abuse_compose_failures
 from stack_contracts.public_surface import branding_failures, public_hostname_failures
@@ -588,31 +589,53 @@ SHARED_COMPOSE_FRAGMENTS = (
 )
 
 
-def top_level_block(source: str, key: str) -> str | None:
-    lines = source.splitlines()
-    for index, line in enumerate(lines):
-        if line.startswith(f"{key}:"):
-            block = [line]
-            for following in lines[index + 1:]:
-                if following and not following[0].isspace():
-                    break
-                block.append(following)
-            return "\n".join(block).rstrip()
-    return None
-
-
 def shared_compose_fragment_failures(core_source: str, optional_source: str) -> list[str]:
-    """Keep the fragments duplicated across the include boundary in sync."""
+    """Keep the fragments duplicated across the include boundary in sync.
+
+    YAML anchors cannot cross files, so both Compose files define these
+    fragments; their parsed values must be equal.
+    """
     failures: list[str] = []
+    core = stack_yaml.mapping(stack_yaml.loads(core_source))
+    optional = stack_yaml.mapping(stack_yaml.loads(optional_source))
     for key in SHARED_COMPOSE_FRAGMENTS:
-        core = top_level_block(core_source, key)
-        optional = top_level_block(optional_source, key)
-        if core is None or optional is None:
-            missing = "docker-compose.yml" if core is None else "compose.optional.yml"
+        if key not in core or key not in optional:
+            missing = "docker-compose.yml" if key not in core else "compose.optional.yml"
             failures.append(f"Shared Compose fragment {key} is missing from {missing}")
-        elif core != optional:
+        elif core[key] != optional[key]:
             failures.append(
                 f"Shared Compose fragment {key} differs between docker-compose.yml "
                 "and compose.optional.yml"
+            )
+    return failures
+
+
+GATEWAY_BASE = {"file": "compose.gateway.yml", "service": "litellm-gateway"}
+# What a gateway may set itself; everything else comes from the shared base.
+GATEWAY_OWN_KEYS = frozenset(
+    {"extends", "logging", "profiles", "image", "volumes", "environment", "depends_on", "deploy", "labels"}
+)
+
+
+def gateway_extension_failures(core_source: str, gateway_source: str) -> list[str]:
+    """Keep both LiteLLM gateways thin extensions of the one shared definition."""
+    failures: list[str] = []
+    services = stack_yaml.mapping(stack_yaml.mapping(stack_yaml.loads(core_source)).get("services"))
+    base = stack_yaml.mapping(
+        stack_yaml.mapping(stack_yaml.mapping(stack_yaml.loads(gateway_source)).get("services")).get(
+            GATEWAY_BASE["service"]
+        )
+    )
+    if not base.get("command") or not base.get("healthcheck"):
+        failures.append("compose.gateway.yml must define the litellm-gateway service with its command and healthcheck")
+    for name in D3_GATEWAYS:
+        gateway = stack_yaml.mapping(services.get(name))
+        if gateway.get("extends") != GATEWAY_BASE:
+            failures.append(f"{name} must extend litellm-gateway from compose.gateway.yml")
+        extra = sorted(set(gateway) - GATEWAY_OWN_KEYS)
+        if extra:
+            failures.append(
+                f"{name} redefines shared gateway settings; change them in compose.gateway.yml: "
+                + ", ".join(extra)
             )
     return failures

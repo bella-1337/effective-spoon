@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/branding-and-key-management.md sha256: bc66ef5d04a6b700f19c4894092b485d9d48cc23fbbc04363a5b20862a419c66 -->
+<!-- human-version-of: docs/branding-and-key-management.md sha256: 5f2fa7e47e8ef86ed630c946308f8f514f3c5e8eb4addf4e0c6239e494bbc4d7 -->
 
 # Corporate branding and virtual-key management
 
@@ -100,8 +100,8 @@ supports SMTP, Resend, and SendGrid callbacks.
 
 #### Configure the mail callback
 
-For SMTP, add the callback to `litellm_settings` in both profile configuration
-files:
+For SMTP, add the callback to `litellm_settings` in the shared
+`litellm/config.base.yaml`, which both profile configurations extend:
 
 ```yaml
 litellm_settings:

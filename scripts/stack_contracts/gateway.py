@@ -2,10 +2,28 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any, Mapping
 
 import stack_yaml
+from maintenance_common import ROOT
+
+# config_layers lives with the gateway modules, so the gateway and these
+# contracts build the effective profile configs with the same code.
+sys.path.insert(0, str(ROOT / "litellm" / "modules"))
+import config_layers  # noqa: E402
+
+PROFILE_CONFIGS = ("config.prod.yaml", "config.dev.yaml")
+BASE_CONFIG = "config.base.yaml"
+
+
+def effective_config(root: Path, name: str) -> dict[str, Any]:
+    """A profile config layered on the shared base, as the gateway loads it."""
+    path = root / "litellm" / name
+    if not path.is_file():
+        return {}
+    return config_layers.layered(path, lambda source: stack_yaml.mapping(stack_yaml.load(source)))
 
 
 def _litellm_settings(config: Mapping[str, Any]) -> dict[str, Any]:
@@ -23,9 +41,21 @@ def _guardrail_params(source: Any, name: str) -> dict[str, Any]:
     return {}
 
 
+def profile_config_failures(root: Path) -> list[str]:
+    """Keep both profile configs thin layers on the shared base."""
+    failures: list[str] = []
+    if not (root / "litellm" / BASE_CONFIG).is_file():
+        failures.append(f"litellm/{BASE_CONFIG} is missing")
+    for name in PROFILE_CONFIGS:
+        raw = stack_yaml.mapping(stack_yaml.load(root / "litellm" / name))
+        if raw.get(config_layers.BASE_KEY) != BASE_CONFIG:
+            failures.append(f"litellm/{name} must start with {config_layers.BASE_KEY}: {BASE_CONFIG}")
+    return failures
+
+
 def litellm_guardrail_failures(root: Path) -> list[str]:
     """Keep the prompt-injection screen, Presidio chunking, and key safety nets wired."""
-    failures: list[str] = []
+    failures: list[str] = profile_config_failures(root)
     modules = root / "litellm" / "modules" / "guardrails"
     injection = _guardrail_params(stack_yaml.load(modules / "prompt-injection.yaml"), "prompt-injection-tool-output")
     mode = injection.get("mode")
@@ -41,8 +71,8 @@ def litellm_guardrail_failures(root: Path) -> list[str]:
     )
     if not _positive_int(chunk) or chunk > 200_000:
         failures.append("Presidio analysis must chunk prompts at 200 KB or less")
-    for config_name in ("config.prod.yaml", "config.dev.yaml"):
-        config = stack_yaml.mapping(stack_yaml.load(root / "litellm" / config_name))
+    for config_name in PROFILE_CONFIGS:
+        config = effective_config(root, config_name)
         if "modules/guardrails/prompt-injection.yaml" not in stack_yaml.sequence(config.get("include")):
             failures.append(f"{config_name} does not include the prompt-injection guardrail")
         defaults = stack_yaml.mapping(_litellm_settings(config).get("default_key_generate_params"))
@@ -59,27 +89,24 @@ CREATION_DEFAULT_KEYS: Mapping[str, tuple[str, ...]] = {
 
 
 def creation_default_failures(root: Path) -> list[str]:
-    """Keep team and user creation defaults set, and the same, in both profiles.
+    """Keep team and user creation defaults in the shared base config only.
 
     The YAML owns these keys, so the admin UI cannot change them and a database
-    restore does not either; a dev-to-prod move carries them only through
-    config.prod.yaml, so a drift between the files would go unnoticed.
+    restore does not either. Setting them once, in config.base.yaml, keeps the
+    two profiles identical, so a dev-to-prod move cannot leave them apart.
     """
     failures: list[str] = []
-    values: dict[str, dict[str, Any]] = {}
-    for config_name in ("config.prod.yaml", "config.dev.yaml"):
-        settings = _litellm_settings(stack_yaml.mapping(stack_yaml.load(root / "litellm" / config_name)))
-        values[config_name] = {}
-        for key, fields in CREATION_DEFAULT_KEYS.items():
-            block = settings.get(key)
-            values[config_name][key] = block
-            if not isinstance(block, dict) or any(block.get(field) in (None, "") for field in fields):
-                failures.append(f"{config_name} must set litellm_settings.{key} ({', '.join(fields)})")
-            elif "user_role" in block and block["user_role"] != "internal_user":
-                failures.append(f"{config_name} {key} must default new users to internal_user")
-    for key in CREATION_DEFAULT_KEYS:
-        if values["config.prod.yaml"][key] != values["config.dev.yaml"][key]:
-            failures.append(f"litellm_settings.{key} differs between config.prod.yaml and config.dev.yaml")
+    settings = _litellm_settings(stack_yaml.mapping(stack_yaml.load(root / "litellm" / BASE_CONFIG)))
+    for key, fields in CREATION_DEFAULT_KEYS.items():
+        block = settings.get(key)
+        if not isinstance(block, dict) or any(block.get(field) in (None, "") for field in fields):
+            failures.append(f"{BASE_CONFIG} must set litellm_settings.{key} ({', '.join(fields)})")
+        elif "user_role" in block and block["user_role"] != "internal_user":
+            failures.append(f"{BASE_CONFIG} {key} must default new users to internal_user")
+        for name in PROFILE_CONFIGS:
+            profile = _litellm_settings(stack_yaml.mapping(stack_yaml.load(root / "litellm" / name)))
+            if key in profile:
+                failures.append(f"litellm_settings.{key} belongs in {BASE_CONFIG} only, not in {name}")
     return failures
 
 

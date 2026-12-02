@@ -70,7 +70,7 @@ def normalize_service(value: str) -> str:
 
 def config_files() -> list[Path]:
     result: list[Path] = []
-    for relative in ("litellm/config.prod.yaml", "litellm/config.dev.yaml"):
+    for relative in ("litellm/config.base.yaml", "litellm/config.prod.yaml", "litellm/config.dev.yaml"):
         file = ROOT / relative
         require_regular(file, f"expected configuration file is missing or unsafe: {relative}")
         result.append(file)

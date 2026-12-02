@@ -29,7 +29,7 @@ from maintenance_common import (
     run,
     run_main,
 )
-from maintenance_contracts import load_compose_config
+from maintenance_contracts import effective_config, load_compose_config
 
 COMPOSE_FILE = ROOT / "docker-compose.yml"
 LITELLM_DIR = ROOT / "litellm"
@@ -38,6 +38,7 @@ SOVEREIGN_MODELS = MODULES / "sovereign_models.py"
 LAUNCHER = MODULES / "prepare_runtime_config.py"
 # Placeholder (non-secret) Vertex credentials the validator mounts at /app/secrets.
 VALIDATION_SECRETS = ROOT / "scripts" / "tests" / "fixtures" / "provider-secrets"
+BASE = LITELLM_DIR / "config.base.yaml"
 PROD = LITELLM_DIR / "config.prod.yaml"
 DEV = LITELLM_DIR / "config.dev.yaml"
 SEARCH = MODULES / "search.yaml"
@@ -185,9 +186,17 @@ def check_launchers(report: Reporter, image: str) -> None:
         report.pass_(title)
 
 
+def effective_config_text(path: Path) -> str:
+    import yaml
+
+    return yaml.safe_dump(effective_config(ROOT, path.name), sort_keys=False)
+
+
 def static_checks(report: Reporter) -> None:
     search_text, guard_text, policy_text = (path.read_text(encoding="utf-8") for path in (SEARCH, GUARDRAILS, POLICIES))
-    prod_text, dev_text = PROD.read_text(encoding="utf-8"), DEV.read_text(encoding="utf-8")
+    # The profile configs extend config.base.yaml; check what the gateways
+    # actually load, rendered back to YAML text.
+    prod_text, dev_text = (effective_config_text(path) for path in (PROD, DEV))
     search_name = next((line.split(":", 1)[1].strip() for line in search_text.splitlines() if "search_tool_name:" in line), "")
     if search_name and "search_tools:" in search_text and all(re.search(r"^\s*-\s*modules/search\.yaml\s*$", text, re.M) for text in (prod_text, dev_text)):
         report.pass_("Modular search module (modules/search.yaml) is declared and included by both profiles")
@@ -397,7 +406,7 @@ def region_lock_ok(prod_text: str, dev_text: str, compose_text: str) -> bool:
         region_policies_stay_in_region(module),
         "from sovereign_models import sovereign_model_list" in launcher,
         "with_sovereign_models(config, current)" in launcher,
-        "${DATA_SOVEREIGNTY_REGION:?" in (ROOT / "docker-compose.yml").read_text(encoding="utf-8"),
+        "${DATA_SOVEREIGNTY_REGION:?" in (ROOT / "compose.gateway.yml").read_text(encoding="utf-8"),
         all(
             service_environment(proxy).get("DATA_SOVEREIGNTY_REGION")
             for proxy in ("litellm-prod", "litellm-dev")
@@ -477,6 +486,7 @@ def docker_run_validation(image: str, config: Path, network: str, extra_environm
         "docker", "run", "-d", "--name", name, "--network", network, "--read-only", "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges:true", "--pids-limit", "256", "--memory", VALIDATOR_MEMORY_LIMIT,
         "--tmpfs", "/tmp:mode=1777", "-v", f"{config}:/app/config.yaml:ro",
+        "-v", f"{BASE}:/app/{BASE.name}:ro",
         "-v", f"{MODULES}:/app/modules:ro",
         # LiteLLM resolves includes and callback modules next to the config it
         # loads. The root filesystem is read-only, so the prepared config lives
@@ -883,7 +893,7 @@ def main() -> None:
         require_docker(daemon=True)
     except ScriptError as error:
         fail(str(error), 2)
-    for path in (COMPOSE_FILE, PROD, DEV, SEARCH, GUARDRAILS, POLICIES, ATTRIBUTION):
+    for path in (COMPOSE_FILE, BASE, PROD, DEV, SEARCH, GUARDRAILS, POLICIES, ATTRIBUTION):
         if not path.is_file() or path.is_symlink():
             fail(f"required repository file is missing: {path}", 2)
     if compose(["--env-file", str(ROOT / ".env.example"), "config", "--quiet"], check=False).returncode:

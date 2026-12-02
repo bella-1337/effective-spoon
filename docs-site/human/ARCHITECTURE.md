@@ -1,4 +1,4 @@
-<!-- human-version-of: ARCHITECTURE.md sha256: 6cc223739b53060822e9154e4729faf4989def8b78791bc0a007bff9ee7443af -->
+<!-- human-version-of: ARCHITECTURE.md sha256: ee05cf8f3e170748e3367361854b89f9d44c099205d163367041d8e64ded12aa -->
 
 # LiteLLM Stack Architecture
 
@@ -210,6 +210,29 @@ It does the following:
    `http://d3-mini:8000` for the on-host `d3` profile.
 5. It points the proxy's OTLP exporter at `alloy-opensearch` when that service
    resolves (the `opensearch` profile runs). Otherwise it leaves it at Alloy.
+
+## Gateway Configuration
+
+Both LiteLLM gateways are built from one shared definition, so each setting
+they share exists in one place:
+
+- `compose.gateway.yml` defines the `litellm-gateway` service. It holds the
+  launcher command, the shared mounts and environment, the dependencies, the
+  networks, the healthcheck, and the hardening.
+    - `litellm-prod` and `litellm-dev` in `docker-compose.yml` extend it. Each
+      sets only its image, profile, config file, database, trace name, public
+      host, and Traefik routes; dev also adds its feature settings.
+    - A contract rejects a gateway that redefines anything else.
+- `litellm/config.base.yaml` holds the LiteLLM settings both gateways share:
+  module includes, the D3-mini model, the Xberg MCP server, privacy settings,
+  key, team, and user defaults, callbacks, and retention.
+    - `config.prod.yaml` and `config.dev.yaml` start with
+      `x-extends: config.base.yaml` and add only what differs.
+    - At start, `prepare_runtime_config.py` merges them with
+      `litellm/modules/config_layers.py`. Mappings merge, lists extend, and any
+      other value in the profile config replaces the base value.
+    - The contracts and the upgrade compatibility check build the same merged
+      config.
 
 ## Request and PII Flow
 
