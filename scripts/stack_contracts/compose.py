@@ -23,7 +23,6 @@ COMPOSE_PROFILES = (
     "dev",
     "demo",
     "security",
-    "opensearch",
     "langfuse",
     "lens",
     "d3",
@@ -31,22 +30,6 @@ COMPOSE_PROFILES = (
 )
 
 
-OPENSEARCH_PROFILE_SERVICES = (
-    "opensearch-preflight",
-    "opensearch-certs",
-    "opensearch",
-    "opensearch-setup",
-    "opensearch-dashboards",
-    "opensearch-dashboards-setup",
-    "data-prepper",
-    "opensearch-bridge",
-    "alloy-opensearch",
-)
-
-
-# The opensearch profile's bridge reads LiteLLM through this account, which
-# postgres-init creates in the core stack, so its password stays in .env.
-OPENSEARCH_CORE_ENV_KEYS = {"OPENSEARCH_DATABASE_PASSWORD"}
 
 
 LENS_SERVICES = ("lens-preflight", "lens-clickhouse", "lens")
@@ -162,15 +145,10 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
                 f"Default observability service must not require a profile: {name}"
             )
 
-    # OpenSearch, for multi-user dashboards, is the optional opensearch profile.
-    for name in OPENSEARCH_PROFILE_SERVICES:
-        service = services.get(name)
-        if not isinstance(service, dict):
-            failures.append(f"OpenSearch profile service is missing: {name}")
-        elif service.get("profiles") != ["opensearch"]:
-            failures.append(
-                f"OpenSearch service must stay in the opensearch profile: {name}"
-            )
+    # The opensearch profile was retired; nothing may bring a service back.
+    retired = sorted(name for name in services if "opensearch" in name or name == "data-prepper")
+    if retired:
+        failures.append("Retired OpenSearch services are defined again: " + ", ".join(retired))
 
     langfuse_services = (
         "langfuse-preflight",

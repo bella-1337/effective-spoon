@@ -45,8 +45,7 @@ access-controlled off-host storage and that its `SHA256SUMS` verifies.
 
 This drill applies only when the optional `langfuse` profile is enabled. It
 proves that the production proxy remains available when the secondary tracing
-backend is unavailable; request traces keep flowing through Alloy to Loki
-(or to OpenSearch while the optional `opensearch` profile runs).
+backend is unavailable; request traces keep flowing through Alloy to Loki.
 
 1. Send a known, non-sensitive completion through the production proxy and
    record the response status and latency.
@@ -118,9 +117,8 @@ or the measured recovery time exceeds the objective.
 
 Coordinate with the notification recipient before triggering alerts.
 
-1. In Grafana (**Alerting → Alert rules**), and in OpenSearch Dashboards
-   (**Alerting → Monitors**, prefixed `[LiteLLM]`) when the optional
-   `opensearch` profile runs, confirm these provisioned rules are healthy:
+1. In Grafana (**Alerting → Alert rules**), confirm these provisioned rules
+   are healthy:
    - Production LiteLLM is unavailable
    - LiteLLM PostgreSQL is unavailable
    - LiteLLM host disk space is low
@@ -141,10 +139,8 @@ Coordinate with the notification recipient before triggering alerts.
 4. Validate the backup-stale rule in a non-production Prometheus and Grafana pair by
    withholding the complete-backup metric beyond its threshold. A partial
    backup must not advance the metric.
-5. Review the disk and PostgreSQL rules in Grafana's expression preview, or,
-   with the `opensearch` profile, in the **Security, Backups & Alerts**
-   dashboard (latest evaluated state). Trigger
-   them only in an isolated project; do not fill a production disk or stop the
+5. Review the disk and PostgreSQL rules in Grafana's expression preview.
+   Trigger them only in an isolated project; do not fill a production disk or stop the
    production database for this exercise.
 
 Record pending, firing, delivered, acknowledged, and resolved timestamps.

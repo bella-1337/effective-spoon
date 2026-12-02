@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/dns-entries.md sha256: 223387c6c9484cc5970a46a6f229e607c8cb042631ae8bb83823a8360de89e92 -->
+<!-- human-version-of: docs/dns-entries.md sha256: 3a2afb960768f9c6b3fd589af57d3678b644d7b4d1517c2d7b73e81bbe47a63a -->
 
 # DNS entries
 
@@ -40,7 +40,6 @@ record per name, or a `CNAME` to the host's own name.
 | `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
 | `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
 | `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | Always (core stack) | Operators using Grafana |
-| `OPENSEARCH_DASHBOARDS_HOST` | `opensearch.${STACK_DOMAIN}` | `opensearch` profile | Operators using OpenSearch Dashboards for multi-user dashboards |
 | `LANGFUSE_WEB_HOST` | `langfuse.${STACK_DOMAIN}` | `langfuse` profile | Users of the Langfuse web UI |
 | `LANGFUSE_S3_HOST` | `langfuse-s3.${STACK_DOMAIN}` | `langfuse` profile | Signed media upload URLs that Langfuse hands out (`LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT`) |
 | `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
@@ -49,8 +48,7 @@ record per name, or a `CNAME` to the host's own name.
 The first three (`LITELLM_PROD_HOST`, `LITELLM_DEV_HOST`, and `GRAFANA_HOST`)
 are required in `.env`, and Compose won't render without them. The rest live in
 `.env.optional` and only matter when their profile runs, though you can create
-their records ahead of time. `OPENSEARCH_DASHBOARDS_HOST` is needed only when
-you run the optional `opensearch` profile.
+their records ahead of time.
 
 Publish these records only in the internal zone the stack's clients use.
 
@@ -113,7 +111,7 @@ profiles you don't run:
 eval "$(python3 scripts/maintenance.py stack-env)"
 STACK_IP=10.0.0.10   # the stack host's private IP
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$OPENSEARCH_DASHBOARDS_HOST" "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST"; do
+  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST"; do
   printf '%s. IN A %s\n' "$name" "$STACK_IP"
 done
 ```

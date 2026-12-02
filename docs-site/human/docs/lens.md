@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/lens.md sha256: e42bf009f4d569c26c6b20d757ee0add78dab9c452442c9a8514b41a82d56a55 -->
+<!-- human-version-of: docs/lens.md sha256: 06f208f8f6ce2d602b6547a4127604a559f69bb030c003e81ca377c66465cdb5 -->
 
 # LiteLLM Lens
 
@@ -21,8 +21,7 @@ The stack runs it as the optional `lens` profile and embeds it in both LiteLLM
 dashboards under **Lens**.
 
 Lens does not replace the gateway request spans for every caller (in Loki
-through Alloy by default, or in OpenSearch Trace Analytics with the optional
-`opensearch` profile) or Langfuse (LLM trace UI, prompts, and evaluations). Lens stores
+through Alloy) or Langfuse (LLM trace UI, prompts, and evaluations). Lens stores
 the traces that *agents* send it, with their full inputs, outputs, and tool
 calls.
 
@@ -273,8 +272,8 @@ optional Slack and GitHub integrations are not configured.
 | Post-upgrade regression check | `./scripts/verify-litellm-upgrade.py --only compose-health,lens,observability` |
 | Readiness through Traefik | `curl --fail "https://$LENS_HOST/health/ready"` |
 | Gateway connection (API) | `GET /lens/service` on a gateway with an administrator key: expect `connected: true`, `status.storage_ready: true`, `status.credentials_ready: true`, `status.public_contract: 1` |
-| Logs | Grafana Explore on Loki `{compose_service="lens"}` (or `"lens-clickhouse"`); with the `opensearch` profile, also OpenSearch Discover `log.attributes.compose_service:"lens"`; `docker compose logs --tail=100 lens lens-clickhouse` |
-| Monitoring | Prometheus job `lens` probes `/health/ready` through blackbox while the profile runs; alert **LiteLLM Lens is not ready** (warning) fires after five minutes of failure, in Grafana and, with the `opensearch` profile, OpenSearch |
+| Logs | Grafana Explore on Loki `{compose_service="lens"}` (or `"lens-clickhouse"`); `docker compose logs --tail=100 lens lens-clickhouse` |
+| Monitoring | Prometheus job `lens` probes `/health/ready` through blackbox while the profile runs; alert **LiteLLM Lens is not ready** (warning) fires after five minutes of failure, in Grafana |
 
 The smoke test:
 

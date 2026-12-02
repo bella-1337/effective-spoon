@@ -22,9 +22,6 @@ sequenceDiagram
   end
   OP->>HOST: resolve the hostnames
   OP->>REPO: fetch pinned Grafana dashboards
-  opt enabling the opensearch profile
-    OP->>REPO: create .env.optional with the OpenSearch passwords
-  end
   OP->>REPO: write the Prometheus metrics key file
   OP->>DC: docker compose config --quiet
   DC-->>OP: configuration valid

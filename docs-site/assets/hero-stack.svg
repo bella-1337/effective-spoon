@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 430" role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">The LiteLLM stack in three layers</title>
-  <desc id="hero-desc">Clients reach the edge layer (Traefik), requests pass to the gateway layer (LiteLLM with Presidio and tools) and out to model providers, and telemetry flows down to the data layer (PostgreSQL and OpenSearch).</desc>
+  <desc id="hero-desc">Clients reach the edge layer (Traefik), requests pass to the gateway layer (LiteLLM with Presidio and tools) and out to model providers, and telemetry flows down to the data layer (PostgreSQL, Prometheus, and Loki).</desc>
   <defs>
     <pattern id="grid" width="26.5" height="26.5" patternUnits="userSpaceOnUse">
       <path d="M26.5 0H0V26.5" fill="none" stroke="#94a3b8" stroke-opacity=".22" stroke-width="1"/>
@@ -163,6 +163,6 @@
     <path d="M400 305H424" stroke="#a78bfa" stroke-opacity=".6"/>
     <text x="432" y="299" class="eyebrow" fill="#a78bfa">DATA &amp; TELEMETRY</text>
     <text x="432" y="317" class="label">PostgreSQL · pgvector</text>
-    <text x="432" y="333" class="label">OpenSearch · Alloy</text>
+    <text x="432" y="333" class="label">Loki · Alloy</text>
   </g>
 </svg>

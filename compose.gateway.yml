@@ -102,10 +102,8 @@ services:
       # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
-      # Request and service spans go to Alloy, which writes them to Loki. While
-      # the opensearch profile runs, prepare_runtime_config.py sends them to
-      # alloy-opensearch instead, for OpenSearch Trace Analytics. Langfuse keeps
-      # its own exporter.
+      # Request and service spans go to Alloy, which writes them to Loki.
+      # Langfuse keeps its own exporter.
       OTEL_EXPORTER: ${LITELLM_OTEL_TRACE_EXPORTER:-otlp_grpc}
       OTEL_ENDPOINT: http://alloy:4317
       LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS: ""
@@ -136,11 +134,6 @@ services:
         required: false
       lens:
         condition: service_healthy
-        required: false
-      # Started first while the opensearch profile runs, so the launcher finds
-      # it and sends traces there.
-      alloy-opensearch:
-        condition: service_started
         required: false
     cap_drop: [NET_RAW]
     # Reaches a model server on the Docker host, such as the vLLM server for

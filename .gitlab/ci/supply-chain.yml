@@ -16,12 +16,13 @@
         - docker-compose.yml
         - docs-site/requirements.txt
         - grafana/alerting/**/*
-        - opensearch/tools/**/*
         - pgvector/**/*
         - scripts/ci/**/*
         - scripts/generate-image-sbom.py
         - scripts/maintenance_common.py
         - scripts/maintenance_contracts.py
+        - scripts/stack_contracts/**/*
+        - scripts/stack_yaml.py
         - scripts/monitor-image-vulnerabilities.py
         - scripts/run-image-security-scheduler.py
         - security/**/*

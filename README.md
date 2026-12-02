@@ -24,10 +24,9 @@ Under the hood, this is a Docker Compose stack for running separate LiteLLM
 production and development proxies behind Traefik, with PostgreSQL, Presidio, SearXNG, Xberg MCP,
 development vLLM model servers, and a default observability set of
 Prometheus with host/container exporters, Loki, Grafana Alloy, and Grafana for
-metrics, logs, request traces, dashboards, and alerting. OpenSearch with
-OpenSearch Dashboards (the `opensearch` profile, for multi-user dashboards),
-Langfuse, and LiteLLM Lens (AI review of agent traces inside the LiteLLM
-dashboard) are available through optional profiles.
+metrics, logs, request traces, dashboards, and alerting. Langfuse and LiteLLM
+Lens (AI review of agent traces inside the LiteLLM dashboard) are available
+through optional profiles.
 
 The `prod` and `dev` names below describe LiteLLM runtime profiles. The on-prem
 deployment expects a certificate delivery process to place the configured TLS
@@ -48,14 +47,6 @@ available only for a private workstation or trusted development network.
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host)
 - `GPU_HOST_CA_BUNDLE`: the public roots plus that mkcert CA, built with
   `./scripts/build-gpu-host-ca-bundle.py --root-ca rootCA.pem`
-- With the optional `opensearch` profile only: about 4.5 GB of additional RAM
-  for OpenSearch, OpenSearch Dashboards, and Data Prepper. On Linux hosts,
-  OpenSearch requires `vm.max_map_count` of at least 262144:
-
-  ```sh
-  sudo sysctl -w vm.max_map_count=262144
-  echo 'vm.max_map_count=262144' | sudo tee /etc/sysctl.d/99-opensearch.conf
-  ```
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/) for the
   maintenance scripts
 - A delivered TLS certificate and matching private key, or `mkcert` for local
@@ -120,7 +111,7 @@ see [Documentation site](docs/documentation-site.md).
 | [Reference stack: BerriAI Inference Stack](docs/reference-inference-stack.md) | How to check feature requests against LiteLLM's reference deployment, and how the two stacks differ |
 | [Documentation site](docs/documentation-site.md) | Local preview, versions and the dev switch, the optional `docs` profile that serves the deployed revision at `DOCS_HOST`, GitHub Pages and GitLab Pages publishing |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
-| [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; the optional `opensearch` profile for multi-user dashboards (users, roles, tenants); optional Langfuse; demonstration data and telemetry stores |
+| [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; optional Langfuse; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
 | [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, development semantic response cache |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |
@@ -188,10 +179,9 @@ implied, including the warranties of merchantability, fitness for a particular
 purpose, and non-infringement. Use it at your own risk; the authors are not
 liable for any claim, damage, or other liability arising from its use.
 
-- The stack's own container images (`litellm-opensearch-tools` and
-  `litellm-image-security-monitor`) are released under the
-  [MIT License](https://opensource.org/license/mit). The packages and tools
-  they bundle keep their own licences.
+- The stack's own container image (`litellm-image-security-monitor`) is
+  released under the [MIT License](https://opensource.org/license/mit). The
+  packages and tools it bundles keep their own licences.
 - Every third-party tool the stack uses, including each container image,
   model, and package, is distributed under its own licence, which you must
   comply with. The [third-party licence register](docs/third-party-licences.md)

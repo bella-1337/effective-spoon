@@ -51,8 +51,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             )
         )
         self.enterContext(patch("sys.stdout"))
-        # No DNS lookups for the opensearch profile's collector in unit tests.
-        self.enterContext(patch.object(self.module, "opensearch_traces_available", return_value=False))
 
     def write_config(self, directory: str) -> tuple[Path, Path]:
         source = Path(directory) / "config.yaml"
@@ -286,19 +284,11 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         self.assertFalse(set(self.module.LENS_ENV) & set(launched_environment))
         self.assertEqual(launched_environment["UNRELATED"], "kept")
 
-    def test_traces_stay_on_the_default_alloy_without_the_opensearch_profile(self) -> None:
+    def test_traces_always_go_to_the_default_alloy(self) -> None:
         environment = self.lens_environment(OTEL_ENDPOINT="http://alloy:4317")
         with tempfile.TemporaryDirectory() as directory:
             self.prepare_with_lens(directory, False, environment)
         self.assertEqual(environment["OTEL_ENDPOINT"], "http://alloy:4317")
-
-    def test_traces_go_to_alloy_opensearch_while_the_profile_runs(self) -> None:
-        environment = self.lens_environment(OTEL_ENDPOINT="http://alloy:4317")
-        with tempfile.TemporaryDirectory() as directory, patch.object(
-            self.module, "opensearch_traces_available", return_value=True
-        ):
-            self.prepare_with_lens(directory, False, environment)
-        self.assertEqual(environment["OTEL_ENDPOINT"], "http://alloy-opensearch:4317")
 
     def test_launcher_does_not_start_command_when_preparation_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

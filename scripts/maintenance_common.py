@@ -614,7 +614,6 @@ def parse_key_values(path: Path, allowed: set[str], label: str) -> dict[str, str
 PUBLIC_HOST_VARIABLES = (
     "LITELLM_PROD_HOST",
     "LITELLM_DEV_HOST",
-    "OPENSEARCH_DASHBOARDS_HOST",
     "GRAFANA_HOST",
     "LANGFUSE_WEB_HOST",
     "LANGFUSE_S3_HOST",

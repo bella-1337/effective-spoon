@@ -49,10 +49,6 @@ LENS_ENV = (
     "LENS_GATEWAY_SECRET",
 )
 LENS_SECRETS = ("LITELLM_LENS_SERVICE_TOKEN", "LENS_GATEWAY_SECRET")
-# Spans go to the default Alloy (Loki) from Compose. While the opensearch
-# profile runs, they go to its Alloy instead, for OpenSearch Trace Analytics.
-OPENSEARCH_TRACE_COLLECTOR = "alloy-opensearch"
-OTLP_GRPC_PORT = 4317
 # Lens and LiteLLM both reject connection secrets outside this length range.
 LENS_SECRET_LENGTH = range(32, 513)
 # D3-mini receives every coding-router prompt. A remote host is reached only
@@ -76,18 +72,6 @@ def langfuse_is_available(host: str = LANGFUSE_HOST) -> bool:
 
 def lens_is_available(host: str = LENS_HOST) -> bool:
     return service_resolves(host, LENS_PORT)
-
-
-def opensearch_traces_available(host: str = OPENSEARCH_TRACE_COLLECTOR) -> bool:
-    return service_resolves(host, OTLP_GRPC_PORT)
-
-
-def with_trace_collector(environ: MutableMapping[str, str]) -> bool:
-    """Send OTLP spans to alloy-opensearch while the opensearch profile runs."""
-    if not opensearch_traces_available():
-        return False
-    environ["OTEL_ENDPOINT"] = f"http://{OPENSEARCH_TRACE_COLLECTOR}:{OTLP_GRPC_PORT}"
-    return True
 
 
 def without_langfuse_callbacks(config: dict[str, Any]) -> dict[str, Any]:
@@ -317,9 +301,7 @@ def prepare_config(
     """Write the runtime config and return (Langfuse enabled, Lens enabled).
 
     When ``environ`` is given, the Lens connection variables are removed from it
-    while Lens is not running, so a launched gateway cannot start its exporter,
-    and OTEL_ENDPOINT points at alloy-opensearch while the opensearch profile
-    runs.
+    while Lens is not running, so a launched gateway cannot start its exporter.
     """
     config = layered(source, _read_yaml)
     current = os.environ if environ is None else environ
@@ -343,14 +325,9 @@ def prepare_config(
             for name in LENS_ENV:
                 environ.pop(name, None)
 
-    traces_to_opensearch = environ is not None and with_trace_collector(environ)
-
     with destination.open("w", encoding="utf-8") as stream:
         yaml.safe_dump(config, stream, sort_keys=False)
-    print(
-        "Traces: "
-        + ("OpenSearch through alloy-opensearch" if traces_to_opensearch else "Loki through alloy")
-    )
+    print("Traces: Loki through alloy")
     print(
         f"Data sovereignty region: {region}; provider models: "
         + (", ".join(models) if models else "none")

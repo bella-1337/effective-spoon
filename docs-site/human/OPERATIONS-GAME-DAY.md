@@ -1,4 +1,4 @@
-<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 671306da7907f3c44e0e0bdb97d1c184063e18fbe5261c6c405e530fa4c6a990 -->
+<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 0dc5790c72dcb1e0e7c26e4bc4e3f04405b82377a60eb429f621c42b84499e0b -->
 
 # LiteLLM Operations Game Day
 
@@ -60,8 +60,7 @@ access-controlled off-host storage, and that its `SHA256SUMS` verifies.
 
 This drill applies only when the optional `langfuse` profile is enabled. It
 proves that the production proxy stays available when the secondary tracing
-backend is unavailable. Request traces keep going through Alloy to Loki, or to
-OpenSearch while the optional `opensearch` profile runs.
+backend is unavailable. Request traces keep going through Alloy to Loki.
 
 1. Send a known, non-sensitive completion through the production proxy and
    record the response status and latency.
@@ -145,8 +144,7 @@ The exercise fails if any of these happens:
 Coordinate with the notification recipient before you trigger alerts.
 
 1. Confirm these provisioned rules are healthy in Grafana (**Alerting → Alert
-   rules**), and in OpenSearch Dashboards (**Alerting → Monitors**, prefixed
-   `[LiteLLM]`) when the optional `opensearch` profile runs:
+   rules**):
    - Production LiteLLM is unavailable
    - LiteLLM PostgreSQL is unavailable
    - LiteLLM host disk space is low
@@ -167,10 +165,8 @@ Coordinate with the notification recipient before you trigger alerts.
 4. Validate the backup-stale rule in a non-production Prometheus and Grafana
    pair: withhold the complete-backup metric beyond its threshold. A partial
    backup must not advance the metric.
-5. Review the disk and PostgreSQL rules in Grafana's expression preview, or,
-   with the `opensearch` profile, in the **Security, Backups & Alerts**
-   dashboard (latest evaluated state). Trigger
-   them only in an isolated project; do not fill a production disk or stop the
+5. Review the disk and PostgreSQL rules in Grafana's expression preview.
+   Trigger them only in an isolated project; do not fill a production disk or stop the
    production database for this exercise.
 
 Record the pending, firing, delivered, acknowledged, and resolved timestamps.

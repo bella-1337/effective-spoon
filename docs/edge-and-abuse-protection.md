@@ -13,7 +13,7 @@ behind each control.
 
 `traefik/dynamic.yml` defines the controls, and the `websecure` entrypoint in
 `docker-compose.yml` attaches the edge middlewares to every route, including
-Grafana and the optional OpenSearch Dashboards, Langfuse, and Lens routes.
+Grafana and the optional Langfuse and Lens routes.
 Lens trace uploads share the uploading client's budget; agents that batch their exports stay far below it.
 
 | Control | Setting | Effect |
@@ -185,9 +185,8 @@ service-to-service traffic. cAdvisor remains privileged by design.
   container that reaches LiteLLM directly, including Xberg, choose the client
   address. Do not rely on per-key `allowed_ips` until it is narrowed; see
   [Environment variables](environment-variables.md).
-- **Plaintext internal links.** PostgreSQL, Presidio, Loki, Alloy (OTLP
-  spans), and, with the `opensearch` profile, Data Prepper traffic on the
-  `internal` network is not encrypted. OpenSearch uses TLS.
+- **Plaintext internal links.** PostgreSQL, Presidio, Loki, and Alloy (OTLP
+  spans) traffic on the `internal` network is not encrypted.
 - **Unconstrained GPU host CA.** LiteLLM trusts the GPU host's mkcert CA for
   all outbound TLS, and mkcert CAs have no name constraints, so its private key
   could impersonate a completion provider. It never leaves the GPU host; see the

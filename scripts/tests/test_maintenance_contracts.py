@@ -108,7 +108,7 @@ class MaintenanceContractTests(unittest.TestCase):
             "pg_terminate_backend",
             contracts.terminate_database_connections_sql("litellm_prod"),
         )
-        self.assertIn("opensearch-bridge", contracts.RESTORE_DATABASE_CLIENTS)
+        self.assertIn("litellm-pgvector", contracts.RESTORE_DATABASE_CLIENTS)
         self.assertIn("pgvector-exporter", contracts.RESTORE_DATABASE_CLIENTS)
         with self.assertRaises(ValueError):
             contracts.restore_database_names("litellm-prod", 42)
@@ -371,7 +371,6 @@ updates:
                 "STACK_DOMAIN": "example.test",
                 "LITELLM_PROD_HOST": "llm.${STACK_DOMAIN}",
                 "LITELLM_DEV_HOST": "llm-dev.example.test",
-                "OPENSEARCH_DASHBOARDS_HOST": "opensearch.${STACK_DOMAIN}",
             },
             ".env.optional.example": {
                 "GRAFANA_HOST": "grafana.${STACK_DOMAIN}",
@@ -493,7 +492,7 @@ updates:
         )
         for relative, base in (
             ("pgvector/Dockerfile", "python:3.11@sha256:" + "a" * 64),
-            ("opensearch/tools/Dockerfile", "base:1"),
+            ("docs-site/Dockerfile", "base:1"),
             ("security/image-monitor.Dockerfile", "base:1 AS builder"),
             ("presidio/Dockerfile", "base:1"),
             ("docs-site/Dockerfile", "base:1 AS build"),

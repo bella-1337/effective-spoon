@@ -65,7 +65,7 @@ CRON_TZ=UTC
 ```
 
 The script intentionally does not copy `.env`, TLS private keys, or live
-OpenSearch, Grafana, Loki, and Prometheus volume files. Keep secrets in their existing
+Grafana, Loki, and Prometheus volume files. Keep secrets in their existing
 secret-management system. Use storage-level snapshots designed for those
 observability volumes if their historical data must be retained. Replicate
 completed backups to access-controlled, encrypted off-host storage and test
@@ -83,8 +83,8 @@ docker compose up -d --wait postgres vector-postgres   # vector-postgres only if
 
 The confirmation flag is mandatory because each database found in the backup
 replaces its current target. The restore script refuses to run while
-`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, `opensearch-bridge`,
-or the pgvector exporter is running. It rejects symbolic links, unexpected files, unknown
+`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, or the pgvector
+exporter is running. It rejects symbolic links, unexpected files, unknown
 databases, malformed metadata, unsafe checksum entries, and checksum mismatches
 before changing a target database.
 

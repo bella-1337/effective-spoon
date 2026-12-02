@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/component-versions.md sha256: 2b4368632a1691670a5a070cd20fb151a48bfe7cc07a6d4aa47361c517e5487c -->
+<!-- human-version-of: docs/component-versions.md sha256: 09bc87ec79b1601e9a2f95b5609fb8082bc8f5ef6ef15a5bb9bcf4bbe404a732 -->
 
 # Component versions
 
@@ -59,12 +59,8 @@ When you change a version:
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| OpenSearch | `3.9.0` | `opensearchproject/opensearch` | `opensearch` (opensearch) |
-| OpenSearch Dashboards | `3.9.0` | `opensearchproject/opensearch-dashboards` | `opensearch-dashboards` (opensearch) |
-| Data Prepper | `2.17.0` | `opensearchproject/data-prepper` | `data-prepper` (opensearch) |
-| OpenSearch tools (local build) | `0.1.0` | `litellm-opensearch-tools` | `opensearch-certs`, `opensearch-setup`, `opensearch-dashboards-setup`, `opensearch-bridge` (opensearch) |
 | Prometheus | `v3.16.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core) |
-| Grafana Alloy | `v1.22.0` | `grafana/alloy` | `alloy` (core); `alloy-opensearch` (opensearch) |
+| Grafana Alloy | `v1.22.0` | `grafana/alloy` | `alloy` (core) |
 | Blackbox exporter | `v0.29.1` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
 | cAdvisor | `v0.55.1` | `gcr.io/cadvisor/cadvisor` | `cadvisor` (core) |
@@ -78,7 +74,7 @@ When you change a version:
 | --- | --- | --- | --- |
 | Langfuse web | `4.80.0` | `docker.langfuse.com/langfuse/langfuse` | `langfuse-web` (langfuse) |
 | Langfuse worker | `4.80.0` | `docker.langfuse.com/langfuse/langfuse-worker` | `langfuse-worker` (langfuse) |
-| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `opensearch-preflight` (opensearch); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
+| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
 | ClickHouse | `26.3.64.3` | `clickhouse/clickhouse-server` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) |
 | Redis | `7.4.12` | `redis` | `langfuse-redis` (langfuse) |
 | MinIO (Chainguard) | `latest` | `cgr.dev/chainguard/minio` | `langfuse-minio` (langfuse) |
@@ -132,7 +128,7 @@ needs NVIDIA driver 580 or newer. `d3-mini-preflight` reuses the
 | --- | --- | --- | --- |
 | Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile` |
 | Presidio analyzer (upstream) | `2.2.362` | `mcr.microsoft.com/presidio-analyzer` | Base of `presidio/Dockerfile` |
-| uv with Python 3.13 | `0.9.30-python3.13-bookworm-slim` | `ghcr.io/astral-sh/uv` | Base of `opensearch/tools/Dockerfile`, `security/image-monitor.Dockerfile`, and `docs-site/Dockerfile` |
+| uv with Python 3.13 | `0.9.30-python3.13-bookworm-slim` | `ghcr.io/astral-sh/uv` | Base of `security/image-monitor.Dockerfile` and `docs-site/Dockerfile` |
 
 ## Remote GPU host
 

@@ -41,7 +41,7 @@ Restores databases present in a backup created by backup-databases.py.
 This operation restores each archive into staging and renames the current target
 aside before promotion.
 Start only postgres and vector-postgres in the target Compose project. LiteLLM,
-Grafana, the OpenSearch bridge, the pgvector connector, and the pgvector exporter
+Grafana, the pgvector connector, and the pgvector exporter
 must remain stopped until restoration is complete.
 """
 DATABASES = (("postgres", "litellm_prod"), ("postgres", "litellm_dev"), ("vector-postgres", "vector_store"))

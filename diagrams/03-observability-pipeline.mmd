@@ -1,14 +1,14 @@
 ---
-title: Observability pipeline (default)
+title: Observability pipeline
 ---
 flowchart TD
   %% Source for 03-observability-pipeline.html. Edit this file, then run ./scripts/render-diagrams.py.
   %% Directives: docs in diagrams/README.md (Updating diagrams).
   %% @mode architecture
   %% @subtitle Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read them in Grafana
-  %% @card cyan | Ingest paths | Alloy ships container logs to Loki and joins multi-line entries | The gateways and the optional d3-mini send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces" | With the opensearch profile, gateway spans go to alloy-opensearch instead; see the OpenSearch profile diagram
+  %% @card cyan | Ingest paths | Alloy ships container logs to Loki and joins multi-line entries | The gateways and the optional d3-mini send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces" | Prometheus scrapes the gateways, d3-mini, and the exporters directly
   %% @card violet | Stores | Prometheus: metrics source of truth | Loki: container logs and span lines | LiteLLM PostgreSQL stays the system of record for spend and identity; Grafana reads it through grafana_ro
-  %% @card rose | Access and alerts | Grafana OSS cannot restrict data sources per user; use the opensearch profile for multi-user dashboards | grafana/alerting is the single source of alert rules | Configure a Grafana contact point or alerts cannot notify anyone
+  %% @card rose | Access and alerts | Grafana OSS cannot restrict data sources per user, so only operators get access | grafana/alerting is the single source of alert rules | Configure a Grafana contact point or alerts cannot notify anyone
   %% @journey #fb923c: LL AL LK
   %% @journey #34d399: CT AL LK
   %% @journey #22d3ee: OP TR GF PM

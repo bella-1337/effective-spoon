@@ -23,7 +23,7 @@ See `docs/development-workflow.md`.
 
 1. Branch from `master`.
 2. Update every connected surface named in `SKILL.md`: Compose files, LiteLLM
-   configuration, OpenSearch and Grafana assets, environment examples, and
+   configuration, Grafana assets, environment examples, and
    the guides under `docs/`.
 3. When a service, network, profile, data store, external dependency, or flow
    step changes, edit the Mermaid sources in `diagrams/*.mmd` and check that

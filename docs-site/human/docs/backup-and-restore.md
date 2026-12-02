@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 9a2ebc5f66899a607dceeb327cc823e5748d96094ed8c4ca504e5f6c948e3259 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 56b7ab0e15c79a1a6bac54fa1e788273d9862034ca82a87aa41555180b8403e7 -->
 
 # Back up and restore the databases
 
@@ -108,7 +108,7 @@ The script intentionally does not copy:
 
 - `.env`;
 - TLS private keys; or
-- live OpenSearch, Grafana, Loki, and Prometheus volume files.
+- live Grafana, Loki, and Prometheus volume files.
 
 Keep secrets in their existing secret-management system. If you must keep the
 historical data of those observability volumes, use storage-level snapshots
@@ -138,8 +138,8 @@ backup replaces its current target.
 ### Checks before anything changes
 
 The restore script refuses to run while any of these is running:
-`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana,
-`opensearch-bridge`, or the pgvector exporter.
+`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, or the pgvector
+exporter.
 
 Before it changes a target database, it rejects:
 

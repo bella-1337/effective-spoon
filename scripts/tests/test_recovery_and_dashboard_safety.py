@@ -197,9 +197,9 @@ class RestoreSafetyTests(unittest.TestCase):
         with patch.object(
             self.module,
             "service_is_running",
-            side_effect=lambda service: service == "opensearch-bridge",
+            side_effect=lambda service: service == "litellm-pgvector",
         ):
-            with self.assertRaisesRegex(RuntimeError, "opensearch-bridge"):
+            with self.assertRaisesRegex(RuntimeError, "litellm-pgvector"):
                 self.module.require_application_services_stopped()
 
 

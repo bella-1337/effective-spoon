@@ -74,9 +74,8 @@ applied, and Grafana warns seven days before the earliest active exception
 expires.
 
 The CI image gate (`scripts/ci/images.py scan`) reads the same file for the
-four images this repository builds. Because one image can serve several
-services (for example the OpenSearch tools image), CI accepts a finding only
-when exceptions cover every service that runs the image. See
+images this repository builds. CI accepts a finding only when exceptions cover
+every service that runs the image. See
 [Local and continuous integration](development-workflow.md#local-and-continuous-integration).
 
 ### Runtime lifecycle upgrades
@@ -122,20 +121,16 @@ reproducibility, Dependabot supplies same-series security refreshes, Trivy/KEV
 detect known vulnerable packages, and the dated lifecycle gate prevents an
 ignored series from remaining in service indefinitely.
 
-### Prometheus, OpenSearch, and Grafana alerts
+### Prometheus and Grafana alerts
 
 The Compose configuration enables node-exporter's official textfile collector
 and mounts `security-metrics/` read-only. The rules under `grafana/alerting/`
-are provisioned into Grafana by default and, while the optional `opensearch`
-profile runs, also become OpenSearch Alerting monitors. Recreate these services
-after changing a rule:
+are provisioned into Grafana, the only place they are evaluated. Recreate these
+services after changing a rule:
 
 ```bash
 docker compose --env-file .env --env-file .env.optional \
   up -d --force-recreate node-exporter grafana
-# Only while the optional opensearch profile runs:
-docker compose --env-file .env --env-file .env.optional \
-  --profile opensearch up -d --force-recreate opensearch-setup opensearch-bridge
 ```
 
 Provisioned rules alert on:
@@ -152,9 +147,8 @@ Provisioned rules alert on:
 - a missing or stale complete database backup.
 
 The repository deliberately does not commit notification credentials.
-Configure a Grafana contact point and notification policy; with the
-`opensearch` profile, also set `OPENSEARCH_ALERT_CHANNEL_ID` in `.env.optional`
-to an OpenSearch Notifications channel (see [Alerting](observability.md#alerting)).
+Configure a Grafana contact point and notification policy (see
+[Alerting](observability.md#alerting)).
 A firing rule without a routed channel is visible in the UI but cannot notify an
 operator.
 
@@ -312,10 +306,9 @@ platform are reflected exactly:
 ```
 
 - Registry images are resolved to their platform-specific digest and read
-  remotely. The five locally built images (`litellm-pgvector`,
-  `litellm-opensearch-tools`, `litellm-presidio-analyzer`,
-  `litellm-image-security-monitor`, and the optional `litellm-lens`) are
-  exported
+  remotely. Locally built images (for example `litellm-pgvector`,
+  `litellm-presidio-analyzer`, `litellm-image-security-monitor`, and the
+  optional `litellm-lens`) are exported
   with `docker image save` to a temporary archive below
   `security-state/trivy-cache/sbom-input/` and keyed by their local image ID.
   The archive is deleted after the scan. Reserve free disk space of about the
@@ -359,9 +352,9 @@ pinned to immutable revisions (BGE-M3 in `gpu-host/compose.yml` and
 
 ## Labels of locally built images
 
-The four images this repository builds carry the standard OCI image labels,
-set in the Compose `build.labels` of `litellm-opensearch-tools`,
-`litellm-pgvector`, `litellm-image-security-monitor`, and `lens`:
+The images this repository builds carry the standard OCI image labels, set in
+the Compose `build.labels` of `presidio-analyzer`, `litellm-pgvector`, `lens`,
+`docs`, and `image-security-monitor`:
 
 | Label | Value |
 |---|---|
@@ -380,7 +373,7 @@ Build with the repository commit recorded:
 export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"
 docker compose --env-file .env --env-file .env.optional \
   --profile dev --profile security build
-docker image inspect --format '{{json .Config.Labels}}' litellm-opensearch-tools:0.1.0
+docker image inspect --format '{{json .Config.Labels}}' litellm-image-security-monitor:0.1.0
 ```
 
 `doctor`, the game-day preflight, and `scripts/ci/validate.sh` fail when a

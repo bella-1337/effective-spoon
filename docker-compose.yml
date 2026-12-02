@@ -80,7 +80,7 @@ volumes:
 services:
   # Services are grouped along the request path: edge, LiteLLM, guardrails and
   # tools, data stores, the dev model plane, then observability. Optional
-  # OpenSearch, Langfuse, Lens, and image-security services live in
+  # Langfuse, Lens, D3-mini, docs, and image-security services live in
   # compose.optional.yml.
 
   # ---------------------------------------------------------------------------
@@ -558,7 +558,6 @@ services:
       PGHOST: postgres
       PGUSER: ${PG_USER:-litellm}
       PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
-      OPENSEARCH_DATABASE_PASSWORD: ${OPENSEARCH_DATABASE_PASSWORD:?Set OPENSEARCH_DATABASE_PASSWORD in .env}
       PG_EXPORTER_PASSWORD: ${PG_EXPORTER_PASSWORD:?Set PG_EXPORTER_PASSWORD in .env}
       ROI_MINUTES_SAVED_PER_REQUEST: "${ROI_MINUTES_SAVED_PER_REQUEST:-15}"
       ROI_MINUTES_SAVED_PER_SESSION: "${ROI_MINUTES_SAVED_PER_SESSION:-0}"
@@ -570,11 +569,13 @@ services:
       - -ec
       - |
         psql --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
-        \getenv opensearch_password OPENSEARCH_DATABASE_PASSWORD
         \getenv exporter_password PG_EXPORTER_PASSWORD
-        SELECT format('CREATE ROLE opensearch_ro LOGIN PASSWORD %L', :'opensearch_password')
-        WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'opensearch_ro') \gexec
-        SELECT format('ALTER ROLE opensearch_ro PASSWORD %L', :'opensearch_password') \gexec
+        -- The retired opensearch profile's read-only role: no longer created,
+        -- and disabled where an earlier release created it. Dropping it would
+        -- first need its grants removed in every database; without a login
+        -- or password it cannot be used.
+        SELECT 'ALTER ROLE opensearch_ro NOLOGIN PASSWORD NULL'
+        WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = 'opensearch_ro') \gexec
         SELECT format('CREATE ROLE litellm_exporter LOGIN PASSWORD %L', :'exporter_password')
         WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'litellm_exporter') \gexec
         SELECT format('ALTER ROLE litellm_exporter PASSWORD %L', :'exporter_password') \gexec
@@ -626,12 +627,6 @@ services:
           value_realization_factor = EXCLUDED.value_realization_factor,
           currency = EXCLUDED.currency,
           updated_at = EXCLUDED.updated_at;
-        SQL
-          psql --dbname "$${db}" --set ON_ERROR_STOP=1 --set database_name="$${db}" <<'SQL'
-        GRANT CONNECT ON DATABASE :"database_name" TO opensearch_ro;
-        GRANT USAGE ON SCHEMA public TO opensearch_ro;
-        GRANT SELECT ON ALL TABLES IN SCHEMA public TO opensearch_ro;
-        ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO opensearch_ro;
         SQL
         done
     depends_on:
@@ -904,8 +899,7 @@ services:
     deploy: *resources-tiny
 
   # ---------------------------------------------------------------------------
-  # Observability: Loki, Alloy, and Grafana. OpenSearch, for multi-user
-  # dashboards, is the optional opensearch profile in compose.optional.yml.
+  # Observability: Loki, Alloy, and Grafana.
   # ---------------------------------------------------------------------------
 
   loki:

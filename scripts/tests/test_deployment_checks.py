@@ -80,7 +80,7 @@ class MaintenanceUpTests(unittest.TestCase):
         cases = (
             ("denylist", {"entries": 1}, ["--profile", "prod", "-d"]),
             ("allowlist", None, ["--profile", "prod", "-d"]),
-            ("denylist", None, ["--profile", "opensearch", "-d"]),
+            ("denylist", None, ["--profile", "langfuse", "-d"]),
         )
         for mode, status, arguments in cases:
             compose_calls: list[object] = []

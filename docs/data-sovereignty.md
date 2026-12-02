@@ -5,8 +5,8 @@
 This stack is a region-locked AI gateway. You choose one data-sovereignty region
 and then choose which models to serve from it. Prompts and responses are then
 processed only by provider locations inside that region. Everything else in the
-stack (LiteLLM, PostgreSQL, Prometheus, Grafana, Loki, Presidio, the optional
-OpenSearch, and the GPU host) runs on infrastructure you operate.
+stack (LiteLLM, PostgreSQL, Prometheus, Grafana, Loki, Presidio, and the GPU
+host) runs on infrastructure you operate.
 
 ## How it works
 

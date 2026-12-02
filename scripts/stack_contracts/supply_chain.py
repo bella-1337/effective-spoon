@@ -25,7 +25,6 @@ RUNTIME_LIFECYCLE_POLICY = Path("security") / "runtime-lifecycle.toml"
 
 LOCAL_BUILD_DOCKERFILES = (
     Path("pgvector") / "Dockerfile",
-    Path("opensearch") / "tools" / "Dockerfile",
     Path("security") / "image-monitor.Dockerfile",
     Path("presidio") / "Dockerfile",
     Path("docs-site") / "Dockerfile",

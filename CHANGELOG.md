@@ -8,6 +8,32 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The optional `opensearch` profile is retired: OpenSearch, OpenSearch
+  Dashboards, Data Prepper, `opensearch-bridge`, `alloy-opensearch`, their
+  setup, preflight, and certificate jobs, the `litellm-opensearch-tools`
+  image, `alloy/opensearch.alloy`, and every `OPENSEARCH_*` and
+  `DATA_PREPPER_*` variable, including `OPENSEARCH_DASHBOARDS_HOST`.
+  - Prometheus, Loki, Alloy, and Grafana are the one observability plane.
+    Gateway spans always go through `alloy` to Loki, so starting or stopping a
+    profile no longer requires recreating the gateways for tracing. Grafana
+    alert rules are the only alerting path.
+  - `postgres-init` no longer creates the `opensearch_ro` role and disables
+    it (`NOLOGIN`, no password) where an earlier release created it.
+  - The `opensearch` and `opensearch-logs` upgrade checks and the
+    OpenSearch contracts are removed; a contract fails if an OpenSearch or
+    Data Prepper service is defined again.
+  - Upgrade note: remove the OpenSearch settings from `.env.optional` and the
+    `OPENSEARCH_DATABASE_PASSWORD` line from `.env`, and delete the
+    OpenSearch Dashboards DNS entry. The `opensearch-*` and
+    `alloy-opensearch-data` volumes are no longer used; remove them with
+    `docker volume rm` once you no longer need their data.
+  - Why: a stack review found four observability systems, with the
+    OpenSearch profile carrying the most custom code (about 4,650 lines,
+    including a Grafana-to-OpenSearch alert translator). The user chose to
+    retire it rather than freeze it.
+
 ### Changed
 
 - The pgvector data services (`vector-postgres`, `pgvector-migrate`,

@@ -19,7 +19,6 @@ RESTORE_DATABASE_CLIENTS = (
     "litellm-dev",
     "litellm-pgvector",
     "grafana",
-    "opensearch-bridge",
     "pgvector-exporter",
 )
 

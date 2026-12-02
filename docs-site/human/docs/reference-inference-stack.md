@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/reference-inference-stack.md sha256: 85998309447d963a3b6b2974e74f748d9476a9442d4d2d82634e42987999479d -->
+<!-- human-version-of: docs/reference-inference-stack.md sha256: 69c4afed1b1e19ca2a6c59efa1050060379ac9adf81fd3a591dcc634031b1250 -->
 
 # Reference stack: BerriAI Inference Stack
 
@@ -69,7 +69,7 @@ This comparison is against Inference Stack v0.1.2 (commit `523542c`,
 | Network edge | Traefik with HTTPS and named hosts | Ports bound to `127.0.0.1` over plain HTTP; HTTPS left to your own reverse proxy |
 | LiteLLM image | Pinned by digest; `check-litellm-upgrade-compatibility.py` tests each upgrade | `main-stable` tag, which is not pinned |
 | Data protection | Presidio policy, spend logs without prompts, message logging off | None configured |
-| Observability | Prometheus, Grafana, and Loki by default, as in the reference, with gateway spans in Loki through Alloy; optional OpenSearch (`opensearch` profile) for multi-user dashboards, Langfuse, and Lens | Prometheus and Grafana with the LiteLLM and llm-d upstream dashboards |
+| Observability | Prometheus, Grafana, and Loki by default, as in the reference, with gateway spans in Loki through Alloy; optional Langfuse and Lens | Prometheus and Grafana with the LiteLLM and llm-d upstream dashboards |
 | Tools | SearXNG search, Xberg MCP extraction, Qdrant semantic cache in development, pgvector | None |
 | Admin interface | LiteLLM admin UI | A FastAPI launcher that searches Hugging Face, estimates GPU memory, deploys and removes models, and tunes llm-d; it controls the Docker socket or the Kubernetes namespace |
 | Secrets | Required values in `.env`; the gateway refuses to start without them | The installer generates `.env` values, and PostgreSQL refuses short or example passwords |

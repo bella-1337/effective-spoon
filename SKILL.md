@@ -1,6 +1,6 @@
 ---
 name: litellm-stack-maintenance
-description: Maintain, troubleshoot, validate, and safely upgrade this Docker Compose LiteLLM, Prometheus, Grafana, Loki, and Grafana Alloy stack with its optional OpenSearch, Langfuse, and LiteLLM Lens profiles.
+description: Maintain, troubleshoot, validate, and safely upgrade this Docker Compose LiteLLM, Prometheus, Grafana, Loki, and Grafana Alloy stack with its optional Langfuse and LiteLLM Lens profiles.
 ---
 
 # LiteLLM Stack Maintenance
@@ -11,22 +11,17 @@ configuration, observability, TLS, runtime profiles, or dependency images.
 ## Guardrails
 
 1. Read [ARCHITECTURE.md](ARCHITECTURE.md) and the affected Compose,
-   service, OpenSearch, and Grafana configuration before editing.
+   service, and Grafana configuration before editing.
 2. Preserve the `prod` and `dev` profiles, their separate databases, and the
    `postgres-init` one-shot dependency unless the task explicitly retires one.
 3. Never commit `.env`, the Prometheus master-key file, or `mkcert` private
    material. Test archives must use placeholders, not live credentials.
-4. Keep Alloy collection (the core `alloy` for Loki and, with the
-   `opensearch` profile, `alloy-opensearch`) limited to the stack's own
-   Compose project on shared Docker hosts.
+4. Keep Alloy collection (`alloy`, which ships to Loki) limited to the
+   stack's own Compose project on shared Docker hosts.
 5. Keep Prometheus, Grafana, Loki, and the core `alloy` as the default
    observability set, with the gateways' OTLP spans going through `alloy` to
-   Loki. Keep OpenSearch, OpenSearch Dashboards, Data Prepper, the bridge, and
-   `alloy-opensearch` inside the optional `opensearch` profile, for multi-user
-   dashboards; the gateways send their spans to `alloy-opensearch` only while
-   it runs, through `prepare_runtime_config.py`, and must never get a hard
-   dependency on it. When the profile is used, never disable OpenSearch TLS,
-   certificate verification, or the security plugin.
+   Loki. Grafana is the dashboard UI, and `grafana/alerting/` holds the only
+   alert rules.
 6. Keep LiteLLM Lens inside the optional `lens` profile, its ClickHouse alone on
    the internal `lens-storage` network, and both gateways starting through
    `prepare_runtime_config.py`, which enables the Lens connection only while
@@ -62,14 +57,10 @@ Map the change across these surfaces:
   which extend it (`x-extends`) with only what differs; a shared setting goes
   in the base, never in both profile files;
 - `litellm/prometheus.yml`;
-- `opensearch/` (cluster, security, Dashboards, Data Prepper, and the
-  `opensearch/tools` setup/bridge package, metric catalog, and saved objects);
 - Grafana datasources, dashboard JSON, and `grafana/alerting/` (the single
-  source of alert rules: Grafana loads it, and with the `opensearch` profile
-  `opensearch-setup` turns it into OpenSearch monitors);
-- `loki/config.yml`, `alloy/config.alloy` (core `alloy`: container logs and
-  OTLP spans to Loki), and `alloy/opensearch.alloy` (`alloy-opensearch`, in
-  the `opensearch` profile: container logs and gateway spans to Data Prepper);
+  source of alert rules, which Grafana loads);
+- `loki/config.yml` and `alloy/config.alloy` (`alloy`: container logs and
+  OTLP spans to Loki);
 - `.env.example`, `.env.optional.example`, `.gitignore`, `README.md`, and the
   guides under `docs/`;
 - `gpu-host/` (the separate remote D3-mini and BGE-M3 stack: `compose.yml`,
@@ -94,8 +85,7 @@ For every proposed removal, identify:
 - its direct consumer;
 - its persistent data volume or database;
 - its Prometheus job, Grafana datasource, dashboard, alert rule, or Loki log
-  label dependency, and, for the `opensearch` profile, its `metrics.yml`
-  expression or OpenSearch saved object;
+  label dependency;
 - the validation that proves it is safe.
 
 ### 2. Implement coherently
@@ -161,7 +151,7 @@ Run:
 
 ```sh
 docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile dev --profile opensearch --profile langfuse --profile lens \
+  --profile prod --profile dev --profile langfuse --profile lens \
   --profile d3 --profile docs --profile security config --quiet
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json
@@ -189,14 +179,6 @@ For cross-stack changes:
 docker compose --profile prod --profile dev up -d --wait --wait-timeout 150
 ```
 
-After starting or stopping the `opensearch` profile, recreate both gateways,
-because the launcher chooses their trace collector only at start:
-
-```sh
-docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile dev up -d --force-recreate litellm-prod litellm-dev
-```
-
 Verify public routes and active metrics targets:
 
 ```sh
@@ -204,21 +186,16 @@ eval "$(python3 scripts/maintenance.py stack-env)"  # hostnames from .env
 curl --fail "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail "https://$LITELLM_DEV_HOST/health/liveliness"
 curl --fail "https://$GRAFANA_HOST/api/health"
-# With the opensearch profile only:
-curl --silent --output /dev/null --write-out '%{http_code}\n' \
-  "https://$OPENSEARCH_DASHBOARDS_HOST/api/status"   # expect 401
 docker compose exec -T prometheus wget -qO- \
   'http://localhost:9090/api/v1/targets?state=active'
 ```
 
 ### 6. Validate observability
 
-Run the observability checks of the regression suite, adding the OpenSearch
-checks while the `opensearch` profile runs:
+Run the observability checks of the regression suite:
 
 ```sh
 ./scripts/verify-litellm-upgrade.py --only observability,logs
-./scripts/verify-litellm-upgrade.py --only opensearch,opensearch-logs   # opensearch profile
 ```
 
 In Grafana Explore, query Loki for a service's logs and for the gateways'
@@ -229,16 +206,11 @@ spans, which `alloy` writes as one log line per span:
 {job="traces"}
 ```
 
-The gateways print `Traces: Loki through alloy` at start, or `Traces:
-OpenSearch through alloy-opensearch` while the `opensearch` profile runs; in
-that case their spans go to OpenSearch only. With the profile, the OpenSearch
-Dashboards **Container Logs** dashboard or Discover query
-`log.attributes.compose_service:"litellm-prod"` also shows a service's logs.
+The gateways print `Traces: Loki through alloy` at start.
 
 Do not interpret an empty panel or a quiet log stream as a broken pipeline
-without checking active targets, Grafana alert state (and, with the
-`opensearch` profile, the `[LiteLLM] ... not reaching OpenSearch` monitors),
-and the workload state.
+without checking active targets, Grafana alert state, and the workload
+state.
 
 ## Upgrades
 
@@ -249,15 +221,13 @@ and the workload state.
 2. Read release notes for config-schema, metric-name, and database-migration
    changes.
 3. Back up `pg-data`, `prometheus-data`, `grafana-data`, and `loki-data`,
-   and, with the `opensearch` profile, `opensearch-data` (snapshot), and with
-   the Lens profile, `lens-clickhouse-data`, before a destructive upgrade.
-   Upgrade OpenSearch and OpenSearch Dashboards together to the same version.
+   and, with the Lens profile, `lens-clickhouse-data`, before a destructive
+   upgrade.
 4. Upgrade in this order when dependencies require it:
    PostgreSQL compatibility, LiteLLM, Prometheus/Alloy/Loki/Grafana,
-   optional Data Prepper and OpenSearch with Dashboards, Traefik/exporters.
+   Traefik/exporters.
 5. Re-run the static and runtime validation steps above.
-6. Open the Grafana dashboards (and the OpenSearch dashboards, with the
-   `opensearch` profile) in a browser. Confirm dashboard datasource
+6. Open the Grafana dashboards in a browser. Confirm dashboard datasource
    requests do not return errors; `No data` is acceptable only when the
    corresponding workload has produced no telemetry.
 
@@ -271,8 +241,3 @@ and the workload state.
   health, not historical time series, to assess current configuration.
 - Grafana Alloy is the supported Docker log collector. Keep its discovery rules
   scoped to the stack's Compose project.
-- With the `opensearch` profile, OpenSearch Dashboards index patterns carry
-  explicit field lists. When a new
-  field must be filterable, add it to the index template in
-  `opensearch/tools/litellm_opensearch/setup.py` and re-run
-  `opensearch-setup` and `opensearch-dashboards-setup`.

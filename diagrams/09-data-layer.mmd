@@ -7,10 +7,10 @@ flowchart TD
   %% @mode architecture
   %% @subtitle Which service owns each database, who reads it with which role, and where backups go
   %% @card cyan | Owners | Each LiteLLM profile has its own database on one PostgreSQL | pgvector runs in a separate PostgreSQL 16 instance, with the dev profile only | postgres-init creates litellm_dev on a fresh volume
-  %% @card violet | Readers | Grafana reads with grafana_ro; the optional OpenSearch bridge with opensearch_ro | Prompts, responses, and key hashes are never copied out | Exporters expose database health to Prometheus
+  %% @card violet | Readers | Grafana reads with the read-only grafana_ro role | Exporters expose database health to Prometheus
   %% @card rose | Backups | Custom-format dumps validated by pg_restore | Partial backups never advance the last-success metric | Replicate off-host; a local backup does not survive host loss
   %% @journey #22d3ee: OP BK BD OFF
-  %% @journey #a78bfa: LP PG BRG
+  %% @journey #a78bfa: LP PG GF
 
   subgraph CL["Clients — outside the stack"]
     OP["Operator shell<br/>backup · restore · cron"]:::frontend
@@ -22,7 +22,6 @@ flowchart TD
     BK["backup-databases.py<br/>pg_dump · pg_restore check"]:::backend
     PG[("postgres<br/>litellm_prod · litellm_dev")]:::database
     VP[("vector-postgres · dev profile<br/>vector_store · pgvector")]:::database
-    BRG["opensearch-bridge (optional)<br/>opensearch_ro"]:::backend
     EXP["postgres / pgvector exporters<br/>metrics only"]:::backend
     GF["Grafana<br/>grafana_ro"]:::frontend
     BD[("backups/ directory<br/>SHA256SUMS · 0700")]:::database
@@ -38,7 +37,6 @@ flowchart TD
   LD -.->|"auto-index"| VP
   BK --> PG
   BK --> VP
-  PG -->|"non-content rows"| BRG
   PG --> EXP
   VP --> EXP
   PG --> GF

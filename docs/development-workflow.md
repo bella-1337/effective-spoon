@@ -210,11 +210,10 @@ For the Compose files:
 
 - LiteLLM and the locally built `litellm-*` images are ignored. LiteLLM moves
   through the [upgrade and rollback procedure](upgrades-and-rollback.md).
-- Major versions are ignored: a new PostgreSQL, OpenSearch, ClickHouse, Redis,
-  or Grafana major needs a planned migration.
-- OpenSearch with OpenSearch Dashboards, the two Langfuse images, and the two
-  Presidio images each move in one pull request, because each pair must run
-  the same version.
+- Major versions are ignored: a new PostgreSQL, ClickHouse, Redis, or Grafana
+  major needs a planned migration.
+- The two Langfuse images and the two Presidio images each move in one pull
+  request, because each pair must run the same version.
 - A digest-only update passes CI unchanged. A pull request that moves a tag
   fails validation until you update its row in the
   [component versions](component-versions.md) table and the
@@ -314,7 +313,7 @@ gh repo edit "$REPO" \
   --description "Self-hosted LiteLLM gateway stack on Docker Compose: prod and dev proxies, PII guardrails, Prometheus and Grafana observability, and supply-chain-gated releases." \
   --homepage "https://bella-1337.github.io/effective-spoon/" \
   --add-topic litellm,llm-gateway,ai-gateway,llmops,docker-compose,self-hosted \
-  --add-topic observability,prometheus,grafana,loki,grafana-alloy,opensearch,presidio,pgvector
+  --add-topic observability,prometheus,grafana,loki,grafana-alloy,presidio,pgvector
 
 # The security policy routes reports to private vulnerability reporting.
 gh api -X PUT "repos/$REPO/private-vulnerability-reporting"

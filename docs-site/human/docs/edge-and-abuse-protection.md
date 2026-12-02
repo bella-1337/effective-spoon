@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 3926a861c5d9efa132e01a86eee8488a03e92d6292def6f9f5361035dd19eead -->
+<!-- human-version-of: docs/edge-and-abuse-protection.md sha256: 883ca0a5ea26f44f33251298c09c96098e5ccd1c1a50064006ac9d505e6f60ef -->
 
 # Edge and abuse protection
 
@@ -17,7 +17,7 @@ behind each control.
 
 `traefik/dynamic.yml` defines the controls. The `websecure` entrypoint in
 `docker-compose.yml` attaches the edge middlewares to every route, including
-Grafana and the optional OpenSearch Dashboards, Langfuse, and Lens routes.
+Grafana and the optional Langfuse and Lens routes.
 Lens trace uploads share the uploading client's budget; agents that batch their exports stay far below it.
 
 | Control | Setting | Effect |
@@ -218,7 +218,7 @@ These risks remain with the controls above in place:
 | Shared Presidio capacity | LiteLLM's per-key parallel-request limit is enforced after guardrails run, so a key can still queue large prompts that delay masking for other callers. Monitor guardrail latency and add Presidio workers as load grows. |
 | Masked, not blocked, injection | Reworded injections that avoid the bundled phrases reach the model. Treat tool output as untrusted in agents. |
 | Forwarded-header trust | `LITELLM_FORWARDED_ALLOW_IPS=*` lets any container that reaches LiteLLM directly, including Xberg, choose the client address. Do not rely on per-key `allowed_ips` until it is narrowed; see [Environment variables](environment-variables.md). |
-| Plaintext internal links | PostgreSQL, Presidio, Loki, Alloy (OTLP spans), and, with the `opensearch` profile, Data Prepper traffic on the `internal` network is not encrypted. OpenSearch uses TLS. |
+| Plaintext internal links | PostgreSQL, Presidio, Loki, and Alloy (OTLP spans) traffic on the `internal` network is not encrypted. |
 | Unconstrained GPU host CA | LiteLLM trusts the GPU host's mkcert CA for all outbound TLS, and mkcert CAs have no name constraints, so its private key could impersonate a completion provider. It never leaves the GPU host; see the [GPU host guide](../gpu-host/README.md#network-and-security). |
 | Upstream error detail | Provider authentication errors are returned to callers and include a masked fragment of the provider API key. |
 | Open Xberg egress in denylist mode | In the default denylist mode, a prompt-injected document or tool call can make Xberg fetch, or look up, any public site that is not on a deny list. Data could leave in a URL or a DNS name. This reverses, for the default, the M4/P3 hardening of the [2026-11-01 probe](security-probe-2026-11-01.md#m4p3--xberg-egress-and-dns); the HTTPS-only rule still holds. Set `mode = "allowlist"` where that guarantee is needed; see [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy). |

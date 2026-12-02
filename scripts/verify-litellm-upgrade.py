@@ -48,7 +48,7 @@ from lens import check_status as check_lens_status
 ALL_CHECKS = (
     "compose-config", "compose-health", "network-exposure", "prod-auth", "dev-auth", "isolation",
     "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp", "xberg-egress",
-    "langfuse", "lens", "observability", "opensearch", "opensearch-logs", "logs",
+    "langfuse", "lens", "observability", "logs",
 )
 USAGE = """Usage: scripts/verify-litellm-upgrade.py [--only CHECK[,CHECK...]] [--skip CHECK[,CHECK...]] [--list]
 
@@ -57,25 +57,19 @@ already-running Compose stack. Start the desired profile(s) first:
 
   docker compose --profile prod up -d
   docker compose --profile dev up -d
-  docker compose --profile opensearch up -d   # optional multi-user dashboards
 
 Checks (run in this order unless filtered):
   compose-config compose-health network-exposure prod-auth dev-auth isolation
   dev-vllm-embedding coding-routing pgvector presidio searxng xberg-mcp
-  langfuse lens observability opensearch opensearch-logs logs
+  langfuse lens observability logs
 
 The `langfuse` check applies only when the optional Langfuse profile is running.
 The `lens` check verifies Lens health and each gateway's Lens connection when
 the optional lens profile is running, and otherwise that the gateways run
 without a Lens connection.
 Prometheus, Grafana, Loki, and Alloy are core services: `compose-health`,
-`observability`, and `logs` fail when they are not running. While the
-opensearch profile is off, `logs` also checks that gateway spans reach Loki as
-{job="traces"} lines through Alloy.
-The `opensearch` and `opensearch-logs` checks, and the OpenSearch parts of
-`compose-config` and `compose-health`, apply only when the optional opensearch
-profile is running; gateway spans then go to OpenSearch through
-alloy-opensearch and Data Prepper instead of Loki.
+`observability`, and `logs` fail when they are not running. `logs` also checks
+that gateway spans reach Loki as {job="traces"} lines through Alloy.
 
 Options:
   --only CHECK[,CHECK...]  Run only the listed checks (comma-separated)
@@ -84,25 +78,10 @@ Options:
   -h, --help               Print this help and exit
 """
 
-OPENSEARCH_NOTEBOOKS = {
-    "edf4ccfe-75a8-5dc6-820b-ed87152f2ebb": "01 - Stack First Response",
-    "31e86378-fcc0-5fba-b14c-f2478eb35a5d": "02 - LiteLLM Requests and Integrations",
-    "2d3564e3-b6b1-5ef0-94e8-793961f64045": "03 - Missing Logs, Metrics, Traces, or Alerts",
-    "ebcadb4e-f576-5f7b-aaa1-517504bc1bed": "04 - Data, Cost, Backup, and Upgrade Recovery",
-    "b39a2a84-0126-5e13-bf70-989111996e12": "05 - Access, Authentication, and Audit",
-}
 # Core observability services (no profile).
 CORE_OBSERVABILITY_SERVICES = ("prometheus", "loki", "alloy", "grafana")
-# Long-running services of the optional opensearch profile; any one of them
-# running means the profile is on, and then all of them must run.
-OPENSEARCH_PROFILE_SERVICES = (
-    "opensearch", "opensearch-dashboards", "data-prepper", "opensearch-bridge", "alloy-opensearch",
-)
-OPENSEARCH_PROFILE_JOBS = (
-    "opensearch-preflight", "opensearch-certs", "opensearch-setup", "opensearch-dashboards-setup",
-)
-OPENSEARCH_PROFILE_OFF = "the optional opensearch profile is not running"
-TRACE_ROUTE_HINT = "recreate the gateways after starting or stopping the opensearch profile"
+TRACE_HINT = "check that alloy runs and that the gateway's OTEL_ENDPOINT is http://alloy:4317"
+
 
 
 def usage(stream: object = sys.stdout) -> None:
@@ -135,8 +114,6 @@ class Suite:
         self.grafana_url = f"https://{self.grafana_host}"
         self.langfuse_url = f"https://{self.langfuse_host}"
         self.prod_running, self.dev_running = service_is_running("litellm-prod"), service_is_running("litellm-dev")
-        self.opensearch_running = any(service_is_running(service) for service in OPENSEARCH_PROFILE_SERVICES)
-        self._opensearch_dashboards_url = ""
         self.nonce = ""
         self.nonce_service = ""
         self._tls_context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -306,13 +283,6 @@ WHERE vector_store_id = 'sme-knowledge'
         password = self.grafana_admin_password()
         return self.basic_headers(password) if password else None
 
-    @property
-    def opensearch_dashboards_url(self) -> str:
-        # OPENSEARCH_DASHBOARDS_HOST is needed only while the opensearch profile runs.
-        if not self._opensearch_dashboards_url:
-            self._opensearch_dashboards_url = "https://" + public_host("OPENSEARCH_DASHBOARDS_HOST")
-        return self._opensearch_dashboards_url
-
     def loki_streams(self, headers: dict[str, str], query: str, start: int, end: int,
                      limit: int = 5) -> list[object] | None:
         """Run a LogQL range query through Grafana's Loki data source proxy."""
@@ -327,8 +297,6 @@ WHERE vector_store_id = 'sme-knowledge'
     def check_compose_config(self) -> int:
         bad = False
         profiles = [("prod", "production"), ("dev", "development")]
-        if self.opensearch_running:
-            profiles.append(("opensearch", "opensearch"))
         for profile, label in profiles:
             if compose(["--profile", profile, "config", "--quiet"], check=False).returncode == 0:
                 self.pass_(f"{label} Compose profile config is valid")
@@ -359,11 +327,6 @@ WHERE vector_store_id = 'sme-knowledge'
         shared = ["traefik", "postgres", "presidio-analyzer", "presidio-anonymizer", "searxng", "xberg",
                   *CORE_OBSERVABILITY_SERVICES]
         jobs = ["postgres-init", "pgvector-migrate", "prometheus-secrets-init", "grafana-db-init", "lens-preflight"]
-        if any(states.get(service) == "running" for service in OPENSEARCH_PROFILE_SERVICES):
-            shared += list(OPENSEARCH_PROFILE_SERVICES)
-            jobs += list(OPENSEARCH_PROFILE_JOBS)
-        else:
-            self.info(f"compose-health: {OPENSEARCH_PROFILE_OFF}; OpenSearch services are not expected")
         if states.get("langfuse-web") == "running":
             shared += ["langfuse-postgres", "langfuse-clickhouse", "langfuse-minio",
                        "langfuse-redis", "langfuse-worker", "langfuse-web"]
@@ -1132,9 +1095,8 @@ SELECT
         return int(bad)
 
     def prometheus_targets(self, grafana_headers: dict[str, str] | None = None) -> dict[str, object] | None:
-        # Prometheus is internal-only; reuse a Python runtime on the same network
-        # (opensearch-bridge runs only with the opensearch profile).
-        for service in ("opensearch-bridge", "litellm-prod", "litellm-dev"):
+        # Prometheus is internal-only; reuse a Python runtime on the same network.
+        for service in ("litellm-prod", "litellm-dev"):
             if service_is_running(service):
                 status, body = container_http_request(service, "http://prometheus:9090/api/v1/targets")
                 if status == 200:
@@ -1151,253 +1113,6 @@ SELECT
             if status == 200 and isinstance(parsed, dict):
                 return parsed
         return None
-
-    @staticmethod
-    def opensearch_query(path: str, body: object | None = None) -> tuple[int, object | None]:
-        """Query OpenSearch inside its container as the admin user (password via stdin)."""
-        password = env_or_dotenv("OPENSEARCH_ADMIN_PASSWORD", "")
-        if not password:
-            raise ScriptError("OPENSEARCH_ADMIN_PASSWORD is not set in the environment or .env")
-        config = f'user = "admin:{password}"\n'
-        args = ["exec", "-T", "opensearch", "curl", "--silent", "--show-error", "--config", "-",
-                "--cacert", "/usr/share/opensearch/config/certs/ca.pem", "--write-out", "\n%{http_code}"]
-        if body is not None:
-            config += "header = \"Content-Type: application/json\"\ndata = " + json.dumps(json.dumps(body)) + "\n"
-        result = compose([*args, f"https://localhost:9200{path}"], input_data=config, capture_output=True, check=False)
-        output = result.stdout if isinstance(result.stdout, str) else ""
-        payload, _, status = output.rpartition("\n")
-        try:
-            return int(status), json.loads(payload) if payload else None
-        except (ValueError, json.JSONDecodeError):
-            return 0, None
-
-    def check_opensearch(self) -> int:
-        if not self.opensearch_running:
-            return self.skip(f"opensearch: {OPENSEARCH_PROFILE_OFF}; OpenSearch, its Dashboards, Data Prepper, "
-                             "the bridge, and OpenSearch traces are not checked")
-        if not service_is_running("opensearch"):
-            self.fail_("opensearch: the opensearch profile is partly running, but opensearch is not running")
-            return 1
-        bad = False
-        status, health = self.opensearch_query("/_cluster/health")
-        if status == 200 and isinstance(health, dict) and health.get("status") in {"green", "yellow"}:
-            self.pass_(f"opensearch: cluster health is {health.get('status')}")
-        else:
-            self.fail_(f"opensearch: cluster health request returned HTTP {status}")
-            return 1
-        password = env_or_dotenv("OPENSEARCH_ADMIN_PASSWORD", "")
-        headers = {**self.basic_headers(password), "securitytenant": "global"}
-        status, _ = self.request(f"{self.opensearch_dashboards_url}/api/status", headers=headers)
-        if status == 200: self.pass_("opensearch: OpenSearch Dashboards status returned HTTP 200 through Traefik")
-        else: self.fail_(f"opensearch: OpenSearch Dashboards status returned HTTP {status}"); bad = True
-        status, _ = self.request(f"{self.opensearch_dashboards_url}/api/status")
-        if status == 401: self.pass_("opensearch: OpenSearch Dashboards rejects anonymous requests")
-        else: self.fail_(f"opensearch: anonymous Dashboards request returned HTTP {status} (expected 401)"); bad = True
-        for uid in ("litellm-dash-stack", "litellm-dash-cost", "litellm-dash-admin", "litellm-dash-team",
-                    "litellm-dash-logs", "litellm-dash-access", "litellm-dash-traces", "litellm-dash-host"):
-            status, data = self.request(f"{self.opensearch_dashboards_url}/api/saved_objects/dashboard/{uid}", headers=headers)
-            if status == 200 and isinstance(data, dict) and data.get("id") == uid:
-                self.pass_(f"opensearch: dashboard '{uid}' is provisioned in the Global tenant")
-            else:
-                self.fail_(f"opensearch: dashboard '{uid}' is not provisioned (HTTP {status})")
-                bad = True
-        for uid, title in OPENSEARCH_NOTEBOOKS.items():
-            status, data = self.request(
-                f"{self.opensearch_dashboards_url}/api/observability/notebooks/note/savedNotebook/{uid}",
-                headers=headers,
-            )
-            paragraphs = data.get("paragraphs", []) if isinstance(data, dict) else []
-            if status == 200 and isinstance(data, dict) and data.get("name") == title and paragraphs:
-                self.pass_(f"opensearch: troubleshooting notebook '{uid}' is provisioned in the Global tenant")
-            else:
-                self.fail_(
-                    f"opensearch: troubleshooting notebook '{uid}' is not usable "
-                    f"(HTTP {status}, paragraphs {len(paragraphs)})"
-                )
-                bad = True
-        status, data = self.request(
-            f"{self.opensearch_dashboards_url}/api/observability/notebooks/savedNotebook",
-            headers=headers,
-        )
-        notebook_ids = {
-            item.get("id")
-            for item in data.get("data", [])
-            if isinstance(item, dict)
-        } if status == 200 and isinstance(data, dict) else set()
-        legacy_ids = {
-            "litellm-nb-first-response",
-            "litellm-nb-requests",
-            "litellm-nb-observability",
-            "litellm-nb-data-recovery",
-            "litellm-nb-access",
-        }
-        stale = sorted(notebook_ids & legacy_ids)
-        if status == 200 and not stale:
-            self.pass_("opensearch: obsolete non-UUID troubleshooting notebooks were removed")
-        else:
-            self.fail_(f"opensearch: obsolete troubleshooting notebooks remain: {stale}")
-            bad = True
-        status, monitors = self.opensearch_query(
-            "/_plugins/_alerting/monitors/_search", {"size": 200, "query": {"exists": {"field": "monitor.name"}}}
-        )
-        names = [hit.get("_source", {}).get("name", "") for hit in (monitors or {}).get("hits", {}).get("hits", [])] \
-            if isinstance(monitors, dict) else []
-        litellm_monitors = [name for name in names if name.startswith("[LiteLLM] ")]
-        if len(litellm_monitors) >= 7:
-            self.pass_(f"opensearch: {len(litellm_monitors)} LiteLLM alerting monitors are provisioned")
-        else:
-            self.fail_(f"opensearch: only {len(litellm_monitors)} LiteLLM alerting monitors are provisioned")
-            bad = True
-        status, _ = self.opensearch_query("/_plugins/_query/_datasources/prometheus")
-        if status == 200: self.pass_("opensearch: the Prometheus direct-query data source is registered")
-        else: self.fail_(f"opensearch: the Prometheus data source is missing (HTTP {status})"); bad = True
-        for pattern, label in (("litellm-metrics-*", "metric"), ("litellm-alert-state-*", "alert-state")):
-            status, result = self.opensearch_query(
-                f"/{pattern}/_count", {"query": {"range": {"@timestamp": {"gte": "now-5m"}}}}
-            )
-            count = result.get("count", 0) if isinstance(result, dict) else 0
-            if status == 200 and count > 0:
-                self.pass_(f"opensearch: opensearch-bridge wrote {count} {label} document(s) in the last five minutes")
-            else:
-                self.fail_(f"opensearch: no {label} documents reached OpenSearch in the last five minutes")
-                bad = True
-        trace_services = (
-            ("litellm-prod", self.prod_url, self.prod_running),
-            ("litellm-dev", self.dev_url, self.dev_running),
-        )
-        for service, url, running in trace_services:
-            if not running:
-                continue
-            trace_query = {"query": {"bool": {"filter": [
-                {"term": {"serviceName": service}},
-                {"range": {"startTime": {"gte": "now-2m"}}},
-            ]}}}
-            status, result = self.opensearch_query(
-                "/otel-v1-apm-span-*/_count?allow_no_indices=true", trace_query
-            )
-            before = result.get("count", 0) if status == 200 and isinstance(result, dict) else -1
-            service_headers = self.auth_headers(service)
-            probe_status, _ = self.request(
-                f"{url}/v1/models",
-                headers={"Authorization": service_headers["Authorization"]} if service_headers else {},
-            )
-            count = before
-            if probe_status == 200 and before >= 0:
-                for _ in range(12):
-                    time.sleep(5)
-                    status, result = self.opensearch_query(
-                        "/otel-v1-apm-span-*/_count?allow_no_indices=true", trace_query
-                    )
-                    count = result.get("count", 0) if status == 200 and isinstance(result, dict) else -1
-                    if count > before:
-                        break
-            if probe_status == 200 and count > before:
-                self.pass_(f"opensearch: {service} delivered a deterministic request trace through alloy-opensearch")
-            else:
-                self.fail_(
-                    f"opensearch: {service} trace probe failed "
-                    f"(HTTP {probe_status}, span count {before} -> {count}); {TRACE_ROUTE_HINT}"
-                )
-                bad = True
-        if self.prod_running:
-            status, result = self.opensearch_query(
-                "/litellm-spend-*/_count?allow_no_indices=true",
-                {"query": {"bool": {"filter": [{"term": {"environment": "prod"}}, {"prefix": {"request_id": "demo-"}}]}}},
-            )
-            count = result.get("count", 0) if isinstance(result, dict) else 0
-            if status == 200 and count in (0, 12):
-                self.pass_(f"opensearch: litellm_prod demo spend in OpenSearch is consistent ({count} rows)")
-            else:
-                self.fail_(f"opensearch: litellm_prod demo spend count in OpenSearch is {count} (expected 0 or 12)")
-                bad = True
-        return int(bad)
-
-    def check_opensearch_logs(self) -> int:
-        if not self.opensearch_running:
-            return self.skip(f"opensearch-logs: {OPENSEARCH_PROFILE_OFF}; OpenSearch logs are not checked (see logs)")
-        if not service_is_running("opensearch"):
-            self.fail_("opensearch-logs: the opensearch profile is partly running, but opensearch is not running")
-            return 1
-        bad = False
-        field = "log.attributes.compose_service"
-        status, result = self.opensearch_query(
-            "/litellm-logs-*/_search?allow_no_indices=true",
-            {"size": 0, "query": {"range": {"@timestamp": {"gte": "now-7d"}}},
-             "aggs": {"services": {"terms": {"field": field, "size": 500}}}},
-        )
-        buckets = result.get("aggregations", {}).get("services", {}).get("buckets", []) if isinstance(result, dict) else []
-        available = {bucket.get("key") for bucket in buckets}
-        if status != 200:
-            self.fail_(f"opensearch-logs: log aggregation returned HTTP {status}")
-            return 1
-        missing = [service for service in compose_capture(["ps", "--services", "--status", "running"]).splitlines()
-                   if service not in available]
-        silent = services_without_output(missing)
-        if silent:
-            self.info(f"opensearch-logs: {' '.join(sorted(silent))} wrote no log lines, so none can reach OpenSearch")
-            missing = [service for service in missing if service not in silent]
-        if missing:
-            self.fail_(f"opensearch-logs: OpenSearch has no log lines for running service(s): {' '.join(missing)}")
-            bad = True
-        else:
-            self.pass_("opensearch-logs: OpenSearch has log lines for every currently running Compose service that logs")
-        status, result = self.opensearch_query(
-            "/litellm-logs-*/_search?allow_no_indices=true",
-            {"size": 0, "query": {"range": {"@timestamp": {"gte": "now-1h"}}},
-             "aggs": {"levels": {"filter": {"exists": {"field": "log.attributes.level"}}},
-                      "access": {"filter": {"exists": {"field": "http.DownstreamStatus"}}},
-                      "client": {"filter": {"bool": {"should": [
-                          {"exists": {"field": "http.ClientAddr"}}, {"exists": {"field": "http.ClientHost"}},
-                      ]}}}}},
-        )
-        aggregations = result.get("aggregations", {}) if isinstance(result, dict) else {}
-        if status == 200 and aggregations.get("levels", {}).get("doc_count", 0) > 0:
-            self.pass_("opensearch-logs: log lines carry a normalized severity level")
-        else:
-            self.fail_("opensearch-logs: no log line in the last hour carries a severity level")
-            bad = True
-        if service_is_running("traefik"):
-            if status == 200 and aggregations.get("access", {}).get("doc_count", 0) > 0:
-                self.pass_("opensearch-logs: Traefik access logs are parsed into structured http.* fields")
-            else:
-                self.fail_("opensearch-logs: no structured Traefik access log reached OpenSearch in the last hour")
-                bad = True
-            if status == 200 and aggregations.get("client", {}).get("doc_count", 1) == 0:
-                self.pass_("opensearch-logs: Traefik access logs contain no client address fields")
-            else:
-                self.fail_("opensearch-logs: Traefik access logs contain client address fields")
-                bad = True
-        if self.nonce and self.nonce_service:
-            status, result = self.opensearch_query(
-                "/litellm-logs-*/_count?allow_no_indices=true",
-                {"query": {"bool": {"filter": [
-                    {"term": {field: self.nonce_service}},
-                    {"match_phrase": {"body": self.nonce}},
-                    {"range": {"@timestamp": {"gte": "now-10m"}}},
-                ]}}},
-            )
-            count = result.get("count", -1) if isinstance(result, dict) else -1
-            if status == 200 and count == 0:
-                self.pass_(f"opensearch-logs: the chat probe text was not found in {self.nonce_service} logs")
-            else:
-                self.fail_(f"opensearch-logs: the chat probe text appeared in {self.nonce_service} logs or the query failed")
-                bad = True
-            status, result = self.opensearch_query(
-                "/otel-v1-apm-span-*/_count?allow_no_indices=true",
-                {"query": {"bool": {"filter": [
-                    {"range": {"startTime": {"gte": "now-10m"}}},
-                    {"query_string": {"query": f"*{self.nonce}*", "fields": ["span.attributes.*", "name", "status.message"]}},
-                ]}}},
-            )
-            count = result.get("count", -1) if isinstance(result, dict) else -1
-            if status == 200 and count == 0:
-                self.pass_("opensearch-logs: the chat probe text was not found in LiteLLM trace spans")
-            else:
-                self.fail_("opensearch-logs: the chat probe text appeared in LiteLLM trace spans or the query failed")
-                bad = True
-        else:
-            self.info("opensearch-logs: skipping the log-leak probe because no deterministic chat probe ran")
-        return int(bad)
 
     def check_logs(self) -> int:
         for service in ("loki", "alloy", "grafana"):
@@ -1427,40 +1142,37 @@ SELECT
                 bad = True
             else:
                 self.pass_("logs: Loki has log labels for every currently running Compose service that logs")
-        if self.opensearch_running:
-            self.info("logs: gateway spans go to OpenSearch while the opensearch profile runs; the opensearch check covers them")
-        else:
-            for service, url, running in (
-                ("litellm-prod", self.prod_url, self.prod_running),
-                ("litellm-dev", self.dev_url, self.dev_running),
-            ):
-                if not running:
-                    continue
-                # Alloy writes one Loki line per span, labelled job="traces"; the
-                # line carries the span's service name.
-                start = int(time.time()) - 2
-                service_headers = self.auth_headers(service)
-                probe_status, _ = self.request(
-                    f"{url}/v1/models",
-                    headers={"Authorization": service_headers["Authorization"]} if service_headers else {},
+        for service, url, running in (
+            ("litellm-prod", self.prod_url, self.prod_running),
+            ("litellm-dev", self.dev_url, self.dev_running),
+        ):
+            if not running:
+                continue
+            # Alloy writes one Loki line per span, labelled job="traces"; the
+            # line carries the span's service name.
+            start = int(time.time()) - 2
+            service_headers = self.auth_headers(service)
+            probe_status, _ = self.request(
+                f"{url}/v1/models",
+                headers={"Authorization": service_headers["Authorization"]} if service_headers else {},
+            )
+            streams: list[object] | None = None
+            if probe_status == 200:
+                for _ in range(12):
+                    time.sleep(5)
+                    streams = self.loki_streams(headers, f'{{job="traces"}} |= `{service}`',
+                                                start, int(time.time()) + 1, 1)
+                    if streams:
+                        break
+            if probe_status == 200 and streams:
+                self.pass_(f'logs: {service} spans reached Loki through alloy as {{job="traces"}} lines')
+            else:
+                state = "query failed" if streams is None else "no span lines"
+                self.fail_(
+                    f'logs: {service} trace probe found no {{job="traces"}} lines in Loki '
+                    f"(HTTP {probe_status}, {state}); {TRACE_HINT}"
                 )
-                streams: list[object] | None = None
-                if probe_status == 200:
-                    for _ in range(12):
-                        time.sleep(5)
-                        streams = self.loki_streams(headers, f'{{job="traces"}} |= `{service}`',
-                                                    start, int(time.time()) + 1, 1)
-                        if streams:
-                            break
-                if probe_status == 200 and streams:
-                    self.pass_(f'logs: {service} spans reached Loki through alloy as {{job="traces"}} lines')
-                else:
-                    state = "query failed" if streams is None else "no span lines"
-                    self.fail_(
-                        f'logs: {service} trace probe found no {{job="traces"}} lines in Loki '
-                        f"(HTTP {probe_status}, {state}); {TRACE_ROUTE_HINT}"
-                    )
-                    bad = True
+                bad = True
         if self.nonce and self.nonce_service:
             response = self.loki_streams(headers, f'{{compose_service="{self.nonce_service}"}} |= `{self.nonce}`',
                                          now - 600, now)

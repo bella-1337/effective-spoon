@@ -60,20 +60,6 @@ class GameDayPreflightTests(unittest.TestCase):
                 "loki": {
                     "healthcheck": {"test": ["CMD", "/usr/bin/loki", "-version"]},
                 },
-                **{
-                    name: {"profiles": ["opensearch"]}
-                    for name in (
-                        "opensearch-preflight",
-                        "opensearch-certs",
-                        "opensearch",
-                        "opensearch-setup",
-                        "opensearch-dashboards",
-                        "opensearch-dashboards-setup",
-                        "data-prepper",
-                        "opensearch-bridge",
-                        "alloy-opensearch",
-                    )
-                },
                 "langfuse-preflight": {"profiles": ["langfuse"]},
                 "langfuse-postgres": {
                     "profiles": ["langfuse"],
@@ -281,13 +267,13 @@ class GameDayPreflightTests(unittest.TestCase):
 
         self.assertFalse([failure for failure in failures if "d3" in failure.lower()], failures)
 
-    def test_data_prepper_may_not_join_d3_local(self) -> None:
+    def test_grafana_may_not_join_d3_local(self) -> None:
         config = self.valid_config()
-        config["services"]["data-prepper"]["networks"] = {"internal": {}, "d3-local": {}}
+        config["services"]["grafana"]["networks"] = {"internal": {}, "d3-local": {}}
 
         failures = self.module.validate_compose_contracts(config)
 
-        self.assertTrue(any("may join d3-local: data-prepper" in f for f in failures), failures)
+        self.assertTrue(any("may join d3-local: grafana" in f for f in failures), failures)
 
     def test_auxiliary_production_dependency_fails(self) -> None:
         config = self.valid_config()
@@ -318,18 +304,20 @@ class GameDayPreflightTests(unittest.TestCase):
         self.assertTrue(any("HTTP error" in failure for failure in failures))
         self.assertTrue(any("DNS resolution" in failure for failure in failures))
 
-    def test_grafana_is_default_and_opensearch_and_optional_uis_are_profiled(self) -> None:
+    def test_grafana_is_default_opensearch_stays_retired_and_optional_uis_are_profiled(self) -> None:
         config = self.valid_config()
         config["services"]["opensearch"] = {}
-        del config["services"]["opensearch-bridge"]
+        config["services"]["data-prepper"] = {}
         config["services"]["grafana"] = {"profiles": ["grafana"]}
         del config["services"]["loki"]
         config["services"]["langfuse-web"] = {}
 
         failures = self.module.validate_compose_contracts(config)
 
-        self.assertTrue(any("opensearch profile: opensearch" in f for f in failures), failures)
-        self.assertTrue(any("missing: opensearch-bridge" in f for f in failures), failures)
+        self.assertTrue(
+            any("Retired OpenSearch services are defined again: data-prepper, opensearch" in f for f in failures),
+            failures,
+        )
         self.assertTrue(any("must not require a profile: grafana" in f for f in failures), failures)
         self.assertTrue(any("service is missing: loki" in f for f in failures), failures)
         self.assertTrue(any("langfuse profile: langfuse-web" in f for f in failures), failures)

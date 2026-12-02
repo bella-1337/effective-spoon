@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/upgrades-and-rollback.md sha256: 266f0d8800a58d57d813b191141d76df04419cf01232e167bccd3e00b4e42838 -->
+<!-- human-version-of: docs/upgrades-and-rollback.md sha256: 6618d9dce4af9450c9ff97129ca5095143599632315ac2bb8ef9c26ff47a574d -->
 
 # Validate and roll back a LiteLLM image upgrade
 
@@ -156,14 +156,8 @@ The suite checks:
 - SearXNG;
 - Xberg MCP extraction;
 - Prometheus targets;
-- the Grafana data sources and Loki log delivery, and, while the optional
-  `opensearch` profile is off, that gateway spans reach Loki through Alloy;
-  and
-- OpenSearch health, dashboards, monitors, data sources, bridge freshness, and
-  log delivery, when the optional `opensearch` profile runs.
-
-Recreate the gateways after you start or stop the `opensearch` profile, so
-their spans go to the right collector.
+- the Grafana data sources and Loki log delivery; and
+- that gateway spans reach Loki through Alloy.
 
 A missing optional prerequisite is reported as `SKIP`. Once a prerequisite is
 present, a failed assertion makes the command exit nonzero.

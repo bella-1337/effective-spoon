@@ -12,7 +12,7 @@
 
 - [ ] `./scripts/ci/validate.sh` passes.
 - [ ] Connected surfaces from `SKILL.md` are updated (Compose, LiteLLM config,
-      OpenSearch and Grafana assets, `.env*.example`, `docs/`).
+      Grafana assets, `.env*.example`, `docs/`).
 - [ ] `diagrams/*.mmd` are updated and rendered, or no service, network,
       profile, data store, or flow changed.
 - [ ] `mkdocs.yml` `nav:` is updated and `./scripts/build-docs.py build` passes,

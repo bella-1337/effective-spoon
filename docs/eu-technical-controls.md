@@ -77,14 +77,9 @@ allowed locations, and provider-side controls.
 - LiteLLM health-check rows are retained for 7 days.
 - Loki container logs and the LiteLLM trace spans that Alloy writes to Loki
   are retained for 7 days.
-- With the optional `opensearch` profile, OpenSearch container logs are
-  retained for 7 days, LiteLLM trace spans, mirrored metrics, and alert-rule
-  state for 15 days, LiteLLM usage copies for 180 days, and the OpenSearch
-  security audit log for 90 days (monthly indices, so up to one extra month).
-  See `OPENSEARCH_*_RETENTION_DAYS`.
 - Prometheus metrics are retained for 15 days.
 - Traefik omits client addresses, ports, and user names from its JSON access
-  logs to avoid persisting client IP addresses in OpenSearch or Loki.
+  logs to avoid persisting client IP addresses in Loki.
 - Traefik writes JSON access logs without client addresses, ports, user names,
   or request headers. Alloy redacts `q=`/`query=` URL parameters in every log
   line, so search terms (for example in SearXNG upstream errors) are not
@@ -92,16 +87,9 @@ allowed locations, and provider-side controls.
 - LiteLLM trace spans carry no prompt or response text. By default, Alloy
   writes each span to Loki as one log line (`job="traces"`) with the trace ID,
   span name, duration, and status, and only the model, token-count, and HTTP
-  status attributes. While the optional `opensearch` profile runs, the
-  gateways send their spans to OpenSearch instead, where they carry the same
-  content-free attributes as the Langfuse traces (model, route, token counts,
-  cost, guardrail outcome, and the pseudonymous user ID) and are readable only
-  by `litellm_operator`. Set `LITELLM_OTEL_TRACE_EXPORTER=console` only for
+  status attributes. Set `LITELLM_OTEL_TRACE_EXPORTER=console` only for
   short debugging sessions; it prints spans to stdout and therefore into the
   container logs.
-- `opensearch-bridge` never copies prompts, responses, request metadata,
-  client IP addresses, virtual-key hashes, provider exception text, or audit
-  before/after values out of PostgreSQL.
 - LiteLLM audit logging is enabled for supported administrative changes.
 - Langfuse trace metadata is stored in its dedicated PostgreSQL, ClickHouse,
   Redis, and MinIO volumes. ClickHouse keeps warning-or-higher server logs
@@ -149,10 +137,7 @@ trust forwarded headers because they are not published directly and only
 Traefik is expected to reach them on the edge network. Internal Compose traffic,
 including PostgreSQL, ClickHouse, Redis, MinIO, Loki, Presidio, SearXNG, the
 gateway-to-Lens connection (authenticated by `LITELLM_LENS_SERVICE_TOKEN` and
-signed identities), the gateway-to-Alloy OTLP span stream, and, with the
-`opensearch` profile, the Alloy-to-Data Prepper OTLP stream, is not
-encrypted. OpenSearch traffic always
-uses verified TLS. Treat the isolated Docker networks as a compensating
+signed identities), and the gateway-to-Alloy OTLP span stream, is not encrypted. Treat the isolated Docker networks as a compensating
 control for local use; enable authenticated internal TLS before using an
 untrusted or multi-host network.
 
@@ -176,7 +161,7 @@ must separately:
 - establish a valid Chapter V transfer mechanism and transfer impact assessment
   for non-EU recipients, or configure an eligible EU-resident provider;
 - implement data-subject access, correction, export, restriction, and deletion
-  procedures across PostgreSQL, OpenSearch, Loki, provider systems, and backups;
+  procedures across PostgreSQL, Loki, provider systems, and backups;
 - define breach detection, documentation, escalation, and the GDPR 72-hour
   notification process;
 - appoint trained human oversight with the authority to revoke keys, disable
