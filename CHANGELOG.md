@@ -36,6 +36,26 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- Diagrams are drawn by the documentation site with Mermaid.js instead of the
+  custom animated renderer. `diagrams/README.md` now shows every diagram,
+  with each diagram's summary and notes as text, and includes its `.mmd`
+  source into a `mermaid` fence. `scripts/build-docs.py` downloads the pinned
+  Mermaid.js and `mkdocs.yml` loads it locally, so the site makes no
+  third-party request. All 27 sources parse with that Mermaid.
+  - Removed `scripts/render-diagrams.py`, `sequence_diagrams.py`,
+    `diagram_layout.py`, `diagram_controls.py`, `mermaid_viewer.py`, their
+    tests, and the renderer-only `%% @` directives; the `docs` profile image
+    no longer installs Graphviz. CI still installs it to build the diagrams of
+    releases tagged before this change.
+- Only the five core guides keep a reader version in `docs-site/human/`:
+  `README.md`, `docs/getting-started.md`, `OPERATIONS-GAME-DAY.md`,
+  `docs/presidio-guardrails.md`, and `docs/backup-and-restore.md`. The
+  other 24 reader versions are removed and those pages are shown as written.
+  `WITH_READER_VERSION` in `scripts/build-docs.py` replaces the exemption
+  list, and the unit tests reject a reader version for any other page.
+  - Why: the stack review found about 9,200 lines of reader text kept in
+    step with about 9,300 lines of guides, plus a 2,000-line diagram renderer.
+    The user chose to trim both.
 - The gateway launcher reads its optional integrations and the config's
   capabilities from registries instead of hard-coding each one. See
   [Gateway Configuration](ARCHITECTURE.md#gateway-configuration).

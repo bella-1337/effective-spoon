@@ -21,7 +21,6 @@ to it under llm/, and the "Copy for LLM" button copies it.
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import hashlib
 import json
 import os
@@ -118,18 +117,17 @@ UNPUBLISHED_DIRS = frozenset(
     }
 )
 SYNC_INTERVAL_SECONDS = 1.0
-# Pages the site shows as written, with no reader version: instructions for
-# agents, the changelog, dated reports, the promotion register, and prompts.
-# Every other page needs a reader version; the unit tests enforce it, so a new
-# guide ships with its reader version in the same change.
-WITHOUT_READER_VERSION = (
-    "AGENTS.md",
-    "SKILL.md",
-    "CHANGELOG.md",
-    "STACK-REVIEW-*.md",
-    "docs/security-probe-*.md",
-    "docs/dev-to-prod-promotion-register.md",
-    "docs/prompts/*.md",
+# Pages with a plainer reader version in docs-site/human/: the guides people
+# read from start to finish. Every other page is shown as written. The unit
+# tests fail on a missing reader version for these pages and on a reader
+# version for any other page. Older releases built by this script keep the
+# reader versions they were tagged with.
+WITH_READER_VERSION = (
+    "README.md",
+    "docs/getting-started.md",
+    "OPERATIONS-GAME-DAY.md",
+    "docs/presidio-guardrails.md",
+    "docs/backup-and-restore.md",
 )
 
 
@@ -366,16 +364,63 @@ def check_published(site: Path) -> None:
         )
 
 
-def render_diagrams(source: Path, *, always: bool = False) -> None:
-    """Render the tree's Mermaid diagrams with the renderer of the same tree.
+MERMAID_VERSION = "12.3.0"
+# jsDelivr serves the files of the npm package unchanged; the digests were
+# checked against the registry tarball, whose integrity npm publishes.
+MERMAID_URL = f"https://cdn.jsdelivr.net/npm/mermaid@{MERMAID_VERSION}/"
+MERMAID_FILES = {
+    "dist/mermaid.min.js": ("mermaid.min.js", "336df803d87a38b70a01e736e666c8f7601d2ce42f5e47c8fafe5d721074b9a3"),
+    "LICENSE": ("mermaid-LICENSE.txt", "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80"),
+}
+MERMAID_TIMEOUT_SECONDS = 60
 
-    The HTML is not committed, so the site renders it. Releases from before
-    that change committed their HTML and are published as they were tagged.
+
+def install_mermaid(source: Path) -> None:
+    """Put the pinned Mermaid.js into diagrams/assets/ for the site to serve.
+
+    mkdocs.yml loads it before the theme draws the `mermaid` fences, so the
+    published site makes no third-party request. The files are downloaded
+    once into the user cache and checked against their digests on every use.
+    """
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "litellm-stack" / "mermaid" / MERMAID_VERSION
+    cache.mkdir(parents=True, exist_ok=True)
+    assets = source / "diagrams" / "assets"
+    if assets.is_symlink() or (assets.exists() and not assets.is_dir()):
+        fail(f"{assets} is not a directory")
+    assets.mkdir(parents=True, exist_ok=True)
+    for name, (published, digest) in MERMAID_FILES.items():
+        cached = cache / published
+        if not (cached.is_file() and not cached.is_symlink() and sha256(cached.read_bytes()) == digest):
+            try:
+                with urllib.request.urlopen(MERMAID_URL + name, timeout=MERMAID_TIMEOUT_SECONDS) as response:
+                    body = response.read()
+            except OSError as error:
+                fail(f"could not download Mermaid {name}: {error}. Offline, copy the pinned files into {cache}.")
+            if sha256(body) != digest:
+                fail(f"Mermaid {name} does not match its pinned SHA-256 digest; refusing to publish it")
+            partial = cached.with_name(cached.name + ".partial")
+            partial.write_bytes(body)
+            os.replace(partial, cached)
+        target = assets / published
+        if target.is_symlink():
+            fail(f"refusing to replace symbolic link: {target}")
+        shutil.copyfile(cached, target)
+
+
+def render_diagrams(source: Path, *, always: bool = False) -> None:
+    """Prepare the tree's diagrams for the site.
+
+    Current trees draw their Mermaid sources on the page and only need the
+    pinned Mermaid.js. Releases tagged while the stack rendered animated HTML
+    with scripts/render-diagrams.py are still built with that renderer.
     """
     diagrams = source / "diagrams"
     renderer = source / "scripts" / "render-diagrams.py"
     sources = sorted(diagrams.glob("*.mmd")) if diagrams.is_dir() else []
-    if not sources or not renderer.is_file():
+    if not sources:
+        return
+    if not renderer.is_file():
+        install_mermaid(source)
         return
     if not always and all(path.with_suffix(".html").is_file() for path in sources):
         return
@@ -462,7 +507,11 @@ def is_staged(path: PurePosixPath) -> bool:
     if path.suffix == ".md" or path.as_posix() == "mkdocs.yml" or parts[0] == "docs-site":
         return True
     if parts[0] == "diagrams":
-        return (len(parts) == 2 and path.suffix in {".html", ".mmd"}) or parts[1:2] == ("assets",)
+        # Sources and the pinned Mermaid.js; HTML left by the former renderer
+        # in an older checkout is not published.
+        return (len(parts) == 2 and path.suffix == ".mmd") or (
+            parts[1:2] == ("assets",) and path.name in {"mermaid.min.js", "mermaid-LICENSE.txt"}
+        )
     return parts[0] == "docs" and path.suffix in {".png", ".svg"}
 
 
@@ -482,8 +531,7 @@ def human_pages(tree: Path) -> list[str]:
 
 
 def needs_reader_version(page: str) -> bool:
-    # Whole-path match: AGENTS.md exempts only the root file, not docs/AGENTS.md.
-    return not any(fnmatch.fnmatchcase(page, pattern) for pattern in WITHOUT_READER_VERSION)
+    return page in WITH_READER_VERSION
 
 
 def page_url(page: str) -> str:
@@ -713,7 +761,6 @@ def serve(args: argparse.Namespace) -> None:
         source_ref=context.default_branch,
         commit="",
     )
-    # Rendered once at start; re-run ./scripts/render-diagrams.py after editing a .mmd.
     render_diagrams(ROOT, always=True)
     # Zensical serves a staged copy, which a watcher refreshes on every change.
     with tempfile.TemporaryDirectory(prefix="litellm-docs-") as work:
@@ -738,6 +785,7 @@ def stage_command(args: argparse.Namespace) -> None:
     if output.is_symlink() or (output.exists() and (not output.is_dir() or any(output.iterdir()))):
         fail(f"{output} must be an absent or empty directory")
     output.mkdir(parents=True, exist_ok=True)
+    render_diagrams(ROOT, always=True)
     stage_working_tree(output)
     LOG.info(f"PASS: staged the documentation into {output}")
 

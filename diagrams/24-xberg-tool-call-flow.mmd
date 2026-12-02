@@ -2,14 +2,6 @@
 title: Prompt that triggers an Xberg tool call
 ---
 sequenceDiagram
-  %% Source for 24-xberg-tool-call-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle The user only writes a prompt; the chat app offers the xberg tools, the model decides to call extract, and LiteLLM runs the call and asks the model again in the same request
-  %% @type frontend: APP
-  %% @type cloud: TR
-  %% @type security: PR EG
-  %% @type external: EUP WEB
-  %% @type database: OBS
   actor U as User
   participant APP as Chat app or agent<br/>Chat UI · IDE · SDK
   participant TR as Traefik<br/>TLS + edge limits

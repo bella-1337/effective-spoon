@@ -2,15 +2,6 @@
 title: Data layer, readers, and backups
 ---
 flowchart TD
-  %% Source for 09-data-layer.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @mode architecture
-  %% @subtitle Which service owns each database, who reads it with which role, and where backups go
-  %% @card cyan | Owners | Each LiteLLM profile has its own database on one PostgreSQL | pgvector runs in a separate PostgreSQL 16 instance, with the dev profile only | postgres-init creates litellm_dev on a fresh volume
-  %% @card violet | Readers | Grafana reads with the read-only grafana_ro role | Exporters expose database health to Prometheus
-  %% @card rose | Backups | Custom-format dumps validated by pg_restore | Partial backups never advance the last-success metric | Replicate off-host; a local backup does not survive host loss
-  %% @journey #22d3ee: OP BK BD OFF
-  %% @journey #a78bfa: LP PG GF
 
   subgraph CL["Clients — outside the stack"]
     OP["Operator shell<br/>backup · restore · cron"]:::frontend

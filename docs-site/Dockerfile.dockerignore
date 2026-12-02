@@ -11,11 +11,6 @@
 !docs-site/
 !scripts/build-docs.py
 !scripts/maintenance_common.py
-!scripts/render-diagrams.py
-!scripts/diagram_controls.py
-!scripts/diagram_layout.py
-!scripts/mermaid_viewer.py
-!scripts/sequence_diagrams.py
 **/.*
 site/
 public/

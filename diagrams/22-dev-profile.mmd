@@ -2,16 +2,6 @@
 title: LiteLLM development profile
 ---
 flowchart TD
-  %% Source for 22-dev-profile.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @mode architecture
-  %% @subtitle litellm-dev owns client policy; the remote GPU host serves D3-mini coding-tier decisions and BGE-M3 embeddings over TLS
-  %% @card cyan | Request path | Clients and the beta Chat UI use the development hostname | litellm-dev authenticates, applies policy, and runs the Auto Router | D3-mini returns a tier; the completion goes to that tier's model from .env, inside DATA_SOVEREIGNTY_REGION
-  %% @card violet | Dev-only services | Remote BGE-M3 embeds for the semantic cache, tool filter, and pgvector | Qdrant holds the opt-in semantic cache on tmpfs | litellm-pgvector serves the sme-knowledge store
-  %% @card rose | Boundaries | Embeddings never pass through D3-mini; both GPU-host links use TLS from its mkcert CA | Xberg egress is filtered by the sandbox resolver and the Squid proxy | Do not expose the dev profile or its debug logs to untrusted users
-  %% @journey #22d3ee: API TR LD D3
-  %% @journey #34d399: LD EUP
-  %% @journey #a78bfa: LD CON VP
 
   subgraph CL["Clients — outside the stack"]
     API["API client / Chat UI<br/>model: coding-router"]:::frontend

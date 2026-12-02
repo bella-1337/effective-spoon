@@ -283,27 +283,22 @@ class RepositoryContractTests(unittest.TestCase):
                 )
                 self.assertTrue(body.strip())
 
-    def test_every_guide_has_a_reader_version(self) -> None:
-        # New guides ship with their reader version; only the pages listed in
-        # WITHOUT_READER_VERSION are shown as written.
+    def test_core_guides_have_reader_versions_and_no_other_page_does(self) -> None:
+        # Only the guides in WITH_READER_VERSION have a reader version; every
+        # other page is shown as written (see docs/documentation-site.md).
         human = set(build_docs.human_pages(ROOT))
-        missing = [
-            page
-            for page in build_docs.published_pages(ROOT)
-            if build_docs.needs_reader_version(page) and page not in human
-        ]
+        pages = set(build_docs.published_pages(ROOT))
         self.assertEqual(
-            missing,
+            sorted(set(build_docs.WITH_READER_VERSION) - human),
             [],
-            "write docs-site/human/<page> for each page, then run "
-            "scripts/build-docs.py human-stamp <page> (see docs/documentation-site.md)",
+            "write docs-site/human/<page> for each core guide, then run scripts/build-docs.py human-stamp <page>",
         )
-
-    def test_exempt_patterns_match_existing_pages(self) -> None:
-        pages = build_docs.published_pages(ROOT)
-        for pattern in build_docs.WITHOUT_READER_VERSION:
-            with self.subTest(pattern=pattern):
-                self.assertTrue(any(build_docs.fnmatch.fnmatchcase(page, pattern) for page in pages))
+        self.assertEqual(
+            sorted(human - set(build_docs.WITH_READER_VERSION)),
+            [],
+            "only the guides in WITH_READER_VERSION have a reader version; delete the others",
+        )
+        self.assertEqual(sorted(set(build_docs.WITH_READER_VERSION) - pages), [])
 
     def test_reader_versions_keep_every_heading_of_their_page(self) -> None:
         # Other pages link to headings by anchor; the strict build checks the
@@ -350,8 +345,10 @@ class StagingTests(unittest.TestCase):
             self.PAGE: self.ORIGINAL,
             "mkdocs.yml": "site_name: Test\n",
             "diagrams/README.md": "# Diagrams\n",
+            "diagrams/01-a.mmd": "flowchart TD\n",
             "diagrams/01-a.html": "<svg/>",
             "diagrams/assets/mermaid.min.js": "//",
+            "diagrams/assets/diagram-controls.js": "//",
             "docs-site/overrides/main.html": "",
             "litellm/provider-secrets/vertex.json": "{}",
             "litellm/config.prod.yaml": "model_list: []\n",
@@ -377,11 +374,11 @@ class StagingTests(unittest.TestCase):
             build_docs.llm_copy("docs/getting-started.md"), "llm/docs/getting-started/index.md.txt"
         )
 
-    def test_exemptions_match_whole_paths(self) -> None:
+    def test_reader_versions_are_an_allowlist_of_whole_paths(self) -> None:
+        self.assertTrue(build_docs.needs_reader_version("docs/getting-started.md"))
+        self.assertFalse(build_docs.needs_reader_version("docs/dns-entries.md"))
         self.assertFalse(build_docs.needs_reader_version("AGENTS.md"))
-        self.assertFalse(build_docs.needs_reader_version("docs/prompts/create-dev-to-prod-delta.md"))
-        self.assertTrue(build_docs.needs_reader_version("docs/AGENTS.md"))
-        self.assertTrue(build_docs.needs_reader_version("docs/dns-entries.md"))
+        self.assertFalse(build_docs.needs_reader_version("other/docs/getting-started.md"))
 
     def test_published_pages_skip_hidden_build_and_reader_directories(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -440,7 +437,7 @@ class StagingTests(unittest.TestCase):
             )
             self.assertEqual(staged, [
                 "README.md",
-                "diagrams/01-a.html",
+                "diagrams/01-a.mmd",
                 "diagrams/README.md",
                 "diagrams/assets/mermaid.min.js",
                 "docs-site/overrides/main.html",

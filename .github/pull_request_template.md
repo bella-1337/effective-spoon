@@ -13,8 +13,10 @@
 - [ ] `./scripts/ci/validate.sh` passes.
 - [ ] Connected surfaces from `SKILL.md` are updated (Compose, LiteLLM config,
       Grafana assets, `.env*.example`, `docs/`).
-- [ ] `diagrams/*.mmd` are updated and rendered, or no service, network,
+- [ ] `diagrams/*.mmd` are updated (standard Mermaid), or no service, network,
       profile, data store, or flow changed.
+- [ ] A changed core guide's reader version in `docs-site/human/` is updated and
+      stamped, or none of the five core guides changed.
 - [ ] `mkdocs.yml` `nav:` is updated and `./scripts/build-docs.py build` passes,
       or no Markdown file was added, moved, or removed.
 - [ ] New images are pinned by digest and new actions by commit SHA.

@@ -2,8 +2,8 @@
 #
 # The pages are the repository's own Markdown files, published from where
 # they live: docs_dir is the repository root and exclude_docs keeps everything
-# except Markdown, the rendered diagrams with their Mermaid viewer pages and
-# self-hosted Mermaid.js, and the site assets out of the site.
+# except Markdown, the diagram sources with the self-hosted Mermaid.js that
+# draws them, and the site assets out of the site.
 # Build and preview with scripts/build-docs.py, which installs the hash-locked
 # toolchain from docs-site/requirements.txt and builds a staged copy: it shows
 # the reader version of a page from docs-site/human/ when one is current, and
@@ -37,7 +37,6 @@ exclude_docs: |
   *
   !*/
   !*.md
-  !/diagrams/*.html
   !/diagrams/*.mmd
   !/diagrams/assets/**
   !/docs/**/*.png
@@ -135,6 +134,11 @@ extra:
 extra_css:
   - docs-site/assets/stylesheets/extra.css
 
+# Mermaid.js from the repository (diagrams/assets), loaded before the theme
+# draws `mermaid` fences, so the theme does not fetch it from a CDN.
+extra_javascript:
+  - diagrams/assets/mermaid.min.js
+
 markdown_extensions:
   - abbr
   - admonition
@@ -159,7 +163,16 @@ markdown_extensions:
   - pymdownx.keys
   - pymdownx.mark
   - pymdownx.smartsymbols
-  - pymdownx.superfences
+  # diagrams/README.md includes each diagram source into a mermaid fence.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+      restrict_base_path: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
       slugify: !!python/object/apply:pymdownx.slugs.slugify

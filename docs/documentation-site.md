@@ -107,11 +107,9 @@ page views to third parties.
    `docs/`, and link it from the [README](../README.md#documentation) table.
 2. Add it to `nav:` in `mkdocs.yml`; the unit tests fail on a Markdown file
    that is not in the navigation.
-3. Write its [reader version](#reader-versions-and-copy-for-llm) at the same
-   path under `docs-site/human/` and stamp it with
-   `./scripts/build-docs.py human-stamp <path>`; the unit tests fail on a guide
-   without one.
-4. Run `./scripts/build-docs.py build`.
+3. Run `./scripts/build-docs.py build`. A new guide has no reader version
+   unless it is added to `WITH_READER_VERSION`; see
+   [Reader versions](#reader-versions-and-copy-for-llm).
 
 Use relative links between Markdown files, as GitHub and GitLab expect, and
 link to a heading with its GitHub-style anchor; the site uses the same
@@ -122,22 +120,23 @@ with a relative link: neither exists on the site.
 
 Each guide is written as complete reference text: every rule, default, and
 exception, in the order an operator or an AI model needs them. That makes a
-good source for agents, and a slow read for a person. So a guide can also
-have a reader version, a rewrite in plainer and shorter language with the
-same facts, which the site shows in its place.
+good source for agents, and a slow read for a person. So the guides people
+read from start to finish also have a reader version, a rewrite in plainer
+and shorter language with the same facts, which the site shows in their place.
 
 - **The guide stays the source of truth.** Agents, GitHub, and GitLab read the
   guide itself. Change the guide first, then its reader version.
 - **The reader version lives at the same path** under `docs-site/human/`, for
   example `docs-site/human/docs/getting-started.md` for
   `docs/getting-started.md`.
-- **Every guide has one.** A new guide ships with its reader version in the
-  same change, and the unit tests fail on a guide without one. Only the pages
-  matched by `WITHOUT_READER_VERSION` in `scripts/build-docs.py` are shown as
-  written: the agent instructions (`AGENTS.md`, `SKILL.md`), the changelog,
-  the dated reports, the dev-to-prod promotion register, and the prompts
-  under `docs/prompts/`. `./scripts/build-docs.py human-status` shows each
-  page as `fresh`, `stale`, `missing`, or `as-is`.
+- **Only the core guides have one.** `WITH_READER_VERSION` in
+  `scripts/build-docs.py` lists them: `README.md`, `docs/getting-started.md`, `OPERATIONS-GAME-DAY.md`,
+  `docs/presidio-guardrails.md`, and `docs/backup-and-restore.md`.
+  Every other page is shown as written. The unit tests fail on a core guide
+  without a reader version and on a reader version for any other page; older
+  releases keep the reader versions they were tagged with.
+  `./scripts/build-docs.py human-status` shows each page as `fresh`, `stale`,
+  `missing`, or `as-is`.
 - **Copy for LLM** on every page copies the guide's own Markdown, not the
   reader text. The build publishes it at `llm/<page>/index.md.txt` (for
   example `llm/docs/getting-started/index.md.txt`), and each page links it in
@@ -197,14 +196,13 @@ revision is unknown; a value that is not a commit SHA fails the build.
 
 How it works:
 
-- `docs-site/Dockerfile` renders the diagrams, stages the published files with
-  their reader versions (`scripts/build-docs.py stage`), installs the
+- `docs-site/Dockerfile` stages the published files with their reader
+  versions and the pinned Mermaid.js (`scripts/build-docs.py stage`), installs the
   hash-locked toolchain from `docs-site/requirements.txt` in a build stage,
   outside the docs directory, and runs the same strict build as `build`, because
   `zensical serve` does not support strict mode. A broken link therefore fails
-  the image build. Graphviz stays in the build stage. The build needs network
-  access to install the toolchain and to download the pinned diagram renderer
-  and Mermaid.js, as `build` does.
+  the image build. The build needs network access to install the toolchain
+  and to download the pinned Mermaid.js, as `build` does.
 - `docs-site/Dockerfile.dockerignore` limits the build context to the
   published files and the build scripts, so `.env`, certificates, and runtime
   state never reach the image.
@@ -312,16 +310,12 @@ publish unchecked.
   supports neither Material nor plugins. Zensical reads the same `mkdocs.yml`
   and theme overrides. It does not run MkDocs plugins or hooks, so the site
   uses none.
-- **Diagrams.** The build renders `diagrams/*.mmd` into animated HTML with
-  `scripts/render-diagrams.py` before Zensical runs, so the HTML is never
-  committed. Rendering needs Graphviz (`dot`): `scripts/ci/docs.sh` installs
-  it in the CI image, and a local `build` or `serve` needs it on the
-  workstation. The same script writes a viewer page for each source,
-  `NN-name.mmd.html`, which draws it with Mermaid.js served from the site,
-  because GitHub Pages serves a bare `.mmd` file as a download. Mermaid.js is
-  downloaded once at a pinned version, checked against its SHA-256 digests,
-  and copied into the ignored `diagrams/assets/` directory. Every diagram
-  page, animated or Mermaid, has zoom controls and SVG, PNG, and source
-  downloads.
-  Releases that committed their HTML are published as tagged. See the
+- **Diagrams.** `diagrams/README.md` includes each source `diagrams/*.mmd`
+  into a `mermaid` fence (`pymdownx.snippets`), and the theme draws it in the
+  browser with Mermaid.js. `scripts/build-docs.py` downloads Mermaid.js once at
+  a pinned version, checks it against its SHA-256 digests, and copies it into
+  the ignored `diagrams/assets/` directory; `mkdocs.yml` loads it before the
+  theme, so the site makes no third-party request. Releases tagged while the
+  stack rendered animated HTML are still built with their own renderer, which
+  needs Graphviz (`dot`); `scripts/ci/docs.sh` installs it in CI. See the
   [diagram guide](../diagrams/README.md#updating-diagrams).

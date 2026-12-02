@@ -5,25 +5,17 @@
 # version: the checked-out revision the stack was built from. The published
 # versioned site with its version selector stays on GitHub or GitLab Pages.
 #
-# The build stage renders the diagrams (Graphviz), stages the published files
+# The build stage fetches the pinned Mermaid.js, stages the published files
 # with scripts/build-docs.py (reader versions from docs-site/human/ swapped in,
 # each page's own Markdown under llm/ for the "Copy for LLM" button), installs
 # the hash-locked Zensical toolchain (docs-site/requirements.txt) outside the
 # docs directory, and runs the same strict build as scripts/build-docs.py,
 # because `zensical serve` does not support strict mode. The image serves the
-# staged tree. Graphviz stays in the build stage.
+# staged tree.
 # docs-site/Dockerfile.dockerignore keeps the build context to the published
 # files and the build scripts; .env and every other secret stay out.
 
 FROM ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca AS build
-
-# Debian removes superseded package versions from its mirrors, so exact pins
-# would break rebuilds. Graphviz only renders the diagrams here and is not
-# copied into the docs image.
-# hadolint ignore=DL3008
-RUN apt-get update \
-    && apt-get install --yes --no-install-recommends graphviz \
-    && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -37,7 +29,6 @@ COPY . .
 RUN uv venv --quiet --python 3.13 /opt/zensical \
     && uv pip install --quiet --require-hashes --python /opt/zensical/bin/python \
          --requirement docs-site/requirements.txt \
-    && python3 scripts/render-diagrams.py \
     && python3 scripts/build-docs.py stage --output /stage
 
 # The strict build runs in the staged tree, then drops its output: the image

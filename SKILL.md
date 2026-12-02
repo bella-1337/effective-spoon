@@ -71,9 +71,9 @@ Map the change across these surfaces:
 - the Mermaid diagram sources in `diagrams/*.mmd`;
 - `mkdocs.yml` `nav:` when a Markdown file is added, moved, or removed, so the
   [documentation site](docs/documentation-site.md) strict build keeps passing;
-- the reader version in `docs-site/human/` of every added or changed guide
-  (every guide has one, except the pages in `WITHOUT_READER_VERSION` in
-  `scripts/build-docs.py`), stamped with `./scripts/build-docs.py human-stamp`,
+- the reader version in `docs-site/human/` of a changed core guide (only the
+  pages in `WITH_READER_VERSION` in `scripts/build-docs.py` have one), stamped
+  with `./scripts/build-docs.py human-stamp`,
   as described in
   [Reader versions](docs/documentation-site.md#reader-versions-and-copy-for-llm);
 - the optional `docs` profile (`docs-site/Dockerfile` and its
@@ -137,20 +137,15 @@ Do not probe `/` for Presidio: the health endpoint is `/health`.
 Every change that adds, removes, renames, or reconnects a service, network,
 profile, data store, external dependency, or flow step must update the
 affected Mermaid sources in `diagrams/*.mmd` in the same change. Clients and
-external services stay in their own boundaries outside the stack. Commit only
-the `.mmd` files: the animated HTML is generated, ignored by Git, and rendered
-by the documentation build in CI, which fails when a source does not render.
-Render locally to check and preview a change:
+external services stay in their own subgraphs outside the stack. Use standard
+Mermaid syntax; the documentation site draws the sources on
+`diagrams/README.md`, where a new diagram also needs a section. Preview with:
 
 ```sh
-./scripts/render-diagrams.py
+./scripts/build-docs.py serve
 ```
 
-Rendering needs Graphviz (`dot`) and downloads the pinned dashmotion renderer
-once (set `DASHMOTION_SKILL_DIR` to a local copy when offline). If Graphviz is
-unavailable, commit the Mermaid sources and say that they were not rendered
-locally; CI renders them. The syntax and directives are documented in
-[diagrams/README.md](diagrams/README.md#updating-diagrams).
+See [diagrams/README.md](diagrams/README.md#updating-diagrams).
 
 ### 4. Validate static configuration
 

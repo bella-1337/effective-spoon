@@ -2,11 +2,6 @@
 title: Alerting
 ---
 sequenceDiagram
-  %% Source for 15-alerting-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle Grafana rule files stay the single source; Grafana evaluates them and sends critical alerts to Microsoft Teams when GRAFANA_TEAMS_WEBHOOK_URL is set
-  %% @type database: G P
-  %% @type external: TM
   participant G as grafana/alerting<br/>rule files
   participant GF as Grafana
   participant P as Prometheus

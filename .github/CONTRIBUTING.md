@@ -26,9 +26,9 @@ See `docs/development-workflow.md`.
    configuration, Grafana assets, environment examples, and
    the guides under `docs/`.
 3. When a service, network, profile, data store, external dependency, or flow
-   step changes, edit the Mermaid sources in `diagrams/*.mmd` and check that
-   they render with `./scripts/render-diagrams.py`. Commit only the `.mmd`
-   files; CI renders the HTML for the documentation site.
+   step changes, edit the Mermaid sources in `diagrams/*.mmd` (standard
+   Mermaid; the documentation site draws them) and preview them with
+   `./scripts/build-docs.py serve`.
 4. When you add, move, or remove a Markdown file, update `nav:` in
    `mkdocs.yml`.
 5. Add the change under `[Unreleased]` in `CHANGELOG.md`.

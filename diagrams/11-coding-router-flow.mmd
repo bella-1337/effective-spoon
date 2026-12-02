@@ -2,10 +2,6 @@
 title: coding-router tier selection
 ---
 sequenceDiagram
-  %% Source for 11-coding-router-flow.html. Edit this file, then run ./scripts/render-diagrams.py.
-  %% Directives: docs in diagrams/README.md (Updating diagrams).
-  %% @subtitle Keywords or D3-mini pick the tier; only the classification request goes to D3-mini, on the remote GPU host or on this host with the d3 profile
-  %% @type external: D3 EUP
   actor C as Client
   participant AR as LiteLLM Auto Router<br/>model = coding-router
   participant D3 as D3-mini<br/>remote GPU host or d3 profile

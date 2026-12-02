@@ -50,7 +50,8 @@ dist/
 # gitlab-ci-local state
 .gitlab-ci-local/
 
-# Diagrams rendered from diagrams/*.mmd by scripts/render-diagrams.py
+# Pinned Mermaid.js that scripts/build-docs.py installs for the site, and HTML
+# left in older checkouts by the former diagram renderer
 /diagrams/*.html
 /diagrams/assets/
 
