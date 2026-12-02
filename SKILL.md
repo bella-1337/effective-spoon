@@ -105,6 +105,13 @@ read the rendered model (`docker compose config --format json`); only
 source-level contracts, such as hard-coded hostname fallbacks and fragment
 sync, read the file text.
 
+Repository contracts live in `scripts/stack_contracts/`, one module per area
+(`compose`, `supply_chain`, `public_surface`, `operations`, `observability`,
+`edge`, `gateway`); `scripts/maintenance_contracts.py` runs them all and
+re-exports their names. A contract reads YAML through `scripts/stack_yaml.py`
+and checks the parsed data, never the YAML text with a regular expression.
+Add a new check to the module for its area.
+
 Maintenance scripts report through `LOG` from `scripts/maintenance_common.py`,
 not `print()`, so their output reaches both the console and the private
 `logs/<script>.log` file; keep the existing `PASS:`/`WARNING:`/`ERROR:`/`FAIL:`
@@ -150,7 +157,7 @@ Run:
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile dev --profile opensearch --profile langfuse --profile lens \
   --profile d3 --profile docs --profile security config --quiet
-python3 -m unittest discover -s scripts/tests
+uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json
 jq empty grafana/dashboards/litellm-cost/litellm-cost.json
 ```

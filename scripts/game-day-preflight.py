@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = []
+# dependencies = ["pyyaml==6.0.3"]
 # ///
 """Validate the static safety contracts required before an operations game day."""
 

@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/maintenance-runtime.md sha256: de3036bb56f826c3b8f438b19ddc854f1029b250961a0bb1d70d823db760d85c -->
+<!-- human-version-of: docs/maintenance-runtime.md sha256: 575b882d26faa788b0f5e50c1a77201cb8f4a3a96e68485139a0788f9c377912 -->
 
 # Maintenance runtime
 
@@ -24,7 +24,9 @@ uv --version
   virtual environment and no separately managed system Python.
 - `uv` enforces the declared Python version, and can acquire a matching
   interpreter when one is not installed.
-- The scripts currently use Python's standard library for maintenance logic.
+- The scripts that run the repository contracts declare `pyyaml==6.0.3`,
+  because the contracts parse YAML. The others use only Python's standard
+  library.
 - The two HTTPS verification scripts also pin `truststore==0.10.5`, so
   certificate validation uses the operating system's native trust store,
   including mkcert roots installed there. Their adjacent uv lock files record

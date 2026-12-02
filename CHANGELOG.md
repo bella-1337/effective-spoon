@@ -8,6 +8,21 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The repository contracts parse YAML instead of matching its text with
+  regular expressions, so a check no longer breaks on indentation, quoting,
+  key order, or comments. They live in `scripts/stack_contracts/`, one module
+  per area; `scripts/maintenance_contracts.py` runs them all and re-exports
+  their names for the maintenance scripts.
+  - PyYAML is now a tooling dependency. The scripts that run the contracts
+    declare `pyyaml==6.0.3` inline with uv lock files, `scripts/requirements.txt`
+    pins it with hashes for `validate.sh` on hosts without it, and both CI
+    systems install the distribution package.
+  - Why: a stack review found the 1,800-line contracts module to be a second,
+    regex-based YAML parser; the first contract written against it in this
+    change cycle had a regex bug that only its test caught.
+
 ### Added
 
 - Both LiteLLM profiles set defaults for new teams and users in the YAML, so

@@ -38,6 +38,18 @@ if sys.version_info < (3, 11):
     raise SystemExit("Python 3.11 or newer is required for local validation")
 PY
 
+# The repository contracts parse YAML with PyYAML. CI installs the distribution
+# package; elsewhere uv runs the checks with the hash-locked
+# scripts/requirements.txt.
+if python3 -c 'import yaml' >/dev/null 2>&1; then
+  PYTHON=(python3)
+elif command -v uv >/dev/null 2>&1; then
+  PYTHON=(uv run --quiet --no-project --with-requirements scripts/requirements.txt python3)
+else
+  echo "PyYAML is required: install python3-yaml (Debian/Ubuntu) or py3-yaml (Alpine), or install uv" >&2
+  exit 127
+fi
+
 if [[ ! -f .env ]]; then
   cp -- .env.example .env
   chmod 600 .env
@@ -60,7 +72,7 @@ fi
 
 echo "==> Validating Python syntax and hermetic unit tests"
 python3 -m compileall -q scripts litellm/modules gpu-host
-python3 -m unittest discover -s scripts/tests -v
+"${PYTHON[@]}" -m unittest discover -s scripts/tests -v
 
 echo "==> Validating JSON, TOML, and immutable workflow dependencies"
 python3 - <<'PY'
@@ -195,7 +207,7 @@ if failures:
 PY
 
 echo "==> Validating every Compose profile and game-day safety contracts"
-python3 scripts/game-day-preflight.py \
+"${PYTHON[@]}" scripts/game-day-preflight.py \
   --env-file .env \
   --optional-env-file .env.optional
 

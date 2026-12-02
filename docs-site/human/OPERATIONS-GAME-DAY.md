@@ -1,4 +1,4 @@
-<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 3d7304c993c07994932383d8904a829d752c250ab759f174e3bd0cd2263407d9 -->
+<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 671306da7907f3c44e0e0bdb97d1c184063e18fbe5261c6c405e530fa4c6a990 -->
 
 # LiteLLM Operations Game Day
 
@@ -38,7 +38,7 @@ From the repository root:
 
 ```bash
 ./scripts/maintenance.py game-day-preflight --env-file .env
-python3 -m unittest discover -s scripts/tests -v
+uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests -v
 ```
 
 The preflight renders every Compose profile and verifies the contracts the

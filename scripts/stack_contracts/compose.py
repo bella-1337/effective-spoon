@@ -1,0 +1,618 @@
+"""Contracts on the rendered Compose model and the profile split."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Mapping
+
+from maintenance_common import (
+    ROOT,
+    compose_capture,
+    env_file_is_present,
+)
+import xberg_allowlist
+from stack_contracts.edge import edge_and_abuse_compose_failures
+from stack_contracts.public_surface import branding_failures, public_hostname_failures
+
+
+COMPOSE_PROFILES = (
+    "prod",
+    "dev",
+    "demo",
+    "security",
+    "opensearch",
+    "langfuse",
+    "lens",
+    "d3",
+    "docs",
+)
+
+
+OPENSEARCH_PROFILE_SERVICES = (
+    "opensearch-preflight",
+    "opensearch-certs",
+    "opensearch",
+    "opensearch-setup",
+    "opensearch-dashboards",
+    "opensearch-dashboards-setup",
+    "data-prepper",
+    "opensearch-bridge",
+    "alloy-opensearch",
+)
+
+
+# The opensearch profile's bridge reads LiteLLM through this account, which
+# postgres-init creates in the core stack, so its password stays in .env.
+OPENSEARCH_CORE_ENV_KEYS = {"OPENSEARCH_DATABASE_PASSWORD"}
+
+
+LENS_SERVICES = ("lens-preflight", "lens-clickhouse", "lens")
+
+
+LENS_CORE_ENV_KEYS = frozenset({"LITELLM_LENS_SERVICE_TOKEN", "LENS_GATEWAY_SECRET"})
+
+
+# On-host D3-mini (d3 profile). The gateways keep D3_DECISION_API_BASE and
+# D3_DECISION_API_KEY in .env; the profile's sizing settings live in
+# .env.optional.
+D3_SERVICES = ("d3-mini-preflight", "d3-mini-download", "d3-mini")
+
+
+D3_CORE_ENV_KEYS = frozenset({"D3_DECISION_API_BASE", "D3_DECISION_API_KEY"})
+
+
+D3_GATEWAYS = ("litellm-prod", "litellm-dev")
+
+
+def compose_profile_arguments() -> list[str]:
+    return [
+        argument
+        for profile in COMPOSE_PROFILES
+        for argument in ("--profile", profile)
+    ]
+
+
+def load_compose_config(
+    env_file: Path,
+    optional_env_file: Path | None = None,
+) -> dict[str, Any]:
+    resolved_optional_env = optional_env_file
+    if resolved_optional_env is None:
+        local_optional_env = ROOT / ".env.optional"
+        # Fall back to the example only when no local file exists; an unsafe
+        # local file must fail instead of validating placeholder values.
+        resolved_optional_env = (
+            local_optional_env
+            if env_file_is_present(local_optional_env)
+            else ROOT / ".env.optional.example"
+        )
+    output = compose_capture(
+        [
+            "--env-file",
+            env_file,
+            "--env-file",
+            resolved_optional_env,
+            *compose_profile_arguments(),
+            "config",
+            "--format",
+            "json",
+        ]
+    )
+    parsed = json.loads(output)
+    if not isinstance(parsed, dict):
+        raise ValueError("Docker Compose returned a non-object configuration")
+    return parsed
+
+
+def required_dependency_names(service: Mapping[str, Any]) -> set[str]:
+    depends_on = service.get("depends_on", {})
+    if isinstance(depends_on, list):
+        return {value for value in depends_on if isinstance(value, str)}
+    if not isinstance(depends_on, dict):
+        return set()
+    return {
+        name
+        for name, options in depends_on.items()
+        if not isinstance(options, dict) or options.get("required", True) is not False
+    }
+
+
+def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
+    failures: list[str] = []
+    services = config.get("services")
+    if not isinstance(services, dict):
+        return ["Compose configuration has no services object"]
+
+    production = services.get("litellm-prod")
+    if not isinstance(production, dict):
+        failures.append("Compose configuration has no litellm-prod service")
+    else:
+        forbidden = required_dependency_names(production) & {"langfuse-web", "lens", "xberg"}
+        if forbidden:
+            failures.append(
+                "Production LiteLLM still depends on auxiliary services: "
+                + ", ".join(sorted(forbidden))
+            )
+
+    alloy_proxy = services.get("alloy-docker-proxy")
+    alloy_environment = (
+        alloy_proxy.get("environment", {}) if isinstance(alloy_proxy, dict) else {}
+    )
+    if not isinstance(alloy_environment, dict) or str(
+        alloy_environment.get("NETWORKS")
+    ) != "1":
+        failures.append("Alloy Docker discovery lacks read-only network metadata access")
+
+    # Prometheus, Grafana, Loki, and Alloy are the default observability set.
+    for name in (
+        "prometheus",
+        "grafana-db-init",
+        "grafana",
+        "loki",
+        "alloy",
+    ):
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"Default observability service is missing: {name}")
+        elif service.get("profiles"):
+            failures.append(
+                f"Default observability service must not require a profile: {name}"
+            )
+
+    # OpenSearch, for multi-user dashboards, is the optional opensearch profile.
+    for name in OPENSEARCH_PROFILE_SERVICES:
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"OpenSearch profile service is missing: {name}")
+        elif service.get("profiles") != ["opensearch"]:
+            failures.append(
+                f"OpenSearch service must stay in the opensearch profile: {name}"
+            )
+
+    langfuse_services = (
+        "langfuse-preflight",
+        "langfuse-postgres",
+        "langfuse-clickhouse",
+        "langfuse-clickhouse-observability-setup",
+        "langfuse-minio",
+        "langfuse-redis",
+        "langfuse-worker",
+        "langfuse-web",
+    )
+    for name in langfuse_services:
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"Optional Langfuse service is missing: {name}")
+        elif service.get("profiles") != ["langfuse"]:
+            failures.append(
+                f"Optional Langfuse service must stay in the langfuse profile: {name}"
+            )
+
+    for name in ("litellm-prod", "litellm-dev"):
+        service = services.get(name)
+        if not isinstance(service, dict):
+            continue
+        depends_on = service.get("depends_on", {})
+        langfuse_dependency = (
+            depends_on.get("langfuse-web") if isinstance(depends_on, dict) else None
+        )
+        if not isinstance(langfuse_dependency, dict) or (
+            langfuse_dependency.get("condition") != "service_healthy"
+            or langfuse_dependency.get("required") is not False
+        ):
+            failures.append(
+                f"{name} must treat healthy Langfuse as an optional dependency"
+            )
+
+    langfuse_web = services.get("langfuse-web")
+    if isinstance(langfuse_web, dict):
+        web_environment = langfuse_web.get("environment", {})
+        if (
+            not isinstance(web_environment, dict)
+            or str(web_environment.get("AUTH_DISABLE_SIGNUP", "")).lower() != "true"
+        ):
+            failures.append("langfuse-web must disable public self-registration")
+
+    for name in langfuse_services[1:]:
+        service = services.get(name)
+        if (
+            isinstance(service, dict)
+            and "langfuse-preflight" not in required_dependency_names(service)
+        ):
+            failures.append(f"{name} must depend on langfuse-preflight")
+
+    failures.extend(lens_compose_failures(services))
+    failures.extend(d3_compose_failures(services))
+    failures.extend(docs_compose_failures(services))
+
+    for name in ("image-security-docker-proxy", "image-security-monitor"):
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"Optional image-security service is missing: {name}")
+        elif service.get("profiles") != ["security"]:
+            failures.append(
+                f"Optional image-security service must stay in the security profile: {name}"
+            )
+
+    xberg = services.get("xberg")
+    if not isinstance(xberg, dict):
+        failures.append("Compose configuration has no xberg service")
+    else:
+        xberg_environment = xberg.get("environment", {})
+        no_proxy = (
+            str(xberg_environment.get("NO_PROXY", ""))
+            if isinstance(xberg_environment, dict)
+            else ""
+        )
+        healthcheck = xberg.get("healthcheck", {})
+        health_test = (
+            healthcheck.get("test", []) if isinstance(healthcheck, dict) else []
+        )
+        health_command = (
+            " ".join(str(value) for value in health_test)
+            if isinstance(health_test, list)
+            else ""
+        )
+        if "127.0.0.1" not in no_proxy:
+            failures.append("Xberg loopback health traffic is not excluded from its proxy")
+        if "--fail" not in health_command:
+            failures.append("Xberg healthcheck does not fail on HTTP error responses")
+        probe = re.search(r"getent hosts ['\"]?([^'\"\s]+)", health_command)
+        if not probe:
+            failures.append("Xberg healthcheck does not validate sandbox DNS resolution")
+        else:
+            try:
+                policy = xberg_allowlist.load_policy(ROOT)
+            except xberg_allowlist.DestinationError:
+                policy = None  # reported by the repository contracts
+            # Allowlist mode: the name must be a [[destination]]; denylist
+            # mode: it must not be denied by a [[deny]] entry.
+            if policy is not None and not xberg_allowlist.host_allowed(policy, probe.group(1)):
+                failures.append(
+                    f"Xberg healthcheck probes {probe.group(1)}, which the {policy.mode} "
+                    "in security/xberg-destinations.toml does not allow; set "
+                    "XBERG_HEALTHCHECK_DOMAIN to a name it allows"
+                )
+        xberg_dns = xberg.get("dns", [])
+        if not isinstance(xberg_dns, list) or len(xberg_dns) != 1:
+            failures.append("Xberg does not use the sandbox DNS relay")
+        if set(xberg.get("networks", {})) != {"xberg-sandbox"}:
+            failures.append("Xberg must remain isolated to the xberg-sandbox network")
+        command = xberg.get("command", [])
+        if (
+            not isinstance(command, list)
+            or "--config" not in command
+            or "/etc/xberg/xberg.toml" not in command
+        ):
+            failures.append("Xberg does not load its operator-owned SSRF policy")
+
+    xberg_dns_relay = services.get("xberg-dns")
+    if not isinstance(xberg_dns_relay, dict):
+        failures.append("Compose configuration has no xberg-dns service")
+    else:
+        relay_networks = xberg_dns_relay.get("networks", {})
+        if set(relay_networks) != {"egress", "xberg-sandbox"}:
+            failures.append(
+                "Xberg DNS relay must connect only to xberg-sandbox and egress"
+            )
+        sandbox_network = (
+            relay_networks.get("xberg-sandbox", {})
+            if isinstance(relay_networks, dict)
+            else {}
+        )
+        relay_ip = (
+            sandbox_network.get("ipv4_address")
+            if isinstance(sandbox_network, dict)
+            else None
+        )
+        xberg_dns = xberg.get("dns", []) if isinstance(xberg, dict) else []
+        if (
+            not isinstance(relay_ip, str)
+            or not relay_ip
+            or not isinstance(xberg_dns, list)
+            or xberg_dns != [relay_ip]
+        ):
+            failures.append("Xberg DNS relay does not use the reserved sandbox address")
+
+    searxng = services.get("searxng")
+    if not isinstance(searxng, dict):
+        failures.append("Compose configuration has no searxng service")
+    else:
+        if set(searxng.get("networks", {})) != {"internal"}:
+            failures.append("SearXNG must stay on the internal network only")
+        labels = searxng.get("labels", {})
+        label_keys = (
+            {str(label).partition("=")[0] for label in labels}
+            if isinstance(labels, list)
+            else set(labels) if isinstance(labels, dict) else set()
+        )
+        if any(key.startswith("traefik.") for key in label_keys):
+            failures.append("SearXNG must not have a Traefik route")
+        if searxng.get("ports"):
+            failures.append("SearXNG must not publish host ports")
+
+    # The Loki image is distroless: it has no shell, wget, or curl, so its
+    # healthcheck can only run the loki binary itself.
+    loki = services.get("loki")
+    if isinstance(loki, dict):
+        healthcheck = loki.get("healthcheck")
+        test = healthcheck.get("test") if isinstance(healthcheck, dict) else None
+        if not (
+            isinstance(test, list)
+            and len(test) >= 2
+            and test[0] == "CMD"
+            and str(test[1]).rsplit("/", 1)[-1] == "loki"
+        ):
+            failures.append(
+                "Loki healthcheck must run the loki binary directly; the distroless image has no shell or HTTP client"
+            )
+
+    failures.extend(public_hostname_failures(services))
+    failures.extend(branding_failures(services))
+    failures.extend(edge_and_abuse_compose_failures(services))
+    return failures
+
+
+def service_label_keys(service: Mapping[str, Any]) -> set[str]:
+    labels = service.get("labels", {})
+    if isinstance(labels, list):
+        return {str(label).partition("=")[0] for label in labels}
+    return {str(key) for key in labels} if isinstance(labels, dict) else set()
+
+
+def lens_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep LiteLLM Lens optional, private to its store, and least-privileged."""
+    failures: list[str] = []
+    for name in LENS_SERVICES:
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"Optional Lens service is missing: {name}")
+        elif service.get("profiles") != ["lens"]:
+            failures.append(f"Optional Lens service must stay in the lens profile: {name}")
+        elif name != "lens-preflight" and "lens-preflight" not in required_dependency_names(
+            service
+        ):
+            failures.append(f"{name} must depend on lens-preflight")
+
+    for name in ("litellm-prod", "litellm-dev"):
+        service = services.get(name)
+        if not isinstance(service, dict):
+            continue
+        depends_on = service.get("depends_on", {})
+        dependency = depends_on.get("lens") if isinstance(depends_on, dict) else None
+        if not isinstance(dependency, dict) or (
+            dependency.get("condition") != "service_healthy"
+            or dependency.get("required") is not False
+        ):
+            failures.append(f"{name} must treat healthy Lens as an optional dependency")
+        environment = service.get("environment", {})
+        if not isinstance(environment, dict) or environment.get(
+            "LITELLM_LENS_URL"
+        ) != "http://lens:4318":
+            failures.append(f"{name} must reach Lens on the private Compose network")
+        command = service.get("command", [])
+        command_text = " ".join(str(part) for part in command) if isinstance(command, list) else ""
+        if "exec python /app/modules/prepare_runtime_config.py" not in command_text:
+            failures.append(
+                f"{name} must start through prepare_runtime_config.py so Lens stays optional"
+            )
+
+    store = services.get("lens-clickhouse")
+    if isinstance(store, dict):
+        if set(store.get("networks", {}) or {}) != {"lens-storage"}:
+            failures.append("Lens ClickHouse must stay on the internal lens-storage network only")
+        if store.get("ports") or any(key.startswith("traefik.") for key in service_label_keys(store)):
+            failures.append("Lens ClickHouse must not be published or routed")
+
+    lens = services.get("lens")
+    if isinstance(lens, dict):
+        if lens.get("ports"):
+            failures.append("Lens must not publish host ports; route it through Traefik")
+        if lens.get("read_only") is not True:
+            failures.append("Lens must keep a read-only root filesystem")
+        cap_drop = {str(cap).upper() for cap in lens.get("cap_drop", []) or []}
+        if "ALL" not in cap_drop:
+            failures.append("Lens must drop all Linux capabilities")
+        environment = lens.get("environment", {})
+        public_url = (
+            str(environment.get("LENS_PUBLIC_URL", "")) if isinstance(environment, dict) else ""
+        )
+        if not public_url.startswith("https://"):
+            failures.append("Lens public URL must use HTTPS so its session cookies stay secure")
+
+    networks_by_service = {
+        name: set(service.get("networks", {}) or {})
+        for name, service in services.items()
+        if isinstance(service, dict)
+    }
+    outsiders = sorted(
+        name
+        for name, networks in networks_by_service.items()
+        if "lens-storage" in networks and name not in {"lens", "lens-clickhouse"}
+    )
+    if outsiders:
+        failures.append(
+            "Only Lens and its ClickHouse may join lens-storage: " + ", ".join(outsiders)
+        )
+    return failures
+
+
+def docs_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep the documentation site optional, edge-only, stateless, and read-only."""
+    docs = services.get("docs")
+    if not isinstance(docs, dict):
+        return ["Optional documentation service is missing: docs"]
+    failures: list[str] = []
+    if docs.get("profiles") != ["docs"]:
+        failures.append("The documentation service must stay in the docs profile")
+    if set(docs.get("networks", {}) or {}) != {"edge"}:
+        failures.append("The documentation service must join only the edge network")
+    if docs.get("ports"):
+        failures.append("The documentation service must not publish host ports; route it through Traefik")
+    if docs.get("volumes"):
+        failures.append("The documentation service must not mount volumes; its site is in the image")
+    if docs.get("read_only") is not True:
+        failures.append("The documentation service must keep a read-only root filesystem")
+    cap_drop = {str(cap).upper() for cap in docs.get("cap_drop", []) or []}
+    if "ALL" not in cap_drop:
+        failures.append("The documentation service must drop all Linux capabilities")
+    if "traefik.http.routers.docs.rule" not in service_label_keys(docs):
+        failures.append("The documentation service needs its Traefik route on DOCS_HOST")
+    for name, service in sorted(services.items()):
+        if name != "docs" and isinstance(service, dict) and "docs" in required_dependency_names(service):
+            failures.append(f"{name} must not depend on the optional documentation service")
+    return failures
+
+
+def _is_root_user(service: Mapping[str, Any]) -> bool:
+    user = str(service.get("user") or "").partition(":")[0]
+    return user in {"", "0", "root"}
+
+
+def _command_option(service: Mapping[str, Any], option: str) -> str | None:
+    command = service.get("command")
+    if not isinstance(command, list):
+        return None
+    for name, value in zip(command, command[1:]):
+        if name == option:
+            return str(value)
+    return None
+
+
+def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep the on-host D3-mini optional, offline, unpublished, and unprivileged."""
+    failures: list[str] = []
+    for name in D3_SERVICES:
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"Optional D3 service is missing: {name}")
+        elif service.get("profiles") != ["d3"]:
+            failures.append(f"Optional D3 service must stay in the d3 profile: {name}")
+    for name, dependency in (
+        ("d3-mini-download", "d3-mini-preflight"),
+        ("d3-mini", "d3-mini-download"),
+    ):
+        service = services.get(name)
+        if isinstance(service, dict) and dependency not in required_dependency_names(service):
+            failures.append(f"{name} must depend on {dependency}")
+
+    for name in D3_GATEWAYS:
+        service = services.get(name)
+        if isinstance(service, dict) and "d3-mini" in required_dependency_names(service):
+            failures.append(
+                f"{name} must not require d3-mini; coding-router falls back to its local heuristic"
+            )
+
+    preflight = services.get("d3-mini-preflight")
+    if isinstance(preflight, dict) and preflight.get("network_mode") != "none":
+        failures.append("d3-mini-preflight must run without a network")
+
+    download = services.get("d3-mini-download")
+    server = services.get("d3-mini")
+    for name, service, network in (
+        ("d3-mini-download", download, "d3-download"),
+        ("d3-mini", server, "d3-local"),
+    ):
+        if not isinstance(service, dict):
+            continue
+        if set(service.get("networks", {}) or {}) != {network}:
+            failures.append(f"{name} must join only the {network} network")
+        if service.get("ports") or any(
+            key.startswith("traefik.") for key in service_label_keys(service)
+        ):
+            failures.append(f"{name} must not be published or routed")
+        if _is_root_user(service):
+            failures.append(f"{name} must run as a non-root user")
+        if service.get("read_only") is not True:
+            failures.append(f"{name} must keep a read-only root filesystem")
+        cap_drop = {str(cap).upper() for cap in service.get("cap_drop", []) or []}
+        if "ALL" not in cap_drop or service.get("cap_add"):
+            failures.append(f"{name} must drop all Linux capabilities")
+
+    if isinstance(server, dict):
+        environment = server.get("environment", {})
+        if not isinstance(environment, dict):
+            environment = {}
+        if str(environment.get("HF_HUB_OFFLINE", "")) != "1":
+            failures.append("d3-mini must run offline (HF_HUB_OFFLINE=1)")
+        if "VLLM_API_KEY" not in environment:
+            failures.append("d3-mini must require D3_DECISION_API_KEY through VLLM_API_KEY")
+        if any(
+            isinstance(volume, dict)
+            and volume.get("target") == "/models"
+            and volume.get("read_only") is not True
+            for volume in server.get("volumes", []) or []
+        ):
+            failures.append("d3-mini must mount its model volume read-only")
+        if isinstance(download, dict):
+            download_environment = download.get("environment", {})
+            revision = (
+                download_environment.get("D3_MODEL_REVISION")
+                if isinstance(download_environment, dict)
+                else None
+            )
+            if not revision or revision != _command_option(server, "--revision"):
+                failures.append("d3-mini must serve the revision d3-mini-download fetches")
+            if download.get("image") != server.get("image"):
+                failures.append("d3-mini and d3-mini-download must use the same image")
+
+    allowed = {
+        # Telemetry collectors read d3-mini's /metrics and receive its spans.
+        "d3-local": {"d3-mini", *D3_GATEWAYS, "prometheus", "alloy"},
+        "d3-download": {"d3-mini-download"},
+    }
+    for network, members in allowed.items():
+        outsiders = sorted(
+            name
+            for name, service in services.items()
+            if isinstance(service, dict)
+            and network in set(service.get("networks", {}) or {})
+            and name not in members
+        )
+        if outsiders:
+            failures.append(f"Only {', '.join(sorted(members))} may join {network}: " + ", ".join(outsiders))
+    return failures
+
+
+# YAML anchors cannot cross the Compose include boundary, so these top-level
+# fragments are duplicated in compose.optional.yml and must stay identical.
+SHARED_COMPOSE_FRAGMENTS = (
+    "x-own-image-labels",
+    "x-default-logging",
+    "x-resources-tiny",
+    "x-resources-small",
+    "x-resources-medium",
+    "x-resources-database",
+)
+
+
+def top_level_block(source: str, key: str) -> str | None:
+    lines = source.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith(f"{key}:"):
+            block = [line]
+            for following in lines[index + 1:]:
+                if following and not following[0].isspace():
+                    break
+                block.append(following)
+            return "\n".join(block).rstrip()
+    return None
+
+
+def shared_compose_fragment_failures(core_source: str, optional_source: str) -> list[str]:
+    """Keep the fragments duplicated across the include boundary in sync."""
+    failures: list[str] = []
+    for key in SHARED_COMPOSE_FRAGMENTS:
+        core = top_level_block(core_source, key)
+        optional = top_level_block(optional_source, key)
+        if core is None or optional is None:
+            missing = "docker-compose.yml" if core is None else "compose.optional.yml"
+            failures.append(f"Shared Compose fragment {key} is missing from {missing}")
+        elif core != optional:
+            failures.append(
+                f"Shared Compose fragment {key} differs between docker-compose.yml "
+                "and compose.optional.yml"
+            )
+    return failures

@@ -43,8 +43,10 @@ Run the core hermetic checks used by both CI systems:
 ./scripts/ci/validate.sh
 ```
 
-The command requires Python 3.11 or newer. It compiles Python, runs the
-standard-library unit suite, parses JSON and TOML, enforces immutable GitHub
+The command requires Python 3.11 or newer with PyYAML, or `uv`, which then runs
+the checks with the hash-locked `scripts/requirements.txt`; CI installs the
+distribution package (`python3-yaml`, `py3-yaml`). It compiles Python, runs the
+unit suite, parses JSON and TOML, enforces immutable GitHub
 Action references and digest-pinned GitLab CI images, checks that the GitLab
 entry point includes every file under `.gitlab/ci/`, validates every Compose
 profile without starting containers, and runs the game-day safety checks. It

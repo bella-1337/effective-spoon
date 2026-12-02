@@ -1,0 +1,3 @@
+# Python packages the maintenance scripts need beyond the standard library.
+# Compile with: uv pip compile scripts/requirements.in --generate-hashes --universal --python-version 3.11 -o scripts/requirements.txt
+pyyaml==6.0.3

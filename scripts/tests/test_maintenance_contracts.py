@@ -13,6 +13,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import maintenance_common as common  # noqa: E402
 import maintenance_contracts as contracts  # noqa: E402
+import stack_contracts.compose as compose_contracts  # noqa: E402
 import xberg_allowlist  # noqa: E402
 
 
@@ -29,8 +30,8 @@ class MaintenanceContractTests(unittest.TestCase):
                 else:
                     optional.mkdir()
 
-                with patch.object(contracts, "ROOT", root), patch.object(
-                    contracts, "compose_capture"
+                with patch.object(compose_contracts, "ROOT", root), patch.object(
+                    compose_contracts, "compose_capture"
                 ) as compose_capture:
                     with self.assertRaisesRegex(
                         common.ScriptError, "environment file is unsafe.*install -m 600"
@@ -46,9 +47,9 @@ class MaintenanceContractTests(unittest.TestCase):
                 if present:
                     (root / ".env.optional").write_text("OPTIONAL=value\n", encoding="utf-8")
                 with self.subTest(present=present), patch.object(
-                    contracts, "ROOT", root
+                    compose_contracts, "ROOT", root
                 ), patch.object(
-                    contracts, "compose_capture", return_value='{"services": {}}'
+                    compose_contracts, "compose_capture", return_value='{"services": {}}'
                 ) as compose_capture:
                     contracts.load_compose_config(root / ".env")
 
@@ -57,7 +58,7 @@ class MaintenanceContractTests(unittest.TestCase):
 
     def test_compose_render_enables_every_profile_once(self) -> None:
         with patch.object(
-            contracts,
+            compose_contracts,
             "compose_capture",
             return_value='{"services": {}}',
         ) as compose_capture:

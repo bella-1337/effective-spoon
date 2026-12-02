@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["truststore==0.10.5"]
+# dependencies = ["pyyaml==6.0.3", "truststore==0.10.5"]
 # ///
 """Run post-upgrade, read-mostly regression checks for the LiteLLM stack."""
 

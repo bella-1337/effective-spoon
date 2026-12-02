@@ -13,8 +13,10 @@ uv --version
 
 Each entry point has a `uv run --script` shebang and PEP 723 inline metadata, so
 the documented `./scripts/<name>.py` commands need neither an activated virtual
-environment nor a separately managed system Python. The scripts currently use
-Python's standard library for maintenance logic. The two HTTPS verification
+environment nor a separately managed system Python. The scripts that run the
+repository contracts declare `pyyaml==6.0.3`, because the contracts parse YAML
+(`scripts/stack_yaml.py`); the others use only Python's standard library. The
+two HTTPS verification
 scripts additionally pin `truststore==0.10.5` so certificate validation uses the
 operating system's native trust store, including mkcert roots installed there.
 The full upgrade suite also locates the standard or `CAROOT`-configured mkcert

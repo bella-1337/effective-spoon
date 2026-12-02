@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 5d029b3a0bd43d5a088e989d2f35b35482c644b76b31e5efcd5f045b505ba0bb -->
+<!-- human-version-of: README.md sha256: 01ae344ba00cd3114ec6f6cb3f760b80e295090ea87f578b6a90a6843c2d9059 -->
 
 # Sovereign LLM Gateway
 
@@ -57,7 +57,8 @@ Have these ready before your first deployment:
 
 - Docker Engine or Docker Desktop with Docker Compose v2.20.0 or newer. The
   stack needs that version for the top-level `include` model.
-- Python 3.11 or newer, for the local CI validation entrypoint.
+- Python 3.11 or newer and [`uv`](https://docs.astral.sh/uv/), for the
+  maintenance scripts. They declare their one dependency, PyYAML, inline.
 - A remote GPU host, deployed with the separate
   [`gpu-host/`](gpu-host/README.md) stack. It serves the D3-mini Decisions
   endpoint and, for the development profile, the BGE-M3 embedding endpoint.

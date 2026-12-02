@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/development-workflow.md sha256: 5ea7f067386a32c5cc49565af9f34298deba5c3a662e1de87e0959fdff58b965 -->
+<!-- human-version-of: docs/development-workflow.md sha256: 315b2e9c970ff9e52506f1d1f69cadcf7e06cae89fc0b9949c53cf0c7579774c -->
 
 # Development and delivery workflow
 
@@ -73,10 +73,12 @@ Run the core hermetic checks that both CI systems use:
 ./scripts/ci/validate.sh
 ```
 
-The command needs Python 3.11 or newer. It:
+The command needs Python 3.11 or newer with PyYAML, or `uv`. Without PyYAML it
+runs the checks through `uv` with the hash-locked `scripts/requirements.txt`.
+CI installs the distribution package (`python3-yaml` or `py3-yaml`). It:
 
 - compiles Python
-- runs the standard-library unit suite
+- runs the unit suite
 - parses JSON and TOML
 - enforces immutable GitHub Action references and digest-pinned GitLab CI
   images

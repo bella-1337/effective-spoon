@@ -29,7 +29,7 @@ From the repository root:
 
 ```bash
 ./scripts/maintenance.py game-day-preflight --env-file .env
-python3 -m unittest discover -s scripts/tests -v
+uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests -v
 ```
 
 The preflight renders every Compose profile and verifies the contracts required

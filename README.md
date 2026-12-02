@@ -38,7 +38,9 @@ available only for a private workstation or trusted development network.
 
 - Docker Engine or Docker Desktop with Docker Compose v2.20.0 or newer
   (required for the top-level `include` model)
-- Python 3.11 or newer for the local CI validation entrypoint
+- Python 3.11 or newer and [`uv`](https://docs.astral.sh/uv/) for the
+  maintenance scripts, which declare their one dependency (PyYAML, for the
+  repository contracts) inline
 - A remote GPU host serving the D3-mini Decisions endpoint and, for the
   development profile, the BGE-M3 embedding endpoint, both over TLS with a
   certificate from the host's mkcert CA, deployed with the separate
