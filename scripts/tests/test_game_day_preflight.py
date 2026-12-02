@@ -13,7 +13,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 
 def load_script() -> ModuleType:
-    path = SCRIPTS / "game-day-preflight.py"
+    path = SCRIPTS / "commands" / "game_day_preflight.py"
     spec = importlib.util.spec_from_file_location("game_day_preflight", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"could not load {path}")

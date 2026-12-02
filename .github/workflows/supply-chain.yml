@@ -23,13 +23,13 @@ on:
       - "grafana/alerting/**"
       - "pgvector/**"
       - "scripts/ci/**"
-      - "scripts/generate-image-sbom.py"
+      - "scripts/commands/generate_image_sbom.py"
       - "scripts/maintenance_common.py"
       - "scripts/maintenance_contracts.py"
       - "scripts/stack_contracts/**"
       - "scripts/stack_yaml.py"
-      - "scripts/monitor-image-vulnerabilities.py"
-      - "scripts/run-image-security-scheduler.py"
+      - "scripts/commands/monitor_image_vulnerabilities.py"
+      - "scripts/commands/run_image_security_scheduler.py"
       - "security/**"
   push:
     branches: [master]
@@ -44,13 +44,13 @@ on:
       - "grafana/alerting/**"
       - "pgvector/**"
       - "scripts/ci/**"
-      - "scripts/generate-image-sbom.py"
+      - "scripts/commands/generate_image_sbom.py"
       - "scripts/maintenance_common.py"
       - "scripts/maintenance_contracts.py"
       - "scripts/stack_contracts/**"
       - "scripts/stack_yaml.py"
-      - "scripts/monitor-image-vulnerabilities.py"
-      - "scripts/run-image-security-scheduler.py"
+      - "scripts/commands/monitor_image_vulnerabilities.py"
+      - "scripts/commands/run_image_security_scheduler.py"
       - "security/**"
 
 permissions:

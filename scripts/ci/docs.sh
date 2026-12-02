@@ -54,15 +54,15 @@ fi
 case "$1" in
   check)
     [ "$#" -eq 1 ] || usage
-    python3 scripts/build-docs.py site --dev-ref HEAD --output public
+    python3 scripts/maintenance.py docs site --dev-ref HEAD --output public
     ;;
   publish)
     [ "$#" -le 2 ] || usage
     site_url=${2:-}
     if [ -n "$site_url" ]; then
-      python3 scripts/build-docs.py site --output public --site-url "$site_url"
+      python3 scripts/maintenance.py docs site --output public --site-url "$site_url"
     else
-      python3 scripts/build-docs.py site --output public
+      python3 scripts/maintenance.py docs site --output public
     fi
     ;;
   *)

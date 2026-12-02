@@ -10,7 +10,7 @@ flowchart TD
     LP["litellm-prod<br/>read/write"]:::backend
     LD["litellm-dev<br/>read/write"]:::backend
     CON["litellm-pgvector<br/>dev connector"]:::backend
-    BK["backup-databases.py<br/>pg_dump · pg_restore check"]:::backend
+    BK["maintenance.py backup<br/>pg_dump · pg_restore check"]:::backend
     PG[("postgres<br/>litellm_prod · litellm_dev")]:::database
     VP[("vector-postgres · dev profile<br/>vector_store · pgvector")]:::database
     EXP["postgres / pgvector exporters<br/>metrics only"]:::backend

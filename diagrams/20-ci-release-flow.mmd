@@ -9,7 +9,7 @@ sequenceDiagram
   actor OP as Operator
 
   opt release
-    DEV->>DEV: scripts/release.py prepare, merge, then tag on master
+    DEV->>DEV: scripts/maintenance.py release prepare, merge, then tag on master
   end
   DEV->>CI: PR, MR, push, tag, or schedule
   par checks

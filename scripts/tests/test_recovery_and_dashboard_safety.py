@@ -27,7 +27,7 @@ def load_script(name: str) -> ModuleType:
 
 class BackupDeploymentTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.module = load_script("backup-databases.py")
+        self.module = load_script("commands/backup_databases.py")
 
     def run_backup(self, running: set[str], created: set[str]) -> tuple[str, MagicMock, int]:
         with tempfile.TemporaryDirectory() as directory:
@@ -75,7 +75,7 @@ class BackupDeploymentTests(unittest.TestCase):
 
 class RestoreSafetyTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.module = load_script("restore-databases.py")
+        self.module = load_script("commands/restore_databases.py")
         self.archive_dir = tempfile.TemporaryDirectory()
         self.archive = Path(self.archive_dir.name) / "database.dump"
         self.archive.write_bytes(b"archive")
@@ -238,14 +238,14 @@ class DashboardSupplyChainTests(unittest.TestCase):
         self.assertNotIn("${roi_", sql)
 
     def test_dashboard_sources_are_immutable_and_checksummed(self) -> None:
-        module = load_script("fetch-dashboards.py")
+        module = load_script("commands/fetch_dashboards.py")
         for url, _relative, checksum in module.DASHBOARDS:
             self.assertNotIn("/latest/", url)
             self.assertNotIn("/main/", url)
             self.assertRegex(checksum, r"^[0-9a-f]{64}$")
 
     def test_fetched_dashboard_is_readable_by_grafana(self) -> None:
-        module = load_script("fetch-dashboards.py")
+        module = load_script("commands/fetch_dashboards.py")
         content = b'{"title":"test"}'
         response = MagicMock()
         response.__enter__.return_value.read.return_value = content

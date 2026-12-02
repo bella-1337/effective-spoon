@@ -126,7 +126,7 @@ def auxiliary_images(root: Path) -> tuple[set[str], list[str]]:
             for service in stack_yaml.mapping(stack_yaml.mapping(stack_yaml.load(gpu_compose)).get("services")).values()
             if isinstance(reference := stack_yaml.mapping(service).get("image"), str)
         )
-    monitor = root / "scripts" / "monitor-image-vulnerabilities.py"
+    monitor = root / "scripts" / "commands" / "monitor_image_vulnerabilities.py"
     if monitor.is_file() and not monitor.is_symlink():
         images.update(TRIVY_IMAGE_RE.findall(monitor.read_text(encoding="utf-8")))
     return images, failures

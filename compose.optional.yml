@@ -821,9 +821,9 @@ services:
       MAINTENANCE_FILE_LOGGING: "false"
     command: ["--all"]
     volumes:
-      - ./security-state:/data/state
-      - ./security-reports:/data/reports
-      - ./security-metrics:/data/metrics
+      - ./var/security-state:/data/state
+      - ./var/security-reports:/data/reports
+      - ./var/security-metrics:/data/metrics
       - ./security/exceptions.toml:/app/security/exceptions.toml:ro
     depends_on:
       image-security-docker-proxy:

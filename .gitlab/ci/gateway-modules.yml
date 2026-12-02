@@ -14,10 +14,10 @@ gateway-modules:
         - litellm/config*.yaml
         - compose.gateway.yml
         - docker-compose.yml
-        - scripts/check-gateway-modules.py
+        - scripts/commands/check_gateway_modules.py
         - .gitlab/ci/gateway-modules.yml
   before_script:
     - apk add --no-cache python3 py3-yaml
     - sh scripts/ci/wait-for-docker.sh
   script:
-    - python3 scripts/check-gateway-modules.py --pull
+    - python3 scripts/maintenance.py gateway-modules --pull

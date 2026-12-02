@@ -13,7 +13,7 @@ on:
       - litellm/config*.yaml
       - compose.gateway.yml
       - docker-compose.yml
-      - scripts/check-gateway-modules.py
+      - scripts/commands/check_gateway_modules.py
       - .github/workflows/gateway-modules.yml
   push:
     branches: [master]
@@ -22,7 +22,7 @@ on:
       - litellm/config*.yaml
       - compose.gateway.yml
       - docker-compose.yml
-      - scripts/check-gateway-modules.py
+      - scripts/commands/check_gateway_modules.py
       - .github/workflows/gateway-modules.yml
 
 permissions:
@@ -50,4 +50,4 @@ jobs:
       - name: Import the gateway modules in both pinned images
         env:
           MAINTENANCE_FILE_LOGGING: "false"
-        run: python3 scripts/check-gateway-modules.py --pull
+        run: python3 scripts/maintenance.py gateway-modules --pull

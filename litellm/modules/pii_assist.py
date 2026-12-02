@@ -251,7 +251,7 @@ def install_presidio_language_shim() -> bool:
     wraps `check_pii` to use the language in `metadata.guardrail_config` when
     none is passed, limited to the languages the analyzer serves. If a LiteLLM
     upgrade changes the method, the shim is not installed and Presidio keeps its
-    configured language; scripts/verify-litellm-upgrade.py checks German.
+    configured language; scripts/maintenance.py upgrade-verify checks German.
     """
     import inspect
 

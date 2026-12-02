@@ -10,7 +10,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 
 def load_script() -> object:
-    spec = importlib.util.spec_from_file_location("check_gateway_modules", SCRIPTS / "check-gateway-modules.py")
+    spec = importlib.util.spec_from_file_location("check_gateway_modules", SCRIPTS / "commands" / "check_gateway_modules.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

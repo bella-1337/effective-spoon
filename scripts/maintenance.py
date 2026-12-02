@@ -1,12 +1,18 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml==6.0.3"]
+# dependencies = ["pyyaml==6.0.3", "truststore==0.10.5"]
 # ///
-"""Central maintenance command dispatcher."""
+"""The one entry point for the stack's maintenance tools.
+
+Each tool is a module in scripts/commands/ and runs as a subcommand here, in
+this script's locked uv environment (scripts/maintenance.py.lock). The old
+scripts/<name>.py paths forward here.
+"""
 
 from __future__ import annotations
 
+import importlib
 import os
 import sys
 from pathlib import Path
@@ -19,9 +25,11 @@ from maintenance_common import (
     env_file_is_present,
     fail,
     require_docker,
-    run,
     run_main,
     run_python_script,
+    legacy_runtime_dirs,
+    runtime_dir,
+    service_is_running,
     stack_env_exports,
 )
 from maintenance_contracts import (
@@ -31,6 +39,7 @@ from maintenance_contracts import (
     validate_repository_contracts,
 )
 import xberg_allowlist as xberg_allowlist_module
+from commands import BY_NAME, COMMANDS, LEGACY_SCRIPTS
 
 USAGE = """Usage: scripts/maintenance.py COMMAND [OPTIONS]
 
@@ -118,20 +127,45 @@ Commands:
       Operate the optional LiteLLM Lens profile: generate missing secrets,
       check Lens and the gateway connection, or send and read back one trace.
 
+  security-scheduler [SCAN_OPTIONS]
+      Run the scan and SBOM jobs on their schedule; the image-security
+      monitor container runs this.
+
+  gateway-modules [--pull]
+      Import litellm/modules and resolve every configured modules.* reference
+      in both pinned gateway images.
+
+  verify-pgvector | verify-semantic-cache
+      Check the development vector store or semantic cache end to end.
+
+  coding-router-compare [OPTIONS]
+      Compare coding-router classifiers on a labelled prompt set.
+
+  fetch-dashboards
+      Fetch the pinned upstream Grafana dashboards.
+
+  gpu-host-ca-bundle [OPTIONS]
+      Build the CA bundle the gateways trust for the remote GPU host.
+
+  docs build|serve|stage|build-site|human-status|human-stamp|versions [OPTIONS]
+      Preview, build, and stage the documentation site.
+
+  release prepare|tag|verify-changelog [OPTIONS]
+      Cut a release in a fixed order (docs/development-workflow.md).
+
+  migrate-layout
+      Move runtime state left at the repository root by releases before
+      var/ (logs, backups, upgrade-state, security-*) into var/. Stop
+      node-exporter and image-security-monitor first, and reinstall the
+      security-schedule timer afterwards if one is installed.
+
   help
-      Show this help text.
+      Show this help text. `COMMAND --help` shows a tool's own options.
 """
 
-SCRIPTS = (
-    "maintenance.py", "game-day-preflight.py", "backup-databases.py",
-    "restore-databases.py", "verify-pgvector.py",
-    "check-litellm-upgrade-compatibility.py", "prepare-litellm-upgrade.py",
-    "verify-litellm-upgrade.py", "rollback-litellm-upgrade.py",
-    "monitor-image-vulnerabilities.py", "generate-image-sbom.py",
-    "install-image-security-schedule.py",
-    "run-image-security-scheduler.py", "lens.py",
-    "compare-coding-router-classifiers.py",
-)
+# The entry point and the old paths, which must stay executable; the command
+# modules only need to compile.
+SCRIPTS = ("maintenance.py", *LEGACY_SCRIPTS)
 
 
 def usage(stream: object = sys.stdout) -> None:
@@ -153,16 +187,9 @@ def require_script(name: str) -> Path:
     return path
 
 
-def invoke(script: str, arguments: list[str]) -> None:
-    path = require_script(script)
-    result = run_python_script(path, arguments, cwd=Path.cwd())
-    if result.returncode:
-        raise SystemExit(result.returncode)
-
-
-def invoke_with_current_python(script: str, arguments: list[str]) -> None:
-    path = require_script(script)
-    result = run([sys.executable, path, *arguments], check=False)
+def invoke(command: str, arguments: list[str]) -> None:
+    """Run another subcommand in its own process, as one workflow step."""
+    result = run_python_script(require_script("maintenance.py"), [command, *arguments], cwd=Path.cwd())
     if result.returncode:
         raise SystemExit(result.returncode)
 
@@ -176,6 +203,22 @@ def doctor() -> None:
         except SyntaxError:
             fail(f"scripts/{script} has invalid Python syntax")
         LOG.info(f"PASS: scripts/{script} is executable and has valid Python syntax")
+    for command in sorted({command.module for command in COMMANDS}):
+        path = SCRIPTS_DIR / "commands" / f"{command}.py"
+        if not path.is_file() or path.is_symlink():
+            fail(f"command module is missing or unsafe: scripts/commands/{command}.py")
+        try:
+            compile(path.read_text(encoding="utf-8"), str(path), "exec")
+        except SyntaxError:
+            fail(f"scripts/commands/{command}.py has invalid Python syntax")
+    LOG.info(f"PASS: all {len(COMMANDS)} subcommands have a valid command module")
+    pending = legacy_runtime_dirs(ROOT)
+    if pending:
+        fail(
+            "runtime state is still at the repository root ("
+            + ", ".join(f"{name}/" for name in pending)
+            + "); run ./scripts/maintenance.py migrate-layout to move it into var/"
+        )
     prometheus_key = SCRIPTS_DIR.parent / "litellm" / "secrets" / "litellm-master-key"
     if not prometheus_key.is_file() or prometheus_key.is_symlink():
         fail("litellm/secrets/litellm-master-key is missing or unsafe")
@@ -194,6 +237,54 @@ def doctor() -> None:
     if failures:
         fail("game-day safety contracts failed:\n- " + "\n- ".join(failures))
     LOG.info("PASS: all Compose profiles and game-day safety contracts are valid")
+
+
+# Services that bind-mount runtime folders; they must be stopped while the
+# folders move, then recreated to mount the new paths.
+RUNTIME_MOUNTING_SERVICES = ("node-exporter", "image-security-monitor")
+INSTALLED_SCAN_UNIT = Path("/etc/systemd/system/litellm-stack-image-security.service")
+
+
+def migrate_layout(arguments: list[str]) -> None:
+    if arguments:
+        usage_error("migrate-layout accepts no arguments")
+    pending = legacy_runtime_dirs(ROOT)
+    if not pending:
+        LOG.info("PASS: runtime state is already under var/")
+        return
+    require_docker()
+    running = [service for service in RUNTIME_MOUNTING_SERVICES if service_is_running(service)]
+    if running:
+        fail(
+            "stop the services that mount the runtime folders first: docker compose stop "
+            + " ".join(running)
+        )
+    conflicts: list[str] = []
+    for name in pending:
+        new = runtime_dir(name)
+        conflicts += [
+            f"var/{name}/{entry.name}"
+            for entry in (ROOT / name).iterdir()
+            if entry.name != ".gitkeep" and (new / entry.name).exists()
+        ]
+    if conflicts:
+        fail("both locations hold the same entries; move them by hand: " + ", ".join(sorted(conflicts)))
+    for name in pending:
+        old, new = ROOT / name, runtime_dir(name)
+        new.mkdir(parents=True, exist_ok=True)
+        for entry in old.iterdir():
+            if entry.name == ".gitkeep":
+                entry.unlink()
+            else:
+                entry.rename(new / entry.name)
+        old.rmdir()
+        LOG.info(f"Moved {name}/ to var/{name}/")
+    if INSTALLED_SCAN_UNIT.is_file() and f"{ROOT}/security-" in INSTALLED_SCAN_UNIT.read_text(encoding="utf-8"):
+        LOG.warning(
+            "WARNING: the installed image-security timer still names the old folders; reinstall it: "
+            "sudo ./scripts/maintenance.py security-schedule install"
+        )
+    LOG.info("NEXT: docker compose up -d " + " ".join(RUNTIME_MOUNTING_SERVICES) + " (with their profiles) to mount var/")
 
 
 def split_up_arguments(arguments: list[str]) -> tuple[list[str], list[str]]:
@@ -286,10 +377,9 @@ def pre_upgrade(arguments: list[str]) -> None:
     if not candidate:
         usage_error("pre-upgrade requires --candidate-image")
     LOG.info("== Candidate compatibility ==")
-    invoke("check-litellm-upgrade-compatibility.py",
-           ["--candidate-image", candidate, *(["--pull"] if pull else [])])
+    invoke("upgrade-check", ["--candidate-image", candidate, *(["--pull"] if pull else [])])
     LOG.info("\n== Rollback-point preparation ==")
-    invoke("prepare-litellm-upgrade.py",
+    invoke("upgrade-prepare",
            [*(["--skip-backup"] if skip_backup else []), *(["--services", services] if services else [])])
 
 
@@ -394,39 +484,42 @@ def main() -> None:
         if args:
             usage_error("stack-env accepts no additional arguments")
         sys.stdout.write(stack_env_exports())
-    elif command == "game-day-preflight":
-        invoke("game-day-preflight.py", args)
-    elif command == "security-scan":
-        invoke("monitor-image-vulnerabilities.py", args)
-    elif command == "sbom":
-        invoke("generate-image-sbom.py", args)
-    elif command == "security-schedule":
-        invoke_with_current_python("install-image-security-schedule.py", args)
-    elif command == "backup":
-        if args:
-            usage_error("backup accepts no command-line arguments")
-        invoke("backup-databases.py", [])
-    elif command == "restore":
-        invoke("restore-databases.py", args)
-    elif command == "upgrade-check":
-        invoke("check-litellm-upgrade-compatibility.py", args)
-    elif command == "upgrade-prepare":
-        invoke("prepare-litellm-upgrade.py", args)
     elif command == "pre-upgrade":
         pre_upgrade(args)
-    elif command in {"upgrade-verify", "post-upgrade"}:
-        invoke("verify-litellm-upgrade.py", args)
-    elif command == "rollback":
-        invoke("rollback-litellm-upgrade.py", args)
-    elif command == "lens":
-        invoke("lens.py", args)
     elif command == "xberg-allowlist":
         xberg_allowlist(args)
     elif command == "xberg-denylist":
         xberg_denylist(args)
+    elif command == "migrate-layout":
+        migrate_layout(args)
     else:
         usage_error(f"unknown command: {command}")
 
 
+def run_command(name: str, arguments: list[str]) -> None:
+    """Run one tool from scripts/commands/ in this process.
+
+    The tool sees `maintenance.py NAME` as its program name and its own
+    options as sys.argv[1:], and logs to logs/<module>.log.
+    """
+    module = importlib.import_module(f"commands.{BY_NAME[name].module}")
+    sys.argv = [f"{sys.argv[0]} {name}", *arguments]
+
+    def tool() -> None:
+        result = module.main()
+        if isinstance(result, int) and result:
+            raise SystemExit(result)
+
+    run_main(tool, script=module.__file__)
+
+
+def entry() -> None:
+    command = sys.argv[1] if len(sys.argv) > 1 else "help"
+    if command in BY_NAME:
+        run_command(command, sys.argv[2:])
+    else:
+        run_main(main)
+
+
 if __name__ == "__main__":
-    run_main(main)
+    entry()

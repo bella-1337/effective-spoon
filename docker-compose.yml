@@ -874,7 +874,7 @@ services:
       - --collector.textfile.directory=/textfile
     volumes:
       - /:/host:ro
-      - ./security-metrics:/textfile:ro
+      - ./var/security-metrics:/textfile:ro
     networks: [internal]
     restart: unless-stopped
     deploy: *resources-tiny

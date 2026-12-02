@@ -21,7 +21,7 @@ from maintenance_common import ScriptError  # noqa: E402
 
 
 def load_script() -> ModuleType:
-    path = SCRIPTS / "lens.py"
+    path = SCRIPTS / "commands" / "lens.py"
     spec = importlib.util.spec_from_file_location("lens_script", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"could not load {path}")
@@ -389,10 +389,11 @@ class LensCommandLineTests(unittest.TestCase):
                 self.module.parse_secret_options(arguments)
             self.assertEqual(raised.exception.code, 2)
 
-    def test_maintenance_dispatcher_lists_lens_script(self) -> None:
-        source = (SCRIPTS / "maintenance.py").read_text(encoding="utf-8")
-        self.assertIn('"lens.py"', source)
-        self.assertIn('invoke("lens.py", args)', source)
+    def test_maintenance_dispatcher_lists_lens_command(self) -> None:
+        import commands
+
+        self.assertEqual(commands.BY_NAME["lens"].module, "lens")
+        self.assertEqual(commands.LEGACY_SCRIPTS["lens.py"], "lens")
         self.assertTrue(os.access(SCRIPTS / "lens.py", os.X_OK))
 
 

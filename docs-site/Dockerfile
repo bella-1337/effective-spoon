@@ -6,10 +6,10 @@
 # versioned site with its version selector stays on GitHub or GitLab Pages.
 #
 # The build stage fetches the pinned Mermaid.js, stages the published files
-# with scripts/build-docs.py (reader versions from docs-site/human/ swapped in,
+# with `maintenance.py docs stage` (reader versions from docs-site/human/ swapped in,
 # each page's own Markdown under llm/ for the "Copy for LLM" button), installs
 # the hash-locked Zensical toolchain (docs-site/requirements.txt) outside the
-# docs directory, and runs the same strict build as scripts/build-docs.py,
+# docs directory, and runs the same strict build as `maintenance.py docs build`,
 # because `zensical serve` does not support strict mode. The image serves the
 # staged tree.
 # docs-site/Dockerfile.dockerignore keeps the build context to the published
@@ -29,7 +29,7 @@ COPY . .
 RUN uv venv --quiet --python 3.13 /opt/zensical \
     && uv pip install --quiet --require-hashes --python /opt/zensical/bin/python \
          --requirement docs-site/requirements.txt \
-    && python3 scripts/build-docs.py stage --output /stage
+    && PYTHONPATH=/src/scripts python3 -m commands.build_docs stage --output /stage
 
 # The strict build runs in the staged tree, then drops its output: the image
 # serves the sources, and `zensical serve` builds again at start.

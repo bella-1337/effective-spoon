@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import re
 import runpy
-import stat
 from pathlib import Path
 
 import stack_yaml
@@ -440,16 +439,16 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
         failures.append("The persistent rollback override is not ignored by Git")
 
     workflow_bindings = {
-        "backup-databases.py": {
+        "commands/backup_databases.py": {
             "backup_freshness_metrics": backup_freshness_metrics,
             "compose_command": compose_command,
         },
-        "restore-databases.py": {
+        "commands/restore_databases.py": {
             "RESTORE_DATABASE_CLIENTS": RESTORE_DATABASE_CLIENTS,
             "restore_database_names": restore_database_names,
             "terminate_database_connections_sql": terminate_database_connections_sql,
         },
-        "rollback-litellm-upgrade.py": {
+        "commands/rollback_litellm_upgrade.py": {
             "ACTIVE_ROLLBACK_MARKER": ACTIVE_ROLLBACK_MARKER,
             "ACTIVE_ROLLBACK_OVERRIDE": ACTIVE_ROLLBACK_OVERRIDE,
             "render_rollback_override": render_rollback_override,
@@ -457,13 +456,9 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
     }
     for script_name, expected_bindings in workflow_bindings.items():
         script = root / "scripts" / script_name
-        if (
-            not script.is_file()
-            or script.is_symlink()
-            or not script.stat().st_mode & stat.S_IXUSR
-        ):
+        if not script.is_file() or script.is_symlink():
             failures.append(
-                f"Required executable maintenance workflow is missing or unsafe: {script_name}"
+                f"Required maintenance workflow is missing or unsafe: {script_name}"
             )
             continue
         try:

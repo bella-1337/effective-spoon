@@ -36,6 +36,27 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- **Upgrade action required.** `./scripts/maintenance.py` is the one entry
+  point for every maintenance tool, and runtime state moved under `var/`.
+  - Each tool is a module in `scripts/commands/` and runs as a subcommand
+    (`backup`, `restore`, `upgrade-check`, `docs`, `release`, `lens`,
+    `gateway-modules`, and the rest; see `./scripts/maintenance.py help`) in
+    one uv environment with one lock file, `scripts/maintenance.py.lock`. The
+    eight per-script lock files are removed.
+  - The old `scripts/<name>.py` paths are shims that forward to their
+    subcommand, so runbooks, CI, and installed timers keep working.
+  - Logs, backups, upgrade state, and the image-security state, reports, and
+    metrics now default to `var/logs`, `var/backups`, `var/upgrade-state`,
+    and `var/security-*`; their environment overrides are unchanged. After
+    updating a deployed checkout, stop `node-exporter` and
+    `image-security-monitor`, run `./scripts/maintenance.py migrate-layout`,
+    and start them again; reinstall an installed image-security timer with
+    `sudo ./scripts/maintenance.py security-schedule install`. `doctor`
+    refuses to pass while the old folders still hold data.
+  - The image-security monitor and docs images run their tools as modules
+    of the `commands` package; the docs image no longer needs the renderer.
+  - Why: the stack review found 23 hyphenated, non-importable scripts with
+    their own lock files, and runtime output mixed into the repository root.
 - Diagrams are drawn by the documentation site with Mermaid.js instead of the
   custom animated renderer. `diagrams/README.md` now shows every diagram,
   with each diagram's summary and notes as text, and includes its `.mmd`

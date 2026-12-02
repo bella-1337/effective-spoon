@@ -17,7 +17,7 @@ from maintenance_common import ScriptError  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location(
     "generate_image_sbom",
-    SCRIPTS / "generate-image-sbom.py",
+    SCRIPTS / "commands" / "generate_image_sbom.py",
 )
 assert SPEC is not None and SPEC.loader is not None
 sbom = importlib.util.module_from_spec(SPEC)

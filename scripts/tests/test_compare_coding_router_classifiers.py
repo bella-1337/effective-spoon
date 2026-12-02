@@ -22,7 +22,7 @@ KEY = "k" * 64
 
 
 def load_script() -> ModuleType:
-    path = SCRIPTS / "compare-coding-router-classifiers.py"
+    path = SCRIPTS / "commands" / "compare_coding_router_classifiers.py"
     spec = importlib.util.spec_from_file_location("compare_coding_router_classifiers", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"could not load {path}")

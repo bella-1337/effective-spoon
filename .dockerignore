@@ -4,9 +4,11 @@
 !pgvector/requirements-overrides.txt
 !scripts/
 !scripts/maintenance_common.py
-!scripts/monitor-image-vulnerabilities.py
-!scripts/generate-image-sbom.py
-!scripts/run-image-security-scheduler.py
+!scripts/commands/
+!scripts/commands/__init__.py
+!scripts/commands/monitor_image_vulnerabilities.py
+!scripts/commands/generate_image_sbom.py
+!scripts/commands/run_image_security_scheduler.py
 !security/
 !security/exceptions.toml
 !grafana/

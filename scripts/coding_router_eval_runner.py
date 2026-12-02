@@ -1,7 +1,7 @@
 """Classify labelled prompts with LiteLLM's own coding-router code.
 
 Runs inside the pinned LiteLLM image, started by
-scripts/compare-coding-router-classifiers.py; it is not meant to be run
+scripts/maintenance.py coding-router-compare; it is not meant to be run
 directly. It builds the same ComplexityRouter the gateways build, so every
 classifier sees the input LiteLLM would send and falls back the way LiteLLM
 would.

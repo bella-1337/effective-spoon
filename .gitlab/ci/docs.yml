@@ -48,7 +48,7 @@ pages:
     - if: $DOCS_PAGES_ENABLED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $DOCS_PAGES_ENABLED == "true" && $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
   script:
-    - python3 scripts/build-docs.py verify-private "$CI_PAGES_URL"
+    - python3 scripts/maintenance.py docs verify-private "$CI_PAGES_URL"
     - sh scripts/ci/docs.sh publish "$CI_PAGES_URL"
   artifacts:
     paths:

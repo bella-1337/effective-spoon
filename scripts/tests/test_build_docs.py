@@ -17,7 +17,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import maintenance_common  # noqa: E402
 
-SPEC = importlib.util.spec_from_file_location("build_docs", SCRIPTS / "build-docs.py")
+SPEC = importlib.util.spec_from_file_location("build_docs", SCRIPTS / "commands" / "build_docs.py")
 assert SPEC is not None and SPEC.loader is not None
 build_docs = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = build_docs
@@ -321,8 +321,9 @@ class RepositoryContractTests(unittest.TestCase):
 
     def test_docs_image_build_context_includes_the_staging_script(self) -> None:
         ignore = (ROOT / "docs-site" / "Dockerfile.dockerignore").read_text(encoding="utf-8")
-        self.assertIn("!scripts/build-docs.py\n", ignore)
-        self.assertIn("build-docs.py stage --output /stage", (ROOT / "docs-site" / "Dockerfile").read_text())
+        self.assertIn("!scripts/commands/build_docs.py\n", ignore)
+        self.assertIn("!scripts/commands/__init__.py\n", ignore)
+        self.assertIn("PYTHONPATH=/src/scripts python3 -m commands.build_docs stage --output /stage", (ROOT / "docs-site" / "Dockerfile").read_text())
 
     def test_build_refuses_a_site_with_hidden_paths(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

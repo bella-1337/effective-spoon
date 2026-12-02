@@ -504,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
     LOG.info("D3-mini and BGE-M3 are ready over TLS. On the LiteLLM hosts:")
     LOG.info(f"  1. Copy {STATE / 'mkcert' / 'rootCA.pem'} (the public CA certificate only;")
     LOG.info("     never rootCA-key.pem) and run:")
-    LOG.info("     ./scripts/build-gpu-host-ca-bundle.py --root-ca /path/to/rootCA.pem")
+    LOG.info("     ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem")
     LOG.info(f"  2. Set D3_DECISION_API_BASE=https://{settings['D3_SERVER_NAME']}:{settings['D3_PUBLIC_PORT']}")
     LOG.info(f"     and BGE_M3_API_BASE=https://{settings['BGE_M3_SERVER_NAME']}:{settings['BGE_M3_PUBLIC_PORT']}/v1")
     LOG.info("  3. Copy D3_API_KEY to D3_DECISION_API_KEY and BGE_M3_API_KEY unchanged.")

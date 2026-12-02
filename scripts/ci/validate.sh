@@ -207,7 +207,7 @@ if failures:
 PY
 
 echo "==> Validating every Compose profile and game-day safety contracts"
-"${PYTHON[@]}" scripts/game-day-preflight.py \
+"${PYTHON[@]}" scripts/maintenance.py game-day-preflight \
   --env-file .env \
   --optional-env-file .env.optional
 

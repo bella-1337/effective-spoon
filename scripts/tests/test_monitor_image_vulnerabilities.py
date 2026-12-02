@@ -15,7 +15,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 SPEC = importlib.util.spec_from_file_location(
     "monitor_image_vulnerabilities",
-    SCRIPTS / "monitor-image-vulnerabilities.py",
+    SCRIPTS / "commands" / "monitor_image_vulnerabilities.py",
 )
 assert SPEC is not None and SPEC.loader is not None
 monitor = importlib.util.module_from_spec(SPEC)

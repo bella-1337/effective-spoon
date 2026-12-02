@@ -4,7 +4,7 @@
 # they live: docs_dir is the repository root and exclude_docs keeps everything
 # except Markdown, the diagram sources with the self-hosted Mermaid.js that
 # draws them, and the site assets out of the site.
-# Build and preview with scripts/build-docs.py, which installs the hash-locked
+# Build and preview with scripts/maintenance.py docs, which installs the hash-locked
 # toolchain from docs-site/requirements.txt and builds a staged copy: it shows
 # the reader version of a page from docs-site/human/ when one is current, and
 # publishes the page's own Markdown under llm/ for the "Copy for LLM" button.
@@ -18,7 +18,7 @@ site_description: >-
 site_url: !ENV [DOCS_SITE_URL, ""]
 repo_url: !ENV [DOCS_REPO_URL, "https://github.com/bella-1337/effective-spoon"]
 repo_name: !ENV [DOCS_REPO_NAME, "litellm-stack"]
-# Edit links open the file on the default branch; scripts/build-docs.py
+# Edit links open the file on the default branch; scripts/maintenance.py docs
 # points release versions at the file in the release tag instead.
 edit_uri: !ENV [DOCS_EDIT_URI, "edit/master/"]
 # The licence line below it is in docs-site/overrides/partials/copyright.html.
@@ -48,6 +48,7 @@ exclude_docs: |
   /site/**
   /public/**
   /dist/**
+  /var/**
   /logs/**
   /backups/**
   /upgrade-state/**
@@ -110,7 +111,7 @@ plugins:
   - search
 
 extra:
-  # Version selector: scripts/build-docs.py writes versions.json next to the
+  # Version selector: scripts/maintenance.py docs writes versions.json next to the
   # version directories. Pages of any version other than the latest release
   # and dev show the "outdated" banner (patterns are regular expressions).
   # The docs profile serves one version and sets DOCS_VERSION_PROVIDER=none,
@@ -121,7 +122,7 @@ extra:
       - ^latest$
       - ^dev$
   generator: false
-  # Filled by scripts/build-docs.py; the defaults describe a local preview.
+  # Filled by scripts/maintenance.py docs; the defaults describe a local preview.
   build:
     version: !ENV [DOCS_VERSION, local]
     kind: !ENV [DOCS_VERSION_KIND, local]

@@ -13,12 +13,12 @@ if [[ ! -f .env ]]; then
 fi
 
 mkdir -p -- \
-  backups \
   litellm/secrets \
-  security-metrics \
-  security-reports \
-  security-state \
   traefik/certs \
-  upgrade-state
+  var/backups \
+  var/security-metrics \
+  var/security-reports \
+  var/security-state \
+  var/upgrade-state
 
 echo "Development container ready. Run ./scripts/ci/validate.sh before committing."
