@@ -167,6 +167,22 @@ share exists once:
   `litellm/modules/config_layers.py`: mappings merge, lists extend, and other
   values in the profile replace the base value. The contracts and
   `check-litellm-upgrade-compatibility.py` build the same effective config.
+- Each development feature bundle is a capability module in
+  `litellm/modules/capabilities/` (`embeddings`, `semantic-cache`,
+  `vector-store`, `mcp-tool-filter`, `xberg-index`), one per dev-to-prod
+  register entry. A module names its register entry, the capabilities it
+  requires, and the environment it needs, and holds its LiteLLM settings.
+  `config.dev.yaml` lists them in `x-capabilities`; `config.prod.yaml` lists
+  none. The launcher merges them after the profile config and refuses to start
+  when a listed capability's environment is missing. `LITELLM_DEV_CAPABILITIES`
+  narrows the dev list for a run but cannot extend it. The capability services
+  carry a capability profile beside `dev` (`semantic-cache`, `vector-store`).
+- `litellm/modules/gateway_features.py` lists the optional integrations,
+  Langfuse and Lens. Each has a switch, `LITELLM_LANGFUSE` or `LITELLM_LENS`:
+  `auto` (default) enables it while its profile's service resolves at gateway
+  start, `on` refuses to start without it, and `off` never enables it.
+  Adding an integration or a capability adds an entry or a module; the launcher
+  does not change.
 
 ## Request and PII Flow
 

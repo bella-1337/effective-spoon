@@ -194,6 +194,79 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             result = self.module.prepare_config(source, destination, environment)
         return result, json.loads(destination.read_text(encoding="utf-8"))
 
+    def prepare_with_switches(self, directory: str, running: bool, **switches: str) -> tuple[bool, bool]:
+        environment = self.lens_environment(
+            LANGFUSE_PUBLIC_KEY="pk", LANGFUSE_SECRET_KEY="sk", LANGFUSE_USER_ID_SALT="salt", **switches
+        )
+        source, destination = self.write_config(directory)
+        with (
+            patch.object(self.module, "langfuse_is_available", return_value=running),
+            patch.object(self.module, "lens_is_available", return_value=running),
+        ):
+            return self.module.prepare_config(source, destination, environment)
+
+    def test_integration_switches_override_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.prepare_with_switches(directory, True), (True, True))
+            self.assertEqual(
+                self.prepare_with_switches(directory, True, LITELLM_LANGFUSE="off", LITELLM_LENS="OFF"),
+                (False, False),
+            )
+            self.assertEqual(self.prepare_with_switches(directory, True, LITELLM_LENS="on"), (True, True))
+            self.assertEqual(self.prepare_with_switches(directory, False), (False, False))
+
+    def test_a_required_integration_must_be_running(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "LITELLM_LENS=on but Lens is not running; start the lens"):
+                self.prepare_with_switches(directory, False, LITELLM_LENS="on")
+            with self.assertRaisesRegex(ValueError, "LITELLM_LANGFUSE must be one of auto, on, off"):
+                self.prepare_with_switches(directory, True, LITELLM_LANGFUSE="yes")
+
+    def write_capability_config(self, directory: str) -> tuple[Path, Path]:
+        root = Path(directory)
+        (root / "modules" / "capabilities").mkdir(parents=True)
+        (root / "modules" / "capabilities" / "cache.json").write_text("{}", encoding="utf-8")
+        for name, body in {
+            "embeddings": {"x-capability": {"requires": [], "env": ["EMBED_KEY"]},
+                           "model_list": [{"model_name": "embed", "litellm_params": {"model": "x/embed"}}]},
+            "cache": {"x-capability": {"requires": ["embeddings"], "env": []},
+                      "litellm_settings": {"cache": True}},
+        }.items():
+            (root / "modules" / "capabilities" / f"{name}.yaml").write_text(json.dumps(body), encoding="utf-8")
+        source = root / "config.yaml"
+        source.write_text(json.dumps({
+            "x-capabilities": ["embeddings", "cache"],
+            "litellm_settings": {"success_callback": ["prometheus"]},
+        }), encoding="utf-8")
+        return source, root / "runtime.yaml"
+
+    def prepare_capabilities(self, directory: str, **environment: str) -> dict[str, Any]:
+        source, destination = self.write_capability_config(directory)
+        with (
+            patch.object(self.module, "langfuse_is_available", return_value=False),
+            patch.object(self.module, "lens_is_available", return_value=False),
+        ):
+            self.module.prepare_config(source, destination, self.lens_environment(**environment))
+        return json.loads(destination.read_text(encoding="utf-8"))
+
+    def test_capabilities_are_merged_and_need_their_environment(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "capability embeddings needs EMBED_KEY"):
+                self.prepare_capabilities(directory)
+        with tempfile.TemporaryDirectory() as directory:
+            config = self.prepare_capabilities(directory, EMBED_KEY="k")
+        self.assertTrue(config["litellm_settings"]["cache"])
+        self.assertIn("embed", [model["model_name"] for model in config["model_list"]])
+        self.assertNotIn("x-capabilities", config)
+
+    def test_capabilities_can_be_narrowed_but_not_extended(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = self.prepare_capabilities(directory, LITELLM_CAPABILITIES="none")
+        self.assertNotIn("cache", config["litellm_settings"])
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "may only narrow.*not declared: vector-store"):
+                self.prepare_capabilities(directory, EMBED_KEY="k", LITELLM_CAPABILITIES="cache,vector-store")
+
     def test_strips_lens_connection_when_service_is_absent(self) -> None:
         environment = self.lens_environment()
         with tempfile.TemporaryDirectory() as directory:

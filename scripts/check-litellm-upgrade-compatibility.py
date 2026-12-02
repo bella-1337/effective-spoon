@@ -317,7 +317,7 @@ def static_checks(report: Reporter) -> None:
     expected_profiles = {
         "litellm-prod": ["prod"],
         "litellm-dev": ["dev"],
-        "litellm-pgvector": ["dev"],
+        "litellm-pgvector": ["dev", "vector-store"],
         "litellm-demo-data-prod": ["demo"],
     }
     prod_env, dev_env = service_environment("litellm-prod"), service_environment("litellm-dev")
@@ -985,7 +985,12 @@ def main() -> None:
                                                            "-e", "QDRANT_API_BASE=http://qdrant:6333",
                                                            "-e", "QDRANT_API_KEY=upgrade-check-placeholder",
                                                            "-e", "BGE_M3_API_BASE=https://bge-m3.example.test:9443/v1",
-                                                           "-e", "BGE_M3_API_KEY=upgrade-check-placeholder"])
+                                                           "-e", "BGE_M3_API_KEY=upgrade-check-placeholder",
+                                                           # Xberg indexing (xberg-index capability); the
+                                                           # callback stays off without XBERG_AUTO_INDEX_ENABLED.
+                                                           "-e", "VECTOR_DATABASE_URL=postgresql://upgrade-check-placeholder@127.0.0.1:5432/vector_store",
+                                                           "-e", "XBERG_INDEX_EMBEDDING_API_BASE=https://bge-m3.example.test:9443/v1",
+                                                           "-e", "XBERG_INDEX_EMBEDDING_API_KEY=upgrade-check-placeholder"])
         finally:
             if xberg_container:
                 run(["docker", "rm", "-f", xberg_container], check=False, capture=True)

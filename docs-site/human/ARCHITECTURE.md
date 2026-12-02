@@ -1,4 +1,4 @@
-<!-- human-version-of: ARCHITECTURE.md sha256: d15a0c0461e5d0b3d835091f95b7eab260e1f8b61f03c5f74709a837e3417a12 -->
+<!-- human-version-of: ARCHITECTURE.md sha256: 6bfa7cd18bede9fc87da41dc0539fb521a513747212564f5a46d6b96dda7200a -->
 
 # LiteLLM Stack Architecture
 
@@ -205,6 +205,27 @@ they share exists in one place:
       other value in the profile config replaces the base value.
     - The contracts and the upgrade compatibility check build the same merged
       config.
+- Each development feature bundle is a capability module in
+  `litellm/modules/capabilities/`: `embeddings`, `semantic-cache`,
+  `vector-store`, `mcp-tool-filter`, and `xberg-index`, one per dev-to-prod
+  register entry.
+    - A module names its register entry, the capabilities it needs, and the
+      environment variables it needs, and holds its LiteLLM settings.
+    - `config.dev.yaml` lists them in `x-capabilities`; `config.prod.yaml`
+      lists none.
+    - The gateway refuses to start when a listed capability's variables are
+      missing. `LITELLM_DEV_CAPABILITIES` can narrow the dev list for a run,
+      but not extend it.
+    - Their services carry a capability profile beside `dev`
+      (`semantic-cache`, `vector-store`).
+- `litellm/modules/gateway_features.py` lists the optional integrations,
+  Langfuse and Lens. Each has a switch, `LITELLM_LANGFUSE` or `LITELLM_LENS`:
+    - `auto`, the default, enables it while its profile runs when the gateway
+      starts;
+    - `on` refuses to start the gateway without it;
+    - `off` never enables it.
+- Adding an integration or a capability means adding an entry or a module;
+  the launcher itself does not change.
 
 ## Request and PII Flow
 

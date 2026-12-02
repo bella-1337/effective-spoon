@@ -19,7 +19,7 @@ flowchart TD
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>development hostname"]:::cloud
     LD["litellm-dev<br/>auth · policy · Auto Router"]:::backend
-    subgraph DEV["dev profile only"]
+    subgraph DEV["dev profile · also semantic-cache / vector-store profiles"]
       QD[("Qdrant<br/>semantic cache")]:::database
       CON["litellm-pgvector<br/>vector-store connector"]:::backend
       VP[("vector-postgres<br/>sme-knowledge")]:::database

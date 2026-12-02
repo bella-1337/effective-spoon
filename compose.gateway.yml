@@ -115,8 +115,13 @@ services:
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LANGFUSE_USER_ID_SALT: ${LANGFUSE_USER_ID_SALT:-}
       LANGFUSE_HOST: http://langfuse-web:3000
+      # Integration switches (litellm/modules/gateway_features.py): auto
+      # follows whether the profile runs at gateway start, on requires it,
+      # off never enables it.
+      LITELLM_LANGFUSE: ${LITELLM_LANGFUSE:-auto}
+      LITELLM_LENS: ${LITELLM_LENS:-auto}
       # Optional LiteLLM Lens connection (lens profile). The runtime-config
-      # launcher removes these when the lens service is not running.
+      # launcher removes these while Lens is off.
       LITELLM_LENS_URL: http://lens:4318
       LITELLM_LENS_PUBLIC_URL: https://${LENS_HOST:-}
       LITELLM_LENS_SERVICE_TOKEN: ${LITELLM_LENS_SERVICE_TOKEN:-}

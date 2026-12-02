@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/lens.md sha256: 06f208f8f6ce2d602b6547a4127604a559f69bb030c003e81ca377c66465cdb5 -->
+<!-- human-version-of: docs/lens.md sha256: e5f0ece10c23c34031b69bf5d1dbcc8dac958c58d66a7442b64375484c585f3f -->
 
 # LiteLLM Lens
 
@@ -71,7 +71,9 @@ LiteLLM starts its Lens exporter whenever `LITELLM_LENS_URL` is set. Both
 gateways therefore start through `litellm/modules/prepare_runtime_config.py`,
 which:
 
-1. enables Lens only while the `lens` service resolves on the Compose network;
+1. enables Lens according to `LITELLM_LENS`: by default (`auto`) only while
+   the `lens` service resolves on the Compose network, always with `on` (the
+   gateway then does not start without it), and never with `off`;
 2. then fails closed (the gateway does not start) when either connection secret
    is missing, outside 32-512 characters, or equal to the other, or when
    `LENS_HOST` is empty;

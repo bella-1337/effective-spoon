@@ -108,6 +108,13 @@ re-exports their names. A contract reads YAML through `scripts/stack_yaml.py`
 and checks the parsed data, never the YAML text with a regular expression.
 Add a new check to the module for its area.
 
+An optional gateway integration belongs in `INTEGRATIONS` in
+`litellm/modules/prepare_runtime_config.py` (see `gateway_features.py`), with
+a `LITELLM_<NAME>` switch; never add another ad hoc service lookup to the
+launcher. A development feature bundle belongs in a capability module under
+`litellm/modules/capabilities/`, named after its dev-to-prod register entry
+and listed in the profile config's `x-capabilities`.
+
 Maintenance scripts report through `LOG` from `scripts/maintenance_common.py`,
 not `print()`, so their output reaches both the console and the private
 `logs/<script>.log` file; keep the existing `PASS:`/`WARNING:`/`ERROR:`/`FAIL:`

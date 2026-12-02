@@ -733,6 +733,11 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "litellm/config.base.yaml",
             "litellm/config.prod.yaml",
             "litellm/config.dev.yaml",
+            "docs/dev-to-prod-promotion-register.md",
+            *(
+                str(path.relative_to(self.REPO))
+                for path in sorted((self.REPO / "litellm" / "modules" / "capabilities").glob("*.yaml"))
+            ),
             "litellm/modules/guardrails/presidio.yaml",
             "litellm/modules/guardrails/prompt-injection.yaml",
         ):
@@ -922,6 +927,21 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "default-on prompt-injection guardrail",
             "200 KB or less",
             "config.prod.yaml must set default per-key request limits",
+        ):
+            self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
+
+    def test_capabilities_name_their_register_entry_and_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self._copy_policy_files(root)
+            self.assertEqual(contracts.capability_failures(root), [])
+            capability = root / "litellm" / "modules" / "capabilities" / "semantic-cache.yaml"
+            self._replace(capability, "register: D2P-006", "register: D2P-999")
+            self._replace(root / "litellm" / "config.dev.yaml", "  - xberg-index\n", "  - xberg-index\n  - unknown-thing\n")
+            failures = contracts.capability_failures(root)
+        for expected in (
+            "capability semantic-cache must name its dev-to-prod register entry",
+            "config.dev.yaml lists capability unknown-thing, which has no module",
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 

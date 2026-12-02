@@ -1,0 +1,19 @@
+# The sme-knowledge pgvector store through the litellm-pgvector connector.
+# Services: vector-postgres and its jobs, pgvector-exporter, and
+# litellm-pgvector (dev and vector-store profiles).
+x-capability:
+  register: D2P-009
+  requires: [embeddings]
+  env: [PG_VECTOR_API_BASE, PG_VECTOR_API_KEY]
+
+vector_store_registry:
+  - vector_store_name: SME shared knowledge
+    litellm_params:
+      vector_store_id: sme-knowledge
+      custom_llm_provider: pg_vector
+      api_base: os.environ/PG_VECTOR_API_BASE
+      api_key: os.environ/PG_VECTOR_API_KEY
+      vector_store_description: Shared development knowledge store backed by pgvector
+      vector_store_metadata:
+        embedding_model: bge-m3
+        embedding_dimensions: 1024

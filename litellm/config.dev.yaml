@@ -1,7 +1,17 @@
-# Development gateway: the shared settings in config.base.yaml plus the
-# development-only models, vector store, semantic cache, and tool filtering
-# below. Lists here extend the base lists. See config.base.yaml for the merge.
+# Development gateway: the shared settings in config.base.yaml, the
+# capabilities below, and the development-only placeholder model. Lists here
+# extend the base lists. See config.base.yaml for the merge.
 x-extends: config.base.yaml
+
+# Feature bundles in modules/capabilities/, one per dev-to-prod register entry
+# (docs/dev-to-prod-promotion-register.md). LITELLM_DEV_CAPABILITIES in .env
+# can narrow this list for a run, for example to "none"; it cannot extend it.
+x-capabilities:
+  - embeddings
+  - semantic-cache
+  - vector-store
+  - mcp-tool-filter
+  - xberg-index
 
 model_list:
   # Development-only placeholder (never promoted). It answers with a fixed mock
@@ -10,43 +20,6 @@ model_list:
     litellm_params:
       model: openai/test-model
       mock_response: This is a mock response from the development test-model.
-  - model_name: bge-m3
-    litellm_params:
-      model: hosted_vllm/bge-m3
-      api_base: os.environ/BGE_M3_API_BASE
-      api_key: os.environ/BGE_M3_API_KEY
-
-vector_store_registry:
-  - vector_store_name: SME shared knowledge
-    litellm_params:
-      vector_store_id: sme-knowledge
-      custom_llm_provider: pg_vector
-      api_base: os.environ/PG_VECTOR_API_BASE
-      api_key: os.environ/PG_VECTOR_API_KEY
-      vector_store_description: Shared development knowledge store backed by pgvector
-      vector_store_metadata:
-        embedding_model: bge-m3
-        embedding_dimensions: 1024
 
 litellm_settings:
   request_timeout: 60
-  cache: true
-  cache_params:
-    type: qdrant-semantic
-    mode: default_off
-    supported_call_types: ["acompletion"]
-    qdrant_api_base: os.environ/QDRANT_API_BASE
-    qdrant_api_key: os.environ/QDRANT_API_KEY
-    qdrant_collection_name: litellm_dev_semantic_cache
-    qdrant_semantic_cache_embedding_model: bge-m3
-    qdrant_semantic_cache_vector_size: 1024
-    similarity_threshold: 0.92
-    semantic_cache_scope: end_user
-  # Extends the base success_callback (prometheus).
-  success_callback:
-    - modules.xberg_auto_index.proxy_handler_instance
-  mcp_semantic_tool_filter:
-    enabled: true
-    embedding_model: bge-m3
-    top_k: 3
-    similarity_threshold: 0.3

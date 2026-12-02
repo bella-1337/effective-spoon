@@ -27,6 +27,8 @@ COMPOSE_PROFILES = (
     "lens",
     "d3",
     "docs",
+    "semantic-cache",
+    "vector-store",
 )
 
 

@@ -49,6 +49,20 @@ Allowed states are:
 `stable-supported` requires evidence from the candidate image's own validation
 and the repository regression checks. Release notes alone are not sufficient.
 
+## Capability modules
+
+The gateway side of several entries is a capability module in
+`litellm/modules/capabilities/`: `D2P-005` `mcp-tool-filter`, `D2P-006`
+`semantic-cache`, `D2P-008` `embeddings`, `D2P-009` `vector-store`, and
+`D2P-012` `xberg-index`. Each module names its entry (`register:`), the
+capabilities it requires, and the environment it needs. `config.dev.yaml`
+lists them in `x-capabilities`. Promoting one means listing it in
+`config.prod.yaml`'s `x-capabilities` in a reviewed change, providing its
+environment to the production gateway, and starting its services with its
+capability profile (`semantic-cache` or `vector-store`), after the entry's
+promotion plan is complete. The `capability_failures` contract rejects a
+module without a register entry and a config that lists an unknown module.
+
 ## Promotion rules
 
 1. Promote a capability bundle: image support, configuration, dependencies,

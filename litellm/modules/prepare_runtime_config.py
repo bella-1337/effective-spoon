@@ -8,11 +8,12 @@ provider variables into model entries locked to DATA_SOVEREIGNTY_REGION and
 appends them to the source config's static model list. With no provider models
 set, the gateway starts with only its static self-hosted models.
 
-Each optional integration is enabled only while its profile's service resolves
-on the Compose network, and then fails closed when its credentials are
-missing. LiteLLM enables its Lens exporter whenever LITELLM_LENS_URL is set,
-so with a COMMAND the launcher replaces itself with that command after
-removing the Lens connection variables when Lens is not running.
+The optional integrations (Langfuse, Lens) and the config's capabilities are
+listed in gateway_features.py; see there for their switches. An enabled
+integration fails closed when its credentials are missing, and an enabled
+capability when its environment is. LiteLLM enables its Lens exporter whenever
+LITELLM_LENS_URL is set, so with a COMMAND the launcher replaces itself with
+that command after removing the Lens connection variables when Lens is off.
 """
 
 from __future__ import annotations
@@ -27,7 +28,13 @@ from typing import Any, Mapping, MutableMapping, Sequence
 from urllib.parse import urlsplit
 
 import yaml
-from config_layers import layered
+from config_layers import declared_capabilities, layered, with_capabilities
+from gateway_features import (
+    Integration,
+    apply_integrations,
+    missing_capability_environment,
+    selected_capabilities,
+)
 from sovereign_models import sovereign_model_list
 
 LANGFUSE_CALLBACKS = {
@@ -288,6 +295,35 @@ def with_pii_assist(config: dict[str, Any], environ: Mapping[str, str]) -> str |
     return model
 
 
+def _enable_langfuse(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
+    validate_langfuse_environment(environ)
+
+
+def _disable_langfuse(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
+    without_langfuse_callbacks(config)
+
+
+def _enable_lens(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
+    validate_lens_environment(environ)
+    with_lens_tracing(config)
+
+
+def _disable_lens(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
+    without_lens_tracing(config)
+    for name in LENS_ENV:
+        environ.pop(name, None)
+
+
+# The detect callables look the functions up at call time, so tests can patch
+# them on this module.
+INTEGRATIONS = (
+    Integration("Langfuse", "LITELLM_LANGFUSE", "langfuse", lambda: langfuse_is_available(),
+                _enable_langfuse, _disable_langfuse),
+    Integration("Lens", "LITELLM_LENS", "lens", lambda: lens_is_available(),
+                _enable_lens, _disable_lens),
+)
+
+
 def _read_yaml(path: Path) -> Any:
     with path.open(encoding="utf-8") as stream:
         return yaml.safe_load(stream)
@@ -301,29 +337,19 @@ def prepare_config(
     """Write the runtime config and return (Langfuse enabled, Lens enabled).
 
     When ``environ`` is given, the Lens connection variables are removed from it
-    while Lens is not running, so a launched gateway cannot start its exporter.
+    while Lens is off, so a launched gateway cannot start its exporter.
     """
-    config = layered(source, _read_yaml)
-    current = os.environ if environ is None else environ
+    current: MutableMapping[str, str] = dict(os.environ) if environ is None else environ
+    layered_config = layered(source, _read_yaml)
+    selected = selected_capabilities(declared_capabilities(layered_config), current)
+    config, capabilities = with_capabilities(layered_config, source.parent, _read_yaml, selected)
+    problems = missing_capability_environment(capabilities, current)
+    if problems:
+        raise ValueError("; ".join(problems))
     validate_d3_endpoint(current)
     region, models = with_sovereign_models(config, current)
     assist_model = with_pii_assist(config, current)
-
-    langfuse_enabled = langfuse_is_available()
-    if langfuse_enabled:
-        validate_langfuse_environment(current)
-    else:
-        without_langfuse_callbacks(config)
-
-    lens_enabled = lens_is_available()
-    if lens_enabled:
-        validate_lens_environment(current)
-        with_lens_tracing(config)
-    else:
-        without_lens_tracing(config)
-        if environ is not None:
-            for name in LENS_ENV:
-                environ.pop(name, None)
+    states = {state.name: state for state in apply_integrations(INTEGRATIONS, config, current)}
 
     with destination.open("w", encoding="utf-8") as stream:
         yaml.safe_dump(config, stream, sort_keys=False)
@@ -336,7 +362,9 @@ def prepare_config(
         "PII assist model: "
         + (f"{PII_ASSIST_MODEL_NAME} (vLLM {assist_model})" if assist_model else "not configured; Presidio runs alone")
     )
-    return langfuse_enabled, lens_enabled
+    print("Capabilities: " + (", ".join(item["name"] for item in capabilities) or "none"))
+    print("Integration switches: " + "; ".join(f"{state.name} ({state.reason})" for state in states.values()))
+    return states["Langfuse"].enabled, states["Lens"].enabled
 
 
 def parse_arguments(arguments: Sequence[str]) -> tuple[Path, Path, list[str]] | None:

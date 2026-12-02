@@ -36,6 +36,25 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- The gateway launcher reads its optional integrations and the config's
+  capabilities from registries instead of hard-coding each one. See
+  [Gateway Configuration](ARCHITECTURE.md#gateway-configuration).
+  - Langfuse and Lens each have a switch, `LITELLM_LANGFUSE` and
+    `LITELLM_LENS`: `auto` (default, the previous behaviour) follows whether
+    the profile's service resolves at gateway start, `on` refuses to start
+    without it, and `off` never enables it.
+  - The development features are capability modules in
+    `litellm/modules/capabilities/` (`embeddings`, `semantic-cache`,
+    `vector-store`, `mcp-tool-filter`, `xberg-index`), one per dev-to-prod
+    register entry, listed in `config.dev.yaml`'s `x-capabilities`. The
+    effective dev config is unchanged. The launcher refuses to start when a
+    listed capability's environment is missing, and
+    `LITELLM_DEV_CAPABILITIES` narrows the list for a run. Promoting one is a
+    reviewed change to `config.prod.yaml`.
+  - `qdrant` also has the `semantic-cache` profile, and the pgvector services
+    and connector the `vector-store` profile, so a promoted capability's
+    services can run without the whole `dev` profile.
+  - A new contract ties every capability module to its register entry.
 - The pgvector data services (`vector-postgres`, `pgvector-migrate`,
   `pgvector-access-init`, `pgvector-exporter`) run with the `dev` profile only,
   like the connector that uses them, so production-only deployments no longer

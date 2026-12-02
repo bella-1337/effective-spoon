@@ -23,7 +23,37 @@ def effective_config(root: Path, name: str) -> dict[str, Any]:
     path = root / "litellm" / name
     if not path.is_file():
         return {}
-    return config_layers.layered(path, lambda source: stack_yaml.mapping(stack_yaml.load(source)))
+    return config_layers.effective(path, lambda source: stack_yaml.mapping(stack_yaml.load(source)))[0]
+
+
+def capability_failures(root: Path) -> list[str]:
+    """Tie every capability module to its register entry and keep prod explicit.
+
+    A capability is one dev-to-prod register entry; promoting it to production
+    means listing it in config.prod.yaml's x-capabilities in a reviewed change.
+    """
+    failures: list[str] = []
+    register = root / "docs" / "dev-to-prod-promotion-register.md"
+    register_text = register.read_text(encoding="utf-8") if register.is_file() else ""
+    directory = root / "litellm" / config_layers.CAPABILITY_DIRECTORY
+    names = sorted(path.stem for path in directory.glob("*.yaml")) if directory.is_dir() else []
+    for name in names:
+        meta = stack_yaml.mapping(stack_yaml.mapping(stack_yaml.load(directory / f"{name}.yaml")).get(config_layers.CAPABILITY_KEY))
+        entry = meta.get("register")
+        if not isinstance(entry, str) or f"`{entry}`" not in register_text:
+            failures.append(f"capability {name} must name its dev-to-prod register entry (register: D2P-NNN)")
+        if not isinstance(meta.get("requires"), list) or not isinstance(meta.get("env"), list):
+            failures.append(f"capability {name} must list requires and env, even if empty")
+    for config_name in PROFILE_CONFIGS:
+        raw = stack_yaml.mapping(stack_yaml.load(root / "litellm" / config_name))
+        for name in raw.get(config_layers.CAPABILITIES_KEY, []) or []:
+            if name not in names:
+                failures.append(f"{config_name} lists capability {name}, which has no module")
+        try:
+            effective_config(root, config_name)
+        except (ValueError, OSError) as error:
+            failures.append(f"{config_name} does not build: {error}")
+    return failures
 
 
 def _litellm_settings(config: Mapping[str, Any]) -> dict[str, Any]:
@@ -55,7 +85,7 @@ def profile_config_failures(root: Path) -> list[str]:
 
 def litellm_guardrail_failures(root: Path) -> list[str]:
     """Keep the prompt-injection screen, Presidio chunking, and key safety nets wired."""
-    failures: list[str] = profile_config_failures(root)
+    failures: list[str] = [*profile_config_failures(root), *capability_failures(root)]
     modules = root / "litellm" / "modules" / "guardrails"
     injection = _guardrail_params(stack_yaml.load(modules / "prompt-injection.yaml"), "prompt-injection-tool-output")
     mode = injection.get("mode")

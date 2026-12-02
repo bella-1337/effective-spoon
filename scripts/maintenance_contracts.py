@@ -107,6 +107,7 @@ from stack_contracts.edge import (
     xberg_sandbox_policy_failures,
 )
 from stack_contracts.gateway import (
+    capability_failures,
     profile_config_failures,
     effective_config,
     BASE_CONFIG,
@@ -126,6 +127,7 @@ from stack_contracts.gateway import (
 GATEWAY_COMPOSE_FILE = "compose.gateway.yml"
 
 __all__ = [
+    "capability_failures",
     "profile_config_failures",
     "effective_config",
     "BASE_CONFIG",

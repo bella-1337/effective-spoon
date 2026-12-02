@@ -1,0 +1,20 @@
+# Opt-in semantic response cache in Qdrant (requests opt in; mode default_off),
+# scoped to the end user. Services: qdrant (dev and semantic-cache profiles).
+x-capability:
+  register: D2P-006
+  requires: [embeddings]
+  env: [QDRANT_API_BASE, QDRANT_API_KEY]
+
+litellm_settings:
+  cache: true
+  cache_params:
+    type: qdrant-semantic
+    mode: default_off
+    supported_call_types: ["acompletion"]
+    qdrant_api_base: os.environ/QDRANT_API_BASE
+    qdrant_api_key: os.environ/QDRANT_API_KEY
+    qdrant_collection_name: litellm_dev_semantic_cache
+    qdrant_semantic_cache_embedding_model: bge-m3
+    qdrant_semantic_cache_vector_size: 1024
+    similarity_threshold: 0.92
+    semantic_cache_scope: end_user

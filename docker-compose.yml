@@ -235,6 +235,9 @@ services:
       OTEL_SERVICE_NAME: litellm-dev
       OTEL_ENVIRONMENT_NAME: development
       PROXY_BASE_URL: https://${LITELLM_DEV_HOST:?Set LITELLM_DEV_HOST in .env}
+      # Narrows config.dev.yaml's x-capabilities for a run (comma list, or
+      # none); empty keeps them all. It cannot add a capability.
+      LITELLM_CAPABILITIES: ${LITELLM_DEV_CAPABILITIES:-}
       PG_VECTOR_API_BASE: http://litellm-pgvector:8000
       PG_VECTOR_API_KEY: ${PG_VECTOR_API_KEY:?Set PG_VECTOR_API_KEY in .env}
       VECTOR_DATABASE_URL: postgresql://vector:${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}@vector-postgres:5432/vector_store
@@ -638,7 +641,7 @@ services:
   vector-postgres:
     logging: *default-logging
     # Only the development gateway uses the vector store (dev-to-prod D2P-010).
-    profiles: [dev]
+    profiles: [dev, vector-store]
     image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     environment:
       POSTGRES_DB: vector_store
@@ -659,7 +662,7 @@ services:
   pgvector-migrate:
     logging: *default-logging
     # Only the development gateway uses the vector store (dev-to-prod D2P-010).
-    profiles: [dev]
+    profiles: [dev, vector-store]
     image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
     environment:
       PGHOST: vector-postgres
@@ -684,7 +687,7 @@ services:
   pgvector-access-init:
     logging: *default-logging
     # Only the development gateway uses the vector store (dev-to-prod D2P-010).
-    profiles: [dev]
+    profiles: [dev, vector-store]
     image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
     environment:
       PGHOST: vector-postgres
@@ -717,7 +720,7 @@ services:
 
   qdrant:
     logging: *default-logging
-    profiles: [dev]
+    profiles: [dev, semantic-cache]
     image: qdrant/qdrant:v1.20.1@sha256:d18c8e5061be3eaea2f53fbee1f0bf0382dc59cbb9b7112e41ffcc937ec14220
     environment:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in .env}
@@ -743,7 +746,7 @@ services:
 
   litellm-pgvector:
     logging: *default-logging
-    profiles: [dev]
+    profiles: [dev, vector-store]
     image: litellm-pgvector:5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24
     build:
       context: .
@@ -851,7 +854,7 @@ services:
   pgvector-exporter:
     logging: *default-logging
     # Only the development gateway uses the vector store (dev-to-prod D2P-010).
-    profiles: [dev]
+    profiles: [dev, vector-store]
     image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
     environment:
       DATA_SOURCE_NAME: postgresql://vector_exporter:${PG_VECTOR_EXPORTER_PASSWORD:?Set PG_VECTOR_EXPORTER_PASSWORD in .env}@vector-postgres:5432/vector_store?sslmode=disable
