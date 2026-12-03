@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 80f4ca739e707b0853b4c8657f203dbe6462816c4c1392c0393d50195241a875 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: c4c6261e634660592b6b752c6c7999c8f23e2850216b19712b1815c2d95e5f94 -->
 
 # Presidio PII masking and guardrails
 
@@ -283,8 +283,10 @@ How the gateways treat the settings:
   config.
 - The gateways reach the Docker host through `host.docker.internal` (built
   into Docker Desktop, added by `extra_hosts` on Linux).
-- For an `https` base, the server's certificate must be trusted by the
-  gateways' `SSL_CERT_FILE` bundle.
+- For an `https` base, the gateways must trust the server's certificate: it
+  must come from a public CA, or from a CA in `GPU_HOST_CA_BUNDLE`. The
+  gateways use that bundle as `SSL_CERT_FILE` only while it holds
+  certificates.
 
 Each call asks for JSON that matches the guardrail's schema
 (`response_format`), which vLLM enforces with structured output. It also

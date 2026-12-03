@@ -22,7 +22,7 @@ flowchart TD
   end
   subgraph EX["External services — outside the stack"]
     EUP["Regional model providers<br/>in DATA_SOVEREIGNTY_REGION<br/>Bedrock · Azure OpenAI · Vertex AI"]:::external
-    D3["Remote GPU host<br/>D3-mini classifier · dev BGE-M3"]:::external
+    D3["Remote GPU host (optional)<br/>D3-mini classifier · dev BGE-M3"]:::external
     VLM["Your vLLM server<br/>Docker host or private network · pii-assist"]:::external
     SE["Public search engines<br/>scraped by SearXNG"]:::external
     WEB["Public websites<br/>not denied by security/xberg-destinations.toml"]:::external

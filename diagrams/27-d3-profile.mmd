@@ -4,7 +4,7 @@ title: Optional on-host D3-mini profile
 flowchart TD
 
   subgraph ST["LiteLLM stack — Docker Compose host"]
-    LL["LiteLLM prod / dev<br/>coding-router"]:::backend
+    LL["LiteLLM prod / dev<br/>claude-router (3 versions)"]:::backend
     subgraph DP["d3 profile — compose.optional.yml"]
       PF["d3-mini-preflight<br/>settings check · no network"]:::security
       subgraph DDN["d3-download network"]

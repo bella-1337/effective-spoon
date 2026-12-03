@@ -238,7 +238,7 @@ groups:
         for: 20m
         annotations:
           summary: "On-host D3-mini has not answered for 20 minutes"
-          description: "Prometheus cannot scrape d3-mini, so coding-router classifies every request with LiteLLM's local heuristic. Check the d3-mini logs for CUDA, out-of-memory, or start-up errors and the d3-mini-download result."
+          description: "Prometheus cannot scrape d3-mini, so the claude-router routers classify every request with LiteLLM's local heuristic. Check the d3-mini logs for CUDA, out-of-memory, or start-up errors and the d3-mini-download result."
         labels:
           severity: warning
           source: litellm-stack

@@ -130,14 +130,15 @@ Tags: `register-added:v1.0.0`, `state:mixed`,
 `stable-support:unverified`, `activation:config`.
 
 Dev adds `test-model` and `bge-m3`. Both profiles expose `d3-mini` for direct
-Decisions calls and, when `CODING_ROUTER_DEFAULT_MODEL` is set, `coding-router`
-for four-tier coding classification.
+Decisions calls and, when their `DEFAULT_MODEL` settings are set,
+`claude-router`, `claude-router-high-complexity`, and
+`claude-router-max-complexity` for four-tier coding classification.
 
 Promotion plan:
 
 - `test-model`: tag `state:never-promote`; keep a regression assertion that it is
   absent from production.
-- `d3-mini` and `coding-router`: validate with `D2P-014` and `D2P-015`; assign
+- `d3-mini` and `claude-router`: validate with `D2P-014` and `D2P-015`; assign
   budgets, rate limits, tier models, and fallback behavior before broad access.
 - `bge-m3`: promote with `D2P-008`; do not expose it before production embedding
   capacity and access policy are defined.
@@ -363,7 +364,7 @@ Promotion plan:
 1. Keep `d3-mini` registered as a Decisions deployment in both profiles.
 2. Keep clients on the normal LiteLLM authentication and policy boundary.
 3. Review SIMPLE, MEDIUM, COMPLEX, and REASONING model assignments.
-4. Review `CODING_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds) and keep the local heuristic fallback.
+4. Review `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds) and keep the local heuristic fallback.
 5. Verify the classifier response header so fallback cannot masquerade as success.
 6. Monitor classifier latency, errors, tier distribution, and fallback rate.
 

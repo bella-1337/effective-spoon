@@ -587,7 +587,7 @@ services:
       - traefik.http.middlewares.docs-headers.headers.customResponseHeaders.X-Robots-Tag=noindex, nofollow, noarchive
 
   # ---------------------------------------------------------------------------
-  # d3 profile: D3-mini on this host's NVIDIA GPU, for coding-router decisions
+  # d3 profile: D3-mini on this host's NVIDIA GPU, for claude-router decisions
   # ---------------------------------------------------------------------------
 
   # Refuses to start the profile on a bad setting, then hands the empty model
@@ -680,7 +680,7 @@ services:
     restart: "no"
     deploy: *resources-medium
 
-  # vLLM's System One endpoint (/v1/systemone) for the gateways' coding-router.
+  # vLLM's System One endpoint (/v1/systemone) for the gateways' claude-router routers.
   # Reachable only on d3-local, never published or routed. Prometheus scrapes
   # its /metrics there, and it sends spans to Alloy, which writes them to Loki. vLLM reserves
   # D3_GPU_MEMORY_UTILIZATION of the card and checks at start-up that a

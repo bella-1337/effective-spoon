@@ -112,9 +112,10 @@ service (`{compose_service="lens"}`). Prometheus probes its
 readiness as job `lens`, and the **LiteLLM Lens is not ready** alert fires when
 a running Lens stays unready for five minutes.
 
-## Coding router and on-host D3-mini
+## Claude routers and on-host D3-mini
 
-`coding-router` decisions travel on the gateways' request spans as
+Decisions of `claude-router` and its high- and max-complexity versions travel
+on the gateways' request spans as
 `litellm.routing.*` attributes: the tier, the deciding mechanism (`cause`), the
 classifier model, its confidence, any failure reason, and the routed model.
 The span log lines that Alloy writes to Loki keep the span name, trace ID,

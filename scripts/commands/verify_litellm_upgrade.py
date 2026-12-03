@@ -527,7 +527,7 @@ WHERE vector_store_id = 'sme-knowledge'
             "POST",
             {"Authorization": headers["Authorization"], "Content-Type": "application/json"},
             {
-                "model": "coding-router",
+                "model": "claude-router",
                 "messages": [
                     {
                         "role": "user",

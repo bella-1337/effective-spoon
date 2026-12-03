@@ -139,7 +139,7 @@ Commands:
       Check the development vector store or semantic cache end to end.
 
   coding-router-compare [OPTIONS]
-      Compare coding-router classifiers on a labelled prompt set.
+      Compare claude-router classifiers on a labelled prompt set.
 
   fetch-dashboards
       Fetch the pinned upstream Grafana dashboards.

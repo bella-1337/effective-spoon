@@ -26,7 +26,10 @@ services:
       - ./litellm/config.base.yaml:/app/config.base.yaml:ro
       - ./litellm/modules:/app/modules:ro
       - ${BRAND_ASSETS_DIR:-./branding/foo-bar}:/app/branding:ro
-      - ${GPU_HOST_CA_BUNDLE:?Set GPU_HOST_CA_BUNDLE in .env}:/etc/ssl/certs/gpu-host-ca-bundle.pem:ro
+      # Empty GPU_HOST_CA_BUNDLE (no GPU host): a placeholder with no
+      # certificates, and the launcher drops SSL_CERT_FILE so the image's
+      # public roots apply.
+      - ${GPU_HOST_CA_BUNDLE:-./litellm/no-gpu-host-ca-bundle.pem}:/etc/ssl/certs/gpu-host-ca-bundle.pem:ro
       - ${PROVIDER_SECRETS_DIR:-./litellm/provider-secrets}:/app/secrets:ro
     environment:
       # LiteLLM-native branding. Logo and favicon accept a local PNG/JPEG/WEBP/ICO
@@ -64,22 +67,37 @@ services:
       VERTEX_LOCATION: ${VERTEX_LOCATION:-}
       VERTEX_PROJECT: ${VERTEX_PROJECT:-}
       VERTEX_CREDENTIALS_FILE: ${VERTEX_CREDENTIALS_FILE:-}
+      MODEL_EFFORT_VARIANTS: ${MODEL_EFFORT_VARIANTS:-}
+      CLAUDE_ROUTER_DEFAULT_MODEL: ${CLAUDE_ROUTER_DEFAULT_MODEL:-}
+      CLAUDE_ROUTER_SIMPLE_MODEL: ${CLAUDE_ROUTER_SIMPLE_MODEL:-}
+      CLAUDE_ROUTER_MEDIUM_MODEL: ${CLAUDE_ROUTER_MEDIUM_MODEL:-}
+      CLAUDE_ROUTER_COMPLEX_MODEL: ${CLAUDE_ROUTER_COMPLEX_MODEL:-}
+      CLAUDE_ROUTER_REASONING_MODEL: ${CLAUDE_ROUTER_REASONING_MODEL:-}
+      CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL: ${CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL:-}
+      CLAUDE_ROUTER_HIGH_COMPLEXITY_SIMPLE_MODEL: ${CLAUDE_ROUTER_HIGH_COMPLEXITY_SIMPLE_MODEL:-}
+      CLAUDE_ROUTER_HIGH_COMPLEXITY_MEDIUM_MODEL: ${CLAUDE_ROUTER_HIGH_COMPLEXITY_MEDIUM_MODEL:-}
+      CLAUDE_ROUTER_HIGH_COMPLEXITY_COMPLEX_MODEL: ${CLAUDE_ROUTER_HIGH_COMPLEXITY_COMPLEX_MODEL:-}
+      CLAUDE_ROUTER_HIGH_COMPLEXITY_REASONING_MODEL: ${CLAUDE_ROUTER_HIGH_COMPLEXITY_REASONING_MODEL:-}
+      CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL: ${CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL:-}
+      CLAUDE_ROUTER_MAX_COMPLEXITY_SIMPLE_MODEL: ${CLAUDE_ROUTER_MAX_COMPLEXITY_SIMPLE_MODEL:-}
+      CLAUDE_ROUTER_MAX_COMPLEXITY_MEDIUM_MODEL: ${CLAUDE_ROUTER_MAX_COMPLEXITY_MEDIUM_MODEL:-}
+      CLAUDE_ROUTER_MAX_COMPLEXITY_COMPLEX_MODEL: ${CLAUDE_ROUTER_MAX_COMPLEXITY_COMPLEX_MODEL:-}
+      CLAUDE_ROUTER_MAX_COMPLEXITY_REASONING_MODEL: ${CLAUDE_ROUTER_MAX_COMPLEXITY_REASONING_MODEL:-}
+      CLAUDE_ROUTER_SIMPLE_KEYWORDS: ${CLAUDE_ROUTER_SIMPLE_KEYWORDS:-}
+      CLAUDE_ROUTER_MEDIUM_KEYWORDS: ${CLAUDE_ROUTER_MEDIUM_KEYWORDS:-}
+      CLAUDE_ROUTER_COMPLEX_KEYWORDS: ${CLAUDE_ROUTER_COMPLEX_KEYWORDS:-}
+      CLAUDE_ROUTER_REASONING_KEYWORDS: ${CLAUDE_ROUTER_REASONING_KEYWORDS:-}
+      CLAUDE_ROUTER_CLASSIFIER: ${CLAUDE_ROUTER_CLASSIFIER:-}
+      CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS: ${CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS:-}
+      CLAUDE_ROUTER_ADAPTIVE: ${CLAUDE_ROUTER_ADAPTIVE:-}
+      CLAUDE_ROUTER_SESSION_AFFINITY: ${CLAUDE_ROUTER_SESSION_AFFINITY:-}
+      CLAUDE_ROUTER_STALL_ESCALATION: ${CLAUDE_ROUTER_STALL_ESCALATION:-}
+      # Renamed to CLAUDE_ROUTER_DEFAULT_MODEL; passed only so a leftover value
+      # stops the gateway with a rename message instead of dropping the router.
       CODING_ROUTER_DEFAULT_MODEL: ${CODING_ROUTER_DEFAULT_MODEL:-}
-      CODING_ROUTER_SIMPLE_MODEL: ${CODING_ROUTER_SIMPLE_MODEL:-}
-      CODING_ROUTER_MEDIUM_MODEL: ${CODING_ROUTER_MEDIUM_MODEL:-}
-      CODING_ROUTER_COMPLEX_MODEL: ${CODING_ROUTER_COMPLEX_MODEL:-}
-      CODING_ROUTER_REASONING_MODEL: ${CODING_ROUTER_REASONING_MODEL:-}
-      CODING_ROUTER_SIMPLE_KEYWORDS: ${CODING_ROUTER_SIMPLE_KEYWORDS:-}
-      CODING_ROUTER_MEDIUM_KEYWORDS: ${CODING_ROUTER_MEDIUM_KEYWORDS:-}
-      CODING_ROUTER_COMPLEX_KEYWORDS: ${CODING_ROUTER_COMPLEX_KEYWORDS:-}
-      CODING_ROUTER_REASONING_KEYWORDS: ${CODING_ROUTER_REASONING_KEYWORDS:-}
-      CODING_ROUTER_CLASSIFIER: ${CODING_ROUTER_CLASSIFIER:-}
-      CODING_ROUTER_CLASSIFIER_TIMEOUT_MS: ${CODING_ROUTER_CLASSIFIER_TIMEOUT_MS:-}
-      CODING_ROUTER_ADAPTIVE: ${CODING_ROUTER_ADAPTIVE:-}
-      CODING_ROUTER_SESSION_AFFINITY: ${CODING_ROUTER_SESSION_AFFINITY:-}
-      CODING_ROUTER_STALL_ESCALATION: ${CODING_ROUTER_STALL_ESCALATION:-}
-      D3_DECISION_API_BASE: ${D3_DECISION_API_BASE:?Set D3_DECISION_API_BASE in .env}
-      D3_DECISION_API_KEY: ${D3_DECISION_API_KEY:?Set D3_DECISION_API_KEY in .env}
+      # Optional: empty runs without D3-mini (routers use the local heuristic).
+      D3_DECISION_API_BASE: ${D3_DECISION_API_BASE:-}
+      D3_DECISION_API_KEY: ${D3_DECISION_API_KEY:-}
       # Optional local model, served by your own vLLM server, for language and
       # personal-data detection before Presidio (pii-assist guardrail); empty
       # disables it. Never a cloud API. The key is required when it is set.
@@ -100,6 +118,7 @@ services:
       PRESIDIO_ANALYZER_API_BASE: http://presidio-analyzer:3000
       PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
       # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
+      # The launcher removes it when the mounted bundle holds no certificates.
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
       # Request and service spans go to Alloy, which writes them to Loki.
@@ -146,7 +165,7 @@ services:
     extra_hosts:
       - host.docker.internal:host-gateway
     # d3-local reaches the optional on-host D3-mini (d3 profile). No
-    # dependency: until it is healthy, coding-router classifies locally.
+    # dependency: until it is healthy, the claude-router routers classify locally.
     networks: [edge, internal, xberg-sandbox, d3-local]
     restart: unless-stopped
     healthcheck:

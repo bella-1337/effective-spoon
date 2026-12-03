@@ -47,6 +47,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                 {
                     "DATA_SOVEREIGNTY_REGION": "eu",
                     "D3_DECISION_API_BASE": "https://d3-mini.example.test:8443",
+                    "D3_DECISION_API_KEY": "k" * 32,
                 },
             )
         )
@@ -146,11 +147,12 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             "http://d3-mini:8000",
         ):
             with self.subTest(value=value):
-                self.module.validate_d3_endpoint({"D3_DECISION_API_BASE": value})
+                self.assertTrue(self.module.validate_d3_endpoint(
+                    {"D3_DECISION_API_BASE": value, "D3_DECISION_API_KEY": "k" * 32}
+                ))
 
     def test_d3_endpoint_fails_closed_before_writing_the_config(self) -> None:
         for value in (
-            "",
             "http://d3-mini.example.test:8000",
             "http://d3-mini:8001",
             "http://d3-mini:8000/",
@@ -178,6 +180,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             "LENS_GATEWAY_SECRET": "g" * 64,
             "DATA_SOVEREIGNTY_REGION": "eu",
             "D3_DECISION_API_BASE": "http://d3-mini:8000",
+            "D3_DECISION_API_KEY": "k" * 32,
             "UNRELATED": "kept",
         }
         environment.update(overrides)
@@ -259,6 +262,90 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         self.assertIn("embed", [model["model_name"] for model in config["model_list"]])
         self.assertNotIn("x-capabilities", config)
 
+    def test_gpu_host_capabilities_are_skipped_without_their_setting(self) -> None:
+        def prepare(directory: str, **environment: str) -> dict[str, Any]:
+            source, destination = self.write_capability_config(directory)
+            path = Path(directory) / "modules" / "capabilities" / "embeddings.yaml"
+            body = json.loads(path.read_text(encoding="utf-8"))
+            body["x-capability"]["skip_without"] = ["EMBED_BASE"]
+            body["x-capability"]["env"] = ["EMBED_BASE", "EMBED_KEY"]
+            path.write_text(json.dumps(body), encoding="utf-8")
+            with (
+                patch.object(self.module, "langfuse_is_available", return_value=False),
+                patch.object(self.module, "lens_is_available", return_value=False),
+            ):
+                self.module.prepare_config(source, destination, self.lens_environment(**environment))
+            return json.loads(destination.read_text(encoding="utf-8"))
+
+        with tempfile.TemporaryDirectory() as directory:
+            config = prepare(directory)
+        self.assertNotIn("cache", config["litellm_settings"])
+        self.assertEqual(config["model_list"], [])
+        with tempfile.TemporaryDirectory() as directory:
+            config = prepare(directory, EMBED_BASE="https://embed.example.test", EMBED_KEY="k")
+        self.assertTrue(config["litellm_settings"]["cache"])
+        # Naming a skipped capability keeps it, so the missing setting fails closed.
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "capability embeddings needs EMBED_BASE, EMBED_KEY"):
+                prepare(directory, LITELLM_CAPABILITIES="cache")
+
+    def test_runs_without_d3_and_removes_its_model(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source, destination = self.write_config(directory)
+            config = json.loads(source.read_text(encoding="utf-8"))
+            config["model_list"] = [
+                {"model_name": "d3-mini", "litellm_params": {"model": "hosted_vllm/vllm-sr/d3-mini"}},
+                {"model_name": "test-model", "litellm_params": {"model": "openai/test-model"}},
+            ]
+            source.write_text(json.dumps(config), encoding="utf-8")
+            with (
+                patch.object(self.module, "langfuse_is_available", return_value=False),
+                patch.object(self.module, "lens_is_available", return_value=False),
+            ):
+                self.module.prepare_config(source, destination, {"DATA_SOVEREIGNTY_REGION": "eu"})
+                written = json.loads(destination.read_text(encoding="utf-8"))
+                self.assertEqual([item["model_name"] for item in written["model_list"]], ["test-model"])
+                self.module.prepare_config(source, destination, {
+                    "DATA_SOVEREIGNTY_REGION": "eu",
+                    "D3_DECISION_API_BASE": "http://d3-mini:8000",
+                    "D3_DECISION_API_KEY": "k" * 32,
+                })
+                written = json.loads(destination.read_text(encoding="utf-8"))
+        self.assertEqual([item["model_name"] for item in written["model_list"]], ["d3-mini", "test-model"])
+        with self.assertRaisesRegex(ValueError, "D3_DECISION_API_KEY is required"):
+            self.module.validate_d3_endpoint({"D3_DECISION_API_BASE": "http://d3-mini:8000"})
+        self.assertFalse(self.module.validate_d3_endpoint({"D3_DECISION_API_KEY": "k" * 32}))
+
+    def test_gpu_host_bundle_is_trusted_only_when_it_holds_certificates(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory) / "gpu-host-ca-bundle.pem"
+            remote = {"D3_DECISION_API_BASE": "https://d3-mini.example.test:8443"}
+            with patch.object(self.module, "GPU_HOST_CA_PATH", str(bundle)):
+                bundle.write_text("-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n", encoding="utf-8")
+                environment = {"SSL_CERT_FILE": str(bundle), **remote}
+                self.assertTrue(self.module.gpu_host_trust(environment))
+                self.assertEqual(environment["SSL_CERT_FILE"], str(bundle))
+
+                # The placeholder Compose mounts when GPU_HOST_CA_BUNDLE is empty.
+                bundle.write_text((ROOT / "litellm" / "no-gpu-host-ca-bundle.pem").read_text(encoding="utf-8"),
+                                  encoding="utf-8")
+                for d3 in ({}, {"D3_DECISION_API_BASE": "http://d3-mini:8000"}):
+                    with self.subTest(d3=d3):
+                        environment = {"SSL_CERT_FILE": str(bundle), **d3}
+                        self.assertFalse(self.module.gpu_host_trust(environment))
+                        self.assertNotIn("SSL_CERT_FILE", environment)
+                for settings in (remote, {"BGE_M3_API_BASE": "https://bge-m3.example.test:9443/v1"}):
+                    with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, "gpu-host-ca-bundle"):
+                        self.module.gpu_host_trust({"SSL_CERT_FILE": str(bundle), **settings})
+
+                # Docker creates a directory when the configured file is missing.
+                bundle.unlink()
+                bundle.mkdir()
+                environment = {"SSL_CERT_FILE": str(bundle)}
+                self.assertFalse(self.module.gpu_host_trust(environment))
+                self.assertNotIn("SSL_CERT_FILE", environment)
+        self.assertFalse(self.module.gpu_host_trust({}))
+
     def test_capabilities_can_be_narrowed_but_not_extended(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             config = self.prepare_capabilities(directory, LITELLM_CAPABILITIES="none")
@@ -279,6 +366,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             {
                 "DATA_SOVEREIGNTY_REGION": "eu",
                 "D3_DECISION_API_BASE": "http://d3-mini:8000",
+                "D3_DECISION_API_KEY": "k" * 32,
                 "UNRELATED": "kept",
             },
         )

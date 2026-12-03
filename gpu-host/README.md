@@ -6,7 +6,7 @@ which presents one certificate issued by this host's dedicated mkcert CA:
 
 | Service | Engine | Model | Endpoint | Used by |
 | --- | --- | --- | --- | --- |
-| `d3-mini` | vLLM Semantic Router model runtime | `vllm-sr/d3-mini` (coding-tier decisions) | `https://<D3_SERVER_NAME>:8443` | `litellm-prod` and `litellm-dev` (`coding-router`) |
+| `d3-mini` | vLLM Semantic Router model runtime | `vllm-sr/d3-mini` (coding-tier decisions) | `https://<D3_SERVER_NAME>:8443` | `litellm-prod` and `litellm-dev` (`claude-router`) |
 | `bge-m3` | Hugging Face Text Embeddings Inference (TEI) | `BAAI/bge-m3` (1,024-dimension dense embeddings) | `https://<BGE_M3_SERVER_NAME>:9443/v1` | `litellm-dev` only (semantic cache, MCP tool filter, pgvector, Xberg auto-indexing) |
 
 The proxy publishes only the three Decisions routes for D3 and only
@@ -106,8 +106,11 @@ docker compose --env-file .env --env-file state/compose.env down
 
 ## Trust the CA on the LiteLLM hosts
 
-LiteLLM verifies both endpoints, and every completion provider, against the one
-bundle named by `SSL_CERT_FILE` in its containers. On each LiteLLM host:
+The LiteLLM stack runs without this host when these settings are empty; see
+[Getting started](../docs/getting-started.md#optional-connect-the-remote-gpu-host).
+Once connected, LiteLLM verifies both endpoints, and every completion provider,
+against the one bundle named by `SSL_CERT_FILE` in its containers. On each
+LiteLLM host:
 
 1. Copy `gpu-host/state/mkcert/rootCA.pem` from the GPU host. It is the public
    CA certificate only. **Never copy `rootCA-key.pem`**; it stays on the GPU
@@ -132,7 +135,7 @@ bundle named by `SSL_CERT_FILE` in its containers. On each LiteLLM host:
 | `D3_DECISION_API_BASE` | `https://<D3_SERVER_NAME>:<D3_PUBLIC_PORT>` | prod and dev |
 | `D3_DECISION_API_KEY` | `D3_API_KEY` | prod and dev |
 | `BGE_M3_API_BASE` | `https://<BGE_M3_SERVER_NAME>:<BGE_M3_PUBLIC_PORT>/v1` | dev |
-| `BGE_M3_API_KEY` | `BGE_M3_API_KEY` | dev (any placeholder on prod) |
+| `BGE_M3_API_KEY` | `BGE_M3_API_KEY` | dev (leave empty on prod) |
 
 4. Recreate the proxies: `docker compose --profile prod --profile dev up -d
    --force-recreate litellm-prod litellm-dev`.

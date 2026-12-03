@@ -21,8 +21,25 @@ REGION_ENV = "DATA_SOVEREIGNTY_REGION"
 SECRETS_DIR = PurePosixPath("/app/secrets")
 DEFAULT_AZURE_API_VERSION = "2025-04-01-preview"
 TIERS = ("SIMPLE", "MEDIUM", "COMPLEX", "REASONING")
+# Each complexity router: (model name, prefix of its own model settings).
+# Every router reads the shared CLAUDE_ROUTER_* classifier, keyword, and flag
+# settings below; only the default and tier models are its own.
+ROUTERS = (
+    ("claude-router", "CLAUDE_ROUTER"),
+    ("claude-router-high-complexity", "CLAUDE_ROUTER_HIGH_COMPLEXITY"),
+    ("claude-router-max-complexity", "CLAUDE_ROUTER_MAX_COMPLEXITY"),
+)
+ROUTER_NAMES = frozenset(name for name, _ in ROUTERS)
 # Names the static configs already use for self-hosted and internal models.
-RESERVED_MODEL_NAMES = frozenset({"d3-mini", "bge-m3", "test-model", "coding-router"})
+RESERVED_MODEL_NAMES = frozenset({"d3-mini", "bge-m3", "test-model", *ROUTER_NAMES})
+# LiteLLM maps reasoning_effort to adaptive thinking with output_config.effort
+# on current Claude models, and to each provider's own effort setting elsewhere.
+REASONING_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+EFFORT_VARIANTS_ENV = "MODEL_EFFORT_VARIANTS"
+D3_API_BASE_ENV = "D3_DECISION_API_BASE"
+# coding-router became claude-router; a leftover value must stop the gateway,
+# not silently remove the router that clients call.
+LEGACY_ROUTER_ENV = "CODING_ROUTER_DEFAULT_MODEL"
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 BEDROCK_MODEL_ID = re.compile(r"[a-z0-9-]+\.[A-Za-z0-9._:-]+")
 AZURE_DEPLOYMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -34,12 +51,20 @@ DEFAULT_CLASSIFIER_TIMEOUT_MS = 3000
 MAX_TIER_KEYWORDS = 50
 ROUTER_KEYWORD = re.compile(r"[^\x00-\x1f\x7f,]{1,100}")
 FLAG_VALUES = {"": False, "false": False, "0": False, "no": False, "true": True, "1": True, "yes": True}
-# Every coding-router setting other than CODING_ROUTER_DEFAULT_MODEL.
-CODING_ROUTER_SETTINGS = (
-    *(f"CODING_ROUTER_{tier}_MODEL" for tier in TIERS),
-    *(f"CODING_ROUTER_{tier}_KEYWORDS" for tier in TIERS),
-    "CODING_ROUTER_CLASSIFIER", "CODING_ROUTER_CLASSIFIER_TIMEOUT_MS", "CODING_ROUTER_ADAPTIVE",
-    "CODING_ROUTER_SESSION_AFFINITY", "CODING_ROUTER_STALL_ESCALATION",
+# Settings every enabled router shares; they need at least one router.
+SHARED_ROUTER_SETTINGS = (
+    *(f"CLAUDE_ROUTER_{tier}_KEYWORDS" for tier in TIERS),
+    "CLAUDE_ROUTER_CLASSIFIER", "CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS", "CLAUDE_ROUTER_ADAPTIVE",
+    "CLAUDE_ROUTER_SESSION_AFFINITY", "CLAUDE_ROUTER_STALL_ESCALATION",
+)
+# Every router setting, for Compose and the documentation contract.
+ROUTER_SETTINGS = (
+    *(
+        name
+        for _, prefix in ROUTERS
+        for name in (f"{prefix}_DEFAULT_MODEL", *(f"{prefix}_{tier}_MODEL" for tier in TIERS))
+    ),
+    *SHARED_ROUTER_SETTINGS,
 )
 
 
@@ -237,15 +262,24 @@ def tier_keywords(environ: Mapping[str, str], name: str) -> list[str]:
 
 
 def router_classifier(environ: Mapping[str, str]) -> dict[str, Any]:
-    """Classifier settings: D3-mini with a short timeout, or the call-free heuristic."""
-    classifier = environ.get("CODING_ROUTER_CLASSIFIER", "").strip().lower() or "d3-mini"
-    timeout_ms = env_int(environ, "CODING_ROUTER_CLASSIFIER_TIMEOUT_MS", DEFAULT_CLASSIFIER_TIMEOUT_MS, 100, 30000)
+    """Classifier settings: D3-mini with a short timeout, or the call-free heuristic.
+
+    D3-mini is the default only while D3_DECISION_API_BASE is set; without the
+    GPU host (or the d3 profile) the routers use the heuristic.
+    """
+    d3_configured = bool(environ.get(D3_API_BASE_ENV, "").strip())
+    classifier = environ.get("CLAUDE_ROUTER_CLASSIFIER", "").strip().lower() or (
+        "d3-mini" if d3_configured else "heuristic"
+    )
+    if classifier == "d3-mini" and not d3_configured:
+        raise ValueError(f"CLAUDE_ROUTER_CLASSIFIER=d3-mini needs {D3_API_BASE_ENV}")
+    timeout_ms = env_int(environ, "CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS", DEFAULT_CLASSIFIER_TIMEOUT_MS, 100, 30000)
     if classifier == "heuristic":
-        if environ.get("CODING_ROUTER_CLASSIFIER_TIMEOUT_MS", "").strip():
-            raise ValueError("CODING_ROUTER_CLASSIFIER_TIMEOUT_MS applies only to CODING_ROUTER_CLASSIFIER=d3-mini")
+        if environ.get("CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS", "").strip():
+            raise ValueError("CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS applies only to CLAUDE_ROUTER_CLASSIFIER=d3-mini")
         return {"classifier_type": "heuristic"}
     if classifier != "d3-mini":
-        raise ValueError("CODING_ROUTER_CLASSIFIER must be d3-mini or heuristic")
+        raise ValueError("CLAUDE_ROUTER_CLASSIFIER must be d3-mini or heuristic")
     return {
         "classifier_type": "oss_classifier",
         "opensource_classifier_config": {"deployment_name": "d3-mini", "timeout_ms": timeout_ms},
@@ -255,47 +289,60 @@ def router_classifier(environ: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
-def coding_router(environ: Mapping[str, str], available: set[str]) -> list[dict[str, Any]]:
-    """Return the coding-router entry when CODING_ROUTER_DEFAULT_MODEL is set.
+def effort_variants(environ: Mapping[str, str], entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return MODEL_EFFORT_VARIANTS entries: a provider model at a fixed reasoning effort.
 
-    Every model a tier names must be a generated provider model, so routing can
-    only choose between deployments that already passed the region check.
+    Each item is ``variant-name=model-name:effort``. The variant copies the
+    named model's region-checked parameters and adds only reasoning_effort, so
+    a router tier can ask for, say, Sonnet with deeper thinking without a
+    second provider deployment.
     """
-    default = environ.get("CODING_ROUTER_DEFAULT_MODEL", "").strip()
-    if not default:
-        stray = [
-            name for name in CODING_ROUTER_SETTINGS
-            if environ.get(name, "").strip().lower() not in ("", "false", "0", "no")
-        ]
-        if stray:
-            raise ValueError(f"{', '.join(stray)} need CODING_ROUTER_DEFAULT_MODEL")
-        return []
-    if default not in available:
-        raise ValueError(f"CODING_ROUTER_DEFAULT_MODEL={default!r} is not a configured provider model")
-    tiers: dict[str, str | list[str]] = {}
-    for tier in TIERS:
-        name = f"CODING_ROUTER_{tier}_MODEL"
-        pool = list(dict.fromkeys(item.strip() for item in environ.get(name, "").split(",") if item.strip()))
-        for model in pool:
-            if model not in available:
-                raise ValueError(f"{name}: {model!r} is not a configured provider model")
-        tiers[tier] = pool[0] if len(pool) == 1 else pool or default
+    by_name = {entry["model_name"]: entry for entry in entries}
+    variants = []
+    for raw in environ.get(EFFORT_VARIANTS_ENV, "").split(","):
+        item = raw.strip()
+        if not item:
+            continue
+        name, separator, target = (part.strip() for part in item.partition("="))
+        base, colon, effort = (part.strip() for part in target.rpartition(":"))
+        if not separator or not colon or not MODEL_NAME.fullmatch(name):
+            raise ValueError(f"{EFFORT_VARIANTS_ENV}: write {item!r} as variant-name=model-name:effort")
+        if base not in by_name:
+            raise ValueError(f"{EFFORT_VARIANTS_ENV}: {base!r} is not a configured provider model")
+        if effort not in REASONING_EFFORTS:
+            raise ValueError(f"{EFFORT_VARIANTS_ENV}: effort for {name!r} must be one of: {', '.join(REASONING_EFFORTS)}")
+        variants.append({
+            "model_name": name,
+            "litellm_params": {**by_name[base]["litellm_params"], "reasoning_effort": effort},
+        })
+    return variants
+
+
+def model_pool(environ: Mapping[str, str], name: str, available: set[str]) -> list[str]:
+    pool = list(dict.fromkeys(item.strip() for item in environ.get(name, "").split(",") if item.strip()))
+    for model in pool:
+        if model not in available:
+            raise ValueError(f"{name}: {model!r} is not a configured provider model")
+    return pool
+
+
+def shared_router_config(environ: Mapping[str, str]) -> dict[str, Any]:
+    """Classifier, keyword, and flag settings every router uses."""
     keyword_rules = [
         {"keywords": keywords, "tier": tier}
         for tier in TIERS
-        if (keywords := tier_keywords(environ, f"CODING_ROUTER_{tier}_KEYWORDS"))
+        if (keywords := tier_keywords(environ, f"CLAUDE_ROUTER_{tier}_KEYWORDS"))
     ]
-    session_affinity = env_flag(environ, "CODING_ROUTER_SESSION_AFFINITY")
-    stall_escalation = env_flag(environ, "CODING_ROUTER_STALL_ESCALATION")
+    session_affinity = env_flag(environ, "CLAUDE_ROUTER_SESSION_AFFINITY")
+    stall_escalation = env_flag(environ, "CLAUDE_ROUTER_STALL_ESCALATION")
     if session_affinity and stall_escalation:
         raise ValueError(
-            "CODING_ROUTER_SESSION_AFFINITY and CODING_ROUTER_STALL_ESCALATION cannot both be true; "
+            "CLAUDE_ROUTER_SESSION_AFFINITY and CLAUDE_ROUTER_STALL_ESCALATION cannot both be true; "
             "a pinned session is never reclassified, so a stall could not be detected"
         )
     config: dict[str, Any] = {
         **router_classifier(environ),
-        "tiers": tiers,
-        "adaptive": env_flag(environ, "CODING_ROUTER_ADAPTIVE"),
+        "adaptive": env_flag(environ, "CLAUDE_ROUTER_ADAPTIVE"),
         "session_affinity": session_affinity,
         "stall_escalation_enabled": stall_escalation,
         # Both only act on a request that would otherwise fail: a prompt larger
@@ -306,14 +353,57 @@ def coding_router(environ: Mapping[str, str], available: set[str]) -> list[dict[
     }
     if keyword_rules:
         config["keyword_tier_rules"] = keyword_rules
-    return [{
-        "model_name": "coding-router",
-        "litellm_params": {
-            "model": "auto_router/complexity_router",
-            "complexity_router_default_model": default,
-            "complexity_router_config": config,
-        },
-    }]
+    return config
+
+
+def claude_routers(environ: Mapping[str, str], available: set[str]) -> list[dict[str, Any]]:
+    """Return one complexity-router entry for each router whose DEFAULT_MODEL is set.
+
+    Every model a tier names must be a generated provider model or effort
+    variant, so routing can only choose between deployments that already
+    passed the region check.
+    """
+    if environ.get(LEGACY_ROUTER_ENV, "").strip():
+        raise ValueError(
+            f"{LEGACY_ROUTER_ENV} is no longer read: coding-router is now claude-router; "
+            "rename every CODING_ROUTER_* setting to CLAUDE_ROUTER_*"
+        )
+    routers = []
+    for model_name, prefix in ROUTERS:
+        default = environ.get(f"{prefix}_DEFAULT_MODEL", "").strip()
+        tier_names = [f"{prefix}_{tier}_MODEL" for tier in TIERS]
+        if not default:
+            stray = [name for name in tier_names if environ.get(name, "").strip()]
+            if stray:
+                raise ValueError(f"{', '.join(stray)} need {prefix}_DEFAULT_MODEL")
+            continue
+        if default not in available:
+            raise ValueError(f"{prefix}_DEFAULT_MODEL={default!r} is not a configured provider model")
+        tiers: dict[str, str | list[str]] = {}
+        for tier, name in zip(TIERS, tier_names):
+            pool = model_pool(environ, name, available)
+            tiers[tier] = pool[0] if len(pool) == 1 else pool or default
+        routers.append((model_name, default, tiers))
+    if not routers:
+        stray = [
+            name for name in SHARED_ROUTER_SETTINGS
+            if environ.get(name, "").strip().lower() not in ("", "false", "0", "no")
+        ]
+        if stray:
+            raise ValueError(f"{', '.join(stray)} need CLAUDE_ROUTER_DEFAULT_MODEL or another router's DEFAULT_MODEL")
+        return []
+    shared = shared_router_config(environ)
+    return [
+        {
+            "model_name": model_name,
+            "litellm_params": {
+                "model": "auto_router/complexity_router",
+                "complexity_router_default_model": default,
+                "complexity_router_config": {**shared, "tiers": tiers},
+            },
+        }
+        for model_name, default, tiers in routers
+    ]
 
 
 def sovereign_model_list(
@@ -326,6 +416,7 @@ def sovereign_model_list(
         *azure_models(environ, region, policy),
         *vertex_models(environ, region, policy, secrets_dir),
     ]
+    entries += effort_variants(environ, entries)
     names = [entry["model_name"] for entry in entries]
     duplicates = sorted({name for name in names if names.count(name) > 1})
     if duplicates:
@@ -333,4 +424,4 @@ def sovereign_model_list(
     reserved = sorted(RESERVED_MODEL_NAMES.intersection(names))
     if reserved:
         raise ValueError(f"model names are reserved by the stack: {', '.join(reserved)}")
-    return region, [*entries, *coding_router(environ, set(names))]
+    return region, [*entries, *claude_routers(environ, set(names))]

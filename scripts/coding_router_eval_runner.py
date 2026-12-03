@@ -1,4 +1,4 @@
-"""Classify labelled prompts with LiteLLM's own coding-router code.
+"""Classify labelled prompts with LiteLLM's own complexity-router code (claude-router and its variants).
 
 Runs inside the pinned LiteLLM image, started by
 scripts/maintenance.py coding-router-compare; it is not meant to be run

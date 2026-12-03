@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: cd5795b5913b64049b22551cbbc9c7a4bd30c8c30bf90b4f475836ef1ebcebd5 -->
+<!-- human-version-of: docs/getting-started.md sha256: b6d2c0c2e7667ce21bc4421918a1d8ac46de881ca7c24438e9ae6a77f8994371 -->
 
 # Getting started
 
@@ -8,6 +8,13 @@ This guide takes you through a first deployment, from the environment file to
 a verified, running stack. Install the
 [prerequisites](../README.md#prerequisites) first, then follow steps 1–8 in
 order.
+
+!!! tip "No GPU host needed"
+    The stack starts without the remote GPU host. Without it, the Claude
+    routers pick a model tier with LiteLLM's built-in scoring instead of
+    D3-mini, and the development features that need BGE-M3 embeddings are
+    switched off. You can
+    [connect the GPU host later](#optional-connect-the-remote-gpu-host).
 
 ## 1. Configure the environment
 
@@ -27,11 +34,30 @@ cp .env.optional.example .env.optional
 chmod 600 .env.optional
 ```
 
-Then:
+Then fill in `.env`.
 
-1. Replace every required placeholder.
-2. Review the operational defaults.
-3. Validate the core result before startup:
+**Required:**
+
+- `STACK_DOMAIN` and `DATA_SOVEREIGNTY_REGION`;
+- every value that starts with `replace_with_`: the database, Grafana,
+  SearXNG, Qdrant, and pgvector secrets, and `LITELLM_MASTER_KEY`.
+
+To fill every `replace_with_` placeholder with a new random value at once:
+
+```sh
+python3 -c 'import pathlib, re, secrets; p = pathlib.Path(".env"); p.write_text(re.sub(r"replace_with_\w+", lambda m: secrets.token_urlsafe(32), p.read_text()))'
+```
+
+**Can stay empty:**
+
+- the cloud model lists;
+- `MODEL_EFFORT_VARIANTS` and the `CLAUDE_ROUTER_*` routers;
+- `PII_ASSIST_*`;
+- the five remote GPU host settings: `D3_DECISION_API_BASE`,
+  `D3_DECISION_API_KEY`, `BGE_M3_API_BASE`, `BGE_M3_API_KEY`, and
+  `GPU_HOST_CA_BUNDLE`.
+
+Review the operational defaults, then validate the result before startup:
 
 ```sh
 docker compose config --quiet
@@ -162,25 +188,6 @@ unless that device explicitly trusts the local CA.
 !!! warning
     Never publish the generated private key or the CA root key. Do not use the
     local fallback for the on-prem deployment.
-
-### Trust the remote GPU host
-
-D3-mini and BGE-M3 run on the remote GPU host, behind TLS issued by that
-host's own mkcert CA (see the [GPU host guide](../gpu-host/README.md)).
-
-1. Copy its public `gpu-host/state/mkcert/rootCA.pem` to this host. Never copy
-   `rootCA-key.pem`.
-2. Build the bundle that `GPU_HOST_CA_BUNDLE` mounts into both LiteLLM
-   containers:
-
-```sh
-./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
-```
-
-The LiteLLM containers resolve the GPU host's names through DNS. Entries in
-this host's `/etc/hosts` are not visible inside containers. So create DNS
-records for the names in `D3_DECISION_API_BASE` and `BGE_M3_API_BASE` that
-point at the GPU host's private IP.
 
 ## 3. Resolve the hostnames
 
@@ -447,29 +454,6 @@ curl --silent --output /dev/null --write-out '%{http_code}\n' \
   -H "Host: search.$STACK_DOMAIN" "https://$LITELLM_PROD_HOST/"
 ```
 
-### Check the remote models
-
-For either profile, verify the remote D3 integration through LiteLLM rather
-than calling the classifier host directly. For the development profile, also
-check that the remote BGE-M3 endpoint returns a 1,024-dimension embedding:
-
-```sh
-curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
-  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"bge-m3","input":"embedding probe"}' |
-  python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"][0]["embedding"]))'
-```
-
-The D3 check:
-
-```sh
-curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
-  -H "Authorization: ******" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"d3-mini","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
-```
-
 ### If curl does not trust the certificate
 
 If command-line `curl` does not use the operating system trust store, point it
@@ -490,6 +474,83 @@ curl --cacert "$(mkcert -CAROOT)/rootCA.pem" \
 1. Open `https://$GRAFANA_HOST`.
 2. Sign in as `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env`.
 3. Open the LiteLLM dashboards.
+
+## Optional: connect the remote GPU host
+
+The remote GPU host runs two models:
+
+- **D3-mini** decides which tier each Claude router request belongs to.
+- **BGE-M3** creates embeddings for the development profile's semantic cache,
+  vector store, MCP tool filter, and Xberg indexing.
+
+Deploy it with the [GPU host guide](../gpu-host/README.md), then connect this
+stack as below. If this host has an NVIDIA GPU, the
+[`d3` profile](d3-mini-on-host.md) can run D3-mini here instead, with no CA
+bundle.
+
+### Trust the remote GPU host
+
+The GPU host's TLS certificate comes from its own mkcert CA.
+
+1. Copy its public `gpu-host/state/mkcert/rootCA.pem` to this host. Never copy
+   `rootCA-key.pem`.
+2. Build the bundle that `GPU_HOST_CA_BUNDLE` mounts into both LiteLLM
+   containers:
+
+   ```sh
+   ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
+   ```
+
+3. Set the five settings in `.env`, using the values `gpu-host/deploy.py`
+   prints:
+
+   ```dotenv
+   D3_DECISION_API_BASE=https://d3-mini.${STACK_DOMAIN}:8443
+   D3_DECISION_API_KEY=<D3_API_KEY from the GPU host>
+   BGE_M3_API_BASE=https://bge-m3.${STACK_DOMAIN}:9443/v1
+   BGE_M3_API_KEY=<BGE_M3_API_KEY from the GPU host>
+   GPU_HOST_CA_BUNDLE=./traefik/certs/gpu-host-ca-bundle.pem
+   ```
+
+4. Create DNS records for the names in `D3_DECISION_API_BASE` and
+   `BGE_M3_API_BASE` that point at the GPU host's private IP. The LiteLLM
+   containers resolve names through DNS; this host's `/etc/hosts` is not
+   visible inside them.
+5. Recreate the gateways:
+
+   ```sh
+   docker compose --profile prod --profile dev up -d --force-recreate litellm-prod litellm-dev
+   ```
+
+Each gateway's log reports the result, for example
+`D3-mini: https://d3-mini.ai.corp.example:8443; GPU host CA bundle: trusted`.
+
+!!! note "Safety checks"
+    A gateway refuses to start when an `https://` GPU host URL is set but
+    `GPU_HOST_CA_BUNDLE` is empty or holds no certificates, or when
+    `D3_DECISION_API_BASE` is set without its key. While the bundle is not in
+    use, the gateways trust only the public certificate authorities in their
+    image.
+
+### Check the remote models
+
+Check D3-mini through LiteLLM rather than calling the GPU host directly. For
+the development profile, also check that BGE-M3 returns a 1,024-dimension
+embedding:
+
+```sh
+eval "$(python3 scripts/maintenance.py stack-env)"
+LITELLM_MASTER_KEY="$(grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-)"
+curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"d3-mini","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
+curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"bge-m3","input":"embedding probe"}' |
+  python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"][0]["embedding"]))'
+```
 
 ## Stop, restart, and remove
 

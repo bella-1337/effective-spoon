@@ -130,9 +130,11 @@ dedicated mkcert CA; the LiteLLM hosts trust that CA through
 
 - **About 23 GiB at worst** leaves more than 20 GB free. Neither engine reserves
   memory up front, so no per-process fractions are needed.
-- **D3-mini is on prod's request path.** `coding-router` calls it on every
-  request unless `CODING_ROUTER_CLASSIFIER=heuristic`. If it fails or takes
-  longer than `CODING_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds), LiteLLM
+- **D3-mini is on prod's request path** once it is configured. The Claude
+  routers (`claude-router` and its high- and max-complexity versions) call it
+  on every request unless `CLAUDE_ROUTER_CLASSIFIER=heuristic` or
+  `D3_DECISION_API_BASE` is empty. If it fails or takes
+  longer than `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds), LiteLLM
   scores the request locally. Keep the host on the same site network and
   firewalled to both LiteLLM hosts.
 - **BGE-M3** has its own API key, which guards every compute route. Keep its

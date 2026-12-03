@@ -34,6 +34,7 @@ from gateway_features import (
     apply_integrations,
     missing_capability_environment,
     selected_capabilities,
+    skipped_capabilities,
 )
 from sovereign_models import sovereign_model_list
 
@@ -58,11 +59,20 @@ LENS_ENV = (
 LENS_SECRETS = ("LITELLM_LENS_SERVICE_TOKEN", "LENS_GATEWAY_SECRET")
 # Lens and LiteLLM both reject connection secrets outside this length range.
 LENS_SECRET_LENGTH = range(32, 513)
-# D3-mini receives every coding-router prompt. A remote host is reached only
+# D3-mini receives every claude-router prompt. A remote host is reached only
 # over HTTPS; plain HTTP is allowed only for the optional on-host d3 profile,
-# whose service is reachable solely on the internal d3-local network.
+# whose service is reachable solely on the internal d3-local network. Left
+# empty, the stack runs without D3-mini and the routers use the heuristic.
 D3_API_BASE_ENV = "D3_DECISION_API_BASE"
+D3_API_KEY_ENV = "D3_DECISION_API_KEY"
 D3_LOCAL_API_BASE = "http://d3-mini:8000"
+D3_MODEL_NAME = "d3-mini"
+BGE_M3_API_BASE_ENV = "BGE_M3_API_BASE"
+# compose.gateway.yml mounts GPU_HOST_CA_BUNDLE here and points SSL_CERT_FILE
+# at it. Without the GPU host the file is empty, and an SSL_CERT_FILE naming it
+# would break every HTTPS call, cloud providers included.
+GPU_HOST_CA_PATH = "/etc/ssl/certs/gpu-host-ca-bundle.pem"
+PEM_CERTIFICATE = "-----BEGIN CERTIFICATE-----"
 
 
 def service_resolves(host: str, port: int) -> bool:
@@ -159,10 +169,15 @@ def validate_lens_environment(environ: Mapping[str, str] = os.environ) -> None:
             )
 
 
-def validate_d3_endpoint(environ: Mapping[str, str] = os.environ) -> None:
+def validate_d3_endpoint(environ: Mapping[str, str] = os.environ) -> bool:
+    """Return whether D3-mini is configured; fail closed on an unsafe endpoint."""
     value = environ.get(D3_API_BASE_ENV, "").strip()
+    if not value:
+        return False
+    if not environ.get(D3_API_KEY_ENV, "").strip():
+        raise ValueError(f"{D3_API_BASE_ENV} is set, so {D3_API_KEY_ENV} is required")
     if value == D3_LOCAL_API_BASE:
-        return
+        return True
     parsed = urlsplit(value)
     try:
         port_is_valid = parsed.port is None or parsed.port > 0
@@ -179,9 +194,45 @@ def validate_d3_endpoint(environ: Mapping[str, str] = os.environ) -> None:
         or parsed.path.rstrip("/")
     ):
         raise ValueError(
-            f"{D3_API_BASE_ENV} must be an https:// base URL without a path, or "
-            f"{D3_LOCAL_API_BASE} for the on-host d3 profile"
+            f"{D3_API_BASE_ENV} must be an https:// base URL without a path, "
+            f"{D3_LOCAL_API_BASE} for the on-host d3 profile, or empty to run without D3-mini"
         )
+    return True
+
+
+def without_d3(config: dict[str, Any]) -> None:
+    """Remove the static d3-mini model, which needs D3_DECISION_API_BASE."""
+    static = config.get("model_list") or []
+    config["model_list"] = [
+        item for item in static if not (isinstance(item, dict) and item.get("model_name") == D3_MODEL_NAME)
+    ]
+
+
+def gpu_host_trust(environ: MutableMapping[str, str]) -> bool:
+    """Return whether the GPU host CA bundle is trusted.
+
+    SSL_CERT_FILE is kept only while it names a file holding certificates.
+    Otherwise it is removed, so the image's public roots apply, and a remote
+    D3-mini or BGE-M3 URL, which needs the GPU host's CA, fails closed.
+    """
+    path = environ.get("SSL_CERT_FILE")
+    if path is None:
+        return False
+    try:
+        usable = Path(path).is_file() and PEM_CERTIFICATE in Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        usable = False
+    if usable:
+        return path == GPU_HOST_CA_PATH
+    environ.pop("SSL_CERT_FILE")
+    remote = [name for name in (D3_API_BASE_ENV, BGE_M3_API_BASE_ENV) if environ.get(name, "").strip().startswith("https://")]
+    if remote:
+        raise ValueError(
+            f"{' and '.join(remote)} point at the GPU host, but GPU_HOST_CA_BUNDLE is not a certificate "
+            "bundle; build it with ./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem, "
+            f"or leave {D3_API_BASE_ENV} and {BGE_M3_API_BASE_ENV} empty to run without the GPU host"
+        )
+    return False
 
 
 def with_sovereign_models(config: dict[str, Any], environ: Mapping[str, str]) -> tuple[str, list[str]]:
@@ -343,10 +394,17 @@ def prepare_config(
     layered_config = layered(source, _read_yaml)
     selected = selected_capabilities(declared_capabilities(layered_config), current)
     config, capabilities = with_capabilities(layered_config, source.parent, _read_yaml, selected)
+    skipped = skipped_capabilities(capabilities, current, selected)
+    if skipped:
+        kept = [item["name"] for item in capabilities if item["name"] not in skipped]
+        config, capabilities = with_capabilities(layered_config, source.parent, _read_yaml, kept)
     problems = missing_capability_environment(capabilities, current)
     if problems:
         raise ValueError("; ".join(problems))
-    validate_d3_endpoint(current)
+    d3_enabled = validate_d3_endpoint(current)
+    gpu_host_trusted = gpu_host_trust(current)
+    if not d3_enabled:
+        without_d3(config)
     region, models = with_sovereign_models(config, current)
     assist_model = with_pii_assist(config, current)
     states = {state.name: state for state in apply_integrations(INTEGRATIONS, config, current)}
@@ -363,6 +421,14 @@ def prepare_config(
         + (f"{PII_ASSIST_MODEL_NAME} (vLLM {assist_model})" if assist_model else "not configured; Presidio runs alone")
     )
     print("Capabilities: " + (", ".join(item["name"] for item in capabilities) or "none"))
+    if skipped:
+        print("Capabilities skipped until their GPU host settings are set: " + ", ".join(skipped))
+    print(
+        "D3-mini: "
+        + (current[D3_API_BASE_ENV].strip() if d3_enabled else "not configured; Claude routers classify locally")
+        + "; GPU host CA bundle: "
+        + ("trusted" if gpu_host_trusted else "not in use")
+    )
     print("Integration switches: " + "; ".join(f"{state.name} ({state.reason})" for state in states.values()))
     return states["Langfuse"].enabled, states["Lens"].enabled
 

@@ -29,7 +29,7 @@ It provides:
 - optional LiteLLM Lens (`lens` profile), embedded in the LiteLLM dashboard,
   for AI review of agent traces, backed by its own ClickHouse;
 - optional on-host D3-mini (`d3` profile) on the stack host's NVIDIA GPU, in
-  place of the remote GPU host, for `coding-router` decisions;
+  place of the remote GPU host, for `claude-router` decisions;
 - an optional documentation site (`docs` profile) at `DOCS_HOST`
   (`gateway-deployment-docs.${STACK_DOMAIN}`), served by `zensical serve` from
   the deployed revision.
@@ -145,7 +145,11 @@ on the Compose network: the Langfuse callbacks, and the LiteLLM Lens connection,
 whose `LITELLM_LENS_*` variables it removes from the proxy process when Lens is
 not running. An enabled integration with missing credentials fails closed.
 It also refuses a `D3_DECISION_API_BASE` that is not an HTTPS base URL, except
-`http://d3-mini:8000` for the on-host `d3` profile.
+`http://d3-mini:8000` for the on-host `d3` profile. The remote GPU host is
+optional: with `D3_DECISION_API_BASE` empty it removes the `d3-mini` model and
+the Claude routers use LiteLLM's local heuristic, and with `BGE_M3_API_BASE`
+empty the development gateway skips the `embeddings` capability and every
+capability that requires it (`skip_without` in the capability module).
 
 ## Gateway Configuration
 
@@ -191,13 +195,17 @@ share exists once:
    or documentation route. SearXNG has no route; it is reachable only through
    LiteLLM's authenticated `searxng-search` tool.
 3. LiteLLM authenticates API requests with `LITELLM_MASTER_KEY`.
-4. Requests for `coding-router` are classified by the authenticated D3-mini
+4. Requests for `claude-router`, `claude-router-high-complexity`, or
+   `claude-router-max-complexity` are classified by the authenticated D3-mini
    Decisions endpoint (on the remote GPU host, or on this host with the `d3`
    profile), or by LiteLLM's local heuristic when
-   `CODING_ROUTER_CLASSIFIER=heuristic`. LiteLLM selects a model from the tier's
-   `CODING_ROUTER_*_MODEL` list and scores the request locally if D3-mini
-   fails or times out. The router exists only when
-   `CODING_ROUTER_DEFAULT_MODEL` is set.
+   `CLAUDE_ROUTER_CLASSIFIER=heuristic`. LiteLLM selects a model from that
+   router's tier list (`CLAUDE_ROUTER_<TIER>_MODEL`,
+   `CLAUDE_ROUTER_HIGH_COMPLEXITY_<TIER>_MODEL`, or
+   `CLAUDE_ROUTER_MAX_COMPLEXITY_<TIER>_MODEL`), which may name a
+   `MODEL_EFFORT_VARIANTS` entry, and scores the request locally if D3-mini
+   fails or times out. Each router exists only when its `DEFAULT_MODEL` is
+   set.
 5. The `eu-data-protection` policy runs two guardrails. When
    `PII_ASSIST_API_BASE` is set, `pii-assist` first asks the local
    `pii-assist` model (served by your own vLLM server on the Docker host or a
@@ -247,6 +255,11 @@ Decisions routes over verified TLS and should firewall access to the LiteLLM hos
 Both LiteLLM containers mount `GPU_HOST_CA_BUNDLE`, the standard public roots plus
 the GPU host's dedicated mkcert CA, as `SSL_CERT_FILE`, so private-PKI trust does
 not break provider TLS. `./scripts/maintenance.py gpu-host-ca-bundle` builds it.
+With `GPU_HOST_CA_BUNDLE` empty, Compose mounts the certificate-free
+`litellm/no-gpu-host-ca-bundle.pem` instead, and the launcher removes
+`SSL_CERT_FILE` so the image's public roots apply; it refuses to start when an
+`https://` D3-mini or BGE-M3 URL is set without a bundle that holds
+certificates.
 
 The development BGE-M3 embedding model and its cache live on the same remote GPU
 host, served by Text Embeddings Inference from the same `gpu-host/` project
@@ -294,7 +307,7 @@ writes it to Loki with the label `job="traces"`, searchable in Grafana Explore:
 {job="traces"}
 ```
 
-Request spans carry the `coding-router` decision as `litellm.routing.*`
+Request spans carry the `claude-router` decision as `litellm.routing.*`
 attributes. Message content capture stays disabled
 (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` defaults to
 `no_content`), so spans carry no prompt or response text. The proxies do not depend on the

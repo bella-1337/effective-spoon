@@ -141,8 +141,8 @@ signed identities), and the gateway-to-Alloy OTLP span stream, is not encrypted.
 control for local use; enable authenticated internal TLS before using an
 untrusted or multi-host network.
 
-Two links leave the stack host for the remote GPU host, D3-mini and the
-development-only BGE-M3 endpoint. Both use verified TLS with a certificate from
+When the optional remote GPU host is configured, two links leave the stack
+host for it, D3-mini and the development-only BGE-M3 endpoint. Both use verified TLS with a certificate from
 the GPU host's dedicated mkcert CA, which LiteLLM trusts through
 `GPU_HOST_CA_BUNDLE`, plus a separate API key each; see the
 [GPU host guide](../gpu-host/README.md).

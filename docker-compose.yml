@@ -243,12 +243,14 @@ services:
       VECTOR_DATABASE_URL: postgresql://vector:${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}@vector-postgres:5432/vector_store
       QDRANT_API_BASE: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in .env}
-      # BGE-M3 runs on the remote GPU host behind its TLS proxy (gpu-host/).
-      BGE_M3_API_BASE: ${BGE_M3_API_BASE:?Set BGE_M3_API_BASE in .env}
-      BGE_M3_API_KEY: ${BGE_M3_API_KEY:?Set BGE_M3_API_KEY in .env}
+      # BGE-M3 runs on the optional remote GPU host behind its TLS proxy
+      # (gpu-host/). Empty: the embeddings capability and the ones built on it
+      # are skipped.
+      BGE_M3_API_BASE: ${BGE_M3_API_BASE:-}
+      BGE_M3_API_KEY: ${BGE_M3_API_KEY:-}
       XBERG_INDEX_EMBEDDING_MODEL: ${XBERG_INDEX_EMBEDDING_MODEL:-hosted_vllm/bge-m3}
-      XBERG_INDEX_EMBEDDING_API_BASE: ${BGE_M3_API_BASE:?Set BGE_M3_API_BASE in .env}
-      XBERG_INDEX_EMBEDDING_API_KEY: ${BGE_M3_API_KEY:?Set BGE_M3_API_KEY in .env}
+      XBERG_INDEX_EMBEDDING_API_BASE: ${BGE_M3_API_BASE:-}
+      XBERG_INDEX_EMBEDDING_API_KEY: ${BGE_M3_API_KEY:-}
       XBERG_AUTO_INDEX_ENABLED: ${XBERG_AUTO_INDEX_ENABLED:-false}
     depends_on:
       # Dev starts without waiting for a healthy Presidio and needs its

@@ -253,7 +253,8 @@ def static_checks(report: Reporter) -> None:
     ) and all(
         item in SOVEREIGN_MODELS.read_text(encoding="utf-8")
         for item in (
-            '"model_name": "coding-router"',
+            '("claude-router", "CLAUDE_ROUTER")',
+            '"reasoning_effort": effort',
             '"model": "auto_router/complexity_router"',
             '"deployment_name": "d3-mini"',
             '"classifier_fallback": "heuristic"',
@@ -423,11 +424,13 @@ VALIDATOR_MEMORY_LIMIT = "2g"
 # it. The hosts are unreachable on the internal network, and the throwaway
 # credentials only satisfy the launcher's checks.
 PREPARED_CONFIG = "/tmp/runtime-config.yaml"
-# The validator configures one model per provider plus coding-router, so the
-# validated config holds every kind of generated entry.
+# The validator configures one model per provider, an effort variant, and all
+# three complexity routers, so the validated config holds every kind of
+# generated entry.
 VALIDATION_MODELS_MARKER = (
     "Data sovereignty region: eu; provider models: "
-    "claude-sonnet-5-5, gpt-5.5, gemini-3.5-flash, coding-router"
+    "claude-sonnet-5-5, gpt-5.5, gemini-3.5-flash, sonnet-high, "
+    "claude-router, claude-router-high-complexity, claude-router-max-complexity"
 )
 PREPARED_CONFIG_MARKERS = (
     "Langfuse callbacks are enabled", "LiteLLM Lens tracing is enabled", VALIDATION_MODELS_MARKER,
@@ -451,13 +454,17 @@ def sovereign_validation_environment() -> list[str]:
         "-e", "VERTEX_LOCATION=eu",
         "-e", "VERTEX_PROJECT=upgrade-check-placeholder",
         "-e", "VERTEX_CREDENTIALS_FILE=vertex-placeholder.json",
-        "-e", "CODING_ROUTER_DEFAULT_MODEL=claude-sonnet-5-5",
-        "-e", "CODING_ROUTER_SIMPLE_MODEL=gpt-5.5",
-        "-e", "CODING_ROUTER_MEDIUM_MODEL=gemini-3.5-flash",
-        "-e", "CODING_ROUTER_COMPLEX_MODEL=claude-sonnet-5-5,gpt-5.5",
-        "-e", "CODING_ROUTER_REASONING_KEYWORDS=architecture,design a system",
-        "-e", "CODING_ROUTER_ADAPTIVE=true",
-        "-e", "CODING_ROUTER_SESSION_AFFINITY=true",
+        "-e", "MODEL_EFFORT_VARIANTS=sonnet-high=claude-sonnet-5-5:high",
+        "-e", "CLAUDE_ROUTER_DEFAULT_MODEL=claude-sonnet-5-5",
+        "-e", "CLAUDE_ROUTER_SIMPLE_MODEL=gpt-5.5",
+        "-e", "CLAUDE_ROUTER_MEDIUM_MODEL=gemini-3.5-flash",
+        "-e", "CLAUDE_ROUTER_COMPLEX_MODEL=claude-sonnet-5-5,gpt-5.5",
+        "-e", "CLAUDE_ROUTER_REASONING_MODEL=sonnet-high",
+        "-e", "CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL=sonnet-high",
+        "-e", "CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL=sonnet-high",
+        "-e", "CLAUDE_ROUTER_REASONING_KEYWORDS=architecture,design a system",
+        "-e", "CLAUDE_ROUTER_ADAPTIVE=true",
+        "-e", "CLAUDE_ROUTER_SESSION_AFFINITY=true",
     ]
 
 
