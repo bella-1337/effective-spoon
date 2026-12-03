@@ -314,3 +314,16 @@ installed_version = "2026.2.25"
 expires = "2026-12-31"
 reason = "Presidio 2.2.362 is the newest release and Microsoft has not rebuilt it, so no fixed image exists. The service joins only the internal network. Replace the image as soon as upstream ships the fix."
 reviewed_by = "pi-dotcom"
+
+# LiteLLM Lens 1.108.0-rc.1, reviewed 2026-12-03. Lens 0.9.0 ships the fix but
+# moves the tracing-key API that the embedded Lens UI of the 1.108 LTS
+# gateways calls; move Lens together with a gateway line of 1.112 or later.
+
+[[exceptions]]
+service = "lens"
+vulnerability = "CVE-2026-137199"
+package = "cross-spawn"
+installed_version = "7.0.6"
+expires = "2027-01-31"
+reason = "cross-spawn is an optional dependency of the MCP stdio client in @openai/agents under /app/agent. Lens never configures an MCP stdio server, and its supervisor uses node:child_process directly, so the vulnerable spawn path is unreachable. The fixed Lens 0.9.0 is not compatible with the LTS gateways' embedded Lens UI; remove this entry when Lens and the gateways move together."
+reviewed_by = "pi-dotcom"

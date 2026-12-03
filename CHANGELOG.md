@@ -8,6 +8,19 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `security/exceptions.toml` excepts CVE-2026-137199 (Critical) in
+  `cross-spawn` 7.0.6 in the `litellm-lens` image until 2027-01-31, so the
+  image release gate passes again.
+  - Only the optional MCP stdio client in the Lens agent uses `cross-spawn`,
+    and Lens never configures an MCP stdio server.
+  - Why not upgrade: Lens 0.9.0 ships the fix but moves its tracing-key API,
+    which the embedded Lens UI of the 1.108 LTS gateways still calls. The
+    user chose to keep production on LTS and move Lens together with a
+    gateway line of 1.112 or later. See
+    [LiteLLM Lens](docs/lens.md#architecture).
+
 ## [v0.7.0] - 2026-12-02
 
 ### Removed
