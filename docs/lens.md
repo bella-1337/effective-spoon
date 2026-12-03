@@ -47,6 +47,14 @@ these services, their networks, and the trace and gateway paths.
   `ca-certificates-bundle` with a fixable Critical CVE that fails the stack's
   image release gate. Upstream fixed this later (`apk add --upgrade`); drop the
   override when the Lens pin moves past that fix.
+- The pinned agent ships `cross-spawn` 7.0.6 (CVE-2026-137199, Critical). Only
+  the optional MCP stdio client in `@openai/agents` uses it, and Lens never
+  configures an MCP stdio server, so `security/exceptions.toml` excepts it
+  until 2027-01-31. Lens 0.9.0 (commit `09b1baa5`) ships the fix, but it moves
+  tracing-key management to `/lens/admin/tracing/keys`, while the 1.108 LTS
+  gateways' embedded Lens UI still calls `/lens/tracing/keys`. LiteLLM 1.112.0
+  and later pass the Lens UI through from Lens itself, so move Lens and the
+  gateways to such a line together, then remove the exception.
 
 ### How the gateways stay independent of Lens
 
