@@ -204,7 +204,7 @@ services:
   litellm-demo-data-prod:
     logging: *default-logging
     profiles: [demo]
-    image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    image: postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       PGHOST: postgres
       PGDATABASE: litellm_prod
@@ -285,7 +285,7 @@ services:
   litellm-demo-data-dev:
     logging: *default-logging
     profiles: [dev]
-    image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    image: postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       PGHOST: postgres
       PGDATABASE: litellm_dev
@@ -544,7 +544,7 @@ services:
 
   postgres:
     logging: *default-logging
-    image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    image: postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_DB: litellm_prod
       POSTGRES_USER: ${PG_USER:-litellm}
@@ -564,7 +564,7 @@ services:
 
   postgres-init:
     logging: *default-logging
-    image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    image: postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       PGHOST: postgres
       PGUSER: ${PG_USER:-litellm}
@@ -673,7 +673,7 @@ services:
     logging: *default-logging
     # Only the development gateway uses the vector store (dev-to-prod D2P-010).
     profiles: [dev, vector-store]
-    image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    image: postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       PGHOST: vector-postgres
       PGDATABASE: vector_store
@@ -698,7 +698,7 @@ services:
     logging: *default-logging
     # Only the development gateway uses the vector store (dev-to-prod D2P-010).
     profiles: [dev, vector-store]
-    image: postgres:16.16-alpine3.24@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    image: postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       PGHOST: vector-postgres
       PGDATABASE: vector_store
@@ -985,7 +985,7 @@ services:
 
   grafana-db-init:
     logging: *default-logging
-    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
