@@ -8,6 +8,8 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+## [v0.8.0] - 2026-12-04
+
 ### Changed
 
 - **Breaking:** `coding-router` is now `claude-router`, and every
@@ -1133,7 +1135,8 @@ Initial release of the self-hosted LiteLLM gateway stack.
   versioned documentation site built with Zensical and published to GitHub
   Pages or GitLab Pages.
 
-[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.8.0...HEAD
+[v0.8.0]: https://github.com/bella-1337/effective-spoon/compare/v0.7.1...v0.8.0
 [v0.7.1]: https://github.com/bella-1337/effective-spoon/compare/v0.7.0...v0.7.1
 [v0.7.0]: https://github.com/bella-1337/effective-spoon/compare/v0.6.0...v0.7.0
 [v0.6.0]: https://github.com/bella-1337/effective-spoon/compare/v0.5.1...v0.6.0
