@@ -95,6 +95,10 @@ services:
       - --providers.docker.exposedbydefault=false
       - --providers.docker.network=${COMPOSE_PROJECT_NAME:-litellm-stack}_edge
       - --providers.docker.endpoint=tcp://traefik-docker-proxy:2375
+      # Route only this Compose project's containers. The Docker API lists every
+      # container on the host, so a second copy of the stack (another project
+      # name) would otherwise join the same routers and get half the requests.
+      - '--providers.docker.constraints=Label(`com.docker.compose.project`,`${COMPOSE_PROJECT_NAME:-litellm-stack}`)'
       - --providers.file.filename=/etc/traefik/dynamic.yml
       - --providers.file.watch=true
       - --entrypoints.web.address=:80
@@ -551,7 +555,9 @@ services:
     restart: unless-stopped
     deploy: *resources-database
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Over TCP: on first start the image runs a temporary socket-only server
+      # while it initialises, which pg_isready on the socket reports as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -656,7 +662,9 @@ services:
     restart: unless-stopped
     deploy: *resources-database
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Over TCP: on first start the image runs a temporary socket-only server
+      # while it initialises, which pg_isready on the socket reports as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5

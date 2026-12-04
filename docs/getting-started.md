@@ -5,6 +5,12 @@
 Follow steps 1–8 in order for a first deployment. Install the
 [prerequisites](../README.md#prerequisites) first.
 
+Start, stop, and remove the stack with `./scripts/maintenance.py`, not plain
+`docker compose`. `up` validates every profile and the safety contracts before
+it starts anything; `up`, `stop`, and `down` all load `.env` and, when present,
+`.env.optional`; and `stop` and `down` act on every profile, so no container
+of an optional profile is left behind.
+
 The stack needs no remote GPU host. Without one, the Claude routers classify
 requests with LiteLLM's local heuristic, and the development features that
 embed with BGE-M3 are skipped. Add the GPU host later, as described in
@@ -117,7 +123,7 @@ by the deployment account and Docker daemon. After certificate renewal, recreate
 Traefik so the updated bind-mounted files are loaded:
 
 ```sh
-docker compose up -d --force-recreate traefik
+./scripts/maintenance.py up -d --force-recreate traefik
 ```
 
 Confirm the delivered certificate before startup:
@@ -219,23 +225,19 @@ process. Recreate this file and restart `prometheus-secrets-init` and Prometheus
 whenever `LITELLM_MASTER_KEY` changes:
 
 ```sh
-docker compose rm -f prometheus-secrets-init
-docker compose up -d prometheus-secrets-init
-docker compose up -d --force-recreate prometheus
+./scripts/maintenance.py up -d --wait --force-recreate prometheus-secrets-init prometheus
 ```
 
 ## 6. Validate configuration
 
-Validate both Compose profiles without starting containers:
+Validate every Compose profile and the safety contracts without starting
+containers:
 
 ```sh
-docker compose --profile prod config --quiet
-docker compose --profile dev config --quiet
-docker compose --profile prod --profile demo config --quiet
-docker compose --env-file .env --env-file .env.optional --profile prod --profile langfuse config --quiet
-docker compose --env-file .env --env-file .env.optional --profile prod --profile lens config --quiet
-docker compose --env-file .env --env-file .env.optional --profile security config --quiet
+./scripts/maintenance.py doctor
 ```
+
+`up` runs the same checks before every start.
 
 To inspect the fully interpolated model, use `docker compose config` carefully:
 its output can contain resolved secrets. Do not paste or commit that output.
@@ -274,14 +276,17 @@ one of:
 the safety contracts, including that the generated Xberg egress files match
 `security/xberg-destinations.toml`, and starts nothing when a check fails.
 It then runs `docker compose --profile ... up` with `.env` and, when present,
-`.env.optional`, passing every other option through. The plain
-`docker compose` commands below start the same services without those checks.
+`.env.optional`, passing every other option through, such as `--wait` to
+return only once the services are healthy.
 
-Both proxies can be run together when needed:
+Both proxies can be run together when needed, and every optional profile below
+is added the same way, with another `--profile`:
 
 ```sh
-docker compose --profile prod --profile dev up -d
+./scripts/maintenance.py up --profile prod --profile dev -d --wait
 ```
+
+[Profile combinations](#profile-combinations) lists which combinations work.
 
 Prometheus, Grafana, Loki, and Alloy are shared services and start with every
 profile. Compose refuses to render until `GRAFANA_HOST`,
@@ -297,8 +302,7 @@ Enable it when you specifically want Langfuse's LLM trace UI, datasets, prompt
 management, or evaluations:
 
 ```sh
-docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile langfuse up -d
+./scripts/maintenance.py up --profile prod --profile langfuse -d --wait
 ```
 
 Set the Langfuse infrastructure values in `.env.optional` first. The three
@@ -316,8 +320,7 @@ start builds it from a pinned upstream commit, which takes several minutes:
 
 ```sh
 ./scripts/maintenance.py lens secrets
-docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile lens up -d --build --wait
+./scripts/maintenance.py up --profile prod --profile lens -d --build --wait
 ./scripts/maintenance.py lens status
 ```
 
@@ -336,8 +339,7 @@ describe:
 
 ```sh
 export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"
-docker compose --env-file .env --env-file .env.optional \
-  --profile docs up -d --build --wait docs
+./scripts/maintenance.py up --profile docs -d --build --wait docs
 ```
 
 The site has no sign-in. See
@@ -347,7 +349,7 @@ Synthetic production dashboard data is opt-in. To seed it explicitly, activate
 the `demo` profile together with production:
 
 ```sh
-docker compose --profile prod --profile demo up -d
+./scripts/maintenance.py up --profile prod --profile demo -d --wait
 ```
 
 The production and development proxies use separate databases and config files,
@@ -355,12 +357,52 @@ while PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG, Presidio,
 and exporters are shared. Langfuse and Lens are shared only when their optional
 profiles are enabled.
 
+### Profile combinations
+
+`prod` and `dev` are the two gateways; every other profile adds services. The
+shared core (PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG,
+Presidio, and Xberg) starts with any profile. Tested on Docker Desktop for
+macOS with Compose 2.31: each combination below was started with
+`./scripts/maintenance.py up ... -d --wait`, its gateways were checked over
+HTTPS, and it was removed with `./scripts/maintenance.py down`. All 1,023
+combinations were also rendered with `docker compose config`.
+
+| Profiles | Result |
+| --- | --- |
+| `prod` | Works |
+| `dev` | Works |
+| `prod` + `dev` | Works |
+| `prod` + `demo` | Works |
+| `prod` or `dev` + `langfuse` | Works |
+| `prod` or `dev` + `lens` | Works |
+| `prod` + `semantic-cache` | Works |
+| `prod` + `docs` | Works |
+| `langfuse`, `lens`, `semantic-cache`, `docs`, or `security` alone | Works: starts that profile's services and the shared core, with no gateway |
+| `demo` without `prod` | Not supported: Compose refuses, because the demo-data job seeds `litellm-prod` |
+| `vector-store` without `dev` | Not supported: Compose refuses, because `litellm-pgvector` embeds through `litellm-dev`. Running the vector store beside `prod` alone is part of its production promotion (`D2P-009`) |
+| `d3`, alone or with others | Needs Linux with an NVIDIA GPU, driver 580 or later, and the NVIDIA Container Toolkit; not tested on macOS. Its preflight refuses to start unless `D3_DECISION_API_BASE=http://d3-mini:8000`; see [On-host D3-mini](d3-mini-on-host.md) |
+| Every profile except `d3` | Renders, but was not started in the test: it needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below) |
+
+Things to know when combining profiles:
+
+- Right after `up --wait` returns, Traefik can answer `404` for a few seconds
+  until it has read the new containers' routes.
+- Each copy of the stack creates up to ten Docker networks. Docker's default
+  address pools hold about 30, so on a host with many other Compose projects
+  `up` can fail with `all predefined address pools have been fully
+  subnetted`. Remove networks you no longer need, or add
+  `default-address-pools` to the Docker daemon configuration.
+- A second copy of the stack on the same Docker host needs its own
+  `COMPOSE_PROJECT_NAME`, its own `XBERG_SANDBOX_SUBNET` and `XBERG_DNS_IP`,
+  and other host ports for Traefik, because `docker-compose.yml` publishes
+  80 and 443.
+
 ## 8. Verify the stack
 
 Check container state and recent logs:
 
 ```sh
-docker compose --profile prod ps
+./scripts/maintenance.py status
 docker compose --profile prod logs --tail=100
 ```
 
@@ -438,7 +480,7 @@ for the names in `D3_DECISION_API_BASE` and `BGE_M3_API_BASE` that point at
 the GPU host's private IP. Then recreate the gateways:
 
 ```sh
-docker compose --profile prod --profile dev up -d --force-recreate litellm-prod litellm-dev
+./scripts/maintenance.py up --profile prod --profile dev -d --wait --force-recreate litellm-prod litellm-dev
 ```
 
 Each gateway's log reports the result, for example
@@ -467,16 +509,17 @@ curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
 ## Stop, restart, and remove
 
 ```sh
-# Stop containers without deleting them
-docker compose stop
+# Stop every container of the stack without deleting anything
+./scripts/maintenance.py stop
 
-# Restart the selected profile
-docker compose --profile prod restart
+# Start the selected profiles again
+./scripts/maintenance.py up --profile prod -d --wait
 
-# Remove containers and networks; named data volumes remain
-docker compose --profile prod down
+# Remove every container and network; named data volumes remain
+./scripts/maintenance.py down
 ```
 
-Use `docker compose down --volumes` only when you intentionally want to delete
-PostgreSQL, Prometheus, Grafana, Loki, Langfuse, and Lens data. That operation
-is destructive.
+`stop` and `down` act on every profile, whichever ones you started. Use
+`./scripts/maintenance.py down --volumes` only when you intentionally want to
+delete PostgreSQL, Prometheus, Grafana, Loki, Langfuse, and Lens data. That
+operation is destructive.

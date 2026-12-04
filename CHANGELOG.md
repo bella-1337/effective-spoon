@@ -16,6 +16,24 @@ All notable changes to this stack are recorded here. The format follows
   `CODING_ROUTER_DEFAULT_MODEL` stops both gateways with a message to rename,
   so the router is never silently dropped.
 
+### Fixed
+
+- Traefik routes only its own Compose project's containers
+  (`providers.docker.constraints`). With a second copy of the stack on the
+  same Docker host, both Traefiks joined each other's routers and about half
+  of all requests timed out with a 504. A contract now requires the
+  constraint.
+- The `docs` profile is reachable at `DOCS_HOST` again: `zensical serve`
+  answers only requests for `localhost` and returned `400 Bad Request`
+  through Traefik, so a `docs-host` middleware now passes requests on with
+  that host.
+- PostgreSQL health checks (`postgres`, `vector-postgres`, and Langfuse's
+  database) use TCP. On a first start, the image's temporary socket-only
+  initialisation server passed the socket check, and `postgres-init` could
+  fail to connect while the real server started.
+- Getting started lists which profile combinations work, from a test of each
+  combination.
+
 ### Added
 
 - Two more complexity routers, each enabled by its own default model:
@@ -45,6 +63,15 @@ All notable changes to this stack are recorded here. The format follows
     is set without one, or `D3_DECISION_API_BASE` without its key.
   - Getting started now fills the `replace_with_` placeholders with one
     command and moves the GPU host to an optional final section.
+- `./scripts/maintenance.py stop` and `./scripts/maintenance.py down` stop or
+  remove every container of the stack, whichever profiles started it, with
+  `.env` and `.env.optional` loaded. Plain `docker compose stop` or `down`
+  acts only on the profiles on its command line. Getting started now uses
+  `maintenance.py` for every start, stop, and removal.
+- `./scripts/maintenance.py up --wait` no longer fails when the only stopped
+  containers are one-shot jobs that finished successfully, such as the
+  demo-data seeders of the `dev` and `demo` profiles, which Compose's `--wait`
+  counts as failures.
 - Decision: BerriAI Inference Stack v0.4.2 has no complexity routing (it picks
   vLLM replicas with llm-d), so this follows the stack's existing Auto Router
   design, extended with shared settings and effort variants.
