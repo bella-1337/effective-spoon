@@ -8,6 +8,14 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `./scripts/maintenance.py release tag` runs `scripts/ci/validate.sh` in its
+  temporary clone of the commit, like the documentation build, instead of in
+  the checkout. `validate.sh` used a local `.env` when one existed, so a stale
+  one (for example without `DATA_SOVEREIGNTY_REGION`) failed the release
+  checks on a commit that CI passed.
+
 ## [v0.8.0] - 2026-12-04
 
 ### Changed

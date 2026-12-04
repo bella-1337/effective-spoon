@@ -241,6 +241,34 @@ class ReleaseFlowTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(git(self.repo, "tag", "--list", "v0.2.0"), "")
 
+    def test_checks_run_in_a_clean_clone_of_the_commit(self) -> None:
+        # A stale local .env made validate.sh fail where CI passed.
+        (self.repo / ".env").write_text("STALE=1\n", encoding="utf-8")
+        head = git(self.repo, "rev-parse", "HEAD")
+        steps = []
+
+        def record(command: list[str], cwd: Path, name: str) -> None:
+            steps.append((
+                name, cwd, (cwd / ".env").exists(), git(cwd, "rev-parse", "HEAD"),
+                git(cwd, "status", "--porcelain"),
+            ))
+
+        with mock.patch.object(release, "docs_image", return_value="docs@sha256:" + "0" * 64), \
+                mock.patch.object(release, "run_step", side_effect=record):
+            release.run_release_checks(self.repo, head)
+
+        self.assertEqual([step[0] for step in steps], [
+            "Hermetic validation (scripts/ci/validate.sh)",
+            "Documentation site build (scripts/ci/docs.sh check)",
+        ])
+        for name, cwd, has_env, commit, status in steps:
+            with self.subTest(step=name):
+                self.assertNotEqual(cwd, self.repo)
+                self.assertFalse(has_env)
+                self.assertEqual(commit, head)
+                self.assertEqual(status, "")
+        self.assertFalse(steps[0][1].exists(), "the temporary clone is removed")
+
     def test_prepare_refuses_unsafe_starts(self) -> None:
         (self.repo / "notes.txt").write_text("draft\n", encoding="utf-8")
         code, output = self.run_release("prepare", "--bump", "patch")

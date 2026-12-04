@@ -290,8 +290,10 @@ Python 3.11 or newer, and Docker.
    tag is new, and the committed `CHANGELOG.md` records exactly this release
    (the `verify-changelog` check that the release jobs also run). It then runs
    `./scripts/ci/validate.sh` and `scripts/ci/docs.sh check`, the latter in the
-   `DOCS_IMAGE` pinned in `.github/workflows/docs.yml` and in a temporary clone,
-   so it also works from a Git worktree. If `master` moved during the checks,
+   `DOCS_IMAGE` pinned in `.github/workflows/docs.yml`. Both run in a temporary
+   clone of the commit, as CI does: your `.env`, `.env.optional`, and other
+   ignored files are not used, so a stale local `.env` cannot fail the release,
+   and the script also works from a Git worktree. If `master` moved during the checks,
    it stops. Otherwise it creates the annotated tag `vX.Y.Z` with the message
    `LiteLLM stack vX.Y.Z`. With `--push` it pushes the tag; without it, it
    prints the push command.
