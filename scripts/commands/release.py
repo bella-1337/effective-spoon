@@ -15,7 +15,8 @@ prepare  Starts from an up-to-date master with a clean tree. Moves the
 tag      Requires HEAD to be origin/master with a clean tree and a changelog
          that records exactly this release. Runs scripts/ci/validate.sh and
          the documentation build (scripts/ci/docs.sh check in the pinned
-         DOCS_IMAGE, in a temporary clone), then creates the annotated tag.
+         DOCS_IMAGE), both in a temporary clone of the commit without the
+         local .env files, then creates the annotated tag.
          --push pushes it, which starts the release pipelines and cannot be
          undone.
 verify-changelog
@@ -239,18 +240,23 @@ def run_step(command: list[str], cwd: Path, name: str) -> None:
 
 
 def run_release_checks(repo: Path, commit: str) -> None:
-    """Run the two checks the release procedure requires on commit."""
-    run_step(["./scripts/ci/validate.sh"], repo, "Hermetic validation (scripts/ci/validate.sh)")
+    """Run the two checks the release procedure requires on commit.
 
-    # docs.sh builds "dev" from the committed HEAD and needs every release tag.
-    # A temporary clone works from a Git worktree too, where the bind-mounted
-    # directory has no usable .git, and keeps public/ out of the checkout.
+    Both run in a temporary clone of commit, so they check exactly what is
+    tagged. The operator's ignored files, such as .env and .env.optional,
+    never reach them: validate.sh would otherwise use a local .env instead of
+    .env.example, and a stale one fails the Compose check that CI passes.
+    The clone also works from a Git worktree, where the bind-mounted
+    directory has no usable .git, and keeps public/ out of the checkout.
+    """
     common_dir = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     image = docs_image(repo)
     with tempfile.TemporaryDirectory(prefix="litellm-stack-release-") as scratch:
         clone = Path(scratch) / "repo"
         git(repo, "clone", "--quiet", "--no-checkout", str(common_dir), str(clone))
         git(clone, "checkout", "--quiet", "-B", DEFAULT_BRANCH, commit)
+        run_step(["./scripts/ci/validate.sh"], clone, "Hermetic validation (scripts/ci/validate.sh)")
+        # docs.sh builds "dev" from the committed HEAD and needs every release tag.
         run_step(
             [
                 "docker", "run", "--rm",
