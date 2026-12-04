@@ -1,4 +1,4 @@
-"""Compare coding-router classifiers on your own labelled prompts."""
+"""Compare claude-router classifiers (shared by all three complexity routers) on your own labelled prompts."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ Options:
   --network NAME        Docker network for the classifier container. Default:
                         the stack's d3-local network with --d3, otherwise none.
   --timeout-ms N        D3 timeout, 100-30000. Default:
-                        CODING_ROUTER_CLASSIFIER_TIMEOUT_MS, else 3000.
+                        CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS, else 3000.
   --image IMAGE         LiteLLM image. Default: litellm-prod's pinned image.
   --report FILE         Also write per-prompt results (ids and tiers only) and
                         the summary as JSON, with mode 0600.
@@ -368,7 +368,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     endpoints = [parse_d3(value) for value in options.d3]
     if len({item.name for item in endpoints}) != len(endpoints):
         fail("each --d3 NAME must be unique", 2)
-    raw_timeout = options.timeout_ms or env_or_dotenv("CODING_ROUTER_CLASSIFIER_TIMEOUT_MS", "3000")
+    raw_timeout = options.timeout_ms or env_or_dotenv("CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS", "3000")
     if not raw_timeout.isdigit() or not 100 <= int(raw_timeout) <= 30000:
         fail("--timeout-ms must be a whole number from 100 to 30000", 2)
     require_docker(daemon=True)

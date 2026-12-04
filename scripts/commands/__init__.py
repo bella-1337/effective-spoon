@@ -49,7 +49,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("gateway-modules", "check_gateway_modules", "Import the gateway modules in both pinned gateway images."),
     Command("verify-pgvector", "verify_pgvector", "Verify the pgvector integration."),
     Command("verify-semantic-cache", "verify_semantic_cache", "Verify the development semantic cache."),
-    Command("coding-router-compare", "compare_coding_router_classifiers", "Compare coding-router classifiers on labelled prompts."),
+    Command("coding-router-compare", "compare_coding_router_classifiers", "Compare claude-router classifiers on labelled prompts."),
     Command("fetch-dashboards", "fetch_dashboards", "Fetch the pinned upstream Grafana dashboards."),
     Command("gpu-host-ca-bundle", "build_gpu_host_ca_bundle", "Build the CA bundle the gateways trust for the GPU host."),
     Command("docs", "build_docs", "Preview, build, and stage the documentation site."),

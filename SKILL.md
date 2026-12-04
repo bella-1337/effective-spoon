@@ -186,8 +186,14 @@ docker compose up -d --force-recreate <affected-services>
 For cross-stack changes:
 
 ```sh
-docker compose --profile prod --profile dev up -d --wait --wait-timeout 150
+./scripts/maintenance.py up --profile prod --profile dev -d --wait --wait-timeout 150
 ```
+
+Use `./scripts/maintenance.py up`, `stop`, and `down` for whole-stack
+lifecycle: they load `.env` and `.env.optional`, `up` runs `doctor` first and
+accepts finished one-shot jobs under `--wait` (plain Compose reports the
+`dev` demo-data seeder as a failure), and `stop` and `down` cover every
+profile.
 
 Verify public routes and active metrics targets:
 

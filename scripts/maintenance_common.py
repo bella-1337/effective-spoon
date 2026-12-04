@@ -785,7 +785,7 @@ def verification_chat_model() -> str | None:
         _, entries = module.sovereign_model_list(environ)
     except ValueError as error:
         fail(f"provider model settings are invalid: {error}")
-    names = [entry["model_name"] for entry in entries if entry["model_name"] != "coding-router"]
+    names = [entry["model_name"] for entry in entries if entry["model_name"] not in module.ROUTER_NAMES]
     return names[0] if names else None
 
 

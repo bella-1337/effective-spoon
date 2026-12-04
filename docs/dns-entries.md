@@ -66,7 +66,8 @@ through `GPU_HOST_CA_BUNDLE`
 With the optional on-host `d3` profile, `D3_DECISION_API_BASE` is
 `http://d3-mini:8000`, a container name, and D3-mini needs no DNS record; see
 [On-host D3-mini](d3-mini-on-host.md). The `dev` profile still reaches BGE-M3
-on the GPU host.
+on the GPU host when `BGE_M3_API_BASE` is set. Without the GPU host, leave
+these settings empty and create neither record.
 
 ## Names that need no record
 

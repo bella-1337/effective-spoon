@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 0d1408c4ebfefe13a17b5386e10525c3bc259f433e6fe8e1da99ccb5d4ffba4e -->
+<!-- human-version-of: README.md sha256: b987179c5c4b5537bdb52f2fb53b2f2c861a14a53c91b104c994b5a450d2f5ae -->
 
 # Sovereign LLM Gateway
 
@@ -60,13 +60,17 @@ Have these ready before your first deployment:
   maintenance tools in `./scripts/maintenance.py`. It declares their
   dependencies inline (PyYAML for the repository contracts, truststore for the
   HTTPS checks) and locks them in `scripts/maintenance.py.lock`.
-- A remote GPU host, deployed with the separate
+- Optional: a remote GPU host, deployed with the separate
   [`gpu-host/`](gpu-host/README.md) stack. It serves the D3-mini Decisions
   endpoint and, for the development profile, the BGE-M3 embedding endpoint.
   Both use TLS with a certificate from the host's mkcert CA. See
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host).
-- `GPU_HOST_CA_BUNDLE`: the public roots plus that mkcert CA. Build it with
-  `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`.
+  - With it, `GPU_HOST_CA_BUNDLE` holds the public roots plus that mkcert CA.
+    Build it with
+    `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`.
+  - Without it, the Claude routers pick a tier locally and the BGE-M3
+    development features are switched off. See
+    [Getting started](docs/getting-started.md#optional-connect-the-remote-gpu-host).
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/), for the
   maintenance scripts.
 - A delivered TLS certificate and matching private key. For local development
@@ -132,7 +136,7 @@ See [Documentation site](docs/documentation-site.md).
 
 | Guide | Covers |
 | --- | --- |
-| [Data sovereignty and regional models](docs/data-sovereignty.md) | `DATA_SOVEREIGNTY_REGION`, allowed provider locations per region, wiring Bedrock, Azure OpenAI, and Vertex AI models from `.env`, coding-router, provider-side controls |
+| [Data sovereignty and regional models](docs/data-sovereignty.md) | `DATA_SOVEREIGNTY_REGION`, allowed provider locations per region, wiring Bedrock, Azure OpenAI, and Vertex AI models from `.env`, claude-router, provider-side controls |
 | [Getting started](docs/getting-started.md) | Environment files, `STACK_DOMAIN` hostnames, TLS certificates, host resolution, Prometheus authentication, validation, starting and verifying profiles, stopping and removing the stack |
 | [DNS entries](docs/dns-entries.md) | Every internal DNS record of an on-prem deployment: the stack's public hostnames per profile, the remote GPU host's names, names that need no record, and generating and checking the records |
 | [Hardware sizing](docs/hardware-sizing.md) | Prod, dev, and remote GPU host specifications, memory, CPU, and disk budgets, prod resource limits |

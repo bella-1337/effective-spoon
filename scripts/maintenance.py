@@ -13,6 +13,7 @@ scripts/<name>.py paths forward here.
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -22,6 +23,7 @@ from maintenance_common import (
     ROOT,
     SCRIPTS_DIR,
     compose,
+    compose_capture,
     env_file_is_present,
     fail,
     require_docker,
@@ -53,6 +55,15 @@ Commands:
       Run doctor, then start the stack with `docker compose up`. Each
       --profile is passed to Compose; every other option goes to `up`
       unchanged, for example: up --profile prod -d --wait
+
+  stop [STOP_OPTIONS]
+      Stop every container of the stack, whichever profiles started it,
+      without removing anything. Start again with `up`.
+
+  down [DOWN_OPTIONS]
+      Remove every container and network of the stack, whichever profiles
+      started it. Named data volumes stay unless you pass --volumes, which
+      deletes all of the stack's data.
 
   status
       Show all Compose containers and their current state.
@@ -139,7 +150,7 @@ Commands:
       Check the development vector store or semantic cache end to end.
 
   coding-router-compare [OPTIONS]
-      Compare coding-router classifiers on a labelled prompt set.
+      Compare claude-router classifiers on a labelled prompt set.
 
   fetch-dashboards
       Fetch the pinned upstream Grafana dashboards.
@@ -332,6 +343,39 @@ def require_xberg_denylists() -> None:
         )
 
 
+def parse_ps_json(output: str) -> list[dict[str, object]]:
+    """`docker compose ps --format json`: one object per line, or one array."""
+    text = output.strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        rows = json.loads(text)
+    else:
+        rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def only_finished_jobs_stopped(profiles: list[str]) -> list[str] | None:
+    """The one-shot jobs that ended `up --wait`, or None if anything failed.
+
+    `docker compose up --wait` fails when a container exits, even a one-shot
+    job that finished successfully and that no service waits on, such as the
+    demo-data seeders. Every other container must be running and, when it has
+    a health check, healthy.
+    """
+    rows = parse_ps_json(compose_capture([*profiles, "ps", "--all", "--format", "json"], check=False))
+    finished: list[str] = []
+    for row in rows:
+        state, health = str(row.get("State", "")), str(row.get("Health", ""))
+        if state == "running" and health in {"", "healthy"}:
+            continue
+        if state == "exited" and str(row.get("ExitCode", "")) == "0":
+            finished.append(str(row.get("Service", "")))
+            continue
+        return None
+    return finished if rows else None
+
+
 def up(arguments: list[str]) -> None:
     profiles, options = split_up_arguments(arguments)
     doctor()
@@ -340,7 +384,11 @@ def up(arguments: list[str]) -> None:
     LOG.info("\n== Starting the stack ==")
     result = compose([*profiles, "up", *options], check=False)
     if result.returncode:
-        raise SystemExit(result.returncode)
+        waited = any(option == "--wait" or option.startswith("--wait=") for option in options)
+        finished = only_finished_jobs_stopped(profiles) if waited else None
+        if finished is None:
+            raise SystemExit(result.returncode)
+        LOG.info("PASS: every service is running and healthy; finished one-shot jobs: " + ", ".join(sorted(finished)))
 
 
 def pre_upgrade(arguments: list[str]) -> None:
@@ -462,6 +510,31 @@ def xberg_denylist(arguments: list[str]) -> None:
     LOG.info("PASS: restarted xberg-dns with the new deny lists")
 
 
+def all_profiles() -> list[str]:
+    """Compose options that enable every profile the stack defines."""
+    names = compose_capture(["config", "--profiles"]).split()
+    return [option for name in names for option in ("--profile", name)]
+
+
+def stop_or_down(action: str, arguments: list[str]) -> None:
+    """Run `stop` or `down` for every profile, with .env and .env.optional.
+
+    Plain `docker compose stop` or `down` acts only on the profiles named on
+    its command line and reads only .env, so containers of optional profiles
+    are left behind and interpolation of their settings can fail.
+    """
+    for arg in arguments:
+        name = arg.partition("=")[0]
+        if name in {"--profile", "--env-file", "-f", "--file", "--project-directory"}:
+            usage_error(f"{action} does not accept {name}; it acts on every profile with .env and .env.optional")
+    require_docker()
+    if action == "down" and any(arg in {"-v", "--volumes"} for arg in arguments):
+        LOG.warning("WARNING: --volumes deletes every named data volume of the stack")
+    result = compose([*all_profiles(), action, *arguments], check=False)
+    if result.returncode:
+        raise SystemExit(result.returncode)
+
+
 def main() -> None:
     args = sys.argv[1:]
     command = args.pop(0) if args else "help"
@@ -475,6 +548,8 @@ def main() -> None:
         doctor()
     elif command == "up":
         up(args)
+    elif command in {"stop", "down"}:
+        stop_or_down(command, args)
     elif command == "status":
         if args:
             usage_error("status accepts no additional arguments")

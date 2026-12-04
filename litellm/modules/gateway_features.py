@@ -97,6 +97,26 @@ def selected_capabilities(declared: Sequence[str], environ: Mapping[str, str]) -
     return names
 
 
+def skipped_capabilities(
+    capabilities: Sequence[Mapping[str, Any]], environ: Mapping[str, str], selected: Sequence[str] | None
+) -> list[str]:
+    """Capabilities left out because a ``skip_without`` setting is empty.
+
+    Such a capability (BGE-M3 embeddings without the GPU host) and every
+    capability that requires it are skipped, so the gateway starts without
+    them. Naming any of them in LITELLM_CAPABILITIES keeps them, and the
+    gateway then fails closed on the missing setting.
+    """
+    if selected is not None:
+        return []
+    skipped: list[str] = []
+    for capability in capabilities:  # in dependency order: requirements first
+        missing = any(not environ.get(name, "").strip() for name in capability.get("skip_without", []))
+        if missing or any(name in skipped for name in capability.get("requires", [])):
+            skipped.append(capability["name"])
+    return skipped
+
+
 def missing_capability_environment(capabilities: Sequence[Mapping[str, Any]], environ: Mapping[str, str]) -> list[str]:
     """Problems with the environment the enabled capabilities need."""
     problems: list[str] = []

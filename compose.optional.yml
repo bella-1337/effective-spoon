@@ -177,7 +177,9 @@ services:
     restart: unless-stopped
     deploy: *resources-database
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Over TCP: on first start the image runs a temporary socket-only server
+      # while it initialises, which pg_isready on the socket reports as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -575,7 +577,7 @@ services:
       - traefik.http.routers.docs.rule=Host(`${DOCS_HOST:?Set DOCS_HOST in .env.optional}`) && (Method(`GET`) || Method(`HEAD`))
       - traefik.http.routers.docs.entrypoints=websecure
       - traefik.http.routers.docs.tls=true
-      - traefik.http.routers.docs.middlewares=docs-headers
+      - traefik.http.routers.docs.middlewares=docs-headers,docs-host
       - traefik.http.services.docs.loadbalancer.server.port=8000
       # The theme and diagram pages use inline scripts and styles and load
       # nothing from another origin; Zensical's live reload connects back to
@@ -585,9 +587,13 @@ services:
       - traefik.http.middlewares.docs-headers.headers.customFrameOptionsValue=SAMEORIGIN
       - traefik.http.middlewares.docs-headers.headers.permissionsPolicy=camera=(), microphone=(), geolocation=(), payment=()
       - traefik.http.middlewares.docs-headers.headers.customResponseHeaders.X-Robots-Tag=noindex, nofollow, noarchive
+      # `zensical serve` answers only requests for localhost (DNS-rebinding
+      # protection) and returns 400 for DOCS_HOST, so Traefik passes the
+      # request on with the Host it accepts.
+      - traefik.http.middlewares.docs-host.headers.customRequestHeaders.Host=localhost:8000
 
   # ---------------------------------------------------------------------------
-  # d3 profile: D3-mini on this host's NVIDIA GPU, for coding-router decisions
+  # d3 profile: D3-mini on this host's NVIDIA GPU, for claude-router decisions
   # ---------------------------------------------------------------------------
 
   # Refuses to start the profile on a bad setting, then hands the empty model
@@ -680,7 +686,7 @@ services:
     restart: "no"
     deploy: *resources-medium
 
-  # vLLM's System One endpoint (/v1/systemone) for the gateways' coding-router.
+  # vLLM's System One endpoint (/v1/systemone) for the gateways' claude-router routers.
   # Reachable only on d3-local, never published or routed. Prometheus scrapes
   # its /metrics there, and it sends spans to Alloy, which writes them to Loki. vLLM reserves
   # D3_GPU_MEMORY_UTILIZATION of the card and checks at start-up that a

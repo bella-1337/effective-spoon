@@ -204,7 +204,7 @@ class CompareClassifiersTests(unittest.TestCase):
         with (
             patch.object(self.module, "require_docker"),
             patch.object(self.module, "run_classifiers", return_value=output),
-            patch.dict(os.environ, {"CODING_ROUTER_CLASSIFIER_TIMEOUT_MS": "3000"}),
+            patch.dict(os.environ, {"CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS": "3000"}),
             patch.object(self.module.LOG, "info"),
         ):
             self.module.main(

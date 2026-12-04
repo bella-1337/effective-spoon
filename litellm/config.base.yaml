@@ -16,9 +16,11 @@ model_list:
   # Cloud provider models are not listed here. prepare_runtime_config.py adds
   # them at startup from the environment (BEDROCK_MODELS,
   # AZURE_OPENAI_DEPLOYMENTS, VERTEX_MODELS), locked to DATA_SOVEREIGNTY_REGION,
-  # together with coding-router when CODING_ROUTER_DEFAULT_MODEL is set. With
-  # none set, only the self-hosted models below and in the profile configs are
-  # served. See docs/data-sovereignty.md.
+  # with any MODEL_EFFORT_VARIANTS and the claude-router,
+  # claude-router-high-complexity, and claude-router-max-complexity routers
+  # whose CLAUDE_ROUTER_*DEFAULT_MODEL is set. With none set, only the
+  # self-hosted models below and in the profile configs are served. See
+  # docs/data-sovereignty.md.
   - model_name: d3-mini
     litellm_params:
       model: hosted_vllm/vllm-sr/d3-mini

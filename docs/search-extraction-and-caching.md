@@ -354,18 +354,19 @@ Responses API; it does not change MCP permissions or direct
 `/mcp-rest/tools/call` requests. Production keeps semantic filtering disabled
 because the embedding model is intentionally development-only.
 
-### D3-mini coding router
+### D3-mini and the Claude routers
 
 Both LiteLLM profiles register a remote `vllm-sr/d3-mini` deployment as a native
-Decisions model. The `coding-router` Auto Router sends only the classification
-request to D3, then sends the request to a model configured for its tier in
-`CODING_ROUTER_SIMPLE_MODEL`, `CODING_ROUTER_MEDIUM_MODEL`,
-`CODING_ROUTER_COMPLEX_MODEL`, or `CODING_ROUTER_REASONING_MODEL`. If the
+Decisions model. The `claude-router`, `claude-router-high-complexity`, and
+`claude-router-max-complexity` Auto Routers send only the classification
+request to D3, then send the request to the model that router configures for
+its tier (for example `CLAUDE_ROUTER_REASONING_MODEL` or
+`CLAUDE_ROUTER_MAX_COMPLEXITY_REASONING_MODEL`). If the
 classifier is unavailable or takes longer than
-`CODING_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds), LiteLLM scores the
-request locally instead. The router exists only when
-`CODING_ROUTER_DEFAULT_MODEL` names a configured provider model; see
-[Data sovereignty and regional models](data-sovereignty.md#coding-router). BGE-M3 is a separate remote pooling
+`CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds), LiteLLM scores the
+request locally instead. Each router exists only when its `DEFAULT_MODEL`
+names a configured provider model or effort variant; see
+[Data sovereignty and regional models](data-sovereignty.md#claude-routers). BGE-M3 is a separate remote pooling
 service; embeddings never pass through D3.
 
 Deploy D3-mini on the separate NVIDIA GPU host before starting this stack, with
@@ -386,7 +387,8 @@ downloads persist, only the three Decisions routes are published, and the
 deployment checks a real four-tier decision before reporting success. Restrict
 the port at the firewall to the LiteLLM hosts. Copy the endpoint and the same
 secret to `D3_DECISION_API_BASE` and `D3_DECISION_API_KEY` in this stack's
-`.env`.
+`.env`. Left empty, the gateways register no `d3-mini` model and the Claude
+routers use LiteLLM's local heuristic.
 
 ### Trusting the GPU host's certificate
 
@@ -422,7 +424,7 @@ curl --fail --silent "https://$LITELLM_DEV_HOST/v1/chat/completions" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "coding-router",
+    "model": "claude-router",
     "messages": [{
       "role": "user",
       "content": "Analyze this architecture and compare its tradeoffs."
@@ -456,7 +458,9 @@ and a real embedding has 1,024 dimensions.
 
 Set `BGE_M3_API_BASE` (for example `https://bge-m3.${STACK_DOMAIN}:9443/v1`) and
 the same `BGE_M3_API_KEY` in the dev host's `.env`. LiteLLM's `hosted_vllm`
-provider is its generic OpenAI-compatible adapter and works with TEI.
+provider is its generic OpenAI-compatible adapter and works with TEI. Left
+empty, the development gateway skips the `embeddings` capability and the
+semantic cache, vector store, MCP tool filter, and Xberg indexing built on it.
 
 ## Development semantic response cache
 

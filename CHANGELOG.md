@@ -8,6 +8,74 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `coding-router` is now `claude-router`, and every
+  `CODING_ROUTER_*` setting is now `CLAUDE_ROUTER_*`. Clients must call the
+  new model name, and `.env` files must rename their settings. A leftover
+  `CODING_ROUTER_DEFAULT_MODEL` stops both gateways with a message to rename,
+  so the router is never silently dropped.
+
+### Fixed
+
+- Traefik routes only its own Compose project's containers
+  (`providers.docker.constraints`). With a second copy of the stack on the
+  same Docker host, both Traefiks joined each other's routers and about half
+  of all requests timed out with a 504. A contract now requires the
+  constraint.
+- The `docs` profile is reachable at `DOCS_HOST` again: `zensical serve`
+  answers only requests for `localhost` and returned `400 Bad Request`
+  through Traefik, so a `docs-host` middleware now passes requests on with
+  that host.
+- PostgreSQL health checks (`postgres`, `vector-postgres`, and Langfuse's
+  database) use TCP. On a first start, the image's temporary socket-only
+  initialisation server passed the socket check, and `postgres-init` could
+  fail to connect while the real server started.
+- Getting started lists which profile combinations work, from a test of each
+  combination.
+
+### Added
+
+- Two more complexity routers, each enabled by its own default model:
+  `claude-router-high-complexity` (`CLAUDE_ROUTER_HIGH_COMPLEXITY_*`) and
+  `claude-router-max-complexity` (`CLAUDE_ROUTER_MAX_COMPLEXITY_*`). They set
+  only their default and tier models; the classifier, keyword, and flag
+  settings are shared by all three routers.
+- `MODEL_EFFORT_VARIANTS` adds a configured model again under a new name at a
+  fixed reasoning effort (`low` to `max`), for example
+  `sonnet-high=claude-sonnet-5-5:high`. On current Claude models this sets the
+  depth of adaptive thinking, so `claude-router` and
+  `claude-router-high-complexity` can use Sonnet with thinking for reasoning
+  instead of Opus. See
+  [Data sovereignty and regional models](docs/data-sovereignty.md#claude-routers)
+  for a cost-effective tier mapping that uses Opus only in
+  `claude-router-max-complexity`.
+- The remote GPU host is optional. With `D3_DECISION_API_BASE`,
+  `D3_DECISION_API_KEY`, `BGE_M3_API_BASE`, `BGE_M3_API_KEY`, and
+  `GPU_HOST_CA_BUNDLE` empty (the new `.env.example` default), both gateways
+  start: they register no `d3-mini` or `bge-m3` model, the Claude routers
+  classify with LiteLLM's local heuristic, and the development gateway skips
+  the `embeddings` capability and the ones built on it.
+  - Fixed: a missing `GPU_HOST_CA_BUNDLE` file made Docker mount an empty
+    folder as `SSL_CERT_FILE`, which broke every HTTPS call, cloud providers
+    included. The launcher now keeps `SSL_CERT_FILE` only while the bundle
+    holds certificates, and refuses to start when an `https://` GPU host URL
+    is set without one, or `D3_DECISION_API_BASE` without its key.
+  - Getting started now fills the `replace_with_` placeholders with one
+    command and moves the GPU host to an optional final section.
+- `./scripts/maintenance.py stop` and `./scripts/maintenance.py down` stop or
+  remove every container of the stack, whichever profiles started it, with
+  `.env` and `.env.optional` loaded. Plain `docker compose stop` or `down`
+  acts only on the profiles on its command line. Getting started now uses
+  `maintenance.py` for every start, stop, and removal.
+- `./scripts/maintenance.py up --wait` no longer fails when the only stopped
+  containers are one-shot jobs that finished successfully, such as the
+  demo-data seeders of the `dev` and `demo` profiles, which Compose's `--wait`
+  counts as failures.
+- Decision: BerriAI Inference Stack v0.4.2 has no complexity routing (it picks
+  vLLM replicas with llm-d), so this follows the stack's existing Auto Router
+  design, extended with shared settings and effort variants.
+
 ## [v0.7.1] - 2026-12-03
 
 ### Security

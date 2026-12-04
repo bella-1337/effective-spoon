@@ -83,6 +83,13 @@ def edge_and_abuse_compose_failures(services: Mapping[str, Any]) -> list[str]:
             for argument in command
         ):
             failures.append("Traefik must not trust client-supplied forwarded headers")
+        # Without it, a second copy of the stack on the same Docker host joins
+        # this Traefik's routers and receives part of its traffic.
+        if not any(
+            str(argument).startswith("--providers.docker.constraints=Label(`com.docker.compose.project`,")
+            for argument in command
+        ):
+            failures.append("Traefik must route only its own Compose project (providers.docker.constraints)")
 
     for name in ("traefik", "litellm-prod", "litellm-dev", "blackbox", "xberg-egress-proxy"):
         service = services.get(name)

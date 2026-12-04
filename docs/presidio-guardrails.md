@@ -234,7 +234,9 @@ start unless `PII_ASSIST_API_KEY` is 32-512 URL-safe characters. The key is
 read from the environment and not written into the runtime config. The
 gateways reach the Docker host through `host.docker.internal` (built into
 Docker Desktop, added by `extra_hosts` on Linux). For an `https` base, the
-server's certificate must be trusted by the gateways' `SSL_CERT_FILE` bundle.
+server's certificate must be trusted by the gateways: issued by a public CA,
+or by a CA in `GPU_HOST_CA_BUNDLE`, which the gateways use as `SSL_CERT_FILE`
+only while it holds certificates.
 
 Each call asks for JSON that matches the guardrail's schema
 (`response_format`), which vLLM enforces with structured output. It also sends

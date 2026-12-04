@@ -769,7 +769,8 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "traefik": {
                 "command": [
                     "--entrypoints.websecure.http.middlewares="
-                    "edge-security-headers@file,edge-rate-limit@file,edge-in-flight@file"
+                    "edge-security-headers@file,edge-rate-limit@file,edge-in-flight@file",
+                    "--providers.docker.constraints=Label(`com.docker.compose.project`,`litellm-stack`)",
                 ],
                 "cap_drop": ["NET_RAW"],
             },
@@ -793,6 +794,7 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         for expected in (
             "edge-rate-limit",
             "forwarded headers",
+            "own Compose project",
             "traefik must drop NET_RAW",
             "litellm-prod must drop NET_RAW",
             "presidio-analyzer needs at least two workers",

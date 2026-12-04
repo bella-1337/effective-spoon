@@ -60,6 +60,51 @@ class MaintenanceUpTests(unittest.TestCase):
             self.module.up(["--profile", "prod", "-d"])
         self.assertEqual(calls, ["doctor", "denylists", ["--profile", "prod", "up", "-d"]])
 
+    def wait_result(self, ps_output: str) -> list[object]:
+        calls: list[object] = []
+        failed = type("Result", (), {"returncode": 1})()
+        with patch.object(self.module, "doctor"), patch.object(self.module, "require_xberg_denylists"), \
+                patch.object(self.module, "compose", side_effect=lambda args, check: calls.append(args) or failed), \
+                patch.object(self.module, "compose_capture", return_value=ps_output):
+            try:
+                self.module.up(["--profile", "dev", "-d", "--wait"])
+            except SystemExit as error:
+                calls.append(("exit", error.code))
+        return calls
+
+    def test_wait_accepts_one_shot_jobs_that_finished(self) -> None:
+        finished = "\n".join((
+            '{"Service":"litellm-dev","State":"running","Health":"healthy","ExitCode":0}',
+            '{"Service":"grafana","State":"running","Health":"","ExitCode":0}',
+            '{"Service":"litellm-demo-data-dev","State":"exited","Health":"","ExitCode":0}',
+        ))
+        self.assertNotIn(("exit", 1), self.wait_result(finished))
+        for broken in (
+            '[{"Service":"litellm-dev","State":"running","Health":"unhealthy","ExitCode":0}]',
+            '{"Service":"litellm-demo-data-dev","State":"exited","Health":"","ExitCode":3}',
+            '',
+        ):
+            with self.subTest(broken=broken):
+                self.assertIn(("exit", 1), self.wait_result(broken))
+
+    def test_stop_and_down_act_on_every_profile(self) -> None:
+        calls: list[list[str]] = []
+        result = type("Result", (), {"returncode": 0})()
+        with patch.object(self.module, "require_docker"), \
+                patch.object(self.module, "compose_capture", return_value="dev\nlangfuse\nprod\n"), \
+                patch.object(self.module, "compose", side_effect=lambda args, check: calls.append(args) or result):
+            self.module.stop_or_down("stop", [])
+            self.module.stop_or_down("down", ["--remove-orphans"])
+        everything = ["--profile", "dev", "--profile", "langfuse", "--profile", "prod"]
+        self.assertEqual(calls, [[*everything, "stop"], [*everything, "down", "--remove-orphans"]])
+
+    def test_stop_and_down_reject_profile_and_file_options(self) -> None:
+        for arguments in (["--profile", "prod"], ["--env-file=x"], ["-f", "x.yml"]):
+            with self.subTest(arguments=arguments), self.assertRaises(SystemExit) as raised, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.module.stop_or_down("down", arguments)
+            self.assertEqual(raised.exception.code, 2)
+
     def xberg_policy(self, mode: str) -> object:
         return type("Policy", (), {"mode": mode})()
 

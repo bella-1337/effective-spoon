@@ -95,6 +95,10 @@ services:
       - --providers.docker.exposedbydefault=false
       - --providers.docker.network=${COMPOSE_PROJECT_NAME:-litellm-stack}_edge
       - --providers.docker.endpoint=tcp://traefik-docker-proxy:2375
+      # Route only this Compose project's containers. The Docker API lists every
+      # container on the host, so a second copy of the stack (another project
+      # name) would otherwise join the same routers and get half the requests.
+      - '--providers.docker.constraints=Label(`com.docker.compose.project`,`${COMPOSE_PROJECT_NAME:-litellm-stack}`)'
       - --providers.file.filename=/etc/traefik/dynamic.yml
       - --providers.file.watch=true
       - --entrypoints.web.address=:80
@@ -243,12 +247,14 @@ services:
       VECTOR_DATABASE_URL: postgresql://vector:${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}@vector-postgres:5432/vector_store
       QDRANT_API_BASE: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in .env}
-      # BGE-M3 runs on the remote GPU host behind its TLS proxy (gpu-host/).
-      BGE_M3_API_BASE: ${BGE_M3_API_BASE:?Set BGE_M3_API_BASE in .env}
-      BGE_M3_API_KEY: ${BGE_M3_API_KEY:?Set BGE_M3_API_KEY in .env}
+      # BGE-M3 runs on the optional remote GPU host behind its TLS proxy
+      # (gpu-host/). Empty: the embeddings capability and the ones built on it
+      # are skipped.
+      BGE_M3_API_BASE: ${BGE_M3_API_BASE:-}
+      BGE_M3_API_KEY: ${BGE_M3_API_KEY:-}
       XBERG_INDEX_EMBEDDING_MODEL: ${XBERG_INDEX_EMBEDDING_MODEL:-hosted_vllm/bge-m3}
-      XBERG_INDEX_EMBEDDING_API_BASE: ${BGE_M3_API_BASE:?Set BGE_M3_API_BASE in .env}
-      XBERG_INDEX_EMBEDDING_API_KEY: ${BGE_M3_API_KEY:?Set BGE_M3_API_KEY in .env}
+      XBERG_INDEX_EMBEDDING_API_BASE: ${BGE_M3_API_BASE:-}
+      XBERG_INDEX_EMBEDDING_API_KEY: ${BGE_M3_API_KEY:-}
       XBERG_AUTO_INDEX_ENABLED: ${XBERG_AUTO_INDEX_ENABLED:-false}
     depends_on:
       # Dev starts without waiting for a healthy Presidio and needs its
@@ -549,7 +555,9 @@ services:
     restart: unless-stopped
     deploy: *resources-database
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Over TCP: on first start the image runs a temporary socket-only server
+      # while it initialises, which pg_isready on the socket reports as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -654,7 +662,9 @@ services:
     restart: unless-stopped
     deploy: *resources-database
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # Over TCP: on first start the image runs a temporary socket-only server
+      # while it initialises, which pg_isready on the socket reports as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -1,20 +1,22 @@
 ---
-title: coding-router tier selection
+title: Claude router tier selection
 ---
 sequenceDiagram
   actor C as Client
-  participant AR as LiteLLM Auto Router<br/>model = coding-router
-  participant D3 as D3-mini<br/>remote GPU host or d3 profile
-  participant EUP as Regional model provider<br/>tier models from .env
+  participant AR as LiteLLM Auto Router<br/>claude-router, claude-router-high-complexity,<br/>or claude-router-max-complexity
+  participant D3 as D3-mini (optional)<br/>remote GPU host or d3 profile
+  participant EUP as Regional model provider<br/>that router's tier models from .env,<br/>some at a fixed effort (MODEL_EFFORT_VARIANTS)
 
-  C->>AR: chat completion for coding-router
-  alt prompt matches CODING_ROUTER_<TIER>_KEYWORDS
+  C->>AR: chat completion for one of the three routers
+  alt prompt matches CLAUDE_ROUTER_<TIER>_KEYWORDS
     Note over AR: tier set by the keyword, no classification
-  else session pinned (CODING_ROUTER_SESSION_AFFINITY)
+  else session pinned (CLAUDE_ROUTER_SESSION_AFFINITY)
     Note over AR: reuse the model the session's first turn chose
-  else classify
+  else no D3_DECISION_API_BASE (no GPU host) or CLAUDE_ROUTER_CLASSIFIER=heuristic
+    Note over AR: local heuristic scores the prompt, no model call
+  else classify with D3-mini
     AR->>D3: classification request only
-    alt D3 answers within CODING_ROUTER_CLASSIFIER_TIMEOUT_MS
+    alt D3 answers within CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS
       D3-->>AR: tier SIMPLE, MEDIUM, COMPLEX, or REASONING
     else timeout, error, or input over the cap
       D3--xAR: no answer in time

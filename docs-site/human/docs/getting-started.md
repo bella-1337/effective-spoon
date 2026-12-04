@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: cd5795b5913b64049b22551cbbc9c7a4bd30c8c30bf90b4f475836ef1ebcebd5 -->
+<!-- human-version-of: docs/getting-started.md sha256: 247a0c3bf46692f64a806c3c11cbc32e4e7541c222a5bb272345922ed5c6fb11 -->
 
 # Getting started
 
@@ -8,6 +8,24 @@ This guide takes you through a first deployment, from the environment file to
 a verified, running stack. Install the
 [prerequisites](../README.md#prerequisites) first, then follow steps 1–8 in
 order.
+
+!!! tip "Use the maintenance commands"
+    Start, stop, and remove the stack with `./scripts/maintenance.py`, not
+    plain `docker compose`:
+
+    - `up` checks every profile and the safety rules before it starts
+      anything.
+    - `up`, `stop`, and `down` all load `.env` and, when it exists,
+      `.env.optional`.
+    - `stop` and `down` act on every profile, so no container of an optional
+      profile is left behind.
+
+!!! tip "No GPU host needed"
+    The stack starts without the remote GPU host. Without it, the Claude
+    routers pick a model tier with LiteLLM's built-in scoring instead of
+    D3-mini, and the development features that need BGE-M3 embeddings are
+    switched off. You can
+    [connect the GPU host later](#optional-connect-the-remote-gpu-host).
 
 ## 1. Configure the environment
 
@@ -27,11 +45,30 @@ cp .env.optional.example .env.optional
 chmod 600 .env.optional
 ```
 
-Then:
+Then fill in `.env`.
 
-1. Replace every required placeholder.
-2. Review the operational defaults.
-3. Validate the core result before startup:
+**Required:**
+
+- `STACK_DOMAIN` and `DATA_SOVEREIGNTY_REGION`;
+- every value that starts with `replace_with_`: the database, Grafana,
+  SearXNG, Qdrant, and pgvector secrets, and `LITELLM_MASTER_KEY`.
+
+To fill every `replace_with_` placeholder with a new random value at once:
+
+```sh
+python3 -c 'import pathlib, re, secrets; p = pathlib.Path(".env"); p.write_text(re.sub(r"replace_with_\w+", lambda m: secrets.token_urlsafe(32), p.read_text()))'
+```
+
+**Can stay empty:**
+
+- the cloud model lists;
+- `MODEL_EFFORT_VARIANTS` and the `CLAUDE_ROUTER_*` routers;
+- `PII_ASSIST_*`;
+- the five remote GPU host settings: `D3_DECISION_API_BASE`,
+  `D3_DECISION_API_KEY`, `BGE_M3_API_BASE`, `BGE_M3_API_KEY`, and
+  `GPU_HOST_CA_BUNDLE`.
+
+Review the operational defaults, then validate the result before startup:
 
 ```sh
 docker compose config --quiet
@@ -121,7 +158,7 @@ After certificate renewal, recreate Traefik so it loads the updated
 bind-mounted files:
 
 ```sh
-docker compose up -d --force-recreate traefik
+./scripts/maintenance.py up -d --force-recreate traefik
 ```
 
 Confirm the delivered certificate before startup:
@@ -162,25 +199,6 @@ unless that device explicitly trusts the local CA.
 !!! warning
     Never publish the generated private key or the CA root key. Do not use the
     local fallback for the on-prem deployment.
-
-### Trust the remote GPU host
-
-D3-mini and BGE-M3 run on the remote GPU host, behind TLS issued by that
-host's own mkcert CA (see the [GPU host guide](../gpu-host/README.md)).
-
-1. Copy its public `gpu-host/state/mkcert/rootCA.pem` to this host. Never copy
-   `rootCA-key.pem`.
-2. Build the bundle that `GPU_HOST_CA_BUNDLE` mounts into both LiteLLM
-   containers:
-
-```sh
-./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
-```
-
-The LiteLLM containers resolve the GPU host's names through DNS. Entries in
-this host's `/etc/hosts` are not visible inside containers. So create DNS
-records for the names in `D3_DECISION_API_BASE` and `BGE_M3_API_BASE` that
-point at the GPU host's private IP.
 
 ## 3. Resolve the hostnames
 
@@ -254,23 +272,19 @@ Whenever `LITELLM_MASTER_KEY` changes, recreate this file and restart
 `prometheus-secrets-init` and Prometheus:
 
 ```sh
-docker compose rm -f prometheus-secrets-init
-docker compose up -d prometheus-secrets-init
-docker compose up -d --force-recreate prometheus
+./scripts/maintenance.py up -d --wait --force-recreate prometheus-secrets-init prometheus
 ```
 
 ## 6. Validate configuration
 
-Validate both Compose profiles without starting containers:
+Check every Compose profile and the safety rules without starting any
+containers:
 
 ```sh
-docker compose --profile prod config --quiet
-docker compose --profile dev config --quiet
-docker compose --profile prod --profile demo config --quiet
-docker compose --env-file .env --env-file .env.optional --profile prod --profile langfuse config --quiet
-docker compose --env-file .env --env-file .env.optional --profile prod --profile lens config --quiet
-docker compose --env-file .env --env-file .env.optional --profile security config --quiet
+./scripts/maintenance.py doctor
 ```
+
+`up` runs the same checks before every start.
 
 !!! warning
     To inspect the fully interpolated model, use `docker compose config`
@@ -315,16 +329,17 @@ one of:
    safety contracts, including that the generated Xberg egress files match
    `security/xberg-destinations.toml`. When a check fails, it starts nothing.
 2. It then runs `docker compose --profile ... up` with `.env` and, when
-   present, `.env.optional`, passing every other option through.
+   present, `.env.optional`, passing every other option through. For
+   example, `--wait` returns only once the services are healthy.
 
-The plain `docker compose` commands below start the same services without
-those checks.
-
-Both proxies can run together when needed:
+Both proxies can run together when needed. You add every optional profile
+below the same way, with another `--profile`:
 
 ```sh
-docker compose --profile prod --profile dev up -d
+./scripts/maintenance.py up --profile prod --profile dev -d --wait
 ```
+
+[Profile combinations](#profile-combinations) lists which combinations work.
 
 Prometheus, Grafana, Loki, and Alloy are shared services and start with every
 profile.
@@ -345,8 +360,7 @@ observability. Enable it when you specifically want Langfuse's LLM trace UI,
 datasets, prompt management, or evaluations:
 
 ```sh
-docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile langfuse up -d
+./scripts/maintenance.py up --profile prod --profile langfuse -d --wait
 ```
 
 Set the Langfuse infrastructure values in `.env.optional` first.
@@ -370,8 +384,7 @@ minutes:
 
 ```sh
 ./scripts/maintenance.py lens secrets
-docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile lens up -d --build --wait
+./scripts/maintenance.py up --profile prod --profile lens -d --build --wait
 ./scripts/maintenance.py lens status
 ```
 
@@ -396,8 +409,7 @@ describe:
 
 ```sh
 export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"
-docker compose --env-file .env --env-file .env.optional \
-  --profile docs up -d --build --wait docs
+./scripts/maintenance.py up --profile docs -d --build --wait docs
 ```
 
 The site has no sign-in. See
@@ -409,7 +421,7 @@ Synthetic production dashboard data is opt-in. To seed it explicitly, activate
 the `demo` profile together with production:
 
 ```sh
-docker compose --profile prod --profile demo up -d
+./scripts/maintenance.py up --profile prod --profile demo -d --wait
 ```
 
 ### What the profiles share
@@ -419,12 +431,57 @@ files. PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG,
 Presidio, and exporters are shared. Langfuse and Lens are shared only when
 their optional profiles are enabled.
 
+### Profile combinations
+
+`prod` and `dev` are the two gateways. Every other profile adds services to
+them. The shared core (PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy,
+SearXNG, Presidio, and Xberg) starts with any profile.
+
+How this was tested, on Docker Desktop for macOS with Compose 2.31:
+
+- each combination below was started with
+  `./scripts/maintenance.py up ... -d --wait`;
+- its gateways were checked over HTTPS;
+- it was removed with `./scripts/maintenance.py down`;
+- all 1,023 combinations were also rendered with `docker compose config`.
+
+| Profiles | Result |
+| --- | --- |
+| `prod` | ✅ Works |
+| `dev` | ✅ Works |
+| `prod` + `dev` | ✅ Works |
+| `prod` + `demo` | ✅ Works |
+| `prod` or `dev` + `langfuse` | ✅ Works |
+| `prod` or `dev` + `lens` | ✅ Works |
+| `prod` + `semantic-cache` | ✅ Works |
+| `prod` + `docs` | ✅ Works |
+| `langfuse`, `lens`, `semantic-cache`, `docs`, or `security` alone | ✅ Works. It starts that profile's services and the shared core, with no gateway. |
+| `demo` without `prod` | ❌ Not supported. Compose refuses, because the demo-data job seeds `litellm-prod`. |
+| `vector-store` without `dev` | ❌ Not supported. Compose refuses, because `litellm-pgvector` embeds through `litellm-dev`. Running the vector store beside `prod` alone is part of its production promotion (`D2P-009`). |
+| `d3`, alone or with others | ⚠️ Needs Linux with an NVIDIA GPU, driver 580 or later, and the NVIDIA Container Toolkit. Not tested on macOS. Its preflight refuses to start unless `D3_DECISION_API_BASE=http://d3-mini:8000`. See [On-host D3-mini](d3-mini-on-host.md). |
+| Every profile except `d3` | ⚠️ Renders, but was not started in the test. It needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below). |
+
+Things to know when you combine profiles:
+
+- Right after `up --wait` returns, Traefik can answer `404` for a few seconds,
+  until it has read the new containers' routes.
+- Each copy of the stack creates up to ten Docker networks. Docker's default
+  address pools hold about 30. On a host with many other Compose projects,
+  `up` can fail with `all predefined address pools have been fully
+  subnetted`. Remove networks you no longer need, or add
+  `default-address-pools` to the Docker daemon configuration.
+- A second copy of the stack on the same Docker host needs:
+    - its own `COMPOSE_PROJECT_NAME`;
+    - its own `XBERG_SANDBOX_SUBNET` and `XBERG_DNS_IP`;
+    - other host ports for Traefik, because `docker-compose.yml` publishes
+      80 and 443.
+
 ## 8. Verify the stack
 
 Check container state and recent logs:
 
 ```sh
-docker compose --profile prod ps
+./scripts/maintenance.py status
 docker compose --profile prod logs --tail=100
 ```
 
@@ -445,29 +502,6 @@ curl --fail --show-error --silent --output /dev/null "https://$DOCS_HOST/"
 # SearXNG is internal-only; Traefik must not route it (expect 404).
 curl --silent --output /dev/null --write-out '%{http_code}\n' \
   -H "Host: search.$STACK_DOMAIN" "https://$LITELLM_PROD_HOST/"
-```
-
-### Check the remote models
-
-For either profile, verify the remote D3 integration through LiteLLM rather
-than calling the classifier host directly. For the development profile, also
-check that the remote BGE-M3 endpoint returns a 1,024-dimension embedding:
-
-```sh
-curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
-  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"bge-m3","input":"embedding probe"}' |
-  python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"][0]["embedding"]))'
-```
-
-The D3 check:
-
-```sh
-curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
-  -H "Authorization: ******" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"d3-mini","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
 ```
 
 ### If curl does not trust the certificate
@@ -491,20 +525,99 @@ curl --cacert "$(mkcert -CAROOT)/rootCA.pem" \
 2. Sign in as `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env`.
 3. Open the LiteLLM dashboards.
 
+## Optional: connect the remote GPU host
+
+The remote GPU host runs two models:
+
+- **D3-mini** decides which tier each Claude router request belongs to.
+- **BGE-M3** creates embeddings for the development profile's semantic cache,
+  vector store, MCP tool filter, and Xberg indexing.
+
+Deploy it with the [GPU host guide](../gpu-host/README.md), then connect this
+stack as below. If this host has an NVIDIA GPU, the
+[`d3` profile](d3-mini-on-host.md) can run D3-mini here instead, with no CA
+bundle.
+
+### Trust the remote GPU host
+
+The GPU host's TLS certificate comes from its own mkcert CA.
+
+1. Copy its public `gpu-host/state/mkcert/rootCA.pem` to this host. Never copy
+   `rootCA-key.pem`.
+2. Build the bundle that `GPU_HOST_CA_BUNDLE` mounts into both LiteLLM
+   containers:
+
+   ```sh
+   ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
+   ```
+
+3. Set the five settings in `.env`, using the values `gpu-host/deploy.py`
+   prints:
+
+   ```dotenv
+   D3_DECISION_API_BASE=https://d3-mini.${STACK_DOMAIN}:8443
+   D3_DECISION_API_KEY=<D3_API_KEY from the GPU host>
+   BGE_M3_API_BASE=https://bge-m3.${STACK_DOMAIN}:9443/v1
+   BGE_M3_API_KEY=<BGE_M3_API_KEY from the GPU host>
+   GPU_HOST_CA_BUNDLE=./traefik/certs/gpu-host-ca-bundle.pem
+   ```
+
+4. Create DNS records for the names in `D3_DECISION_API_BASE` and
+   `BGE_M3_API_BASE` that point at the GPU host's private IP. The LiteLLM
+   containers resolve names through DNS; this host's `/etc/hosts` is not
+   visible inside them.
+5. Recreate the gateways:
+
+   ```sh
+   ./scripts/maintenance.py up --profile prod --profile dev -d --wait --force-recreate litellm-prod litellm-dev
+   ```
+
+Each gateway's log reports the result, for example
+`D3-mini: https://d3-mini.ai.corp.example:8443; GPU host CA bundle: trusted`.
+
+!!! note "Safety checks"
+    A gateway refuses to start when an `https://` GPU host URL is set but
+    `GPU_HOST_CA_BUNDLE` is empty or holds no certificates, or when
+    `D3_DECISION_API_BASE` is set without its key. While the bundle is not in
+    use, the gateways trust only the public certificate authorities in their
+    image.
+
+### Check the remote models
+
+Check D3-mini through LiteLLM rather than calling the GPU host directly. For
+the development profile, also check that BGE-M3 returns a 1,024-dimension
+embedding:
+
+```sh
+eval "$(python3 scripts/maintenance.py stack-env)"
+LITELLM_MASTER_KEY="$(grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-)"
+curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"d3-mini","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
+curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"bge-m3","input":"embedding probe"}' |
+  python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"][0]["embedding"]))'
+```
+
 ## Stop, restart, and remove
 
 ```sh
-# Stop containers without deleting them
-docker compose stop
+# Stop every container of the stack without deleting anything
+./scripts/maintenance.py stop
 
-# Restart the selected profile
-docker compose --profile prod restart
+# Start the selected profiles again
+./scripts/maintenance.py up --profile prod -d --wait
 
-# Remove containers and networks; named data volumes remain
-docker compose --profile prod down
+# Remove every container and network; named data volumes remain
+./scripts/maintenance.py down
 ```
 
+`stop` and `down` act on every profile, whichever ones you started.
+
 !!! warning
-    Use `docker compose down --volumes` only when you intentionally want to
-    delete PostgreSQL, Prometheus, Grafana, Loki, Langfuse, and Lens data.
-    That operation is destructive.
+    Use `./scripts/maintenance.py down --volumes` only when you intentionally
+    want to delete PostgreSQL, Prometheus, Grafana, Loki, Langfuse, and Lens
+    data. That operation is destructive.

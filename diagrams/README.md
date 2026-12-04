@@ -211,11 +211,11 @@ Source: [`28-docs-profile.mmd`](28-docs-profile.mmd)
 
 The optional `d3` profile: D3-mini on the stack host's GPU, its preflight and one-shot download, and the internal `d3-local` network.
 
-coding-router decisions on the stack host's own NVIDIA GPU, sized for a single 16 GB RTX PRO 2000 Blackwell.
+Claude router decisions on the stack host's own NVIDIA GPU, sized for a single 16 GB RTX PRO 2000 Blackwell.
 
 **Decision path**
 
-- coding-router sends each prompt to http://d3-mini:8000/v1/systemone with D3_DECISION_API_KEY
+- The Claude routers send each prompt to http://d3-mini:8000/v1/systemone with D3_DECISION_API_KEY
 - Inputs over D3_MAX_INPUT_TOKENS are rejected and scored by the local heuristic
 - A failure or timeout falls back to the heuristic too; the gateways never wait for d3-mini
 
@@ -366,7 +366,7 @@ Stable production serving with PII controls, isolated state, the region-locked p
 
 - Clients reach litellm-prod only through Traefik on the production hostname
 - The eu-data-protection policy applies Presidio before and after every model call
-- coding-router asks D3-mini for a tier (remote GPU host, or this host with the d3 profile), then calls that tier's model from .env
+- The Claude routers ask D3-mini for a tier (remote GPU host, or this host with the d3 profile), then call that router's tier model from .env
 
 **State and telemetry**
 
@@ -418,21 +418,22 @@ Source: [`22-dev-profile.mmd`](22-dev-profile.mmd)
 
 ### Coding request path
 
-The components a `coding-router` request passes through.
+The components a request to `claude-router`, `claude-router-high-complexity`, or `claude-router-max-complexity` passes through.
 
 A coding prompt is classified by D3-mini and completed by the model assigned to its tier.
 
 **Request path**
 
-- The client calls model coding-router through Traefik
+- The client calls one of the three router models through Traefik, choosing how much capability and cost the task may use
 - LiteLLM authenticates, applies budgets and guardrails, then hands off to the Auto Router
 - The response returns in the normal OpenAI format
 
 **Decision**
 
 - Only the classification request goes to D3-mini
-- Each tier maps to its CODING_ROUTER_<TIER>_MODEL from .env
-- A slow or failed classification is scored locally by LiteLLM
+- Each tier maps to that router's tier model from .env (CLAUDE_ROUTER_<TIER>_MODEL, CLAUDE_ROUTER_HIGH_COMPLEXITY_<TIER>_MODEL, or CLAUDE_ROUTER_MAX_COMPLEXITY_<TIER>_MODEL)
+- A tier model can be a MODEL_EFFORT_VARIANTS entry: Sonnet or Opus at a fixed thinking effort
+- A slow or failed classification is scored locally by LiteLLM, as is every request when no GPU host (D3_DECISION_API_BASE) is configured
 
 **Telemetry**
 
@@ -460,7 +461,7 @@ From the client's HTTPS call to the response, through edge limits, authenticatio
 
 Source: [`10-chat-request-flow.mmd`](10-chat-request-flow.mmd)
 
-### coding-router tier selection
+### Claude router tier selection
 
 D3-mini classification, environment-configured tier mapping, and the default-model fallback.
 

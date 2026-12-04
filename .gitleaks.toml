@@ -35,6 +35,30 @@ paths = ['''^scripts/(?:maintenance_contracts|stack_contracts/[a-z_]+)\.py$''']
 regexes = ['''^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$''']
 
 [[allowlists]]
+# The gateway modules name the environment variables they read, for example
+# D3_API_KEY_ENV = "D3_DECISION_API_KEY", which the generic-api-key rule reads
+# as a key. Only a "secret" that is itself an upper-case variable name with at
+# least one underscore is skipped, only in litellm/modules/, and only for that
+# rule; a real key there is still reported.
+description = "Environment variable names in gateway module constants, not credentials"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^litellm/modules/[a-z_]+\.py$''']
+regexes = ['''^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$''']
+
+[[allowlists]]
+# In the example environment files, an empty setting such as
+# D3_DECISION_API_BASE= is followed by the next line's name, which the
+# generic-api-key rule reads as its value ("D3_DECISION_API_KEY="). Only a
+# "secret" that is an upper-case variable name, with or without its "=", is
+# skipped, only in the committed examples, and only for that rule.
+description = "Next setting's name after an empty value in example env files, not credentials"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^\.env(?:\.optional)?\.example$''']
+regexes = ['''^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+=?$''']
+
+[[allowlists]]
 # The retired OpenSearch profile kept stable notebook saved-object UUIDs in
 # this file. The file is gone, but Gitleaks scans the full history, so the
 # allowlist stays. Only a bare UUID in that one path is skipped.

@@ -2,9 +2,9 @@
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
-The optional `d3` profile runs D3-mini, the classifier behind `coding-router`,
+The optional `d3` profile runs D3-mini, the classifier behind `claude-router`,
 on an NVIDIA GPU in the stack host itself instead of on the
-[remote GPU host](../gpu-host/README.md). The coding-router prompts it reads
+[remote GPU host](../gpu-host/README.md). The claude-router prompts it reads
 never leave the host. It is sized for a single **NVIDIA RTX PRO 2000 Blackwell**
 (16 GB GDDR7, compute capability 12.0), and works on any NVIDIA GPU that the
 pinned vLLM image supports and that has enough memory.
@@ -33,8 +33,8 @@ these services and their networks.
   no route to the internet. Its routes outside `/v1`, such as `/health` and
   `/metrics`, need no key and are reachable only by those services.
 - The gateways do not depend on `d3-mini`. Until it is healthy, or when it
-  fails, times out (`CODING_ROUTER_CLASSIFIER_TIMEOUT_MS`), or rejects a prompt,
-  `coding-router` classifies the request with LiteLLM's local heuristic.
+  fails, times out (`CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS`), or rejects a prompt,
+  `claude-router` classifies the request with LiteLLM's local heuristic.
 - `d3-mini` and `d3-mini-download` run as UID 10001 with a read-only root
   filesystem and no Linux capabilities. vLLM usage statistics are off.
   Request logging stays off, so prompts are not written to the container log.
@@ -112,7 +112,7 @@ has the full reference.
 
 `D3_MAX_INPUT_TOKENS` is vLLM's `--max-model-len`. LiteLLM sends the whole
 prompt, including the system prompt, as D3-mini's input. vLLM rejects a longer
-input, and `coding-router` then classifies that request locally. Coding agents
+input, and `claude-router` then classifies that request locally. Coding agents
 often send system prompts longer than 4,096 tokens, so a lower cap sends more
 requests to the heuristic.
 
@@ -192,9 +192,9 @@ cap, the image, or the model revision.
    `memory.used` should stay close to vLLM's reservation and below
    `memory.total`, with no out-of-memory error in the `d3-mini` log.
 4. **Latency fits the timeout.** Step 2's near-cap request should answer well
-   within `CODING_ROUTER_CLASSIFIER_TIMEOUT_MS` (3 seconds by default).
+   within `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` (3 seconds by default).
    Otherwise every long prompt falls back to the heuristic.
-5. **Routing uses D3-mini.** Send a short `coding-router` request through the
+5. **Routing uses D3-mini.** Send a short `claude-router` request through the
    prod gateway, then check that the `d3-mini` log shows a matching
    `POST /v1/systemone` access line with status 200. The access log records
    the route and status only, not the prompt.
@@ -314,7 +314,7 @@ scrape `d3-mini` for 20 minutes. Without the `d3` profile the job has no
 target and the alert stays quiet.
 
 - **Fallbacks.** When D3-mini times out or returns an error, for example a
-  400 for a prompt over `D3_MAX_INPUT_TOKENS`, `coding-router` uses its
+  400 for a prompt over `D3_MAX_INPUT_TOKENS`, `claude-router` uses its
   heuristic. The D3-mini access lines in Loki show the HTTP status of each
   `POST /v1/systemone`, so they show the over-cap rejections on the D3-mini
   side.
@@ -330,7 +330,7 @@ target and the alert stays quiet.
 | --- | --- |
 | Logs | Grafana Explore on Loki `{compose_service="d3-mini"}`; `docker compose --profile d3 logs --tail=100 d3-mini` |
 | Change a setting | Edit `.env.optional`, then `docker compose --env-file .env --env-file .env.optional --profile d3 up -d d3-mini`. The preflight checks the new value first. |
-| Stop D3-mini | `docker compose --profile d3 stop d3-mini`. `coding-router` classifies locally until it is back. |
+| Stop D3-mini | `docker compose --profile d3 stop d3-mini`. `claude-router` classifies locally until it is back. |
 | Rotate the key | Set a new `D3_DECISION_API_KEY` in `.env`, recreate `d3-mini`, then recreate both gateways. Requests between the two steps fall back to the heuristic. |
 | Move back to the remote GPU host | Set `D3_DECISION_API_BASE` and `D3_DECISION_API_KEY` to the remote values, stop the `d3` profile, and recreate both gateways. Remove the `d3-mini-models` volume yourself if you no longer need the cached weights. |
 | Upgrade vLLM or the model | Change the image digest or `x-d3-mini-revision` in `compose.optional.yml`, keep the revision in step with `gpu-host/deploy.py`, update [component versions](component-versions.md) and the [licence register](third-party-licences.md), and repeat [Verify on the card](#verify-on-the-card). |
@@ -351,7 +351,7 @@ The `d3` profile uses plain vLLM instead, the way the
 
 vLLM's `/v1/systemone` takes the same request and returns the same answer
 fields (`type`, `choice`, `probabilities`, `confidence`, `usage`) that
-LiteLLM's `coding-router` client reads. Unlike the reference, the stack
+LiteLLM's `claude-router` client reads. Unlike the reference, the stack
 declares the service statically in Compose rather than starting containers
 through a launcher that holds the Docker socket.
 

@@ -129,7 +129,7 @@ class SovereignModelListTests(unittest.TestCase):
             ({"VERTEX_CREDENTIALS_FILE": "../vertex.json"}, "not a path"),
             ({"VERTEX_CREDENTIALS_FILE": "/etc/vertex.json"}, "not a path"),
             ({"AZURE_OPENAI_DEPLOYMENTS": "claude-sonnet-5-5"}, "configured twice"),
-            ({"AZURE_OPENAI_DEPLOYMENTS": "coding-router=gpt-5.5"}, "reserved"),
+            ({"AZURE_OPENAI_DEPLOYMENTS": "claude-router=gpt-5.5"}, "reserved"),
             ({"VERTEX_MODELS": "bad name"}, "invalid entry"),
             ({"AZURE_OPENAI_API_BASE": "http://example.openai.azure.com"}, "https"),
         )
@@ -138,21 +138,23 @@ class SovereignModelListTests(unittest.TestCase):
                 self.module.sovereign_model_list(full_environment(**overrides))
 
     def router_config(self, **overrides: str) -> dict[str, Any]:
-        environment = full_environment(CODING_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", **overrides)
-        return self.models(environment)["coding-router"]["complexity_router_config"]
+        environment = full_environment(
+            CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", D3_DECISION_API_BASE="https://d3.example.test", **overrides
+        )
+        return self.models(environment)["claude-router"]["complexity_router_config"]
 
-    def test_coding_router_uses_configured_tier_models(self) -> None:
+    def test_claude_router_uses_configured_tier_models(self) -> None:
         models = self.models(full_environment(
-            CODING_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", CODING_ROUTER_REASONING_MODEL="opus",
+            CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", CLAUDE_ROUTER_REASONING_MODEL="opus",
         ))
-        router = models["coding-router"]
+        router = models["claude-router"]
         self.assertEqual(router["complexity_router_default_model"], "claude-sonnet-5-5")
         self.assertEqual(router["complexity_router_config"]["tiers"], {
             "SIMPLE": "claude-sonnet-5-5", "MEDIUM": "claude-sonnet-5-5",
             "COMPLEX": "claude-sonnet-5-5", "REASONING": "opus",
         })
 
-    def test_coding_router_defaults(self) -> None:
+    def test_claude_router_defaults(self) -> None:
         config = self.router_config()
         self.assertEqual(config["classifier_type"], "oss_classifier")
         self.assertEqual(config["opensource_classifier_config"], {"deployment_name": "d3-mini", "timeout_ms": 3000})
@@ -161,61 +163,174 @@ class SovereignModelListTests(unittest.TestCase):
         self.assertTrue(config["enable_context_window_escalation"] and config["modality_routing"])
         self.assertNotIn("keyword_tier_rules", config)
 
-    def test_coding_router_tier_pools(self) -> None:
+    def test_claude_router_tier_pools(self) -> None:
         config = self.router_config(
-            CODING_ROUTER_COMPLEX_MODEL="claude-sonnet-5-5, gpt-5.5, gemini-3.5-flash, gpt-5.5",
-            CODING_ROUTER_SIMPLE_MODEL="opus",
-            CODING_ROUTER_ADAPTIVE="true",
+            CLAUDE_ROUTER_COMPLEX_MODEL="claude-sonnet-5-5, gpt-5.5, gemini-3.5-flash, gpt-5.5",
+            CLAUDE_ROUTER_SIMPLE_MODEL="opus",
+            CLAUDE_ROUTER_ADAPTIVE="true",
         )
         self.assertEqual(config["tiers"]["COMPLEX"], ["claude-sonnet-5-5", "gpt-5.5", "gemini-3.5-flash"])
         self.assertEqual(config["tiers"]["SIMPLE"], "opus")
         self.assertTrue(config["adaptive"])
-        with self.assertRaisesRegex(ValueError, "CODING_ROUTER_COMPLEX_MODEL: 'gpt-4o' is not a configured"):
-            self.router_config(CODING_ROUTER_COMPLEX_MODEL="gpt-5.5,gpt-4o")
+        with self.assertRaisesRegex(ValueError, "CLAUDE_ROUTER_COMPLEX_MODEL: 'gpt-4o' is not a configured"):
+            self.router_config(CLAUDE_ROUTER_COMPLEX_MODEL="gpt-5.5,gpt-4o")
 
-    def test_coding_router_heuristic_classifier_makes_no_model_call(self) -> None:
-        config = self.router_config(CODING_ROUTER_CLASSIFIER="heuristic")
+    def test_claude_router_heuristic_classifier_makes_no_model_call(self) -> None:
+        config = self.router_config(CLAUDE_ROUTER_CLASSIFIER="heuristic")
         self.assertEqual(config["classifier_type"], "heuristic")
         self.assertNotIn("opensource_classifier_config", config)
-        self.assertEqual(self.router_config(CODING_ROUTER_CLASSIFIER_TIMEOUT_MS="1500")
+        self.assertEqual(self.router_config(CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS="1500")
                          ["opensource_classifier_config"]["timeout_ms"], 1500)
 
-    def test_coding_router_keyword_rules(self) -> None:
+    def test_claude_router_uses_the_heuristic_without_d3(self) -> None:
+        models = self.models(full_environment(CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5"))
+        self.assertEqual(models["claude-router"]["complexity_router_config"]["classifier_type"], "heuristic")
+        with self.assertRaisesRegex(ValueError, "CLAUDE_ROUTER_CLASSIFIER=d3-mini needs D3_DECISION_API_BASE"):
+            self.module.sovereign_model_list(full_environment(
+                CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", CLAUDE_ROUTER_CLASSIFIER="d3-mini",
+            ))
+
+    def test_claude_router_keyword_rules(self) -> None:
         config = self.router_config(
-            CODING_ROUTER_REASONING_KEYWORDS="architecture, design a system", CODING_ROUTER_SIMPLE_KEYWORDS="typo",
+            CLAUDE_ROUTER_REASONING_KEYWORDS="architecture, design a system", CLAUDE_ROUTER_SIMPLE_KEYWORDS="typo",
         )
         self.assertEqual(config["keyword_tier_rules"], [
             {"keywords": ["typo"], "tier": "SIMPLE"},
             {"keywords": ["architecture", "design a system"], "tier": "REASONING"},
         ])
 
-    def test_coding_router_session_affinity_and_stall_escalation(self) -> None:
-        self.assertTrue(self.router_config(CODING_ROUTER_SESSION_AFFINITY="true")["session_affinity"])
-        self.assertTrue(self.router_config(CODING_ROUTER_STALL_ESCALATION="yes")["stall_escalation_enabled"])
+    def test_claude_router_session_affinity_and_stall_escalation(self) -> None:
+        self.assertTrue(self.router_config(CLAUDE_ROUTER_SESSION_AFFINITY="true")["session_affinity"])
+        self.assertTrue(self.router_config(CLAUDE_ROUTER_STALL_ESCALATION="yes")["stall_escalation_enabled"])
         with self.assertRaisesRegex(ValueError, "cannot both be true"):
-            self.router_config(CODING_ROUTER_SESSION_AFFINITY="true", CODING_ROUTER_STALL_ESCALATION="true")
+            self.router_config(CLAUDE_ROUTER_SESSION_AFFINITY="true", CLAUDE_ROUTER_STALL_ESCALATION="true")
 
-    def test_coding_router_rejects_invalid_settings(self) -> None:
+    def test_claude_router_rejects_invalid_settings(self) -> None:
         cases = (
-            ({"CODING_ROUTER_CLASSIFIER": "gpt-5.5"}, "d3-mini or heuristic"),
-            ({"CODING_ROUTER_CLASSIFIER_TIMEOUT_MS": "50"}, "from 100 to 30000"),
-            ({"CODING_ROUTER_CLASSIFIER_TIMEOUT_MS": "-1"}, "from 100 to 30000"),
-            ({"CODING_ROUTER_CLASSIFIER": "heuristic", "CODING_ROUTER_CLASSIFIER_TIMEOUT_MS": "2000"}, "applies only"),
-            ({"CODING_ROUTER_ADAPTIVE": "maybe"}, "true or false"),
-            ({"CODING_ROUTER_REASONING_KEYWORDS": "x" * 101}, "invalid keyword"),
-            ({"CODING_ROUTER_SIMPLE_KEYWORDS": ",".join(f"k{i}" for i in range(51))}, "at most 50"),
+            ({"CLAUDE_ROUTER_CLASSIFIER": "gpt-5.5"}, "d3-mini or heuristic"),
+            ({"CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS": "50"}, "from 100 to 30000"),
+            ({"CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS": "-1"}, "from 100 to 30000"),
+            ({"CLAUDE_ROUTER_CLASSIFIER": "heuristic", "CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS": "2000"}, "applies only"),
+            ({"CLAUDE_ROUTER_ADAPTIVE": "maybe"}, "true or false"),
+            ({"CLAUDE_ROUTER_REASONING_KEYWORDS": "x" * 101}, "invalid keyword"),
+            ({"CLAUDE_ROUTER_SIMPLE_KEYWORDS": ",".join(f"k{i}" for i in range(51))}, "at most 50"),
         )
         for overrides, message in cases:
             with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, message):
                 self.router_config(**overrides)
 
-    def test_coding_router_rejects_unknown_or_orphan_tiers(self) -> None:
+    def test_claude_router_rejects_unknown_or_orphan_tiers(self) -> None:
         with self.assertRaisesRegex(ValueError, "not a configured provider model"):
-            self.module.sovereign_model_list(full_environment(CODING_ROUTER_DEFAULT_MODEL="gpt-4o"))
-        for name in ("CODING_ROUTER_SIMPLE_MODEL", "CODING_ROUTER_REASONING_KEYWORDS", "CODING_ROUTER_ADAPTIVE"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "need CODING_ROUTER_DEFAULT_MODEL"):
+            self.module.sovereign_model_list(full_environment(CLAUDE_ROUTER_DEFAULT_MODEL="gpt-4o"))
+        for name in ("CLAUDE_ROUTER_SIMPLE_MODEL", "CLAUDE_ROUTER_REASONING_KEYWORDS", "CLAUDE_ROUTER_ADAPTIVE"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "need CLAUDE_ROUTER_DEFAULT_MODEL"):
                 self.module.sovereign_model_list(full_environment(**{name: "true"}))
-        self.assertNotIn("coding-router", self.models(full_environment(CODING_ROUTER_ADAPTIVE="false")))
+        self.assertNotIn("claude-router", self.models(full_environment(CLAUDE_ROUTER_ADAPTIVE="false")))
+
+    def test_rejects_the_renamed_coding_router_setting(self) -> None:
+        with self.assertRaisesRegex(ValueError, "rename every CODING_ROUTER_\\* setting to CLAUDE_ROUTER_\\*"):
+            self.module.sovereign_model_list(full_environment(CODING_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5"))
+
+    def test_effort_variants_copy_the_model_and_add_reasoning_effort(self) -> None:
+        models = self.models(full_environment(
+            MODEL_EFFORT_VARIANTS="sonnet-high=claude-sonnet-5-5:high, opus-xhigh=opus:xhigh",
+        ))
+        self.assertEqual(list(models)[-2:], ["sonnet-high", "opus-xhigh"])
+        self.assertEqual(
+            models["sonnet-high"], {**models["claude-sonnet-5-5"], "reasoning_effort": "high"}
+        )
+        self.assertEqual(models["opus-xhigh"]["model"], "bedrock/converse/eu.anthropic.claude-opus-5-5")
+        self.assertEqual(models["opus-xhigh"]["reasoning_effort"], "xhigh")
+        self.assertNotIn("reasoning_effort", models["claude-sonnet-5-5"])
+
+    def test_effort_variants_reject_invalid_items(self) -> None:
+        cases = (
+            ("sonnet-high", "variant-name=model-name:effort"),
+            ("sonnet-high=claude-sonnet-5-5", "variant-name=model-name:effort"),
+            ("bad name=claude-sonnet-5-5:high", "variant-name=model-name:effort"),
+            ("sonnet-high=gpt-4o:high", "'gpt-4o' is not a configured provider model"),
+            ("sonnet-high=claude-sonnet-5-5:extreme", "must be one of: low, medium, high, xhigh, max"),
+            ("a=claude-sonnet-5-5:low,b=a:high", "'a' is not a configured provider model"),
+            ("gpt-5.5=claude-sonnet-5-5:high", "configured twice"),
+            ("claude-router=claude-sonnet-5-5:high", "reserved"),
+        )
+        for value, message in cases:
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, message):
+                self.module.sovereign_model_list(full_environment(MODEL_EFFORT_VARIANTS=value))
+
+    def test_three_routers_share_settings_but_not_tiers(self) -> None:
+        models = self.models(full_environment(
+            BEDROCK_MODELS="anthropic.claude-haiku-5-5, anthropic.claude-sonnet-5-5, anthropic.claude-opus-5-5",
+            MODEL_EFFORT_VARIANTS=(
+                "sonnet-medium=claude-sonnet-5-5:medium, sonnet-high=claude-sonnet-5-5:high,"
+                "sonnet-xhigh=claude-sonnet-5-5:xhigh, opus-high=claude-opus-5-5:high,"
+                "opus-xhigh=claude-opus-5-5:xhigh"
+            ),
+            CLAUDE_ROUTER_DEFAULT_MODEL="sonnet-medium",
+            CLAUDE_ROUTER_SIMPLE_MODEL="claude-haiku-5-5",
+            CLAUDE_ROUTER_MEDIUM_MODEL="claude-haiku-5-5",
+            CLAUDE_ROUTER_COMPLEX_MODEL="sonnet-medium",
+            CLAUDE_ROUTER_REASONING_MODEL="sonnet-high",
+            CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL="sonnet-high",
+            CLAUDE_ROUTER_HIGH_COMPLEXITY_SIMPLE_MODEL="claude-haiku-5-5",
+            CLAUDE_ROUTER_HIGH_COMPLEXITY_MEDIUM_MODEL="sonnet-medium",
+            CLAUDE_ROUTER_HIGH_COMPLEXITY_COMPLEX_MODEL="sonnet-high",
+            CLAUDE_ROUTER_HIGH_COMPLEXITY_REASONING_MODEL="sonnet-xhigh",
+            CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL="opus-high",
+            CLAUDE_ROUTER_MAX_COMPLEXITY_SIMPLE_MODEL="sonnet-medium",
+            CLAUDE_ROUTER_MAX_COMPLEXITY_MEDIUM_MODEL="sonnet-high",
+            CLAUDE_ROUTER_MAX_COMPLEXITY_COMPLEX_MODEL="opus-high",
+            CLAUDE_ROUTER_MAX_COMPLEXITY_REASONING_MODEL="opus-xhigh",
+            CLAUDE_ROUTER_CLASSIFIER="heuristic",
+            CLAUDE_ROUTER_REASONING_KEYWORDS="architecture",
+            CLAUDE_ROUTER_SESSION_AFFINITY="true",
+        ))
+        self.assertEqual(list(models)[-3:], [name for name, _ in self.module.ROUTERS])
+        expected = {
+            "claude-router": ("sonnet-medium", ["claude-haiku-5-5", "claude-haiku-5-5", "sonnet-medium", "sonnet-high"]),
+            "claude-router-high-complexity": (
+                "sonnet-high", ["claude-haiku-5-5", "sonnet-medium", "sonnet-high", "sonnet-xhigh"]
+            ),
+            "claude-router-max-complexity": ("opus-high", ["sonnet-medium", "sonnet-high", "opus-high", "opus-xhigh"]),
+        }
+        for name, (default, tiers) in expected.items():
+            with self.subTest(router=name):
+                router = models[name]
+                config = router["complexity_router_config"]
+                self.assertEqual(router["model"], "auto_router/complexity_router")
+                self.assertEqual(router["complexity_router_default_model"], default)
+                self.assertEqual(config["tiers"], dict(zip(self.module.TIERS, tiers)))
+                self.assertEqual(config["classifier_type"], "heuristic")
+                self.assertTrue(config["session_affinity"])
+                self.assertEqual(config["keyword_tier_rules"], [{"keywords": ["architecture"], "tier": "REASONING"}])
+
+    def test_each_extra_router_needs_only_its_own_default(self) -> None:
+        models = self.models(full_environment(
+            CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL="opus", CLAUDE_ROUTER_ADAPTIVE="true",
+        ))
+        self.assertIn("claude-router-max-complexity", models)
+        self.assertNotIn("claude-router", models)
+        self.assertNotIn("claude-router-high-complexity", models)
+        self.assertTrue(models["claude-router-max-complexity"]["complexity_router_config"]["adaptive"])
+        with self.assertRaisesRegex(ValueError, "need CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL"):
+            self.module.sovereign_model_list(full_environment(
+                CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", CLAUDE_ROUTER_HIGH_COMPLEXITY_COMPLEX_MODEL="opus",
+            ))
+        with self.assertRaisesRegex(ValueError, "CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL='gpt-4o'"):
+            self.module.sovereign_model_list(full_environment(CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL="gpt-4o"))
+
+    def test_compose_and_env_example_pass_every_router_setting(self) -> None:
+        import yaml
+
+        gateway = yaml.safe_load((ROOT / "compose.gateway.yml").read_text(encoding="utf-8"))
+        environment = gateway["services"]["litellm-gateway"]["environment"]
+        example = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+        settings = (*self.module.ROUTER_SETTINGS, self.module.EFFORT_VARIANTS_ENV, self.module.LEGACY_ROUTER_ENV)
+        for name in settings:
+            with self.subTest(name=name):
+                self.assertEqual(environment.get(name), f"${{{name}:-}}")
+                if name != self.module.LEGACY_ROUTER_ENV:
+                    self.assertTrue(any(line.startswith(f"{name}=") for line in example))
 
 
 class LauncherWiringTests(unittest.TestCase):
@@ -242,7 +357,8 @@ class LauncherWiringTests(unittest.TestCase):
             self.launcher.prepare_config(
                 source,
                 destination,
-                {"D3_DECISION_API_BASE": "https://d3-mini.example.test:8443", **environment},
+                {"D3_DECISION_API_BASE": "https://d3-mini.example.test:8443", "D3_DECISION_API_KEY": "k" * 32,
+                 **environment},
             )
         return json.loads(destination.read_text(encoding="utf-8"))
 

@@ -483,7 +483,7 @@ def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
         service = services.get(name)
         if isinstance(service, dict) and "d3-mini" in required_dependency_names(service):
             failures.append(
-                f"{name} must not require d3-mini; coding-router falls back to its local heuristic"
+                f"{name} must not require d3-mini; the claude-router routers fall back to their local heuristic"
             )
 
     preflight = services.get("d3-mini-preflight")

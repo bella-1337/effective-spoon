@@ -4,7 +4,7 @@ title: Coding request path
 flowchart TD
 
   subgraph CL["Clients — outside the stack"]
-    CLI["Client<br/>model: coding-router"]:::frontend
+    CLI["Client<br/>model: claude-router,<br/>claude-router-high-complexity,<br/>or claude-router-max-complexity"]:::frontend
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>verified HTTPS ingress"]:::cloud
@@ -13,8 +13,8 @@ flowchart TD
     OBS[("Metrics + traces<br/>classifier and completion")]:::database
   end
   subgraph EX["External services — outside the stack"]
-    D3["D3-mini<br/>four-tier decision"]:::external
-    EUP["Regional model provider<br/>tier model from .env"]:::external
+    D3["D3-mini (optional)<br/>four-tier decision"]:::external
+    EUP["Regional model provider<br/>router tier model from .env,<br/>optionally at a fixed effort"]:::external
   end
 
   CLI ==>|"HTTPS"| TR

@@ -30,7 +30,7 @@ sequenceDiagram
       opt PII_REVERSIBLE_MASKING is true
         Note over LL: numbered tokens (PERSON_1) instead of placeholders, originals AES-GCM encrypted in the request
       end
-      opt model is coding-router
+      opt model is claude-router or its high- or max-complexity version
         LL->>D3: classify the request (routing sequence)
         D3-->>LL: tier
       end

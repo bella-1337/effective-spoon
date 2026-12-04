@@ -4,7 +4,7 @@ title: LiteLLM development profile
 flowchart TD
 
   subgraph CL["Clients — outside the stack"]
-    API["API client / Chat UI<br/>model: coding-router"]:::frontend
+    API["API client / Chat UI<br/>model: claude-router (or -high-complexity, -max-complexity)"]:::frontend
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>development hostname"]:::cloud
