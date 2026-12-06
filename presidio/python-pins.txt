@@ -1,0 +1,5 @@
+# Python packages of the upstream Presidio analyzer image that
+# presidio/Dockerfile upgrades to fixed versions, pinned by version and hash.
+# Remove an entry once the pinned upstream image ships that version or later.
+# certifi 2026.2.25 in mcr.microsoft.com/presidio-analyzer:2.2.362: CVE-2026-144304 (Critical).
+certifi==2026.10.18 --hash=sha256:73191c47aaa79da394e8fee2dbc2ec827432cab56311122c9e47abf79e390f62

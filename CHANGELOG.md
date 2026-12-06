@@ -8,6 +8,23 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The `litellm-presidio-analyzer` image is now `2.2.362-2`: it upgrades
+  `certifi` from 2026.2.25, which the upstream
+  `mcr.microsoft.com/presidio-analyzer:2.2.362` image ships, to 2026.10.18,
+  fixing CVE-2026-144304 (Critical). The v0.9.0 release run failed on this
+  finding in its image gate, so v0.9.0 has no GitHub release.
+  - The upgrade is pinned by version and hash in the new
+    `presidio/python-pins.txt`, which `presidio/Dockerfile` installs after the
+    spaCy pipelines. Remove the entry once a pinned upstream image ships
+    certifi 2026.10.18 or later.
+  - Why not an exception: the stack builds this image itself, so it can ship
+    the fix now instead of excepting a fixable Critical finding. The
+    analyzer's `GHSA-6q48-6c7w-9gw2` certifi exception in
+    `security/exceptions.toml` no longer matches anything and is removed; the
+    upstream `presidio-anonymizer` image keeps its entry.
+
 ## [v0.9.0] - 2026-12-06
 
 ### Added

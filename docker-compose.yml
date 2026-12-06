@@ -312,7 +312,7 @@ services:
 
   presidio-analyzer:
     logging: *default-logging
-    image: litellm-presidio-analyzer:2.2.362-1
+    image: litellm-presidio-analyzer:2.2.362-2
     # The upstream image ships only English; presidio/Dockerfile adds the
     # pinned German and French spaCy pipelines.
     build:
@@ -322,7 +322,7 @@ services:
         <<: *own-image-labels
         org.opencontainers.image.title: litellm-presidio-analyzer
         org.opencontainers.image.description: Presidio analyzer with English, German, and French spaCy pipelines for the LiteLLM stack
-        org.opencontainers.image.version: 2.2.362-1
+        org.opencontainers.image.version: 2.2.362-2
         org.opencontainers.image.base.name: mcr.microsoft.com/presidio-analyzer:2.2.362
         org.opencontainers.image.licenses: MIT AND LGPL-LR
     environment:
