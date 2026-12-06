@@ -208,15 +208,6 @@ reason = "Presidio 2.2.362 is the newest release and Microsoft has not rebuilt i
 reviewed_by = "pi-dotcom"
 
 [[exceptions]]
-service = "presidio-analyzer"
-vulnerability = "GHSA-6q48-6c7w-9gw2"
-package = "certifi"
-installed_version = "2026.2.25"
-expires = "2026-12-31"
-reason = "Presidio 2.2.362 is the newest release and Microsoft has not rebuilt it, so no fixed image exists. The service joins only the internal network. Replace the image as soon as upstream ships the fix."
-reviewed_by = "pi-dotcom"
-
-[[exceptions]]
 service = "presidio-anonymizer"
 vulnerability = "CVE-2026-111497"
 package = "libbrotli1"

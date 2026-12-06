@@ -29,7 +29,7 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Presidio analyzer, English, German, and French (local build) | `2.2.362-1` | `litellm-presidio-analyzer` | `presidio-analyzer` (core) |
+| Presidio analyzer, English, German, and French (local build) | `2.2.362-2` | `litellm-presidio-analyzer` | `presidio-analyzer` (core) |
 | Presidio anonymizer | `2.2.362` | `mcr.microsoft.com/presidio-anonymizer` | `presidio-anonymizer` (core) |
 | SearXNG | `2026.11.15-2d500cb6b` | `searxng/searxng` | `searxng` (core) |
 | Xberg | `1.4.2-core` | `ghcr.io/xberg-io/xberg` | `xberg` (prod, dev) |
