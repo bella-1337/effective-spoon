@@ -1,0 +1,36 @@
+---
+title: Claude Code in VS Code, per-folder setup
+---
+sequenceDiagram
+  actor DEV as Developer
+  participant SCR as clients/claude-code-vscode.py<br/>(uv, on the developer's computer)
+  participant CS as OS credential store<br/>(Windows Credential Manager)
+  participant FS as Project folder<br/>.claude/settings.local.json
+  participant GW as LiteLLM gateway<br/>(through Traefik, HTTPS)
+  participant CC as Claude Code<br/>VS Code extension
+
+  DEV->>SCR: setup FOLDER --gateway URL
+  alt --create-key
+    DEV->>SCR: own LiteLLM key (hidden prompt)
+    SCR->>GW: POST /key/generate (routers only, budget, folder alias)
+    GW-->>SCR: the folder's virtual key
+  else key given by an administrator
+    DEV->>SCR: the folder's virtual key (hidden prompt)
+  end
+  SCR->>GW: GET /v1/models with the folder's key
+  GW-->>SCR: routers the key may use
+  opt test request (default)
+    SCR->>GW: POST /v1/messages to claude-router
+    GW-->>SCR: short reply
+  end
+  SCR->>CS: store the key under the folder's account
+  SCR->>FS: gateway URL, router per model size, apiKeyHelper
+  Note over FS: default and Haiku to claude-router,<br/>Sonnet to claude-router-high-complexity,<br/>Opus to claude-router-max-complexity
+
+  DEV->>CC: open the folder
+  CC->>FS: read the folder's settings
+  CC->>SCR: apiKeyHelper runs the key command
+  SCR->>CS: read the folder's key
+  SCR-->>CC: the key
+  CC->>GW: POST /v1/messages with model claude-router
+  GW-->>CC: answer from the tier model the router chose

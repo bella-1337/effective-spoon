@@ -425,8 +425,9 @@ A coding prompt is classified by D3-mini and completed by the model assigned to 
 **Request path**
 
 - The client calls one of the three router models through Traefik, choosing how much capability and cost the task may use
+- Claude Code in VS Code does this by model size: default and Haiku use claude-router, Sonnet the high-complexity router, Opus the max-complexity router
 - LiteLLM authenticates, applies budgets and guardrails, then hands off to the Auto Router
-- The response returns in the normal OpenAI format
+- The response returns in the client's format: OpenAI, or Anthropic Messages for Claude Code
 
 **Decision**
 
@@ -472,6 +473,18 @@ Keywords or D3-mini pick the tier; only the classification request goes to D3-mi
 ```
 
 Source: [`11-coding-router-flow.mmd`](11-coding-router-flow.mmd)
+
+### Claude Code in VS Code setup
+
+Setting up one project folder for Claude Code in VS Code with its own virtual key, and how the extension then reaches the gateway.
+
+The uv script on the developer's computer checks or creates the folder's key, stores it in the credential store, and writes the folder's settings; Claude Code reads the key through apiKeyHelper. See [Claude Code in VS Code](../docs/claude-code-vscode.md).
+
+```mermaid
+--8<-- "diagrams/29-claude-code-vscode-setup.mmd"
+```
+
+Source: [`29-claude-code-vscode-setup.mmd`](29-claude-code-vscode-setup.mmd)
 
 ### Semantic cache
 
