@@ -33,6 +33,14 @@ deployment expects a certificate delivery process to place the configured TLS
 certificate and private key on the host. The bundled `mkcert` workflow remains
 available only for a private workstation or trusted development network.
 
+<video controls preload="metadata" playsinline width="100%" poster="docs/assets/videos/ai-gateway.png" src="docs/assets/videos/ai-gateway.mp4"></video>
+
+*Film, 30 seconds: AI Gateway, what the gateway is and what sits around it. [Download the MP4](docs/assets/videos/ai-gateway.mp4).*
+
+<video controls preload="metadata" playsinline width="100%" poster="docs/assets/videos/using-the-ai-gateway.png" src="docs/assets/videos/using-the-ai-gateway.mp4"></video>
+
+*Film, 30 seconds: Using the AI Gateway, a developer's five steps from virtual key to answer. [Download the MP4](docs/assets/videos/using-the-ai-gateway.mp4).*
+
 ## Prerequisites
 
 - Docker Engine or Docker Desktop with Docker Compose v2.20.0 or newer
@@ -114,6 +122,7 @@ see [Documentation site](docs/documentation-site.md).
 | [Development and delivery workflow](docs/development-workflow.md) | Feature requests, development container, local, GitHub Actions, and GitLab CI checks, release delivery |
 | [Reference stack: BerriAI Inference Stack](docs/reference-inference-stack.md) | How to check feature requests against LiteLLM's reference deployment, and how the two stacks differ |
 | [Documentation site](docs/documentation-site.md) | Local preview, versions and the dev switch, the optional `docs` profile that serves the deployed revision at `DOCS_HOST`, GitHub Pages and GitLab Pages publishing |
+| [Demo videos](docs/demo-videos.md) | Explainer films of the stack made with Claude Code's `/motion` command in parallel subagents, the series' settings and sources, MP4 export, and stitching the films into one reel with title cards |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
 | [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; optional Langfuse; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |

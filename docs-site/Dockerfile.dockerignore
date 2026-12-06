@@ -8,6 +8,7 @@
 !diagrams/*.mmd
 !docs/**/*.png
 !docs/**/*.svg
+!docs/**/*.mp4
 !docs-site/
 !scripts/commands/
 !scripts/commands/__init__.py

@@ -72,6 +72,10 @@ picker.
 
 ## Use Xberg MCP document extraction
 
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/xberg-extract-and-auto-index.png" src="assets/videos/xberg-extract-and-auto-index.mp4"></video>
+
+*Film, 30 seconds: Xberg Extract and Auto-Index, an extract call through the sandbox, then a page cut, masked, embedded, and stored. [Download the MP4](assets/videos/xberg-extract-and-auto-index.mp4).*
+
 Both LiteLLM profiles register the internal Xberg Streamable HTTP MCP server as
 `xberg`. The container has no published host port and LiteLLM is the
 authentication boundary. Only the `extract`, `detect_mime_type`, `get_version`,
@@ -463,6 +467,10 @@ empty, the development gateway skips the `embeddings` capability and the
 semantic cache, vector store, MCP tool filter, and Xberg indexing built on it.
 
 ## Development semantic response cache
+
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/semantic-cache.png" src="assets/videos/semantic-cache.mp4"></video>
+
+*Film, 30 seconds: Semantic Cache, an opted-in question matched to a saved answer, and a miss sent to the model. [Download the MP4](assets/videos/semantic-cache.mp4).*
 
 The development profile uses an authenticated, internal Qdrant service for an
 opt-in semantic response cache. LiteLLM embeds request messages with the remote

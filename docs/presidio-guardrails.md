@@ -2,6 +2,10 @@
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/policy-and-guardrails.png" src="assets/videos/policy-and-guardrails.mp4"></video>
+
+*Film, 30 seconds: Policy and Guardrails, what a guardrail and a policy are, then the ones this stack runs. [Download the MP4](assets/videos/policy-and-guardrails.mp4).*
+
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
 to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).

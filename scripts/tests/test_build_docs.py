@@ -340,6 +340,14 @@ class StagingTests(unittest.TestCase):
     PAGE = "docs/guide.md"
     ORIGINAL = "# Guide\n\nThe full reference text.\n"
 
+    def test_stages_the_demo_films_but_no_other_video(self) -> None:
+        from pathlib import PurePosixPath
+
+        self.assertTrue(build_docs.is_staged(PurePosixPath("docs/assets/videos/semantic-cache.mp4")))
+        self.assertTrue(build_docs.is_staged(PurePosixPath("docs/assets/videos/semantic-cache.png")))
+        self.assertFalse(build_docs.is_staged(PurePosixPath("var/demo-videos/today-stitched.mp4")))
+        self.assertFalse(build_docs.is_staged(PurePosixPath("today-stitched.mp4")))
+
     def tree(self, root: Path) -> Path:
         for path, text in {
             "README.md": "# Home\n",

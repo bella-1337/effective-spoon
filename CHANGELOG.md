@@ -8,6 +8,22 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- [Demo videos](docs/demo-videos.md): how to make the stack's explainer films
+  with Claude Code's `/motion` command, one subagent per film, with the
+  series' settings and each film's sources, then export them and stitch them
+  into one reel in which every film opens with a card showing its name. The
+  reference stack has no demo-video tooling; the stitch script stays in the
+  guide rather than becoming a maintenance subcommand, by choice.
+- The documentation site plays the five demo films: all of them on
+  [Demo videos](docs/demo-videos.md), and each one at the top of the README,
+  [Presidio guardrails](docs/presidio-guardrails.md), or its section of
+  [Search, extraction, and caching](docs/search-extraction-and-caching.md).
+  Web-sized copies (about 3 MB each) and poster frames live in
+  `docs/assets/videos/`, which the site build and the `docs` image now
+  publish.
+
 ### Fixed
 
 - `./scripts/maintenance.py release tag` runs `scripts/ci/validate.sh` in its

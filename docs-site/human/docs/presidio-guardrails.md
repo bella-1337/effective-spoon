@@ -1,8 +1,12 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: c4c6261e634660592b6b752c6c7999c8f23e2850216b19712b1815c2d95e5f94 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 22b07cf77cf5b53f18b954558858c779096c014b23ec995502209dd14449ba19 -->
 
 # Presidio PII masking and guardrails
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
+
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/policy-and-guardrails.png" src="assets/videos/policy-and-guardrails.mp4"></video>
+
+*Film, 30 seconds: Policy and Guardrails, what a guardrail and a policy are, then the ones this stack runs. [Download the MP4](assets/videos/policy-and-guardrails.mp4).*
 
 This page explains how the gateways mask personal data (PII) in prompts and
 responses with Presidio, and how to check, tune, add, or remove guardrails.
