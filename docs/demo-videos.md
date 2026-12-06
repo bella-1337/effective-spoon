@@ -65,6 +65,14 @@ Each film runs 30 seconds and also opens the guide or section it explains.
 | Semantic Cache | An opted-in question matched to a saved answer, a miss going to the model | [Search, extraction, and caching](search-extraction-and-caching.md), `diagrams/12-semantic-cache-flow.mmd` | Paper cutter, Affinidi |
 | Policy and Guardrails | What a guardrail and a policy are, then the stack's `eu-data-protection` policy and the tool-output screen | `litellm/modules/policies/eu-data-protection.yaml`, `litellm/modules/guardrails/`, [Presidio guardrails](presidio-guardrails.md) | Paper cutter, Cobalt |
 | Using the AI Gateway | A developer's five steps: key, settings, request, tier, answer | [Getting started](getting-started.md), [Edge and abuse protection](edge-and-abuse-protection.md), [Data sovereignty](data-sovereignty.md), [Presidio guardrails](presidio-guardrails.md) | Paper cutter, Affinidi |
+| Data Sovereignty | Setting `DATA_SOVEREIGNTY_REGION`, only in-region Bedrock, Azure OpenAI and Vertex AI locations wired in, and the gateway refusing to start on an out-of-region location | [Data sovereignty](data-sovereignty.md), `litellm/modules/sovereign_models.py`, `diagrams/01-system-context.mmd` | Paper cutter, Affinidi |
+| Claude Routers | The three `claude-router` tiers, D3-mini classifying each request, the model per tier, and the local fallback | [Claude routers](data-sovereignty.md#claude-routers), [D3-mini and the Claude routers](search-extraction-and-caching.md#d3-mini-and-the-claude-routers), `diagrams/11-coding-router-flow.mmd`, `diagrams/23-coding-request-path.mmd` | Paper cutter, Affinidi |
+| Observability | One request becoming metrics, logs and a trace in Grafana, alerting, and the optional Langfuse and Lens | [Observability](observability.md), `diagrams/03-observability-pipeline.mmd`, `diagrams/15-alerting-flow.mmd`, `diagrams/04-langfuse-profile.mmd`, `diagrams/26-lens-profile.mmd` | Paper cutter, Affinidi |
+
+Data Sovereignty, Claude Routers and Observability are not on the site yet;
+each is added as described in
+[Publish a film on the documentation site](#publish-a-film-on-the-documentation-site)
+once it is exported.
 
 The colors are either the organization's "Affinidi - Mission Control" design
 system (black `#000000`, blue `#3464fd`, off-white `#f4f6fb`, cyan `#72f5fa`)
@@ -91,7 +99,9 @@ same series, keep these settings:
    > docs/demo-videos.md.
 
    Claude Code then starts the subagents in a single message, so they run at
-   the same time. Each one makes and fills its own film.
+   the same time. Each one makes and fills its own film. One more subagent can
+   update this guide's table at the same time, since it needs only each film's
+   subject and sources, not the finished film.
 3. **Settle the questions in the brief.** On a new film, `/motion` normally asks
    for a style, colors and a length. A subagent cannot show that question card,
    so Motion would choose for itself. To keep the series consistent, every
