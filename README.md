@@ -33,6 +33,14 @@ deployment expects a certificate delivery process to place the configured TLS
 certificate and private key on the host. The bundled `mkcert` workflow remains
 available only for a private workstation or trusted development network.
 
+<video controls preload="metadata" playsinline width="100%" poster="docs/assets/videos/ai-gateway.png" src="docs/assets/videos/ai-gateway.mp4"></video>
+
+*Film, 30 seconds: AI Gateway, what the gateway is and what sits around it. [Download the MP4](docs/assets/videos/ai-gateway.mp4).*
+
+<video controls preload="metadata" playsinline width="100%" poster="docs/assets/videos/using-the-ai-gateway.png" src="docs/assets/videos/using-the-ai-gateway.mp4"></video>
+
+*Film, 30 seconds: Using the AI Gateway, a developer's five steps from virtual key to answer. [Download the MP4](docs/assets/videos/using-the-ai-gateway.mp4).*
+
 ## Prerequisites
 
 - Docker Engine or Docker Desktop with Docker Compose v2.20.0 or newer

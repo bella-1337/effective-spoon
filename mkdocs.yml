@@ -41,6 +41,7 @@ exclude_docs: |
   !/diagrams/assets/**
   !/docs/**/*.png
   !/docs/**/*.svg
+  !/docs/**/*.mp4
   !/docs-site/assets/**
   !/llm/**
   /docs-site/human/**

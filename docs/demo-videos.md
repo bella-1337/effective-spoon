@@ -12,6 +12,40 @@ every film opens with a title card that shows its name.
 This guide covers this stack's films only: every film explains a part of this
 repository and takes its facts from the files listed for it.
 
+## Watch the films
+
+Each film runs 30 seconds and also opens the guide or section it explains.
+
+### AI Gateway
+
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/ai-gateway.png" src="assets/videos/ai-gateway.mp4"></video>
+
+[Download the MP4](assets/videos/ai-gateway.mp4)
+
+### Xberg Extract and Auto-Index
+
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/xberg-extract-and-auto-index.png" src="assets/videos/xberg-extract-and-auto-index.mp4"></video>
+
+[Download the MP4](assets/videos/xberg-extract-and-auto-index.mp4)
+
+### Semantic Cache
+
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/semantic-cache.png" src="assets/videos/semantic-cache.mp4"></video>
+
+[Download the MP4](assets/videos/semantic-cache.mp4)
+
+### Policy and Guardrails
+
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/policy-and-guardrails.png" src="assets/videos/policy-and-guardrails.mp4"></video>
+
+[Download the MP4](assets/videos/policy-and-guardrails.mp4)
+
+### Using the AI Gateway
+
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/using-the-ai-gateway.png" src="assets/videos/using-the-ai-gateway.mp4"></video>
+
+[Download the MP4](assets/videos/using-the-ai-gateway.mp4)
+
 ## Requirements
 
 - **Making films:** Claude Code, signed in to a claude.ai account that can
@@ -103,6 +137,39 @@ Motion does not write video files itself. On each film's page, use **Export**
 under the film's title. That file name, without its extension, becomes the
 film's title card in the reel, so rename a file first if its card should read
 differently.
+
+## Publish a film on the documentation site
+
+The site plays small copies of the films from `docs/assets/videos/`. An export
+from Motion is about 29 MB; at 30 fps with a constant-quality setting a film
+shrinks to about 3 MB and its text stays sharp. Make the copy and its poster
+frame (shown before the film plays) with a lowercase, hyphenated name:
+
+```bash
+src="$HOME/Downloads/Semantic Cache.mp4" slug=semantic-cache
+ffmpeg -i "$src" -vf fps=30 -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p \
+  -c:a aac -b:a 96k -map_metadata -1 -movflags +faststart "docs/assets/videos/$slug.mp4"
+ffmpeg -ss 2.5 -i "docs/assets/videos/$slug.mp4" -frames:v 1 -vf scale=1280:-2 \
+  "docs/assets/videos/$slug.png"
+```
+
+Then add it to this page under [Watch the films](#watch-the-films), and to the
+top of the guide or section it explains:
+
+```html
+<video controls preload="metadata" playsinline width="100%" poster="../assets/videos/semantic-cache.png" src="assets/videos/semantic-cache.mp4"></video>
+```
+
+The two paths are written differently because the site serves each page as a
+directory (`docs/<guide>/`). The build rewrites `src` as if it were a link, so
+`src` is relative to the Markdown file (`assets/videos/…` in a guide under
+`docs/`). It leaves `poster` as written, so `poster` is relative to the
+page's address (`../assets/videos/…`). In `README.md`, both start with
+`docs/assets/videos/`. Put a Markdown link to the file under the player, such
+as `[Download the MP4](assets/videos/semantic-cache.mp4)`: the strict build
+checks that link, so a wrong name or a missing file fails the build. A film in
+`README.md` or another core guide also goes into its reader version in
+`docs-site/human/`.
 
 ## Stitch the reel
 

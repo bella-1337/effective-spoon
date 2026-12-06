@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 53e08663c65db09decf0ce773eb66a464f1ac242df48d774bb83fc411f32b684 -->
+<!-- human-version-of: README.md sha256: 39115b1e0bed5fd074fd792a6d8b6448b5c431cac9417343a53436625f91cdfb -->
 
 # Sovereign LLM Gateway
 
@@ -49,6 +49,14 @@ For TLS, the on-prem deployment expects a certificate delivery process to
 place the configured TLS certificate and private key on the host. The bundled
 `mkcert` workflow is available only for a private workstation or a trusted
 development network.
+
+<video controls preload="metadata" playsinline width="100%" poster="docs/assets/videos/ai-gateway.png" src="docs/assets/videos/ai-gateway.mp4"></video>
+
+*Film, 30 seconds: AI Gateway, what the gateway is and what sits around it. [Download the MP4](docs/assets/videos/ai-gateway.mp4).*
+
+<video controls preload="metadata" playsinline width="100%" poster="docs/assets/videos/using-the-ai-gateway.png" src="docs/assets/videos/using-the-ai-gateway.mp4"></video>
+
+*Film, 30 seconds: Using the AI Gateway, a developer's five steps from virtual key to answer. [Download the MP4](docs/assets/videos/using-the-ai-gateway.mp4).*
 
 ## Prerequisites
 

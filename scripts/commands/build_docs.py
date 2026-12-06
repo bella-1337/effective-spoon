@@ -507,7 +507,7 @@ def is_staged(path: PurePosixPath) -> bool:
         return (len(parts) == 2 and path.suffix == ".mmd") or (
             parts[1:2] == ("assets",) and path.name in {"mermaid.min.js", "mermaid-LICENSE.txt"}
         )
-    return parts[0] == "docs" and path.suffix in {".png", ".svg"}
+    return parts[0] == "docs" and path.suffix in {".png", ".svg", ".mp4"}
 
 
 def published_pages(tree: Path) -> list[str]:
