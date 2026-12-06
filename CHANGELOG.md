@@ -8,6 +8,8 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+## [v0.9.1] - 2026-12-06
+
 ### Security
 
 - The `litellm-presidio-analyzer` image is now `2.2.362-2`: it upgrades
@@ -1178,7 +1180,8 @@ Initial release of the self-hosted LiteLLM gateway stack.
   versioned documentation site built with Zensical and published to GitHub
   Pages or GitLab Pages.
 
-[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.9.1...HEAD
+[v0.9.1]: https://github.com/bella-1337/effective-spoon/compare/v0.9.0...v0.9.1
 [v0.9.0]: https://github.com/bella-1337/effective-spoon/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/bella-1337/effective-spoon/compare/v0.7.1...v0.8.0
 [v0.7.1]: https://github.com/bella-1337/effective-spoon/compare/v0.7.0...v0.7.1
