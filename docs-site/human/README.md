@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: b987179c5c4b5537bdb52f2fb53b2f2c861a14a53c91b104c994b5a450d2f5ae -->
+<!-- human-version-of: README.md sha256: 53e08663c65db09decf0ce773eb66a464f1ac242df48d774bb83fc411f32b684 -->
 
 # Sovereign LLM Gateway
 
@@ -143,6 +143,7 @@ See [Documentation site](docs/documentation-site.md).
 | [Development and delivery workflow](docs/development-workflow.md) | Feature requests, development container, local, GitHub Actions, and GitLab CI checks, release delivery |
 | [Reference stack: BerriAI Inference Stack](docs/reference-inference-stack.md) | How to check feature requests against LiteLLM's reference deployment, and how the two stacks differ |
 | [Documentation site](docs/documentation-site.md) | Local preview, versions and the dev switch, the optional `docs` profile that serves the deployed revision at `DOCS_HOST`, GitHub Pages and GitLab Pages publishing |
+| [Demo videos](docs/demo-videos.md) | Explainer films of the stack made with Claude Code's `/motion` command in parallel subagents, the series' settings and sources, MP4 export, and stitching the films into one reel with title cards |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
 | [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; optional Langfuse; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |

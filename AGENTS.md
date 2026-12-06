@@ -15,6 +15,9 @@ create, move, or push a release tag with `git tag` or `git push`; a tag cut
 before the changelog change is merged publishes a release whose changelog does
 not record it, and a published tag can never be moved.
 
+To make, change, export, or stitch the stack's demo videos, follow
+[Demo videos](docs/demo-videos.md).
+
 Keep the diagrams current. When a change adds, removes, renames, or reconnects
 a service, network, profile, data store, external dependency, or flow step,
 update the affected Mermaid sources in [diagrams/](diagrams/README.md) in the
