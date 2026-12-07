@@ -132,7 +132,12 @@ downloaded.
 | --- | --- | --- | --- | --- |
 | `pyyaml` | 6.0.3 | The maintenance scripts that run the repository contracts (host tooling, `scripts/requirements.txt` and `scripts/maintenance.py.lock`) | MIT | None. |
 | `tzdata` | 2026.6 | Windows only; never installed on Linux | Apache-2.0 | Not deployed. |
-| `truststore` | 0.10.5 | `./scripts/maintenance.py upgrade-verify` and `verify-pgvector` (host tooling, `scripts/maintenance.py.lock`) | MIT | Not deployed in any image. |
+| `truststore` | 0.10.5 | `./scripts/maintenance.py upgrade-verify` and `verify-pgvector` (host tooling, `scripts/maintenance.py.lock`), and `clients/claude-code-vscode.py` | MIT | Not deployed in any image. |
+| `keyring` | 25.6.0 | `clients/claude-code-vscode.py` on developers' computers (`clients/claude-code-vscode.py.lock`): keeps each folder's virtual key in the operating system's credential store | MIT | Not deployed in any image. |
+| `jaraco-classes` 3.4.0, `jaraco-context` 6.1.2, `jaraco-functools` 4.6.0, `more-itertools` 11.2.1 | As listed | Dependencies of `keyring` | MIT | Not deployed. |
+| `pywin32-ctypes` | 0.2.3 | `keyring` on Windows only (Windows Credential Manager) | BSD-3-Clause | Not deployed. |
+| `secretstorage` 3.5.0, `jeepney` 0.9.0, `cryptography` 51.0.1, `cffi` 2.1.1, `pycparser` 3.12 | As listed | `keyring` on Linux only (Secret Service) | BSD-3-Clause (`secretstorage`, `pycparser`), MIT (`jeepney`), Apache-2.0 OR BSD-3-Clause (`cryptography`), MIT-0 (`cffi`) | Not deployed. |
+| `importlib-metadata` 10.2.0, `lazy-importer` 0.1.0, `zipp` 4.1.2, `backports-tarfile` 1.2.0 | As listed | `keyring` on Python older than 3.12 only | Apache-2.0 (`importlib-metadata`, `lazy-importer`), MIT (`zipp`, `backports-tarfile`) | Not deployed. |
 
 All other repository scripts use only the Python standard library.
 

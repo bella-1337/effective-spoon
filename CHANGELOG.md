@@ -31,6 +31,18 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- [Claude Code in VS Code](docs/claude-code-vscode.md): a plain-language guide
+  to using Claude Code's VS Code extension through the gateway, and
+  `clients/claude-code-vscode.py`, a standalone uv script that sets up one
+  project folder at a time on the developer's own computer, Windows included.
+  It checks or creates the folder's own virtual key (limited to the Claude
+  routers, with a budget), keeps it in Windows Credential Manager, macOS
+  Keychain, or the Secret Service and hands it to Claude Code through
+  `apiKeyHelper`, and maps the default model and Haiku to `claude-router`,
+  Sonnet to `claude-router-high-complexity`, and Opus to
+  `claude-router-max-complexity`. The reference stack has no editor setup; a
+  standalone script rather than a maintenance subcommand was chosen because it
+  runs on developers' computers, not on the stack host.
 - [Demo videos](docs/demo-videos.md): how to make the stack's explainer films
   with Claude Code's `/motion` command, one subagent per film, with the
   series' settings and each film's sources, then export them and stitch them

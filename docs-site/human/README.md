@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 39115b1e0bed5fd074fd792a6d8b6448b5c431cac9417343a53436625f91cdfb -->
+<!-- human-version-of: README.md sha256: b8b244e94696090d8ec04e890921257c00c1eee7d19708995037a980e5e09c11 -->
 
 # Sovereign LLM Gateway
 
@@ -145,6 +145,7 @@ See [Documentation site](docs/documentation-site.md).
 | Guide | Covers |
 | --- | --- |
 | [Data sovereignty and regional models](docs/data-sovereignty.md) | `DATA_SOVEREIGNTY_REGION`, allowed provider locations per region, wiring Bedrock, Azure OpenAI, and Vertex AI models from `.env`, claude-router, provider-side controls |
+| [Claude Code in VS Code](docs/claude-code-vscode.md) | Using Claude Code's VS Code extension through the gateway with one virtual key per project folder, the `clients/claude-code-vscode.py` uv script that sets a folder up on Windows, macOS, or Linux, and how Haiku, Sonnet, and Opus map to the three Claude routers |
 | [Getting started](docs/getting-started.md) | Environment files, `STACK_DOMAIN` hostnames, TLS certificates, host resolution, Prometheus authentication, validation, starting and verifying profiles, stopping and removing the stack |
 | [DNS entries](docs/dns-entries.md) | Every internal DNS record of an on-prem deployment: the stack's public hostnames per profile, the remote GPU host's names, names that need no record, and generating and checking the records |
 | [Hardware sizing](docs/hardware-sizing.md) | Prod, dev, and remote GPU host specifications, memory, CPU, and disk budgets, prod resource limits |

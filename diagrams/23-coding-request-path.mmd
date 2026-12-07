@@ -4,7 +4,7 @@ title: Coding request path
 flowchart TD
 
   subgraph CL["Clients — outside the stack"]
-    CLI["Client<br/>model: claude-router,<br/>claude-router-high-complexity,<br/>or claude-router-max-complexity"]:::frontend
+    CLI["Client, e.g. Claude Code in VS Code<br/>model: claude-router,<br/>claude-router-high-complexity,<br/>or claude-router-max-complexity"]:::frontend
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>verified HTTPS ingress"]:::cloud
