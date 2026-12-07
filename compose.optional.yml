@@ -679,7 +679,7 @@ services:
   bge-m3:
     logging: *default-logging
     profiles: [bge-m3]
-    image: ghcr.io/huggingface/text-embeddings-inference:cuda-1.9.4@sha256:c831a5cedb89d62f7b0fdb59e2d73e8c30e10c1d5006897640e2ce58a71cedba
+    image: ghcr.io/huggingface/text-embeddings-inference:cuda-1.10.1@sha256:e61b9db3c92578a7a87b2938fd2bef731bc342c7cdff2f21b31e74fc10155c44
     user: "10001:10001"
     command:
       - --model-id
