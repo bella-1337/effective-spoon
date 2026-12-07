@@ -202,6 +202,12 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 - The openwebui role owns only the openwebui database
 - OFFLINE_MODE: bundled embedding and speech models, no downloads or update checks
 
+**Tools**
+
+- Web search queries SearXNG directly on the internal network and uses snippets only, bypassing LiteLLM
+- Xberg extraction goes through litellm-prod's /xberg/mcp with the same key and user headers
+- The key needs the xberg MCP grant; every approved user may use both tools
+
 ```mermaid
 --8<-- "diagrams/29-openwebui-profile.mmd"
 ```

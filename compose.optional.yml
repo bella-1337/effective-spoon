@@ -565,6 +565,10 @@ services:
           sk-?*) ;;
           *) fail "Set OPENWEBUI_LITELLM_API_KEY in .env.optional to a LiteLLM virtual key (sk-...) created on the production gateway for Open WebUI" ;;
         esac
+        # The key is written into Open WebUI's JSON tool-server setting.
+        case "$$OPENWEBUI_LITELLM_API_KEY" in
+          *[!A-Za-z0-9_-]*) fail "OPENWEBUI_LITELLM_API_KEY may contain only letters, digits, '-' and '_'" ;;
+        esac
         [ "$$OPENWEBUI_LITELLM_API_KEY" != "$$LITELLM_MASTER_KEY" ] || fail "OPENWEBUI_LITELLM_API_KEY must be a dedicated virtual key, not LITELLM_MASTER_KEY"
         case "$$OPENWEBUI_ADMIN_EMAIL" in
           ?*@?*.?*) ;;
@@ -657,6 +661,29 @@ services:
       OPENAI_API_BASE_URL: http://litellm-prod:4000/v1
       OPENAI_API_KEY: ${OPENWEBUI_LITELLM_API_KEY:-}
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      # Tools. Open WebUI copies these settings into its database on the first
+      # start only; afterwards the Admin Panel (or its admin API) owns them.
+      # See docs/open-webui.md#tools.
+      #
+      # Web search: Open WebUI queries the stack's SearXNG directly over the
+      # internal network and uses the result snippets only. It does not fetch
+      # the result pages; a model fetches a page through the Xberg tool below.
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: searxng
+      SEARXNG_QUERY_URL: http://searxng:8080/search
+      BYPASS_WEB_SEARCH_WEB_LOADER: "true"
+      # Xberg extraction: through the production gateway's MCP endpoint with
+      # Open WebUI's own key, which needs object_permission.mcp_servers
+      # ["xberg"]. Open WebUI forwards the signed-in user on each tool call,
+      # so the gateway attributes it like a chat request. The grant with
+      # principal "*" lets every approved user turn the tool on.
+      TOOL_SERVER_CONNECTIONS: >-
+        [{"type": "mcp", "url": "http://litellm-prod:4000/xberg/mcp", "path": "",
+        "auth_type": "bearer", "key": "${OPENWEBUI_LITELLM_API_KEY:-}",
+        "config": {"enable": true, "access_grants": [{"principal_type": "user",
+        "principal_id": "*", "permission": "read"}]},
+        "info": {"id": "xberg", "name": "Xberg extraction",
+        "description": "Extract text from documents and web pages through the stack's Xberg server"}}]
       # No update checks or Hugging Face downloads; the image bundles its
       # embedding and speech models. No community sharing or telemetry.
       OFFLINE_MODE: "true"

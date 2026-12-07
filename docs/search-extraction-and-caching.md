@@ -11,8 +11,16 @@ see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-an
 Both LiteLLM profiles expose the internal SearXNG service as the native
 `searxng-search` search tool. SearXNG is internal-only in every profile: it is
 attached only to the internal Compose network, has no Traefik route, and
-publishes no host port. Clients authenticate to LiteLLM, which is the only way
-to reach it; there is no public search UI.
+publishes no host port. Clients authenticate to LiteLLM to reach it; there is
+no public search UI.
+
+One service is the exception: the optional
+[Open WebUI](open-webui.md#tools) queries SearXNG directly over the internal
+network for its built-in web search, because Open WebUI's search client does
+not speak LiteLLM's `/v1/search` format. Those queries bypass LiteLLM, so they
+appear in neither its spend logs nor its per-user attribution, and no LiteLLM
+key permission limits them. Open WebUI uses the result snippets only and does
+not fetch the result pages.
 
 Test production search with:
 
@@ -111,7 +119,9 @@ curl --fail --show-error --silent \
 
 Use `https://$LITELLM_DEV_HOST` for the development profile. Xberg accepts
 remote URLs and therefore acts as a server-side fetcher. Grant MCP access only
-to trusted keys and teams.
+to trusted keys and teams. The optional Open WebUI's key holds this grant and
+offers the tool to every approved Open WebUI user; see
+[Open WebUI tools](open-webui.md#tools).
 
 ### Xberg egress policy
 

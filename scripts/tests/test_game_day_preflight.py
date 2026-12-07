@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -131,6 +132,19 @@ class GameDayPreflightTests(unittest.TestCase):
                         "DEFAULT_USER_ROLE": "pending",
                         "WEBUI_SESSION_COOKIE_SECURE": "true",
                         "WEBUI_AUTH_COOKIE_SECURE": "true",
+                        "WEB_SEARCH_ENGINE": "searxng",
+                        "SEARXNG_QUERY_URL": "http://searxng:8080/search",
+                        "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
+                        "TOOL_SERVER_CONNECTIONS": json.dumps(
+                            [
+                                {
+                                    "type": "mcp",
+                                    "url": "http://litellm-prod:4000/xberg/mcp",
+                                    "auth_type": "bearer",
+                                    "info": {"id": "xberg"},
+                                }
+                            ]
+                        ),
                     },
                     "labels": {
                         "traefik.http.routers.openwebui.rule": "Host(`chat.example.test`)"
@@ -454,6 +468,33 @@ class GameDayPreflightTests(unittest.TestCase):
         webui["environment"]["WEBUI_NAME"] = " AI Chat"
         self.assertIn(
             "Open WebUI must take its name (WEBUI_NAME) from BRAND_COMPANY_NAME",
+            self.module.validate_compose_contracts(config),
+        )
+
+    def test_openwebui_tools_stay_behind_the_stack(self) -> None:
+        config = self.valid_config()
+        environment = config["services"]["openwebui"]["environment"]
+        environment["SEARXNG_QUERY_URL"] = "https://searx.example.org/search"
+        environment["BYPASS_WEB_SEARCH_WEB_LOADER"] = "false"
+        environment["TOOL_SERVER_CONNECTIONS"] = json.dumps(
+            [
+                {"type": "mcp", "url": "http://xberg:8001/mcp", "auth_type": "none", "info": {"id": "xberg"}},
+            ]
+        )
+
+        failures = self.module.validate_compose_contracts(config)
+
+        for expected in (
+            "Open WebUI must set SEARXNG_QUERY_URL=http://searxng:8080/search",
+            "Open WebUI must set BYPASS_WEB_SEARCH_WEB_LOADER=true",
+            "Open WebUI tool server xberg must go through http://litellm-prod:4000/",
+            "Open WebUI tool server xberg must authenticate with Open WebUI's gateway key (bearer)",
+        ):
+            self.assertIn(expected, failures)
+
+        environment["TOOL_SERVER_CONNECTIONS"] = "[{not json"
+        self.assertIn(
+            "Open WebUI TOOL_SERVER_CONNECTIONS must be valid JSON",
             self.module.validate_compose_contracts(config),
         )
 

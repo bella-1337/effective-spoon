@@ -35,6 +35,8 @@ shows these services and the forwarded identity.
   Community sharing and telemetry are off.
 - The `openwebui` role owns only the `openwebui` database. It cannot connect to
   `litellm_prod` or `litellm_dev`.
+- Open WebUI's [tools](#tools) are web search against the stack's SearXNG and
+  Xberg extraction through the production gateway's MCP endpoint.
 - The profile needs `prod`. Open WebUI starts without a healthy gateway and
   lists its models once `litellm-prod` answers. Neither gateway depends on
   Open WebUI.
@@ -45,7 +47,8 @@ The BerriAI Inference Stack (v0.4.2, commit `7fe86fc`, 26 November 2026) has
 no Open WebUI and forwards no user identity; its chat interface is LiteLLM's
 built-in Chat, which this stack also keeps (`enable_chat_ui`). This profile
 follows LiteLLM's own Open WebUI tutorial for the forwarding and adds the
-Traefik header strip, which the tutorial does not cover. See
+Traefik header strip, which the tutorial does not cover. The reference has no
+search or MCP tools either, so the [tools](#tools) are this stack's own. See
 [Reference stack](reference-inference-stack.md).
 
 ## User forwarding
@@ -93,14 +96,19 @@ services you do not trust to that network.
    [Getting started](getting-started.md#3-resolve-the-hostnames).
 2. On the production gateway, create a virtual key for Open WebUI. Limit it to
    the models people may chat with, and give it a budget and rate limits sized
-   for all Open WebUI users together. Use the LiteLLM admin UI, or run:
+   for all Open WebUI users together. Grant it the `xberg` MCP server for the
+   [extraction tool](#tools). Use the LiteLLM admin UI, or run:
 
    ```sh
    eval "$(python3 scripts/maintenance.py stack-env)"
    curl --fail -sS "https://$LITELLM_PROD_HOST/key/generate" \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
-     -d '{"key_alias": "open-webui", "models": ["claude-router"], "max_budget": 200, "budget_duration": "30d"}'
+     -d '{"key_alias": "open-webui", "models": ["claude-router"], "max_budget": 200, "budget_duration": "30d",
+          "object_permission": {"mcp_servers": ["xberg"]}}'
    ```
+
+   Keys get no MCP server unless granted one. Leave out `object_permission`
+   to offer chat without the extraction tool.
 
 3. Set the profile's values in `.env.optional`. The preflight refuses to start
    until all of them are valid:
@@ -109,7 +117,7 @@ services you do not trust to that network.
    | --- | --- |
    | `OPENWEBUI_SECRET_KEY` | `openssl rand -hex 32` |
    | `OPENWEBUI_DATABASE_PASSWORD` | `openssl rand -hex 32` (letters, digits, `_`, and `-` only) |
-   | `OPENWEBUI_LITELLM_API_KEY` | The `sk-...` key from step 2, never `LITELLM_MASTER_KEY` |
+   | `OPENWEBUI_LITELLM_API_KEY` | The `sk-...` key from step 2, never `LITELLM_MASTER_KEY`; letters, digits, `_`, and `-` only |
    | `OPENWEBUI_ADMIN_EMAIL`, `OPENWEBUI_ADMIN_PASSWORD` | First administrator; password 16-512 characters |
 
 4. Validate and start the profile with the production gateway:
@@ -145,6 +153,68 @@ Open WebUI stores these settings in its database, so the Admin Panel is the
 source of truth after the first start. Changing the administrator variables
 later has no effect; they only matter on an empty database.
 
+## Tools
+
+Open WebUI offers two of the stack's tools to every approved user. Both are
+set in `compose.optional.yml` and copied into Open WebUI's database on the
+first start.
+
+| Tool | Path | Turn it on in a chat |
+| --- | --- | --- |
+| Web search | Open WebUI → `http://searxng:8080/search` on the `internal` network | **Web Search** in the message box's tools menu |
+| Xberg extraction (`extract`, `detect_mime_type`, `get_version`, `list_formats`) | Open WebUI → `http://litellm-prod:4000/xberg/mcp` with `OPENWEBUI_LITELLM_API_KEY` → Xberg | **Xberg extraction** in the message box's tools menu |
+
+Xberg is the only MCP server the stack registers. The repository contracts
+fail when a seeded tool server bypasses `litellm-prod` or its bearer key.
+
+**Web search.** Open WebUI searches the stack's SearXNG itself. Its search
+client cannot call LiteLLM's `/v1/search` endpoint, so these queries skip the
+gateway: LiteLLM does not log them, attribute them to a user, or apply a key
+permission to them. Open WebUI feeds only the result snippets to the model
+(`BYPASS_WEB_SEARCH_WEB_LOADER=true`) and does not fetch the result pages. A
+user who wants a whole page asks the model to extract it with Xberg. Turn web
+search off for everyone in **Admin Panel → Settings → Web Search**, or for a
+group in **Admin Panel → Users → Groups → Permissions → Features**.
+
+**Xberg extraction.** Every tool call goes through the production gateway, as
+a chat request does:
+
+- The key must hold `object_permission.mcp_servers: ["xberg"]`. Without it the
+  gateway refuses the tools and Open WebUI lists none.
+- Open WebUI forwards the signed-in user, so the gateway records each call
+  against that person, as in [User forwarding](#user-forwarding).
+- Xberg fetches remote URLs under its
+  [egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+  Every approved user can make it fetch a page, so keep that policy strict.
+
+The model must support tool calling. Open WebUI's **Function Calling** mode is
+**Native** by default, which uses the model's own tool calls; **Legacy** works
+with more models by calling the tools once before the reply.
+
+To restrict the extraction tool to some users, open
+**Admin Panel → Settings → Integrations → Tools**, edit **Xberg extraction**, and
+replace the public access with a group. To remove it, delete the connection
+there, or revoke the key's MCP grant with `POST /key/update` and
+`"object_permission": {"mcp_servers": []}`.
+
+### Settings owned by the database
+
+Open WebUI reads its tool, web-search, and connection settings from the
+environment only on its **first** start. After that, the database wins, and
+editing `compose.optional.yml` changes nothing on a running instance. Change
+them in the Admin Panel:
+
+| Setting | Admin Panel |
+| --- | --- |
+| Web search engine and SearXNG URL | **Settings → Web Search** |
+| Xberg tool server, its key, and who may use it | **Settings → Integrations → Tools** |
+| Gateway key for models | **Settings → Connections** |
+
+To rotate `OPENWEBUI_LITELLM_API_KEY`, generate a new key with the same models
+and MCP grant, set it in `.env.optional`, and enter it under both
+**Connections** and **Integrations → Tools**. Then check that models and tools
+still load, and delete the old key.
+
 ## Data protection
 
 | Data | Where | Notes |
@@ -152,6 +222,7 @@ later has no effect; they only matter on an empty database.
 | Accounts, chats, prompts, and replies | `openwebui` database in `pg-data` | Open WebUI keeps full chat history. LiteLLM does not: the gateway still stores no prompts (`store_prompts_in_spend_logs: false`, `turn_off_message_logging: true`) |
 | Uploaded files and their vector index | `openwebui-data` volume | Embedded on the host with the bundled model; nothing is sent to Hugging Face |
 | User ID and email | LiteLLM `LiteLLM_SpendLogs` (`user`, `end_user`) and `LiteLLM_EndUserTable` | Personal data: kept for `maximum_spend_logs_retention_period` (180 days) and in database backups |
+| Web search queries | Sent from Open WebUI to SearXNG, which forwards them to its public search engines | Not logged by LiteLLM; see [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use) |
 
 Requests from Open WebUI pass the same Presidio guardrails and region lock as
 any other production request. Administrators can read every user's chats in
@@ -267,4 +338,8 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | No models in Open WebUI | `litellm-prod` is unhealthy, or the key has no models: check `GET /key/info` for `OPENWEBUI_LITELLM_API_KEY` |
 | Spend shows no `end_user` | `litellm-prod` still runs a config without `user_header_mappings`: recreate it |
 | A user cannot chat after signing up | Their account is `pending`: approve it under **Admin Panel → Users** |
+| **Xberg extraction** is missing or lists no tools | The key lacks the MCP grant: check `object_permission` in `GET /key/info`, then press **Verify Connection** on the connection under **Admin Panel → Settings → Integrations → Tools** |
+| The model never calls a tool | The model does not support tool calling: try **Function Calling** **Legacy** in the chat's advanced parameters, or another model |
+| Web search returns nothing | `docker compose logs searxng`; check the SearXNG URL under **Admin Panel → Settings → Web Search** |
+| Changed tool or search settings in `compose.optional.yml` have no effect | The database owns them after the first start: see [Settings owned by the database](#settings-owned-by-the-database) |
 | `openwebui-db-init` fails with an authentication error | `PG_USER` and `PG_PASSWORD` in `.env` no longer match the `postgres` volume |

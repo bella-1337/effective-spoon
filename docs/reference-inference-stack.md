@@ -52,7 +52,7 @@ Update this section when a later release changes a row.
 | Data protection | Presidio policy, spend logs without prompts, message logging off | None configured |
 | Observability | Prometheus, Grafana, and Loki by default, as in the reference, with gateway spans in Loki through Alloy; optional Langfuse and Lens | Prometheus and Grafana with the LiteLLM and llm-d upstream dashboards |
 | Tools | SearXNG search, Xberg MCP extraction, Qdrant semantic cache in development, pgvector | None |
-| Chat interface | LiteLLM Chat; optional Open WebUI on the production gateway, forwarding each signed-in user as the LiteLLM user and customer | LiteLLM Chat only; no end-user forwarding (checked against v0.4.2, commit `7fe86fc`) |
+| Chat interface | LiteLLM Chat; optional Open WebUI on the production gateway, forwarding each signed-in user as the LiteLLM user and customer, with SearXNG web search and Xberg MCP extraction as tools | LiteLLM Chat only; no end-user forwarding (checked against v0.4.2, commit `7fe86fc`) |
 | Admin interface | LiteLLM admin UI | A FastAPI launcher that searches Hugging Face, estimates GPU memory, deploys and removes models, and tunes llm-d; it controls the Docker socket or the Kubernetes namespace |
 | Secrets | Required values in `.env`; the gateway refuses to start without them | The installer generates `.env` values, and PostgreSQL refuses short or example passwords |
 | Releases | Tagged source bundle with `SHA256SUMS` | `install.sh`, which checks the release checksum before installing |

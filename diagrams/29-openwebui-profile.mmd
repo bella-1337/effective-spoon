@@ -11,6 +11,8 @@ flowchart TD
     TR["Traefik<br/>OPENWEBUI_HOST · LITELLM_PROD_HOST<br/>edge-strip-identity-headers"]:::security
     LL["litellm-prod<br/>user_header_mappings<br/>Id → user · Email → customer"]:::backend
     PG[("postgres<br/>litellm_prod · openwebui")]:::database
+    SX["searxng<br/>internal-only search"]:::backend
+    XB["xberg<br/>MCP extraction · egress policy"]:::backend
     subgraph OP["openwebui profile — compose.optional.yml"]
       PF["openwebui-preflight<br/>secret and key checks · no network"]:::security
       DI["openwebui-db-init<br/>openwebui role and database"]:::backend
@@ -20,6 +22,8 @@ flowchart TD
   end
   subgraph EX["External services — outside the stack"]
     PROV["Regional model providers<br/>region-locked"]:::external
+    SE["Public search engines"]:::external
+    WEB["Web pages and documents"]:::external
   end
 
   US ==>|"HTTPS"| TR
@@ -27,6 +31,11 @@ flowchart TD
   TR ==> OW
   TR --> LL
   OW ==>|"internal · virtual key<br/>X-OpenWebUI-User-Id · -Email"| LL
+  OW -->|"web search · snippets only<br/>bypasses LiteLLM"| SX
+  OW -->|"MCP /xberg/mcp · same key + user headers"| LL
+  LL -->|"key grant mcp_servers: xberg"| XB
+  SX --> SE
+  XB --> WEB
   OW --> PG
   OW --> VOL
   DI --> PG

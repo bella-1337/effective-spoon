@@ -278,10 +278,14 @@ The optional Open WebUI (`openwebui` profile) offers only the models of the
 production gateway that its virtual key allows, so its requests pass the same
 region lock. Its own features run on the host: document embedding and speech
 recognition use the models bundled in its image, and `OFFLINE_MODE` stops
-update checks and model downloads. An Open WebUI administrator can still add
-another model connection or enable web search in the Admin Panel, which would
-bypass the gateway. Restrict Open WebUI administrator accounts as you restrict
-the LiteLLM master key. See [Open WebUI](open-webui.md).
+update checks and model downloads. Its web search sends queries to the
+stack's SearXNG, which forwards them to public search engines as the gateway's
+`searxng-search` tool does; it does not pass through LiteLLM. Its Xberg
+extraction tool goes through the gateway. An Open WebUI administrator can
+still add another model connection, tool server, or search engine in the Admin
+Panel, which would bypass the gateway. Restrict Open WebUI administrator
+accounts as you restrict the LiteLLM master key. See
+[Open WebUI](open-webui.md#tools).
 
 The region lock checks only the models wired from the environment at startup.
 Both configs set `store_model_in_db: true`, so an administrator can still add a

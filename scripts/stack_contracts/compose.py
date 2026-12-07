@@ -57,7 +57,16 @@ OPENWEBUI_REQUIRED_ENVIRONMENT = {
     "DEFAULT_USER_ROLE": "pending",
     "WEBUI_SESSION_COOKIE_SECURE": "true",
     "WEBUI_AUTH_COOKIE_SECURE": "true",
+    # Web search uses the stack's SearXNG and its snippets only; Open WebUI
+    # does not fetch the result pages itself.
+    "WEB_SEARCH_ENGINE": "searxng",
+    "SEARXNG_QUERY_URL": "http://searxng:8080/search",
+    "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
 }
+
+# Open WebUI reaches tool servers only through the production gateway, so its
+# key's MCP grant, guardrails, and per-user attribution apply to each call.
+OPENWEBUI_TOOL_SERVER_PREFIX = "http://litellm-prod:4000/"
 
 
 # Open WebUI's licence forbids replacing its logo, favicon, or splash in a
@@ -525,6 +534,34 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
         "postgresql://openwebui:"
     ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
         failures.append("Open WebUI must use its own openwebui role and database in postgres")
+    failures.extend(openwebui_tool_server_failures(environment.get("TOOL_SERVER_CONNECTIONS")))
+    return failures
+
+
+def openwebui_tool_server_failures(raw: Any) -> list[str]:
+    """Keep Open WebUI's seeded tool servers behind the production gateway."""
+    if raw in (None, ""):
+        return []
+    try:
+        connections = json.loads(str(raw))
+    except json.JSONDecodeError:
+        return ["Open WebUI TOOL_SERVER_CONNECTIONS must be valid JSON"]
+    if not isinstance(connections, list):
+        return ["Open WebUI TOOL_SERVER_CONNECTIONS must be a JSON list"]
+    failures: list[str] = []
+    for connection in connections:
+        if not isinstance(connection, dict):
+            failures.append("Each Open WebUI tool server must be a JSON object")
+            continue
+        server = (connection.get("info") or {}).get("id") or connection.get("url", "?")
+        if not str(connection.get("url", "")).startswith(OPENWEBUI_TOOL_SERVER_PREFIX):
+            failures.append(
+                f"Open WebUI tool server {server} must go through {OPENWEBUI_TOOL_SERVER_PREFIX}"
+            )
+        if connection.get("auth_type") != "bearer":
+            failures.append(
+                f"Open WebUI tool server {server} must authenticate with Open WebUI's gateway key (bearer)"
+            )
     return failures
 
 

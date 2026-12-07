@@ -43,6 +43,19 @@ All notable changes to this stack are recorded here. The format follows
     replacing them above 50 users and this stack is sized for about 200. A
     contract rejects mounts over Open WebUI's built-in images and
     `CUSTOM_NAME`, which downloads branding from `api.openwebui.com`.
+  - Tools for every approved user: web search on the stack's SearXNG, and
+    the Xberg extraction MCP server through `litellm-prod`'s `/xberg/mcp` with
+    Open WebUI's key, which now needs `object_permission.mcp_servers:
+    ["xberg"]`. Open WebUI forwards the user on tool calls too. Web search
+    calls SearXNG directly, because Open WebUI's search client cannot use
+    LiteLLM's `/v1/search`; those queries are not logged or attributed by
+    LiteLLM, and Open WebUI uses the snippets without fetching the pages.
+    The reference stack has no search or MCP tools. Contracts keep the
+    SearXNG URL internal, the page loader off, and every seeded tool server
+    behind `litellm-prod` with a bearer key; the preflight limits the key to
+    characters safe in the tool-server JSON. Open WebUI keeps these settings
+    in its database after the first start, so the guide covers changing and
+    rotating them in the Admin Panel.
 
 ### Security
 

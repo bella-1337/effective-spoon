@@ -82,7 +82,7 @@ Docker metadata access, image-security monitoring, and untrusted fetch egress.
 | Network | Members | Purpose |
 | --- | --- | --- |
 | `edge` | Traefik, Grafana, optional Langfuse web/MinIO, Lens, Open WebUI, and the documentation site, LiteLLM prod/dev | Services reachable through Traefik routes |
-| `internal` | Trusted application, data, and observability services, including SearXNG | Databases, telemetry, Presidio, SearXNG (internal-only, reached through LiteLLM), and service-to-service calls |
+| `internal` | Trusted application, data, and observability services, including SearXNG | Databases, telemetry, Presidio, SearXNG (internal-only, reached through LiteLLM and by the optional Open WebUI's web search), and service-to-service calls |
 | `xberg-sandbox` | Xberg, its DNS and egress proxies, LiteLLM prod/dev | Internal-only MCP traffic; Xberg has no direct route to `internal` or the Internet |
 | `lens-storage` | Optional Lens and its ClickHouse store | Internal-only trace storage; no other service, including Prometheus, can reach Lens ClickHouse |
 | `egress` | Xberg DNS and egress proxies | Internet route available only to the filtering DNS resolver (deny lists by default, or an allowlist) and the HTTPS-only destination-filtering proxy |
@@ -131,7 +131,7 @@ commands pass it after `.env`.
 | `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
 | `langfuse` | Langfuse web/worker, PostgreSQL, ClickHouse, Redis, MinIO | Langfuse-specific stores | Optional LLM trace UI, datasets, prompt management, and evaluations |
 | `lens` | `lens`, `lens-clickhouse`, `lens-preflight` | Lens ClickHouse (`lens-clickhouse-data`) | Optional AI review of agent traces, findings, and datasets inside the LiteLLM dashboard; see [LiteLLM Lens](docs/lens.md) |
-| `openwebui` | `openwebui`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; see [Open WebUI](docs/open-webui.md) |
+| `openwebui` | `openwebui`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; offers web search on SearXNG and Xberg extraction through the gateway's MCP endpoint to approved users; see [Open WebUI](docs/open-webui.md) |
 | `d3` | `d3-mini`, `d3-mini-download`, `d3-mini-preflight` | Model weights (`d3-mini-models`) | Optional D3-mini on this host's NVIDIA GPU, reached by both gateways on the internal `d3-local` network; see [On-host D3-mini](docs/d3-mini-on-host.md) |
 | `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: `zensical serve` on the deployed revision, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
 | `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
@@ -198,10 +198,12 @@ share exists once:
 2. Traefik selects the matching LiteLLM, Grafana, or optional Langfuse, Lens,
    Open WebUI, or documentation route, after removing any client-supplied
    `X-OpenWebUI-*` identity header (`edge-strip-identity-headers`). SearXNG has
-   no route; it is reachable only through LiteLLM's authenticated
-   `searxng-search` tool. Open WebUI itself calls `litellm-prod` on the
+   no route; it is reachable through LiteLLM's authenticated
+   `searxng-search` tool and, on the internal network, by the optional Open
+   WebUI's web search. Open WebUI itself calls `litellm-prod` on the
    internal network, adding the signed-in user's ID and email, which the
-   production gateway records as the request's user and customer.
+   production gateway records as the request's user and customer. Its Xberg
+   extraction tool uses the same key and headers on `/xberg/mcp`.
 3. LiteLLM authenticates API requests with `LITELLM_MASTER_KEY`.
 4. Requests for `claude-router`, `claude-router-high-complexity`, or
    `claude-router-max-complexity` are classified by the authenticated D3-mini

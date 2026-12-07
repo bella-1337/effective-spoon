@@ -37,6 +37,7 @@ flowchart TD
   TR --> OPT
   TR -->|"strips X-OpenWebUI-* headers"| OW
   OW ==>|"internal · virtual key + user headers"| LL
+  OW -->|"web search"| SX
   LL --> PR
   LL --> SX
   LL --> XB
