@@ -89,7 +89,7 @@ reason = "gosu is built with Go stdlib 1.24.6. It only drops privileges once at 
 reviewed_by = "pi-dotcom"
 
 [[exceptions]]
-service = "d3-mini-preflight"
+service = "bge-m3-preflight"
 vulnerability = "CVE-2025-68121"
 package = "stdlib"
 installed_version = "v1.24.6"

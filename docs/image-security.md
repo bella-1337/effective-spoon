@@ -16,8 +16,8 @@ used by each configured gateway and service container:
 
 The default scope is every running service in the Compose project, without
 reporting intentionally inactive profile services as unknown. The remote GPU
-host's BGE-M3 and D3-mini containers belong to the separate `gpu-host/` project;
-scan their pinned images on that host or in the registry. Restrict a manual
+host's Strands Decider and TLS proxy containers belong to the separate
+`gpu-host/` project; scan their images on that host or in the registry. Restrict a manual
 scan only when a narrower reviewed scope is required:
 
 ```bash
@@ -158,7 +158,7 @@ directly. Keep those proxies on their isolated internal networks and do not
 enable additional API sections unless the consumer demonstrably requires them.
 
 The same maintenance workflow verifies coding routing after upgrades. With the
-development profile running, the check fails unless the D3 Decisions request
+development profile running, the check fails unless the Strands Decider request
 succeeds and the Auto Router response reports the decision classifier rather
 than a silent fallback:
 
@@ -347,8 +347,9 @@ SBOM generation shares the scanner lock, so it never runs concurrently with a
 vulnerability scan.
 
 Model weights are not inside any image and therefore not in the SBOMs. They are
-pinned to immutable revisions (BGE-M3 in `gpu-host/compose.yml` and
-`D3_MODEL_REVISION` in `gpu-host/deploy.py`) and recorded in the register.
+pinned to immutable revisions (BGE-M3 in `compose.optional.yml` and the
+Strands Decider's `DECIDER_MODEL_REVISION` in the GPU host's `.env`, checked by
+`gpu-host/deploy.py`) and recorded in the register.
 
 ## Labels of locally built images
 

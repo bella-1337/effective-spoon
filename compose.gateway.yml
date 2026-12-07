@@ -95,9 +95,13 @@ services:
       # Renamed to CLAUDE_ROUTER_DEFAULT_MODEL; passed only so a leftover value
       # stops the gateway with a rename message instead of dropping the router.
       CODING_ROUTER_DEFAULT_MODEL: ${CODING_ROUTER_DEFAULT_MODEL:-}
-      # Optional: empty runs without D3-mini (routers use the local heuristic).
+      # Optional Strands Decider on the remote GPU host (gpu-host/); empty runs
+      # without it (the claude-router routers use the local heuristic).
+      STRANDS_DECIDER_API_BASE: ${STRANDS_DECIDER_API_BASE:-}
+      STRANDS_DECIDER_API_KEY: ${STRANDS_DECIDER_API_KEY:-}
+      # D3-mini was removed; passed only so a leftover value stops the gateway
+      # with a message instead of silently dropping the classifier.
       D3_DECISION_API_BASE: ${D3_DECISION_API_BASE:-}
-      D3_DECISION_API_KEY: ${D3_DECISION_API_KEY:-}
       # Optional local model, served by your own vLLM server, for language and
       # personal-data detection before Presidio (pii-assist guardrail); empty
       # disables it. Never a cloud API. The key is required when it is set.
@@ -117,7 +121,7 @@ services:
       # auto-index callback both use them.
       PRESIDIO_ANALYZER_API_BASE: http://presidio-analyzer:3000
       PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
-      # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
+      # Public roots plus the GPU host mkcert CA (Strands Decider over TLS).
       # The launcher removes it when the mounted bundle holds no certificates.
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
@@ -155,9 +159,7 @@ services:
     # PII_ASSIST_API_BASE (built in on Docker Desktop; needed on Linux).
     extra_hosts:
       - host.docker.internal:host-gateway
-    # d3-local reaches the optional on-host D3-mini (d3 profile). No
-    # dependency: until it is healthy, the claude-router routers classify locally.
-    networks: [edge, internal, xberg-sandbox, d3-local]
+    networks: [edge, internal, xberg-sandbox]
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5)"]

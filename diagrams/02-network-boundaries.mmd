@@ -9,7 +9,7 @@ flowchart TD
   subgraph HOST["Docker host"]
     subgraph EDGE["edge network — Traefik-routed"]
       TR["Traefik<br/>publishes :80 and :443"]:::cloud
-      LL["LiteLLM prod / dev<br/>also on internal + xberg-sandbox + d3-local"]:::backend
+      LL["LiteLLM prod / dev<br/>also on internal + xberg-sandbox<br/>dev also on bge-m3-local"]:::backend
       GF["Grafana<br/>also on internal"]:::frontend
       WEBUI["Docs site<br/>optional docs profile"]:::frontend
       LENS["Lens (optional)<br/>also on internal + lens-storage"]:::backend
@@ -25,8 +25,8 @@ flowchart TD
     subgraph LSN["lens-storage — internal, Lens only"]
       LCH[("Lens ClickHouse<br/>no route from any other service")]:::database
     end
-    subgraph D3N["d3-local — internal, d3 profile"]
-      D3M["d3-mini (optional)<br/>vLLM on the host GPU · offline<br/>shared with gateways, Prometheus, Alloy"]:::backend
+    subgraph BGN["bge-m3-local — internal, bge-m3 profile"]
+      BGE["bge-m3 (optional)<br/>TEI on the host GPU · offline<br/>shared with litellm-dev and Prometheus"]:::backend
     end
     subgraph SBX["xberg-sandbox — internal-only MCP"]
       XB["Xberg MCP<br/>no Internet, no internal route"]:::backend
@@ -44,7 +44,8 @@ flowchart TD
     end
   end
   subgraph EX["External services — outside the stack"]
-    PROV["Model providers<br/>region-locked Bedrock · Azure OpenAI · Vertex AI<br/>remote GPU host"]:::external
+    PROV["Model providers<br/>region-locked Bedrock · Azure OpenAI · Vertex AI"]:::external
+    GPUH["Remote GPU host (optional)<br/>Strands Decider · TLS :8443"]:::external
     VLM["Your vLLM server (optional)<br/>host.docker.internal or private address"]:::external
     NET["Public Internet<br/>public DNS + websites not denied"]:::external
   end
@@ -63,9 +64,8 @@ flowchart TD
   LL --> SX
   LL --> DB
   GF --> OBS
-  LL -->|"http://d3-mini:8000"| D3M
-  PM -->|"scrape /metrics"| D3M
-  D3M -.->|"OTLP spans"| OBS
+  LL -->|"dev: http://bge-m3:8080/v1"| BGE
+  PM -->|"scrape /metrics"| BGE
   LL -->|"MCP"| XB
   XB --> DNS
   OWUI -->|"PUT /process · uploaded files"| XBA
@@ -79,6 +79,7 @@ flowchart TD
   ADP --> DOCK
   SDP --> DOCK
   LL ==> PROV
+  LL -->|"HTTPS + bearer · /v1/systemone"| GPUH
   LL -->|"pii-assist, unmasked, on-host or private, API key"| VLM
   SQ --> NET
   DNS --> NET

@@ -102,7 +102,7 @@ def skipped_capabilities(
 ) -> list[str]:
     """Capabilities left out because a ``skip_without`` setting is empty.
 
-    Such a capability (BGE-M3 embeddings without the GPU host) and every
+    Such a capability (BGE-M3 embeddings without the bge-m3 profile) and every
     capability that requires it are skipped, so the gateway starts without
     them. Naming any of them in LITELLM_CAPABILITIES keeps them, and the
     gateway then fails closed on the missing setting.

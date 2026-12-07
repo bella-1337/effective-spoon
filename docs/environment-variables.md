@@ -86,8 +86,8 @@ locations, model-name aliases, and provider-side controls are in
 | `CLAUDE_ROUTER_SIMPLE_MODEL`, `CLAUDE_ROUTER_MEDIUM_MODEL`, `CLAUDE_ROUTER_COMPLEX_MODEL`, `CLAUDE_ROUTER_REASONING_MODEL` | Optional: the default model | Comma-separated configured provider models or effort variants | Model, or pool of models, for each `claude-router` tier. |
 | `CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL`, `CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL` | Optional: empty (router off) | Configured provider model or effort variant | Enables `claude-router-high-complexity` or `claude-router-max-complexity` and fills its empty tiers. |
 | `CLAUDE_ROUTER_HIGH_COMPLEXITY_<TIER>_MODEL`, `CLAUDE_ROUTER_MAX_COMPLEXITY_<TIER>_MODEL` | Optional: that router's default model | As for `claude-router` tiers; `<TIER>` is `SIMPLE`, `MEDIUM`, `COMPLEX`, or `REASONING` | Model, or pool of models, for each tier of that router. |
-| `CLAUDE_ROUTER_CLASSIFIER` | Optional: `d3-mini` when `D3_DECISION_API_BASE` is set, otherwise `heuristic` | `d3-mini` or `heuristic` | `heuristic` classifies locally with no model call. `d3-mini` needs `D3_DECISION_API_BASE`. Applies to every router, as do the settings below; they need at least one router. |
-| `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` | Optional: `3000` | 100 to 30000 | D3-mini timeout; after it, the request is classified locally. Not allowed with `heuristic`. |
+| `CLAUDE_ROUTER_CLASSIFIER` | Optional: `strands-decider` when `STRANDS_DECIDER_API_BASE` is set, otherwise `heuristic` | `strands-decider` or `heuristic` | `heuristic` classifies locally with no model call. `strands-decider` needs `STRANDS_DECIDER_API_BASE`. The removed value `d3-mini` stops the gateway with a message. Applies to every router, as do the settings below; they need at least one router. |
+| `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` | Optional: `3000` | 100 to 30000 | Strands Decider timeout; after it, the request is classified locally. Not allowed with `heuristic`. |
 | `CLAUDE_ROUTER_SIMPLE_KEYWORDS`, `CLAUDE_ROUTER_MEDIUM_KEYWORDS`, `CLAUDE_ROUTER_COMPLEX_KEYWORDS`, `CLAUDE_ROUTER_REASONING_KEYWORDS` | Optional: empty | Up to 50 comma-separated words or phrases | A prompt containing one goes straight to that tier, before classification. If several tiers match, the highest wins. |
 | `CLAUDE_ROUTER_ADAPTIVE` | Optional: `false` | `true` or `false` | Learns which model in a tier works best and stores what it learns in the gateway's PostgreSQL database. |
 | `CLAUDE_ROUTER_SESSION_AFFINITY` | Optional: `false` | `true` or `false` | Keeps a conversation that sends a `session_id` on one model and deployment, so provider prompt caches are reused. |
@@ -254,41 +254,44 @@ See [LiteLLM Lens](lens.md) for the operating guide.
 
 See [Open WebUI](open-webui.md) for the operating guide.
 
-## Optional on-host D3-mini profile
+## Optional on-host BGE-M3 profile
 
-Used only by the optional `d3` profile, which runs D3-mini on this host's
-NVIDIA GPU. Set them in `.env.optional`. `d3-mini-preflight` refuses to start
-the profile when a value is outside its range or when `D3_DECISION_API_BASE`
-in `.env` is not `http://d3-mini:8000`.
+Used only by the optional `bge-m3` profile, which runs BGE-M3 for
+`litellm-dev` on this host's NVIDIA GPU. Set them in `.env.optional`; the
+endpoint and key are `BGE_M3_API_BASE` and `BGE_M3_API_KEY` in `.env` (see
+[On-host BGE-M3 embeddings](#on-host-bge-m3-embeddings)). `bge-m3-preflight`
+refuses to start the profile when `BGE_M3_API_BASE` is not
+`http://bge-m3:8080/v1`, the key is not 32 to 512 URL-safe characters, or the
+device id is invalid.
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `D3_MAX_INPUT_TOKENS` | `4096`; whole number from 512 to 8192 | Longest input D3-mini reads, passed to vLLM as `--max-model-len`. LiteLLM sends the whole prompt, including the system prompt; vLLM rejects a longer one, and `claude-router` then classifies it with the local heuristic. vLLM refuses to start when an input of this length does not fit in its memory share. Keep `4096` on a 16 GB card until a larger value is [verified on the card](d3-mini-on-host.md#verify-on-the-card). |
-| `D3_GPU_MEMORY_UTILIZATION` | `0.90`; decimal from 0.50 to 0.95 | Share of the GPU's total memory vLLM reserves at start-up for the weights, one maximum-length input, and cache. Lower it when a display or another process uses the card; vLLM refuses to start when the share is not free. |
-| `D3_GPU_DEVICE_ID` | `0`; one `nvidia-smi` index or GPU UUID | The GPU that Docker passes to `d3-mini`. |
-| `D3_CPU_LIMIT` | `4`; positive decimal CPUs | CPU cap of `d3-mini` (vLLM API server, tokenizer, and engine). |
-| `D3_MEMORY_LIMIT` | `16g`; Docker size | Host memory cap of `d3-mini`, which loads the 9.1 GB weights through host memory. |
-| `D3_SHM_SIZE` | `2g`; Docker size | Shared memory between vLLM's API server and engine processes. |
+| `BGE_M3_GPU_DEVICE_ID` | `0`; one `nvidia-smi` index or GPU UUID | The GPU that Docker passes to `bge-m3`. |
+| `BGE_M3_MAX_BATCH_TOKENS` | `16384`; whole number | Tokens Text Embeddings Inference batches at once. GPU memory grows roughly in proportion; 16384 peaks near 4 GiB. |
+| `BGE_M3_MAX_CLIENT_BATCH_SIZE` | `64`; whole number | Most inputs one embedding request may carry. |
+| `BGE_M3_CPU_LIMIT` | `2`; positive decimal CPUs | CPU cap of `bge-m3`. |
+| `BGE_M3_MEMORY_LIMIT` | `8g`; Docker size | Host memory cap of `bge-m3`. |
 
-See [On-host D3-mini](d3-mini-on-host.md) for the operating guide.
+See [On-host BGE-M3](bge-m3-on-host.md) for the operating guide.
 
 ## Development model and data services
 
 These variables primarily affect the `dev` profile. Embedding model and dimension
-changes must be validated together with the remote BGE-M3 deployment;
+changes must be validated together with the on-host BGE-M3 deployment;
 incompatible values can cause startup failures or corrupt semantic-cache
 expectations.
 
-### Remote BGE-M3 embeddings
+### On-host BGE-M3 embeddings
 
-BGE-M3 runs on the remote GPU host. Its model, revision, dtype, context length,
-and container sizing are set by the separate [`gpu-host/`](../gpu-host/README.md) stack;
-see [Remote BGE-M3 embeddings](search-extraction-and-caching.md#remote-bge-m3-embeddings).
+BGE-M3 runs on this host in the optional `bge-m3` profile. Its revision is
+pinned in `compose.optional.yml` and its sizing is in
+[the profile's settings](#optional-on-host-bge-m3-profile); see
+[On-host BGE-M3](bge-m3-on-host.md).
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `BGE_M3_API_BASE` | Optional: empty (BGE-M3 off); HTTPS base URL ending in `/v1`; example: `https://bge-m3.${STACK_DOMAIN}:9443/v1` | Remote BGE-M3 endpoint behind the GPU host's TLS proxy, used by LiteLLM development and Xberg auto-indexing. LiteLLM appends `/embeddings` and verifies the certificate against `GPU_HOST_CA_BUNDLE`. The hostname must be in the GPU host's certificate. Prod never calls it. Empty: the development gateway skips the `embeddings` capability and the ones built on it (semantic cache, vector store, MCP tool filter, Xberg indexing) unless `LITELLM_DEV_CAPABILITIES` names them. |
-| `BGE_M3_API_KEY` | With `BGE_M3_API_BASE`; secret; at least 32 URL-safe random characters | API key enforced by Text Embeddings Inference on the GPU host. Rotate it on the GPU host and in `.env` together. |
+| `BGE_M3_API_BASE` | Optional: empty (BGE-M3 off); exactly `http://bge-m3:8080/v1` | On-host BGE-M3 endpoint, used by LiteLLM development and Xberg auto-indexing, reachable only on the internal `bge-m3-local` network. LiteLLM appends `/embeddings`. Prod never calls it. The gateway refuses to start with any other non-empty value. Empty: the development gateway skips the `embeddings` capability and the ones built on it (semantic cache, vector store, MCP tool filter, Xberg indexing) unless `LITELLM_DEV_CAPABILITIES` names them. |
+| `BGE_M3_API_KEY` | With `BGE_M3_API_BASE`; secret; 32 to 512 URL-safe random characters | Bearer key Text Embeddings Inference requires on every model route. Rotate it by recreating `bge-m3` and then `litellm-dev`. |
 
 ### Qdrant and semantic router
 
@@ -297,9 +300,9 @@ see [Remote BGE-M3 embeddings](search-extraction-and-caching.md#remote-bge-m3-em
 | `QDRANT_STORAGE_SIZE` | `1g`; Docker tmpfs size | Volatile Qdrant storage limit. The bundled development cache is intentionally non-persistent; all contents disappear on recreation. |
 | `QDRANT_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Qdrant. |
 | `QDRANT_MEMORY_LIMIT` | `2g`; Docker size | Memory limit for Qdrant. Keep enough headroom for indexes and query peaks. |
-| `D3_DECISION_API_BASE` | Optional: empty (no D3-mini; the Claude routers use the local heuristic); HTTPS base URL without a path, or exactly `http://d3-mini:8000`; example: `https://d3-mini.${STACK_DOMAIN}:8443` | D3-mini endpoint for `claude-router`, without `/v1/systemone`. LiteLLM appends the path. For the remote GPU host, use its HTTPS address, allowlist it in network policy, and use a certificate trusted by the LiteLLM host. For the optional [on-host `d3` profile](d3-mini-on-host.md), use `http://d3-mini:8000`, which is reachable only on the internal `d3-local` network. The gateways refuse to start with any other plain-HTTP, credential-bearing, or path-bearing value. |
-| `D3_DECISION_API_KEY` | Required with `D3_DECISION_API_BASE`; secret, at least 32 random characters; 32-512 URL-safe characters with the `d3` profile | Bearer credential shared only by LiteLLM and the D3-mini listener (the remote GPU host, or vLLM's `VLLM_API_KEY` in the `d3` profile). Rotate it independently of LiteLLM client keys. |
-| `GPU_HOST_CA_BUNDLE` | Required whenever an `https://` D3-mini or BGE-M3 URL is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
+| `STRANDS_DECIDER_API_BASE` | Optional: empty (no Decider; the Claude routers use the local heuristic); HTTPS base URL without a path; example: `https://decider.${STACK_DOMAIN}:8443` | Strands Decider endpoint on the [remote GPU host](../gpu-host/README.md) for `claude-router`, without `/v1/systemone`. LiteLLM appends the path. Allowlist it in network policy; the certificate is checked against `GPU_HOST_CA_BUNDLE`. The gateways refuse to start with a plain-HTTP, credential-bearing, or path-bearing value. Replaces `D3_DECISION_API_BASE`; a leftover `D3_DECISION_API_BASE` stops the gateways with a message. |
+| `STRANDS_DECIDER_API_KEY` | Required with `STRANDS_DECIDER_API_BASE`; secret, the GPU host's `DECIDER_API_KEY` | Bearer credential shared only by LiteLLM and the GPU host's TLS proxy, which checks it because the Decider server has no authentication. Rotate it on the GPU host and on both LiteLLM hosts together. Replaces `D3_DECISION_API_KEY`. |
+| `GPU_HOST_CA_BUNDLE` | Required whenever `STRANDS_DECIDER_API_BASE` is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
 
 ### Presidio, Xberg, and pgvector connector
 

@@ -18,9 +18,9 @@ from stack_contracts.compose import (
     COMPOSE_PROFILES,
     LENS_SERVICES,
     LENS_CORE_ENV_KEYS,
-    D3_SERVICES,
-    D3_CORE_ENV_KEYS,
-    D3_GATEWAYS,
+    BGE_M3_SERVICES,
+    BGE_M3_CORE_ENV_KEYS,
+    GATEWAYS,
     compose_profile_arguments,
     load_compose_config,
     required_dependency_names,
@@ -30,7 +30,7 @@ from stack_contracts.compose import (
     docs_compose_failures,
     _is_root_user,
     _command_option,
-    d3_compose_failures,
+    bge_m3_compose_failures,
     SHARED_COMPOSE_FRAGMENTS,
     shared_compose_fragment_failures,
     GATEWAY_BASE,
@@ -138,9 +138,9 @@ __all__ = [
     "COMPOSE_PROFILES",
     "LENS_SERVICES",
     "LENS_CORE_ENV_KEYS",
-    "D3_SERVICES",
-    "D3_CORE_ENV_KEYS",
-    "D3_GATEWAYS",
+    "BGE_M3_SERVICES",
+    "BGE_M3_CORE_ENV_KEYS",
+    "GATEWAYS",
     "compose_profile_arguments",
     "load_compose_config",
     "required_dependency_names",
@@ -150,7 +150,7 @@ __all__ = [
     "docs_compose_failures",
     "_is_root_user",
     "_command_option",
-    "d3_compose_failures",
+    "bge_m3_compose_failures",
     "SHARED_COMPOSE_FRAGMENTS",
     "shared_compose_fragment_failures",
     "GATEWAY_BASE",
@@ -299,7 +299,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             "lens-clickhouse",
             "openwebui",
             "image-security-monitor",
-            "d3-mini",
+            "bge-m3",
         )
         for service in optional_services:
             if service in core_declared:
@@ -363,7 +363,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             if key.startswith(("LENS_", "IMAGE_SECURITY_"))
             and key not in LENS_CORE_ENV_KEYS
         } | {
-            key for key in core_env_keys if key.startswith("D3_") and key not in D3_CORE_ENV_KEYS
+            key for key in core_env_keys if key.startswith("BGE_M3_") and key not in BGE_M3_CORE_ENV_KEYS
         }
         if misplaced_optional_keys:
             failures.append(
@@ -390,12 +390,15 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 "Core-consumed Lens variables are missing from .env.example: "
                 + ", ".join(sorted(missing_core_lens_keys))
             )
-        duplicated_core_d3_keys = D3_CORE_ENV_KEYS & optional_env_keys
-        if duplicated_core_d3_keys:
+        duplicated_core_bge_m3_keys = BGE_M3_CORE_ENV_KEYS & optional_env_keys
+        if duplicated_core_bge_m3_keys:
             failures.append(
-                "Core-consumed D3 variables remain in .env.optional.example: "
-                + ", ".join(sorted(duplicated_core_d3_keys))
+                "Core-consumed BGE-M3 variables remain in .env.optional.example: "
+                + ", ".join(sorted(duplicated_core_bge_m3_keys))
             )
+        leftover_d3_keys = {key for key in core_env_keys | optional_env_keys if key.startswith("D3_")}
+        if leftover_d3_keys:
+            failures.append("Removed D3-mini variables remain in the env examples: " + ", ".join(sorted(leftover_d3_keys)))
         duplicated_core_lens_keys = LENS_CORE_ENV_KEYS & optional_env_keys
         if duplicated_core_lens_keys:
             failures.append(

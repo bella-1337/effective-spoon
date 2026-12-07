@@ -1,4 +1,4 @@
-"""The on-host D3-mini profile's preflight refuses bad settings before any start."""
+"""The on-host BGE-M3 profile's preflight refuses bad settings before any start."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ VALID_KEY = "k" * 64
 
 
 def preflight_script() -> str:
-    """Return d3-mini-preflight's shell script as the container receives it."""
+    """Return bge-m3-preflight's shell script as the container receives it."""
     lines = OPTIONAL_COMPOSE.read_text(encoding="utf-8").splitlines()
-    start = lines.index("  d3-mini-preflight:")
+    start = lines.index("  bge-m3-preflight:")
     block_start = next(
         index for index in range(start, len(lines)) if lines[index].strip() == "- |"
     )
@@ -32,7 +32,7 @@ def preflight_script() -> str:
 
 
 @unittest.skipUnless(shutil.which("sh") and shutil.which("grep"), "needs a POSIX shell")
-class D3PreflightTests(unittest.TestCase):
+class BgeM3PreflightTests(unittest.TestCase):
     def setUp(self) -> None:
         self.script = preflight_script()
         directory = tempfile.TemporaryDirectory()
@@ -55,11 +55,9 @@ class D3PreflightTests(unittest.TestCase):
     def run_preflight(self, **overrides: str) -> subprocess.CompletedProcess[str]:
         environment = {
             "PATH": f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}",
-            "D3_DECISION_API_BASE": "http://d3-mini:8000",
-            "D3_DECISION_API_KEY": VALID_KEY,
-            "D3_MAX_INPUT_TOKENS": "4096",
-            "D3_GPU_MEMORY_UTILIZATION": "0.90",
-            "D3_GPU_DEVICE_ID": "0",
+            "BGE_M3_API_BASE": "http://bge-m3:8080/v1",
+            "BGE_M3_API_KEY": VALID_KEY,
+            "BGE_M3_GPU_DEVICE_ID": "0",
             **overrides,
         }
         return subprocess.run(
@@ -71,14 +69,12 @@ class D3PreflightTests(unittest.TestCase):
             check=False,
         )
 
-    def test_accepts_valid_settings_and_range_limits(self) -> None:
+    def test_accepts_valid_settings(self) -> None:
         for overrides in (
             {},
-            {"D3_MAX_INPUT_TOKENS": "512"},
-            {"D3_MAX_INPUT_TOKENS": "8192"},
-            {"D3_GPU_MEMORY_UTILIZATION": "0.5"},
-            {"D3_GPU_MEMORY_UTILIZATION": "0.95"},
-            {"D3_GPU_DEVICE_ID": "GPU-0a1b2c3d-4e5f"},
+            {"BGE_M3_GPU_DEVICE_ID": "1"},
+            {"BGE_M3_GPU_DEVICE_ID": "GPU-0a1b2c3d-4e5f"},
+            {"BGE_M3_API_KEY": "k" * 512},
         ):
             with self.subTest(overrides=overrides):
                 result = self.run_preflight(**overrides)
@@ -87,24 +83,17 @@ class D3PreflightTests(unittest.TestCase):
 
     def test_rejects_invalid_settings(self) -> None:
         cases = (
-            ({"D3_DECISION_API_BASE": "https://d3-mini.example.test:8443"}, "D3_DECISION_API_BASE"),
-            ({"D3_DECISION_API_BASE": ""}, "D3_DECISION_API_BASE"),
-            ({"D3_DECISION_API_KEY": ""}, "D3_DECISION_API_KEY"),
-            ({"D3_DECISION_API_KEY": "short"}, "D3_DECISION_API_KEY"),
-            ({"D3_DECISION_API_KEY": "replace_with_random_32_byte_d3_api_key"}, "D3_DECISION_API_KEY"),
-            ({"D3_DECISION_API_KEY": f"{VALID_KEY}\n{VALID_KEY}"}, "D3_DECISION_API_KEY"),
-            ({"D3_DECISION_API_KEY": f"{VALID_KEY}$"}, "D3_DECISION_API_KEY"),
-            ({"D3_MAX_INPUT_TOKENS": "511"}, "D3_MAX_INPUT_TOKENS"),
-            ({"D3_MAX_INPUT_TOKENS": "8193"}, "D3_MAX_INPUT_TOKENS"),
-            ({"D3_MAX_INPUT_TOKENS": "04096"}, "D3_MAX_INPUT_TOKENS"),
-            ({"D3_MAX_INPUT_TOKENS": "4096 "}, "D3_MAX_INPUT_TOKENS"),
-            ({"D3_MAX_INPUT_TOKENS": "4k"}, "D3_MAX_INPUT_TOKENS"),
-            ({"D3_GPU_MEMORY_UTILIZATION": "0.49"}, "D3_GPU_MEMORY_UTILIZATION"),
-            ({"D3_GPU_MEMORY_UTILIZATION": "0.96"}, "D3_GPU_MEMORY_UTILIZATION"),
-            ({"D3_GPU_MEMORY_UTILIZATION": "1"}, "D3_GPU_MEMORY_UTILIZATION"),
-            ({"D3_GPU_MEMORY_UTILIZATION": "90%"}, "D3_GPU_MEMORY_UTILIZATION"),
-            ({"D3_GPU_DEVICE_ID": "0,1"}, "D3_GPU_DEVICE_ID"),
-            ({"D3_GPU_DEVICE_ID": "all"}, "D3_GPU_DEVICE_ID"),
+            ({"BGE_M3_API_BASE": "https://bge-m3.example.test:9443/v1"}, "BGE_M3_API_BASE"),
+            ({"BGE_M3_API_BASE": "http://bge-m3:8080"}, "BGE_M3_API_BASE"),
+            ({"BGE_M3_API_BASE": ""}, "BGE_M3_API_BASE"),
+            ({"BGE_M3_API_KEY": ""}, "BGE_M3_API_KEY"),
+            ({"BGE_M3_API_KEY": "short"}, "BGE_M3_API_KEY"),
+            ({"BGE_M3_API_KEY": "k" * 513}, "BGE_M3_API_KEY"),
+            ({"BGE_M3_API_KEY": "replace_with_random_32_byte_bge_m3_api_key"}, "BGE_M3_API_KEY"),
+            ({"BGE_M3_API_KEY": f"{VALID_KEY}\n{VALID_KEY}"}, "BGE_M3_API_KEY"),
+            ({"BGE_M3_API_KEY": f"{VALID_KEY}$"}, "BGE_M3_API_KEY"),
+            ({"BGE_M3_GPU_DEVICE_ID": "0,1"}, "BGE_M3_GPU_DEVICE_ID"),
+            ({"BGE_M3_GPU_DEVICE_ID": "all"}, "BGE_M3_GPU_DEVICE_ID"),
         )
         for overrides, variable in cases:
             with self.subTest(overrides=overrides):
@@ -114,7 +103,7 @@ class D3PreflightTests(unittest.TestCase):
                 self.assertNotIn(VALID_KEY, result.stderr)
         self.assertFalse(self.calls.exists(), "a rejected setting must not touch the volume")
 
-    def test_hands_a_new_volume_to_the_d3_user(self) -> None:
+    def test_hands_a_new_volume_to_the_bge_m3_user(self) -> None:
         self.owner.write_text("0:0\n", encoding="utf-8")
 
         result = self.run_preflight()

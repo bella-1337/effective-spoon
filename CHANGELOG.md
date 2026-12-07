@@ -75,10 +75,59 @@ All notable changes to this stack are recorded here. The format follows
     is not ready** alert moved there too, into `grafana/alerting/openwebui.yml`.
     The folder contract now allows exactly the LiteLLM and Open WebUI folders.
 
+### Changed
+
+- The Claude routers classify with Strands Decider v2 E4B
+  (`StrandsAgents/strands-decider-E4B-gemma4-v2-2611`) instead of D3-mini.
+  It runs only on the remote GPU host, from an image this repository builds
+  (`gpu-host/decider/`): a base image pinned by digest, a hash-locked
+  `strands-decider[cuda]==0.4.0`, non-root and read-only, with the weights
+  downloaded once at the operator's pinned `DECIDER_MODEL_REVISION` and
+  served offline. The `strands-decider` server has no authentication, so the
+  host's TLS proxy publishes only `POST /v1/systemone` and `GET /health` and
+  requires the bearer key. The gateways call it as the `strands-decider` model
+  (`strands_decider/strands-decider-E4B-gemma4-v2-2611`, LiteLLM's own
+  provider) over HTTPS only; `CLAUDE_ROUTER_CLASSIFIER` takes
+  `strands-decider` or `heuristic`. The code, the fine-tuned weights, and the
+  Gemma 4 base are Apache-2.0. Strands recommends a 40 GB GPU for E4B; the
+  GPU host has 48 GB. Not yet run on a GPU: no NVIDIA GPU was available and
+  huggingface.co was unreachable when this was written.
+  - Upgrade: rename `D3_DECISION_API_BASE` and `D3_DECISION_API_KEY` in
+    `.env` to `STRANDS_DECIDER_API_BASE` and `STRANDS_DECIDER_API_KEY`, and
+    redeploy the GPU host with `gpu-host/deploy.py`. A leftover
+    `D3_DECISION_API_BASE` or `CLAUDE_ROUTER_CLASSIFIER=d3-mini` stops the
+    gateway with a message naming the new settings.
+  - `coding-router-compare` takes `--decider NAME=MODEL@URL` instead of
+    `--d3`, reads `STRANDS_DECIDER_API_KEY`, trusts `GPU_HOST_CA_BUNDLE` (or
+    `--ca-bundle`), and reports `decider_answered`.
+  - Why this approach: the BerriAI Inference Stack has no complexity
+    classifier model. The classifier no longer runs on the vLLM OpenAI image,
+    and Strands publishes no container image, so the stack builds its own
+    from Strands' reference server (`strands-decider serve`).
+- BGE-M3 moved from the GPU host to the stack host, as the optional
+  [`bge-m3` profile](docs/bge-m3-on-host.md) for `litellm-dev`. Text
+  Embeddings Inference (the same pinned `cuda-1.9.4` image) serves
+  `BAAI/bge-m3` at revision `5617a9f…` on the internal `bge-m3-local`
+  network, shared only with `litellm-dev` and Prometheus, with no route out
+  of the host; a one-shot `bge-m3-download` fetches the revision with the
+  pinned prod LiteLLM image, and the server reads it offline. It needs about
+  4 GiB of the host GPU. Prometheus scrapes it as job `bge-m3`, and the
+  **On-host BGE-M3 is unavailable** alert covers it.
+  - Upgrade: set `BGE_M3_API_BASE=http://bge-m3:8080/v1` and a new random
+    `BGE_M3_API_KEY` in `.env`, add `--profile bge-m3` next to `dev`, and
+    remove the old `https://…:9443/v1` value; the gateway now accepts only
+    the on-host address.
+
 ### Removed
 
+- The on-host `d3` profile (`d3-mini-preflight`, `d3-mini-download`,
+  `d3-mini` on `vllm/vllm-openai`), its `d3-local` and `d3-download`
+  networks, the `d3-mini-models` volume, every `D3_*` variable in
+  `.env.optional`, the Prometheus `d3-mini` job, and the **On-host D3-mini is
+  unavailable** alert. D3-mini also left the GPU host. Remove the volume with
+  `docker volume rm <project>_d3-mini-models` once nothing needs it.
 - The optional Langfuse integration. Grafana is the stack's observability UI:
-  gateway, D3-mini, and Open WebUI spans reach Loki through Alloy, and metrics
+  gateway and Open WebUI spans reach Loki through Alloy, and metrics
   reach Prometheus. The BerriAI reference stack has no Langfuse either. Gone
   are the `langfuse` profile and its services (web, worker, PostgreSQL,
   ClickHouse and its observability setup, Redis, MinIO, and preflight), the
@@ -885,8 +934,8 @@ All notable changes to this stack are recorded here. The format follows
   now checked against it, and the requester chooses the approach before it is
   implemented (SKILL.md guardrail 9).
 - Optional `d3` profile: D3-mini on the stack host's own NVIDIA GPU, sized for
-  a single 16 GB RTX PRO 2000 Blackwell. See
-  [On-host D3-mini](docs/d3-mini-on-host.md).
+  a single 16 GB RTX PRO 2000 Blackwell (since removed; see the Unreleased
+  notes).
   - It runs on the official `vllm/vllm-openai:v0.33.0` image, pinned by digest.
     Both gateways reach it only on the new internal `d3-local` network, at
     `D3_DECISION_API_BASE=http://d3-mini:8000`.
@@ -918,7 +967,7 @@ All notable changes to this stack are recorded here. The format follows
   labelled prompts, using LiteLLM's own router code in the pinned prod image.
   It reports accuracy, routing too low or too high, D3 fallbacks, and latency,
   and never prints or stores prompt text. See
-  [On-host D3-mini](docs/d3-mini-on-host.md#compare-classifiers-on-your-prompts).
+  [Compare classifiers on your prompts](docs/data-sovereignty.md#compare-classifiers-on-your-prompts).
 
 ### Changed
 

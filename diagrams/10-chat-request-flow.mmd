@@ -7,7 +7,7 @@ sequenceDiagram
   participant LL as LiteLLM proxy<br/>auth · policy · routing
   participant VLM as Local model pii-assist<br/>your vLLM server
   participant PR as Presidio<br/>PII masking · en, de, fr
-  participant D3 as D3-mini<br/>remote GPU host
+  participant DEC as Strands Decider<br/>remote GPU host
   participant EUP as Regional model provider<br/>Bedrock · Azure · Vertex
   participant OBS as Telemetry<br/>spend · metrics · spans
 
@@ -31,8 +31,8 @@ sequenceDiagram
         Note over LL: numbered tokens (PERSON_1) instead of placeholders, originals AES-GCM encrypted in the request
       end
       opt model is claude-router or its high- or max-complexity version
-        LL->>D3: classify the request (routing sequence)
-        D3-->>LL: tier
+        LL->>DEC: classify the request (routing sequence)
+        DEC-->>LL: tier
       end
       LL->>EUP: call the provider model
       EUP-->>LL: completion

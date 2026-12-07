@@ -19,11 +19,12 @@ flowchart TD
     XB["Xberg MCP<br/>document extraction sandbox"]:::backend
     PG[("PostgreSQL<br/>litellm_prod · litellm_dev · openwebui")]:::database
     OBS[("Observability<br/>Prometheus · Alloy · Loki")]:::database
+    BGE["BGE-M3 (optional bge-m3 profile)<br/>dev embeddings on this host's GPU"]:::backend
     SQ["Squid egress proxy<br/>HTTPS only · denies private ranges"]:::security
   end
   subgraph EX["External services — outside the stack"]
     EUP["Regional model providers<br/>in DATA_SOVEREIGNTY_REGION<br/>Bedrock · Azure OpenAI · Vertex AI"]:::external
-    D3["Remote GPU host (optional)<br/>D3-mini classifier · dev BGE-M3"]:::external
+    DEC["Remote GPU host (optional)<br/>Strands Decider v2 E4B classifier"]:::external
     VLM["Your vLLM server<br/>Docker host or private network · pii-assist"]:::external
     SE["Public search engines<br/>scraped by SearXNG"]:::external
     WEB["Public websites<br/>not denied by security/xberg-destinations.toml"]:::external
@@ -48,7 +49,8 @@ flowchart TD
   GF --> OBS
   XB --> SQ
   LL ==>|"HTTPS"| EUP
-  LL -->|"TLS + bearer"| D3
+  LL -->|"TLS + bearer"| DEC
+  LL -->|"dev embeddings · bearer"| BGE
   LL -->|"pii-assist: language + personal data, API key"| VLM
   SX --> SE
   SQ --> WEB

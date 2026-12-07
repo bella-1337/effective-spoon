@@ -138,8 +138,8 @@ groups:
           source: litellm-stack
 
 
-      - uid: d3-mini-unavailable
-        title: On-host D3-mini is unavailable
+      - uid: bge-m3-unavailable
+        title: On-host BGE-M3 is unavailable
         condition: A
         data:
           - refId: A
@@ -148,20 +148,20 @@ groups:
             model:
               datasource: { type: prometheus, uid: prom }
               editorMode: code
-              expr: up{job="d3-mini"} == bool 0
+              expr: up{job="bge-m3"} == bool 0
               instant: true
               intervalMs: 1000
               maxDataPoints: 43200
               range: false
               refId: A
-        # The optional d3 profile has no target while d3-mini is stopped.
+        # The optional bge-m3 profile has no target while bge-m3 is stopped.
         noDataState: OK
         execErrState: Alerting
         # A first start downloads and loads the model before /metrics answers.
         for: 20m
         annotations:
-          summary: "On-host D3-mini has not answered for 20 minutes"
-          description: "Prometheus cannot scrape d3-mini, so the claude-router routers classify every request with LiteLLM's local heuristic. Check the d3-mini logs for CUDA, out-of-memory, or start-up errors and the d3-mini-download result."
+          summary: "On-host BGE-M3 has not answered for 20 minutes"
+          description: "Prometheus cannot scrape bge-m3, so litellm-dev's semantic cache, vector store, MCP tool filter, and Xberg auto-index cannot embed. Check the bge-m3 logs for CUDA, out-of-memory, or start-up errors and the bge-m3-download result."
         labels:
           severity: warning
           source: litellm-stack

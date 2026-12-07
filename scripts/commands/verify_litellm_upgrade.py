@@ -485,7 +485,7 @@ WHERE vector_store_id = 'sme-knowledge'
                 "Content-Type": "application/json",
             },
             {
-                "model": "d3-mini",
+                "model": "strands-decider",
                 "state": "Refactor authentication across several modules and preserve compatibility.",
                 "questions": {
                     "tier": {
@@ -511,7 +511,7 @@ WHERE vector_store_id = 'sme-knowledge'
             "SIMPLE", "MEDIUM", "COMPLEX", "REASONING"
         }:
             self.fail_(
-                "coding-routing: D3 Decisions probe failed "
+                "coding-routing: Strands Decider probe failed "
                 f"(HTTP {decision_status}, tier {tier or 'none'})"
             )
             return 1
@@ -547,10 +547,10 @@ WHERE vector_store_id = 'sme-knowledge'
             and classifier_cause == "jev_classifier"
         ):
             self.nonce_service = "litellm-dev"
-            self.pass_("coding-routing: D3 classified a request and LiteLLM Auto Router completed it")
+            self.pass_("coding-routing: the Strands Decider classified a request and LiteLLM Auto Router completed it")
             return 0
         self.fail_(
-            "coding-routing: Auto Router did not use the D3 classifier "
+            "coding-routing: Auto Router did not use the Strands Decider classifier "
             f"(HTTP {status}, model {routed_model or 'none'}, cause {classifier_cause or 'none'})"
         )
         return 1
@@ -639,7 +639,7 @@ WHERE vector_store_id = 'sme-knowledge'
                     continue
                 _, resolution = self.request(f"{url}/policies/resolve", "POST",
                                               {"Authorization": headers["Authorization"], "Content-Type": "application/json"},
-                                              {"model": verification_chat_model() or "d3-mini"})
+                                              {"model": verification_chat_model() or "strands-decider"})
                 guards = resolution.get("effective_guardrails", []) if isinstance(resolution, dict) else []
                 if guards == ["pii-assist", "presidio-pii", "pii-restore"]:
                     self.pass_(f"presidio: {profile} policy resolution runs pii-assist, presidio-pii, then pii-restore")

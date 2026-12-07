@@ -46,8 +46,8 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                 os.environ,
                 {
                     "DATA_SOVEREIGNTY_REGION": "eu",
-                    "D3_DECISION_API_BASE": "https://d3-mini.example.test:8443",
-                    "D3_DECISION_API_KEY": "k" * 32,
+                    "STRANDS_DECIDER_API_BASE": "https://decider.example.test:8443",
+                    "STRANDS_DECIDER_API_KEY": "k" * 32,
                 },
             )
         )
@@ -69,36 +69,63 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         )
         return source, destination
 
-    def test_d3_endpoint_accepts_https_or_the_on_host_service(self) -> None:
+    def test_decider_endpoint_accepts_only_https(self) -> None:
         for value in (
-            "https://d3-mini.example.test:8443",
-            "https://d3-mini.example.test:8443/",
+            "https://decider.example.test:8443",
+            "https://decider.example.test:8443/",
             "https://10.0.0.5",
-            "http://d3-mini:8000",
         ):
             with self.subTest(value=value):
-                self.assertTrue(self.module.validate_d3_endpoint(
-                    {"D3_DECISION_API_BASE": value, "D3_DECISION_API_KEY": "k" * 32}
+                self.assertTrue(self.module.validate_decider_endpoint(
+                    {"STRANDS_DECIDER_API_BASE": value, "STRANDS_DECIDER_API_KEY": "k" * 32}
                 ))
 
-    def test_d3_endpoint_fails_closed_before_writing_the_config(self) -> None:
+    def test_decider_endpoint_fails_closed_before_writing_the_config(self) -> None:
         for value in (
-            "http://d3-mini.example.test:8000",
-            "http://d3-mini:8001",
-            "http://d3-mini:8000/",
-            "d3-mini:8000",
+            "http://decider.example.test:8000",
+            # The on-host d3 profile is gone; its address is no longer accepted.
+            "http://d3-mini:8000",
+            "decider:8000",
             "https://",
-            "https://user:secret@d3.example.test",
-            "https://d3.example.test/v1/systemone",
-            "https://d3.example.test?key=value",
-            "https://d3.example.test:99999",
-            "https://d3.example.test:0",
-            "ftp://d3.example.test",
+            "https://user:secret@decider.example.test",
+            "https://decider.example.test/v1/systemone",
+            "https://decider.example.test?key=value",
+            "https://decider.example.test:99999",
+            "https://decider.example.test:0",
+            "ftp://decider.example.test",
         ):
             with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
                 source, destination = self.write_config(directory)
-                with patch.dict(os.environ, {"D3_DECISION_API_BASE": value}):
-                    with self.assertRaisesRegex(ValueError, "D3_DECISION_API_BASE must be"):
+                with patch.dict(os.environ, {"STRANDS_DECIDER_API_BASE": value}):
+                    with self.assertRaisesRegex(ValueError, "STRANDS_DECIDER_API_BASE must be"):
+                        self.module.prepare_config(source, destination)
+                self.assertFalse(destination.exists())
+
+    def test_leftover_d3_setting_stops_the_gateway(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source, destination = self.write_config(directory)
+            with patch.dict(os.environ, {"D3_DECISION_API_BASE": "https://d3-mini.example.test:8443"}):
+                with self.assertRaisesRegex(ValueError, "D3-mini was removed.*STRANDS_DECIDER_API_BASE"):
+                    self.module.prepare_config(source, destination)
+            self.assertFalse(destination.exists())
+
+    def test_bge_m3_endpoint_accepts_only_the_on_host_profile(self) -> None:
+        self.assertFalse(self.module.validate_bge_m3_endpoint({}))
+        self.assertTrue(self.module.validate_bge_m3_endpoint(
+            {"BGE_M3_API_BASE": "http://bge-m3:8080/v1", "BGE_M3_API_KEY": "k" * 32}
+        ))
+        with self.assertRaisesRegex(ValueError, "BGE_M3_API_KEY is required"):
+            self.module.validate_bge_m3_endpoint({"BGE_M3_API_BASE": "http://bge-m3:8080/v1"})
+        for value in (
+            "https://bge-m3.example.test:9443/v1",
+            "http://bge-m3:8080",
+            "http://bge-m3:8080/v1/",
+            "http://bge-m3.example.test:8080/v1",
+        ):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
+                source, destination = self.write_config(directory)
+                with patch.dict(os.environ, {"BGE_M3_API_BASE": value, "BGE_M3_API_KEY": "k" * 32}):
+                    with self.assertRaisesRegex(ValueError, "BGE_M3_API_BASE must be http://bge-m3:8080/v1"):
                         self.module.prepare_config(source, destination)
                 self.assertFalse(destination.exists())
 
@@ -109,8 +136,8 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             "LITELLM_LENS_SERVICE_TOKEN": "s" * 64,
             "LENS_GATEWAY_SECRET": "g" * 64,
             "DATA_SOVEREIGNTY_REGION": "eu",
-            "D3_DECISION_API_BASE": "http://d3-mini:8000",
-            "D3_DECISION_API_KEY": "k" * 32,
+            "STRANDS_DECIDER_API_BASE": "https://decider.example.test:8443",
+            "STRANDS_DECIDER_API_KEY": "k" * 32,
             "UNRELATED": "kept",
         }
         environment.update(overrides)
@@ -210,12 +237,12 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "capability embeddings needs EMBED_BASE, EMBED_KEY"):
                 prepare(directory, LITELLM_CAPABILITIES="cache")
 
-    def test_runs_without_d3_and_removes_its_model(self) -> None:
+    def test_runs_without_the_decider_and_removes_its_model(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             source, destination = self.write_config(directory)
             config = json.loads(source.read_text(encoding="utf-8"))
             config["model_list"] = [
-                {"model_name": "d3-mini", "litellm_params": {"model": "hosted_vllm/vllm-sr/d3-mini"}},
+                {"model_name": "strands-decider", "litellm_params": {"model": "strands_decider/strands-decider-E4B-gemma4-v2-2611"}},
                 {"model_name": "test-model", "litellm_params": {"model": "openai/test-model"}},
             ]
             source.write_text(json.dumps(config), encoding="utf-8")
@@ -227,19 +254,19 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                 self.assertEqual([item["model_name"] for item in written["model_list"]], ["test-model"])
                 self.module.prepare_config(source, destination, {
                     "DATA_SOVEREIGNTY_REGION": "eu",
-                    "D3_DECISION_API_BASE": "http://d3-mini:8000",
-                    "D3_DECISION_API_KEY": "k" * 32,
+                    "STRANDS_DECIDER_API_BASE": "https://decider.example.test:8443",
+                    "STRANDS_DECIDER_API_KEY": "k" * 32,
                 })
                 written = json.loads(destination.read_text(encoding="utf-8"))
-        self.assertEqual([item["model_name"] for item in written["model_list"]], ["d3-mini", "test-model"])
-        with self.assertRaisesRegex(ValueError, "D3_DECISION_API_KEY is required"):
-            self.module.validate_d3_endpoint({"D3_DECISION_API_BASE": "http://d3-mini:8000"})
-        self.assertFalse(self.module.validate_d3_endpoint({"D3_DECISION_API_KEY": "k" * 32}))
+        self.assertEqual([item["model_name"] for item in written["model_list"]], ["strands-decider", "test-model"])
+        with self.assertRaisesRegex(ValueError, "STRANDS_DECIDER_API_KEY is required"):
+            self.module.validate_decider_endpoint({"STRANDS_DECIDER_API_BASE": "https://decider.example.test:8443"})
+        self.assertFalse(self.module.validate_decider_endpoint({"STRANDS_DECIDER_API_KEY": "k" * 32}))
 
     def test_gpu_host_bundle_is_trusted_only_when_it_holds_certificates(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             bundle = Path(directory) / "gpu-host-ca-bundle.pem"
-            remote = {"D3_DECISION_API_BASE": "https://d3-mini.example.test:8443"}
+            remote = {"STRANDS_DECIDER_API_BASE": "https://decider.example.test:8443"}
             with patch.object(self.module, "GPU_HOST_CA_PATH", str(bundle)):
                 bundle.write_text("-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n", encoding="utf-8")
                 environment = {"SSL_CERT_FILE": str(bundle), **remote}
@@ -249,14 +276,14 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                 # The placeholder Compose mounts when GPU_HOST_CA_BUNDLE is empty.
                 bundle.write_text((ROOT / "litellm" / "no-gpu-host-ca-bundle.pem").read_text(encoding="utf-8"),
                                   encoding="utf-8")
-                for d3 in ({}, {"D3_DECISION_API_BASE": "http://d3-mini:8000"}):
-                    with self.subTest(d3=d3):
-                        environment = {"SSL_CERT_FILE": str(bundle), **d3}
+                # The on-host BGE-M3 is plain HTTP and needs no GPU host CA.
+                for local in ({}, {"BGE_M3_API_BASE": "http://bge-m3:8080/v1"}):
+                    with self.subTest(local=local):
+                        environment = {"SSL_CERT_FILE": str(bundle), **local}
                         self.assertFalse(self.module.gpu_host_trust(environment))
                         self.assertNotIn("SSL_CERT_FILE", environment)
-                for settings in (remote, {"BGE_M3_API_BASE": "https://bge-m3.example.test:9443/v1"}):
-                    with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, "gpu-host-ca-bundle"):
-                        self.module.gpu_host_trust({"SSL_CERT_FILE": str(bundle), **settings})
+                with self.assertRaisesRegex(ValueError, "gpu-host-ca-bundle"):
+                    self.module.gpu_host_trust({"SSL_CERT_FILE": str(bundle), **remote})
 
                 # Docker creates a directory when the configured file is missing.
                 bundle.unlink()
@@ -285,8 +312,8 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             environment,
             {
                 "DATA_SOVEREIGNTY_REGION": "eu",
-                "D3_DECISION_API_BASE": "http://d3-mini:8000",
-                "D3_DECISION_API_KEY": "k" * 32,
+                "STRANDS_DECIDER_API_BASE": "https://decider.example.test:8443",
+                "STRANDS_DECIDER_API_KEY": "k" * 32,
                 "UNRELATED": "kept",
             },
         )

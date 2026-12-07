@@ -9,7 +9,7 @@ flowchart TD
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>GRAFANA_HOST"]:::cloud
     LL["LiteLLM prod / dev<br/>/metrics · OTel v2 spans"]:::backend
-    D3["d3-mini (optional d3 profile)<br/>vLLM /metrics · OTLP spans"]:::backend
+    BGE["bge-m3 (optional bge-m3 profile)<br/>TEI /metrics"]:::backend
     OW["Open WebUI (optional openwebui profile)<br/>OTLP metrics · server spans"]:::frontend
     CT["All Compose containers<br/>stdout / stderr"]:::backend
     EXP["Exporters<br/>node · cAdvisor · postgres · blackbox"]:::backend
@@ -29,12 +29,11 @@ flowchart TD
   CT -.->|"Docker logs"| AL
   AL -->|"discover containers"| ADP
   LL -.->|"OTLP spans"| AL
-  D3 -.->|"OTLP on d3-local"| AL
   OW -.->|"OTLP metrics and spans"| AL
   AL -->|"remote write · job open-webui"| PM
   AL -.->|"push logs and spans"| LK
   LL --> PM
-  D3 -->|"scrape on d3-local"| PM
+  BGE -->|"scrape on bge-m3-local"| PM
   EXP --> PM
   LL --> PG
   GF --> PM

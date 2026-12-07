@@ -18,7 +18,6 @@ Grafana is the stack's dashboard UI.
 | Metrics | Prometheus, shown in Grafana |
 | Container logs | `alloy` → Loki |
 | Gateway spans | `alloy` → Loki (`job="traces"`) |
-| On-host D3-mini spans (`d3` profile) | `alloy` → Loki (`job="traces"`) |
 | Open WebUI request spans (`openwebui` profile) | `alloy` → Loki (`job="traces"`, `svc=open-webui`) |
 | Open WebUI metrics (`openwebui` profile) | OTLP → `alloy` → Prometheus remote write (`job="open-webui"`) |
 | Alert rules (`grafana/alerting/`) | Grafana |
@@ -95,7 +94,7 @@ Grafana shows these in the **Open WebUI** folder: the **Open WebUI** dashboard
 CPU, database connections, request spans, and warnings from `openwebui` and
 `openwebui-xberg`) and the **Open WebUI is not ready** alert.
 
-## Claude routers and on-host D3-mini
+## Claude routers and on-host BGE-M3
 
 Decisions of `claude-router` and its high- and max-complexity versions travel
 on the gateways' request spans as
@@ -106,10 +105,14 @@ duration, and status, and of the span attributes only the model, token, and
 HTTP status attributes listed in `alloy/config.alloy`, so they do not carry the
 `litellm.routing.*` attributes.
 
-With the optional [`d3` profile](d3-mini-on-host.md#observe), Prometheus also
-scrapes D3-mini's vLLM metrics (job `d3-mini`), vLLM sends one span per
-decision to Alloy, which writes it to Loki (`job="traces"`), and the
-**On-host D3-mini is unavailable** alert watches the scrape.
+The Strands Decider runs on the separate GPU host, which this stack does not
+scrape; its calls appear only on the gateways' spans and metrics.
+
+With the optional [`bge-m3` profile](bge-m3-on-host.md), Prometheus also
+scrapes Text Embeddings Inference's `/metrics` (job `bge-m3`) on the internal
+`bge-m3-local` network, and the **On-host BGE-M3 is unavailable** alert fires
+when a running `bge-m3` stops answering for 20 minutes. BGE-M3 sends no spans;
+its calls appear on `litellm-dev`'s spans.
 
 ## Grafana, Loki, and Alloy: the default observability platform
 
@@ -273,11 +276,12 @@ the read-only `LiteLLM_ManagementROIConfig` table.
 
 ## Demonstration data and telemetry stores
 
-D3 classifier and dev BGE-M3 embedding calls flow through LiteLLM and therefore
-use the normal LiteLLM request, failure, latency, spend-log, and trace surfaces.
-The external GPU host is intentionally not scraped across the trust boundary by
-this Compose stack; its owner must monitor GPU memory, utilization, temperature,
-process readiness, and D3's TLS certificate expiry.
+Strands Decider classifier and dev BGE-M3 embedding calls flow through LiteLLM
+and therefore use the normal LiteLLM request, failure, latency, spend-log, and
+trace surfaces. The external GPU host is intentionally not scraped across the
+trust boundary by this Compose stack; its owner must monitor GPU memory,
+utilization, temperature, process readiness, and the Decider's TLS certificate
+expiry.
 
 The development profile automatically seeds two persistent demonstration teams
 and four users after its database schema is ready. Production seeds the same
@@ -296,7 +300,7 @@ the persistent database until they are intentionally removed or expire.
 Use each observability store for its intended telemetry:
 
 - **Loki** contains raw container log lines and one content-free log line per
-  span from the gateways and the on-host D3-mini (`job="traces"`), for 168
+  span from the gateways and the optional Open WebUI (`job="traces"`), for 168
   hours.
 - **LiteLLM Lens** (optional `lens` profile) contains the agent traces that
   agents upload, with their full content, for `LENS_TRACE_RETENTION_DAYS`.

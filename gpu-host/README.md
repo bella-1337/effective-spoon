@@ -1,62 +1,69 @@
 # Remote GPU host stack
 
-This folder deploys the two models the LiteLLM stack calls on a separate GPU
-host, sharing one GPU. Both are reachable only through the `tls` Nginx proxy,
-which presents one certificate issued by this host's dedicated mkcert CA:
+This folder deploys the routing-decision model the LiteLLM stack calls on a
+separate GPU host:
 
 | Service | Engine | Model | Endpoint | Used by |
 | --- | --- | --- | --- | --- |
-| `d3-mini` | vLLM Semantic Router model runtime | `vllm-sr/d3-mini` (coding-tier decisions) | `https://<D3_SERVER_NAME>:8443` | `litellm-prod` and `litellm-dev` (`claude-router`) |
-| `bge-m3` | Hugging Face Text Embeddings Inference (TEI) | `BAAI/bge-m3` (1,024-dimension dense embeddings) | `https://<BGE_M3_SERVER_NAME>:9443/v1` | `litellm-dev` only (semantic cache, MCP tool filter, pgvector, Xberg auto-indexing) |
+| `decider` | Strands Decider server (`strands-decider serve`), built here | `StrandsAgents/strands-decider-E4B-gemma4-v2-2611` (Strands Decider v2 E4B, Gemma 4 base) | `https://<DECIDER_SERVER_NAME>:8443` | `litellm-prod` and `litellm-dev` (`claude-router`) |
 
-The proxy publishes only the three Decisions routes for D3 and only
-`/v1/embeddings` and `/health` for BGE-M3, accepts TLS 1.2 (forward-secret AEAD
-suites) and 1.3, and resolves each upstream per request, so one model starting
-or failing never blocks the other's endpoint. This is a separate Compose project
-from the main stack and never runs on the LiteLLM hosts.
+It is reachable only through the `tls` Nginx proxy, which presents a
+certificate issued by this host's dedicated mkcert CA, publishes only
+`POST /v1/systemone` and `GET /health`, and requires the bearer key
+`DECIDER_API_KEY` on both. The proxy accepts TLS 1.2 (forward-secret AEAD
+suites) and 1.3. This is a separate Compose project from the main stack and
+never runs on the LiteLLM hosts.
 
-To run D3-mini on the stack host's own NVIDIA GPU instead, for example a
-single 16 GB RTX PRO 2000 Blackwell, use the main stack's optional `d3`
-profile; see [On-host D3-mini](../docs/d3-mini-on-host.md). BGE-M3 for the dev
-profile still runs here.
+BGE-M3, which this host used to serve, now runs on the stack host in the main
+stack's optional `bge-m3` profile; see [On-host BGE-M3](../docs/bge-m3-on-host.md).
+D3-mini is no longer deployed anywhere.
 
 ## Engine choice
 
-- **D3-mini on the Semantic Router runtime.** D3 is a decision model with its
-  own readout heads. This runtime serves its Decisions and System One API.
-  vLLM 0.33.0 and later also serve `/v1/systemone`, and the main stack's
-  on-host `d3` profile uses them; SGLang, TGI, and Ollama cannot. The runtime enforces `D3_API_KEY` on
-  every public route.
-- **BGE-M3 on TEI.** TEI is built for embedding models: Flash Attention,
-  token-budget batching, a small image, and no up-front GPU memory reservation.
-  vLLM, the previous engine, reserves a fixed share of the card and leaves its
-  tokenizer, pooling, and metrics routes outside the API key. TEI's key guards
-  every compute route, including `/invocations`; only `/health`, `/ping`,
-  `/metrics`, and `/docs` answer without it, and the proxy does not publish
-  those last three. Neither engine terminates TLS itself. TEI serves
-  BGE-M3's dense vectors, which are the only output the stack uses. The
-  `cuda-1.9.4` image selects the right kernels for Turing through Blackwell GPUs
-  at start-up.
+- **A repository-built image.** Strands Labs publishes the model server only as
+  the `strands-decider` Python package; there is no official container image.
+  [`decider/Dockerfile`](decider/Dockerfile) installs it on a digest-pinned
+  `python:3.11-slim-bookworm` from the hash-locked
+  [`decider/requirements.txt`](decider/requirements.txt): `strands-decider[cuda]`
+  0.4.0 with CUDA 12.8 PyTorch wheels. Only wheels are accepted, so no compiler
+  runs or stays in the image, and pip refuses any file whose hash is not in the
+  lock. Compose builds it (`pull_policy: build`), so the image name is never
+  pulled from a registry.
+- **Not vLLM.** Strands Decider is not a generative model: it reads one
+  hidden state per question through its own token-readout head and returns
+  probabilities, in one forward pass. vLLM and the other OpenAI-compatible
+  engines do not serve that head or the `/v1/systemone` API; the package's own
+  server does.
+- **Weights are not in the image.** The one-shot `decider-download` service, the
+  only one with internet access, downloads the checkpoint at the commit in
+  `DECIDER_MODEL_REVISION` into `state/decider/hf`. A v2 checkpoint carries its
+  own tokenizer, image processor, and full weights; the Gemma 4 base is named in
+  its `decision_config.json` provenance but is not downloaded. The `decider`
+  service then serves the cached files with `HF_HUB_OFFLINE=1`, a read-only
+  cache mount, and no route to the internet.
+- **The key is enforced by the proxy.** The Strands Decider server has no
+  authentication. `deploy.py` renders the bearer check into
+  `state/nginx/auth.conf` (mode `0600`), and the proxy answers `401` without the
+  exact key, compares it case-sensitively, and strips the `Authorization` header
+  before forwarding. The model server listens only on an internal Docker network
+  that the proxy alone joins.
 
-## GPU memory on one 48 GB card
+## GPU memory on the 48 GB card
 
-Neither engine reserves memory up front; both grow to their working set.
-Figures for D3-mini are the runtime's published measurements.
+Strands recommends a 40 GB GPU for E4B; its median latency is 78 ms per
+question on an H100. The model loads in bfloat16 and takes the whole card on
+this host; nothing else shares it. `DECIDER_MAX_CONCURRENCY` (default 1) caps
+the requests that run on the GPU at once, and the rest queue for up to
+`DECIDER_QUEUE_TIMEOUT` seconds before an HTTP 503. Raise the concurrency only
+after watching `nvidia-smi` under real traffic: each running request holds its
+own state, up to 32,768 tokens, on the GPU.
 
-| Workload | Typical | Worst case |
-| --- | --- | --- |
-| D3-mini, inputs capped at 8,192 tokens | ~12 GiB | ~18 GiB |
-| BGE-M3 on TEI, `BGE_M3_MAX_BATCH_TOKENS=16384` | ~2–3 GiB | ~4 GiB |
-| CUDA contexts of both processes | ~1 GiB | ~1 GiB |
-| **Total** | **~15 GiB** | **~23 GiB** |
+`DECIDER_MEMORY_LIMIT` (default `40g`) bounds host memory while the weights
+load before moving to the GPU.
 
-That leaves more than 20 GB of headroom. The larger `d3-flash` model (about
-19 GiB at 8.5k tokens) would also fit if it routes better on your prompts; the
-full `d3` model (50–62 GiB) does not. Raising `BGE_M3_MAX_BATCH_TOKENS` raises
-TEI's peak roughly in proportion.
-
-Host sizing: 16 CPU cores, 64 GB RAM, 1 TB NVMe for model caches, the NVIDIA
-driver, Docker Engine with the Compose plugin, and the NVIDIA Container Toolkit.
+Host sizing: 16 CPU cores, 64 GB RAM, 200 GB NVMe for the image and model
+cache, the NVIDIA driver, Docker Engine with the Compose plugin, and the NVIDIA
+Container Toolkit.
 
 ## Deploy
 
@@ -65,9 +72,9 @@ On the GPU host, from a checkout of this repository:
 ```sh
 cd gpu-host
 install -m 600 .env.example .env
-# Set D3_SERVER_NAME, the TLS files, and two different keys:
-#   D3_API_KEY=$(openssl rand -hex 32)
-#   BGE_M3_API_KEY=$(openssl rand -hex 32)
+# Set DECIDER_SERVER_NAME, a random key, and the model commit to serve:
+#   DECIDER_API_KEY=$(openssl rand -hex 32)
+#   DECIDER_MODEL_REVISION=<40-character commit hash; see .env.example>
 ./deploy.py
 ```
 
@@ -76,39 +83,57 @@ it as `./deploy.py` or `uv run deploy.py`, and uv provides Python 3.9 or newer.
 It also needs Docker, `curl`, `openssl`, and
 [`mkcert`](https://github.com/FiloSottile/mkcert). It:
 
-1. validates `.env` (private file permissions, URL-safe keys of at least 32
-   characters, distinct keys, hostnames, ports, sizes);
-2. renders `state/` with mode `0700`/`0600`: the D3 runtime configuration with
-   its key, TEI's key as an environment file, and the probe headers, so no key
+1. validates `.env` (private file permissions, a URL-safe key of at least 32
+   characters, a full 40-character commit hash, hostnames, ports, sizes) and
+   warns about settings of the removed D3-mini and BGE-M3 services;
+2. renders `state/` with mode `0700`/`0600`: the proxy's bearer check, the
+   probe header, and the optional `HF_TOKEN` for the download, so no key
    appears on a command line;
-3. issues the TLS certificate for `D3_SERVER_NAME`, `BGE_M3_SERVER_NAME`, and
-   any `TLS_EXTRA_NAMES` from a dedicated mkcert CA in `state/mkcert/`. mkcert
+3. issues the TLS certificate for `DECIDER_SERVER_NAME` and any
+   `TLS_EXTRA_NAMES` from a dedicated mkcert CA in `state/mkcert/`. mkcert
    creates that CA on first use and never installs it in this host's trust
    store. The certificate is re-issued only when the names change, it expires
    within `TLS_RENEW_BEFORE_DAYS`, or it no longer verifies against the CA;
-4. starts the Compose project (models download into `state/` on first start)
-   and reloads the proxy when the certificate changed;
-5. succeeds only after both endpoints verify against the mkcert CA, refuse an
-   unauthenticated request, and answer a real one: a valid coding tier from D3
-   and a 1,024-dimension embedding from BGE-M3.
+4. builds the image, starts the Compose project (the download runs first and
+   is skipped file by file when the cache already holds the commit), removes
+   the containers of services this file no longer defines, and restarts the
+   proxy when the certificate or the key changed;
+5. succeeds only after the endpoint verifies against the mkcert CA, answers
+   `401` to a request without the key, with a wrong key, and to an
+   unauthenticated health check, hides `/invocations`, and returns a
+   probability for a real yes-or-no question.
 
-`./deploy.py --render-only` validates and renders without starting anything.
-Each run also appends its output, with timestamps and levels, to the private
-`state/logs/deploy.log` (rotated at 5 MiB, five old files kept) for later
-review; set `MAINTENANCE_FILE_LOGGING=false` to keep it on the console only.
-Run Compose commands with both environment files:
+The first deployment downloads the checkpoint and the CUDA PyTorch wheels,
+tens of gigabytes in all, and needs Hugging Face, PyPI, and the PyTorch index
+reachable from this host. Later runs need only Docker Hub, to check the base
+image digest, and Hugging Face, to confirm the cached commit.
+
+`./deploy.py --render-only` validates and renders without building or starting
+anything. Each run also appends its output, with timestamps and levels, to the
+private `state/logs/deploy.log` (rotated at 5 MiB, five old files kept) for
+later review; set `MAINTENANCE_FILE_LOGGING=false` to keep it on the console
+only. Run Compose commands with both environment files:
 
 ```sh
 docker compose --env-file .env --env-file state/compose.env ps
-docker compose --env-file .env --env-file state/compose.env logs -f bge-m3
+docker compose --env-file .env --env-file state/compose.env logs -f decider
 docker compose --env-file .env --env-file state/compose.env down
 ```
+
+### Upgrade from the D3-mini and BGE-M3 deployment
+
+Replace the old `.env` settings (`D3_*`, `BGE_M3_*`) with the `DECIDER_*` ones
+from `.env.example`, then run `./deploy.py`. It removes the old `d3-mini` and
+`bge-m3` containers. Their keys and model caches stay in `state/d3`,
+`state/bge-m3`, and the old `*.header` and `bge-m3.env` files until you delete
+them; `deploy.py` lists them. Then reconfigure the LiteLLM hosts as below and
+move BGE-M3 to the stack host.
 
 ## Trust the CA on the LiteLLM hosts
 
 The LiteLLM stack runs without this host when these settings are empty; see
 [Getting started](../docs/getting-started.md#optional-connect-the-remote-gpu-host).
-Once connected, LiteLLM verifies both endpoints, and every completion provider,
+Once connected, LiteLLM verifies the endpoint, and every completion provider,
 against the one bundle named by `SSL_CERT_FILE` in its containers. On each
 LiteLLM host:
 
@@ -125,17 +150,15 @@ LiteLLM host:
    It refuses a file that contains a private key or is not a CA certificate, and
    writes `traefik/certs/gpu-host-ca-bundle.pem` (ignored by Git). Pass
    `--public-roots` if the host has no standard root bundle.
-3. Create DNS records pointing `D3_SERVER_NAME` and `BGE_M3_SERVER_NAME` at the
-   GPU host's private IP. The LiteLLM containers resolve names through DNS;
-   the LiteLLM host's `/etc/hosts` is not visible inside them. Then set:
+3. Create a DNS record pointing `DECIDER_SERVER_NAME` at the GPU host's private
+   IP. The LiteLLM containers resolve names through DNS; the LiteLLM host's
+   `/etc/hosts` is not visible inside them. Then set:
 
 | Variable | Value | Hosts |
 | --- | --- | --- |
 | `GPU_HOST_CA_BUNDLE` | `./traefik/certs/gpu-host-ca-bundle.pem` | prod and dev |
-| `D3_DECISION_API_BASE` | `https://<D3_SERVER_NAME>:<D3_PUBLIC_PORT>` | prod and dev |
-| `D3_DECISION_API_KEY` | `D3_API_KEY` | prod and dev |
-| `BGE_M3_API_BASE` | `https://<BGE_M3_SERVER_NAME>:<BGE_M3_PUBLIC_PORT>/v1` | dev |
-| `BGE_M3_API_KEY` | `BGE_M3_API_KEY` | dev (leave empty on prod) |
+| `STRANDS_DECIDER_API_BASE` | `https://<DECIDER_SERVER_NAME>:<DECIDER_PUBLIC_PORT>` | prod and dev |
+| `STRANDS_DECIDER_API_KEY` | `DECIDER_API_KEY` | prod and dev |
 
 4. Recreate the proxies: `docker compose --profile prod --profile dev up -d
    --force-recreate litellm-prod litellm-dev`.
@@ -143,10 +166,54 @@ LiteLLM host:
 Leaf certificate renewals need no change on the LiteLLM hosts. Rebuild the
 bundle only when the CA changes.
 
+## Rotate the key
+
+1. Set a new `DECIDER_API_KEY` in `.env` and run `./deploy.py`. It re-renders
+   `state/nginx/auth.conf` and restarts the proxy; the old key stops working at
+   once.
+2. Set the same value as `STRANDS_DECIDER_API_KEY` on both LiteLLM hosts and
+   recreate the proxies. Until then their routing decisions fail and fall back
+   to the heuristic classifier.
+
+## Upgrade the model or the server
+
+- **A newer checkpoint commit:** review the model card and history, set
+  `DECIDER_MODEL_REVISION` to the new commit, and run `./deploy.py`. The old
+  snapshot stays in `state/decider/hf` until you remove it with
+  `hf cache` tools or delete the folder.
+- **A newer `strands-decider` release or PyTorch:** edit
+  `decider/requirements.in`, regenerate the lock from `gpu-host/decider/`, and
+  update the image tag and version label in `compose.yml` to the new package
+  version:
+
+  ```sh
+  uv pip compile requirements.in --python-platform x86_64-manylinux_2_28 \
+    --python-version 3.11 --torch-backend cu128 --generate-hashes \
+    --no-emit-index-url -o requirements.txt
+  ```
+
+  Read the release notes first: a new release can change the request schema or
+  the checkpoint format.
+- **A newer base image:** update the digest in `decider/Dockerfile`.
+
+Record image, package, and model changes in the
+[licence register](../docs/third-party-licences.md).
+
+## Licences
+
+- The `strands-decider` package and the Strands Decider v2 checkpoints are
+  Apache-2.0 (Strands Labs).
+- The Gemma 4 instruction-tuned base models they are fine-tuned from
+  (`google/gemma-4-*-it`) are Apache-2.0.
+- PyTorch is BSD-3-Clause. The NVIDIA CUDA wheels it pulls in are under
+  NVIDIA's proprietary CUDA licence, as in any CUDA PyTorch install; the image
+  is built and used on this host and not redistributed. The Python base image
+  is PSF-2.0 with Debian packages under their own licences.
+
 ## Network and security
 
-- Firewall `D3_PUBLIC_PORT` to both LiteLLM hosts and `BGE_M3_PUBLIC_PORT` to
-  the LiteLLM dev host. Nothing else should reach either port.
+- Firewall `DECIDER_PUBLIC_PORT` to both LiteLLM hosts. Nothing else should
+  reach it.
 - **The mkcert CA is trusted for every hostname.** The LiteLLM containers use
   the bundle for all outbound TLS, and mkcert CAs carry no name constraints, so
   whoever holds `state/mkcert/rootCA-key.pem` could impersonate any server to
@@ -158,26 +225,32 @@ bundle only when the CA changes.
 - mkcert is meant for private networks. Use a certificate from your
   organisation's CA instead if the GPU host must be reachable more widely.
 - Every container runs as the deploying user with a read-only root
-  filesystem, no capabilities, and `no-new-privileges`.
-- Images and model revisions are pinned in `compose.yml` and `deploy.py` and
-  recorded in the [licence register](../docs/third-party-licences.md); the
-  repository's maintenance contracts fail if they drift apart.
-- The main stack's image scanner does not see this host. Scan the pinned
-  images in the registry or on this host.
-- Monitor GPU memory, utilization, temperature, container health, and D3's
+  filesystem, no capabilities, and `no-new-privileges`. The model server is on
+  an internal network with no route out; only the one-shot download reaches
+  the internet.
+- The base image, the Python packages, and the nginx image are pinned by digest
+  or hash; the model is pinned by the commit you set.
+- The main stack's image scanner does not see this host. Scan
+  `gpu-models/strands-decider:0.4.0` and the nginx image on this host.
+- Monitor GPU memory, utilization, temperature, container health, and the
   certificate expiry on this host; the main stack does not scrape it.
 
 ## Troubleshooting
 
-- **TEI exits with a write error under `/etc/ld.so.conf.d`.** Some container
-  runtimes mount the driver under `/usr/local/nvidia`, and TEI's entrypoint then
-  updates the linker cache. Use the standard NVIDIA Container Toolkit, which
-  injects the driver libraries without that step.
+- **`decider-download` fails with 401 or 403.** The repository requires
+  authentication from your network; set `HF_TOKEN` to a read-only token and run
+  `./deploy.py` again.
+- **`decider-download` fails with "revision not found".** `DECIDER_MODEL_REVISION`
+  is not a commit of the model repository; copy the full hash again.
+- **`decider` exits with `LocalEntryNotFoundError`.** The cache does not hold
+  the configured commit; the download did not complete. Check
+  `docker compose ... logs decider-download`.
 - **LiteLLM reports `CERTIFICATE_VERIFY_FAILED`.** The bundle does not contain
   the current mkcert CA, or `GPU_HOST_CA_BUNDLE` points elsewhere. Rebuild it
   and recreate the proxies. A hostname mismatch means the name in
-  `D3_DECISION_API_BASE` or `BGE_M3_API_BASE` is missing from the certificate;
-  add it to `TLS_EXTRA_NAMES` and run `./deploy.py`.
-- **TEI rejects an input over 8,192 tokens with a validation error.**
-  Truncation is disabled on purpose so a long prompt cannot match a cached
-  answer for a shared prefix.
+  `STRANDS_DECIDER_API_BASE` is missing from the certificate; add it to
+  `TLS_EXTRA_NAMES` and run `./deploy.py`.
+- **LiteLLM gets HTTP 401.** `STRANDS_DECIDER_API_KEY` differs from
+  `DECIDER_API_KEY`.
+- **LiteLLM gets HTTP 503.** Requests queued longer than
+  `DECIDER_QUEUE_TIMEOUT`; raise `DECIDER_MAX_CONCURRENCY` if GPU memory allows.

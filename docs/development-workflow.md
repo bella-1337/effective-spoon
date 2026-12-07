@@ -143,7 +143,7 @@ development container build stops, re-enable it under **Actions**.
 Checks that require external services are intentionally deferred for now:
 
 - starting the full Compose stack and waiting for all service health checks;
-- calling the remote GPU host's BGE-M3 and D3-mini endpoints;
+- calling the remote GPU host's Strands Decider and the on-host BGE-M3 on a GPU;
 - calling the configured cloud model providers (Bedrock, Azure OpenAI, Vertex AI);
 - probing a deployed on-prem environment.
 

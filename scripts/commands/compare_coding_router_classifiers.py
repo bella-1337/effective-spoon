@@ -28,11 +28,12 @@ from maintenance_common import (
 USAGE = """Usage: scripts/maintenance.py coding-router-compare --prompts FILE [OPTIONS]
 
 Classify labelled prompts with LiteLLM's heuristic, its heuristic_v2
-predictor, and each D3 model you name, using the pinned prod LiteLLM image
-and the same code, tier descriptions, timeout, and heuristic fallback as the
-gateways. Reports how often each classifier picks the labelled tier, how often
-it routes too low (quality risk) or too high (cost), and, for D3, how often it
-answered, fell back, and how fast. Prompt text is never printed or written.
+predictor, and each Strands Decider endpoint you name, using the pinned prod
+LiteLLM image and the same code, tier descriptions, timeout, and heuristic
+fallback as the gateways. Reports how often each classifier picks the
+labelled tier, how often it routes too low (quality risk) or too high (cost),
+and, for each Decider, how often it answered, fell back, and how fast. Prompt
+text and the Decider key are never printed or written.
 
 Options:
   --prompts FILE        Private JSONL file (mode 0600) of labelled prompts:
@@ -40,13 +41,26 @@ Options:
                          "expected_tier": "SIMPLE|MEDIUM|COMPLEX|REASONING",
                          "acceptable_tiers": ["..."]}
                         id, system_prompt, and acceptable_tiers are optional.
-  --d3 NAME=MODEL@URL   A D3 model to include, for example
-                        d3-mini=vllm-sr/d3-mini@http://d3-mini:8000. Repeat
-                        for several models. URL must be reachable on
-                        --network. The key is D3_DECISION_API_KEY.
+  --decider NAME=MODEL@URL
+                        A Strands Decider endpoint to include, for example
+                        strands-decider=strands-decider-E4B-gemma4-v2-2611@https://decider.example.com:8443
+                        (the GPU host's https://DECIDER_SERVER_NAME:8443).
+                        Repeat for several endpoints. URL is a base URL
+                        without credentials or a path; the runner posts to
+                        its /v1/systemone. The key is STRANDS_DECIDER_API_KEY
+                        (environment, else .env), passed to the container
+                        through its environment, never its command line.
+  --ca-bundle FILE      PEM bundle to trust for https Decider URLs, mounted
+                        read-only with SSL_CERT_FILE pointing at it, as the
+                        gateways do. Build it with ./scripts/maintenance.py
+                        gpu-host-ca-bundle --root-ca rootCA.pem. Default:
+                        GPU_HOST_CA_BUNDLE (environment, else .env); when
+                        neither is set, the image's public roots apply.
+                        Needs --decider.
   --network NAME        Docker network for the classifier container. Default:
-                        the stack's d3-local network with --d3, otherwise none.
-  --timeout-ms N        D3 timeout, 100-30000. Default:
+                        Docker's default bridge with --decider, so it can
+                        reach the GPU host; otherwise none (no network).
+  --timeout-ms N        Decider timeout, 100-30000. Default:
                         CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS, else 3000.
   --image IMAGE         LiteLLM image. Default: litellm-prod's pinned image.
   --report FILE         Also write per-prompt results (ids and tiers only) and
@@ -60,7 +74,13 @@ Options:
 TIERS = ("SIMPLE", "MEDIUM", "COMPLEX", "REASONING")
 SEVERITY = {tier: index for index, tier in enumerate(TIERS)}
 LOCAL_CLASSIFIERS = ("heuristic", "heuristic_v2")
-D3_ANSWER_CAUSE = "jev_classifier"
+DECIDER_ANSWER_CAUSE = "jev_classifier"
+DECIDER_KEY_ENV = "STRANDS_DECIDER_API_KEY"
+CA_BUNDLE_ENV = "GPU_HOST_CA_BUNDLE"
+# Where the gateways mount GPU_HOST_CA_BUNDLE (compose.gateway.yml).
+CONTAINER_CA_BUNDLE = "/etc/ssl/certs/gpu-host-ca-bundle.pem"
+PEM_CERTIFICATE = "-----BEGIN CERTIFICATE-----"
+MAX_CA_BUNDLE_BYTES = 10 * 1024 * 1024
 MAX_CASES = 5000
 MAX_PROMPT_CHARS = 1_000_000
 RUNNER = ROOT / "scripts" / "coding_router_eval_runner.py"
@@ -79,7 +99,7 @@ class Case:
 
 
 @dataclass(frozen=True)
-class D3Endpoint:
+class DeciderEndpoint:
     name: str
     model: str
     api_base: str
@@ -139,15 +159,15 @@ def read_cases(path: Path) -> list[Case]:
     return cases
 
 
-def parse_d3(value: str) -> D3Endpoint:
+def parse_decider(value: str) -> DeciderEndpoint:
     """Parse NAME=MODEL@URL; the URL is a base URL without credentials or path."""
     name, separator, rest = value.partition("=")
     # Model names never contain "@"; a URL may (user info), and is then refused.
     model, at, url = rest.partition("@")
     if not separator or not at or not _plain_name(name) or name in LOCAL_CLASSIFIERS:
-        fail(f"--d3 must be NAME=MODEL@URL with a plain NAME other than {', '.join(LOCAL_CLASSIFIERS)}: {value}")
+        fail(f"--decider must be NAME=MODEL@URL with a plain NAME other than {', '.join(LOCAL_CLASSIFIERS)}: {value}")
     if not model or len(model) > 128 or not set(model) <= NAME_CHARS | {"/"}:
-        fail(f"--d3 MODEL must be a model name such as vllm-sr/d3-nano: {value}")
+        fail(f"--decider MODEL must be a model name such as strands-decider-E4B-gemma4-v2-2611: {value}")
     parsed = urlsplit(url)
     try:
         port_is_valid = parsed.port is None or parsed.port > 0
@@ -163,8 +183,44 @@ def parse_d3(value: str) -> D3Endpoint:
         or parsed.query
         or parsed.fragment
     ):
-        fail(f"--d3 URL must be an http(s) base URL without credentials or a path: {value}")
-    return D3Endpoint(name, model, url.rstrip("/"))
+        fail(f"--decider URL must be an http(s) base URL without credentials or a path: {value}")
+    return DeciderEndpoint(name, model, url.rstrip("/"))
+
+
+def read_ca_bundle(path: Path, source: str) -> Path:
+    """Return the absolute path of a PEM bundle holding at least one certificate."""
+    try:
+        resolved = path.expanduser().resolve(strict=True)
+    except (OSError, RuntimeError):
+        fail(f"{source} names a CA bundle that does not exist: {path}")
+    if not resolved.is_file():
+        fail(f"{source} must name a CA bundle file: {path}")
+    # docker run --volume splits on ":".
+    if ":" in str(resolved):
+        fail(f"{source} path must not contain ':': {resolved}")
+    try:
+        if resolved.stat().st_size > MAX_CA_BUNDLE_BYTES:
+            fail(f"{source} is larger than {MAX_CA_BUNDLE_BYTES // (1024 * 1024)} MiB: {path}")
+        text = resolved.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        fail(f"{source} could not be read ({type(error).__name__}): {path}")
+    if PEM_CERTIFICATE not in text:
+        fail(
+            f"{source} holds no {PEM_CERTIFICATE}; build it with "
+            f"./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem: {path}"
+        )
+    return resolved
+
+
+def resolve_ca_bundle(option: Path | None) -> Path | None:
+    """--ca-bundle wins; else GPU_HOST_CA_BUNDLE, relative to the stack as Compose resolves it."""
+    if option is not None:
+        return read_ca_bundle(option, "--ca-bundle")
+    configured = env_or_dotenv(CA_BUNDLE_ENV, "").strip()
+    if not configured:
+        return None
+    path = Path(configured).expanduser()
+    return read_ca_bundle(path if path.is_absolute() else ROOT / path, CA_BUNDLE_ENV)
 
 
 def percentile(values: Sequence[float], fraction: float) -> float | None:
@@ -174,11 +230,13 @@ def percentile(values: Sequence[float], fraction: float) -> float | None:
     return ordered[max(0, math.ceil(fraction * len(ordered)) - 1)]
 
 
-def summarise(cases: Sequence[Case], results: Sequence[Mapping[str, Any]], d3_names: Sequence[str]) -> list[dict[str, Any]]:
+def summarise(
+    cases: Sequence[Case], results: Sequence[Mapping[str, Any]], decider_names: Sequence[str]
+) -> list[dict[str, Any]]:
     """Score every classifier's tiers against the labels."""
     by_id = {case.id: case for case in cases}
     summaries: list[dict[str, Any]] = []
-    for name in (*LOCAL_CLASSIFIERS, *d3_names):
+    for name in (*LOCAL_CLASSIFIERS, *decider_names):
         rows = [row for row in results if row.get("classifier") == name and row.get("id") in by_id]
         exact = acceptable = under = over = errors = 0
         confusion: dict[str, Counter[str]] = {tier: Counter() for tier in TIERS}
@@ -204,21 +262,21 @@ def summarise(cases: Sequence[Case], results: Sequence[Mapping[str, Any]], d3_na
             "errors": errors,
             "confusion": {tier: dict(counts) for tier, counts in confusion.items()},
         }
-        if name in d3_names:
-            answered = [row for row in rows if row.get("cause") == D3_ANSWER_CAUSE]
+        if name in decider_names:
+            answered = [row for row in rows if row.get("cause") == DECIDER_ANSWER_CAUSE]
             latencies = [float(row["latency_ms"]) for row in answered]
             answered_exact = sum(
                 1 for row in answered if row.get("tier") == by_id[str(row["id"])].expected
             )
             summary.update(
                 {
-                    "d3_answered": len(answered),
-                    "d3_answered_exact": answered_exact,
+                    "decider_answered": len(answered),
+                    "decider_answered_exact": answered_exact,
                     "fallbacks": dict(
                         Counter(
                             str(row.get("fallback_reason") or "other")
                             for row in rows
-                            if row.get("cause") != D3_ANSWER_CAUSE and row.get("tier") in SEVERITY
+                            if row.get("cause") != DECIDER_ANSWER_CAUSE and row.get("tier") in SEVERITY
                         )
                     ),
                     "latency_ms_p50": percentile(latencies, 0.50),
@@ -245,14 +303,14 @@ def summary_lines(summaries: Sequence[Mapping[str, Any]]) -> list[str]:
             f"{_share(item['under_routed'], total):>6} {_share(item['over_routed'], total):>6} {item['errors']:>6}"
         )
     for item in summaries:
-        if "d3_answered" not in item:
+        if "decider_answered" not in item:
             continue
-        answered, total = int(item["d3_answered"]), int(item["prompts"])
+        answered, total = int(item["decider_answered"]), int(item["prompts"])
         fallbacks = ", ".join(f"{reason} {count}" for reason, count in sorted(item["fallbacks"].items())) or "none"
         p50, p95 = item["latency_ms_p50"], item["latency_ms_p95"]
         lines.append(
-            f"{item['classifier']}: D3 answered {answered}/{total} ({_share(answered, total).strip()}), "
-            f"exact on those {_share(item['d3_answered_exact'], answered).strip()}; "
+            f"{item['classifier']}: Decider answered {answered}/{total} ({_share(answered, total).strip()}), "
+            f"exact on those {_share(item['decider_answered_exact'], answered).strip()}; "
             f"fell back to the heuristic: {fallbacks}; latency p50 "
             + (f"{p50:.0f} ms, p95 {p95:.0f} ms" if p50 is not None else "n/a")
         )
@@ -266,50 +324,58 @@ def summary_lines(summaries: Sequence[Mapping[str, Any]]) -> list[str]:
     return lines
 
 
-def stack_defaults() -> tuple[str, str]:
-    """Return (litellm-prod's image, the d3-local network name) from the rendered config."""
-    config = json.loads(compose_capture(["--profile", "prod", "--profile", "d3", "config", "--format", "json"]))
+def stack_image() -> str:
+    """Return litellm-prod's pinned image from the rendered Compose configuration."""
+    config = json.loads(compose_capture(["--profile", "prod", "config", "--format", "json"]))
     image = config.get("services", {}).get("litellm-prod", {}).get("image")
-    network = config.get("networks", {}).get("d3-local", {}).get("name")
-    if not isinstance(image, str) or not isinstance(network, str):
-        fail("could not read litellm-prod's image or the d3-local network from the Compose configuration")
-    return image, network
+    if not isinstance(image, str):
+        fail("could not read litellm-prod's image from the Compose configuration")
+    return image
 
 
 def run_classifiers(
     cases: Sequence[Case],
-    endpoints: Sequence[D3Endpoint],
+    endpoints: Sequence[DeciderEndpoint],
     timeout_ms: int,
     image: str,
-    network: str,
+    network: str | None,
     show_log: bool,
+    ca_bundle: Path | None = None,
 ) -> dict[str, Any]:
+    """Run the runner in a locked-down container; network None means Docker's default bridge."""
     request = {
         "cases": [
             {"id": case.id, "prompt": case.prompt, "system_prompt": case.system_prompt} for case in cases
         ],
-        "d3": [{"name": item.name, "model": item.model, "api_base": item.api_base} for item in endpoints],
+        "decider": [{"name": item.name, "model": item.model, "api_base": item.api_base} for item in endpoints],
         "timeout_ms": timeout_ms,
     }
     environment = dict(os.environ)
-    if endpoints:
-        environment["D3_DECISION_API_KEY"] = env_or_dotenv("D3_DECISION_API_KEY", "")
-        if not environment["D3_DECISION_API_KEY"]:
-            fail("D3_DECISION_API_KEY is not set in the environment or .env")
-    command = [
-        "docker", "run", "--rm", "-i",
-        "--network", network,
+    environment.pop(DECIDER_KEY_ENV, None)
+    command = ["docker", "run", "--rm", "-i"]
+    if network:
+        command += ["--network", network]
+    command += [
         "--read-only", "--tmpfs", "/tmp:mode=1777",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--user", "65534:65534",
-        # The value comes from this process's environment, not the command line.
-        "--env", "D3_DECISION_API_KEY",
         "--env", "HOME=/tmp",
         "--env", "LITELLM_LOCAL_MODEL_COST_MAP=True",
         "--volume", f"{RUNNER}:{CONTAINER_RUNNER}:ro",
-        "--entrypoint", CONTAINER_PYTHON,
-        image, "-I", CONTAINER_RUNNER,
     ]
+    if endpoints:
+        key = env_or_dotenv(DECIDER_KEY_ENV, "")
+        if not key:
+            fail(f"{DECIDER_KEY_ENV} is not set in the environment or .env")
+        environment[DECIDER_KEY_ENV] = key
+        # The value comes from this process's environment, not the command line.
+        command += ["--env", DECIDER_KEY_ENV]
+    if ca_bundle is not None:
+        command += [
+            "--volume", f"{ca_bundle}:{CONTAINER_CA_BUNDLE}:ro",
+            "--env", f"SSL_CERT_FILE={CONTAINER_CA_BUNDLE}",
+        ]
+    command += ["--entrypoint", CONTAINER_PYTHON, image, "-I", CONTAINER_RUNNER]
     calls = len(cases) * (len(LOCAL_CLASSIFIERS) + len(endpoints))
     budget = 300 + len(cases) * len(endpoints) * (timeout_ms / 1000 + 5) + calls
     try:
@@ -346,7 +412,8 @@ def run_classifiers(
 def parse_arguments(arguments: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(add_help=False, usage=argparse.SUPPRESS)
     parser.add_argument("--prompts", type=Path)
-    parser.add_argument("--d3", action="append", default=[])
+    parser.add_argument("--decider", action="append", default=[])
+    parser.add_argument("--ca-bundle", type=Path)
     parser.add_argument("--network")
     parser.add_argument("--timeout-ms")
     parser.add_argument("--image")
@@ -365,23 +432,31 @@ def parse_arguments(arguments: Sequence[str] | None) -> argparse.Namespace:
 def main(arguments: Sequence[str] | None = None) -> None:
     options = parse_arguments(arguments)
     cases = read_cases(options.prompts)
-    endpoints = [parse_d3(value) for value in options.d3]
+    endpoints = [parse_decider(value) for value in options.decider]
     if len({item.name for item in endpoints}) != len(endpoints):
-        fail("each --d3 NAME must be unique", 2)
+        fail("each --decider NAME must be unique", 2)
+    if options.ca_bundle is not None and not endpoints:
+        fail("--ca-bundle needs at least one --decider", 2)
+    if options.network is not None and not _plain_name(options.network):
+        fail("--network must be a Docker network name", 2)
     raw_timeout = options.timeout_ms or env_or_dotenv("CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS", "3000")
     if not raw_timeout.isdigit() or not 100 <= int(raw_timeout) <= 30000:
         fail("--timeout-ms must be a whole number from 100 to 30000", 2)
+    ca_bundle = resolve_ca_bundle(options.ca_bundle) if endpoints else None
     require_docker(daemon=True)
-    image, d3_network = options.image, None
-    if not image or (endpoints and not options.network):
-        default_image, d3_network = stack_defaults()
-        image = image or default_image
-    network = options.network or (d3_network if endpoints else "none")
+    image = options.image or stack_image()
+    # A Decider runs on the remote GPU host, so the container needs a route
+    # out: Docker's default bridge. Without one it needs no network at all.
+    network = options.network or (None if endpoints else "none")
     LOG.info(
         f"Classifying {len(cases)} prompts with {', '.join([*LOCAL_CLASSIFIERS, *(item.name for item in endpoints)])} "
-        f"(D3 timeout {raw_timeout} ms, network {network})"
+        f"(Decider timeout {raw_timeout} ms, network {network or 'default bridge'}"
+        + (f", CA bundle {ca_bundle}" if ca_bundle else "")
+        + ")"
     )
-    output = run_classifiers(cases, endpoints, int(raw_timeout), image, network, options.runner_log)
+    output = run_classifiers(
+        cases, endpoints, int(raw_timeout), image, network, options.runner_log, ca_bundle
+    )
     summaries = summarise(cases, output["results"], [item.name for item in endpoints])
     LOG.info(f"LiteLLM {output.get('litellm_version', 'unknown')} ({image})")
     for line in summary_lines(summaries):
@@ -392,7 +467,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
             "litellm_version": output.get("litellm_version"),
             "image": image,
             "timeout_ms": int(raw_timeout),
-            "d3": [{"name": item.name, "model": item.model, "api_base": item.api_base} for item in endpoints],
+            "decider": [{"name": item.name, "model": item.model, "api_base": item.api_base} for item in endpoints],
             "summary": summaries,
             "results": [
                 {**row, "expected_tier": expected[row["id"]]}

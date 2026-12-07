@@ -16,7 +16,7 @@ It provides:
 - PII masking through Microsoft Presidio in English, German, and French, with
   optional language and personal-data detection by a local model;
 - PostgreSQL-backed LiteLLM state and spend records;
-- D3-assisted coding routing, Qdrant-backed semantic caching, and
+- Strands Decider-assisted coding routing, Qdrant-backed semantic caching, and
   pgvector-backed shared RAG;
 - Xberg MCP document extraction through an egress proxy and a filtering
   resolver, denying listed sites by default or allowing only listed ones;
@@ -28,8 +28,8 @@ It provides:
 - optional Open WebUI (`openwebui` profile) at `OPENWEBUI_HOST`, a chat
   interface on the production gateway that forwards each signed-in user to
   LiteLLM;
-- optional on-host D3-mini (`d3` profile) on the stack host's NVIDIA GPU, in
-  place of the remote GPU host, for `claude-router` decisions;
+- optional on-host BGE-M3 (`bge-m3` profile) on the stack host's NVIDIA GPU,
+  for the development gateway's embeddings;
 - an optional documentation site (`docs` profile) at `DOCS_HOST`
   (`gateway-deployment-docs.${STACK_DOMAIN}`), served by `zensical serve` from
   the deployed revision.
@@ -111,7 +111,7 @@ docker compose --env-file .env --env-file .env.optional \
 ```
 
 The root `docker-compose.yml` includes `compose.optional.yml`, which owns
-Lens, Open WebUI, on-host D3-mini, documentation site, and image-security services and state. The core file
+Lens, Open WebUI, on-host BGE-M3, documentation site, and image-security services and state. The core file
 groups its services along the request path (edge, LiteLLM, guardrails and
 tools, data stores, the dev model plane, observability); the optional file
 groups them by profile. YAML anchors cannot cross the include boundary, so the
@@ -128,7 +128,7 @@ commands pass it after `.env`.
 | `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
 | `lens` | `lens`, `lens-clickhouse`, `lens-preflight` | Lens ClickHouse (`lens-clickhouse-data`) | Optional AI review of agent traces, findings, and datasets inside the LiteLLM dashboard; see [LiteLLM Lens](docs/lens.md) |
 | `openwebui` | `openwebui`, `openwebui-xberg`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; offers web search on SearXNG and Xberg extraction through the gateway's MCP endpoint to approved users; extracts uploaded files with `openwebui-xberg`, an Xberg REST API in the Xberg sandbox; see [Open WebUI](docs/open-webui.md) |
-| `d3` | `d3-mini`, `d3-mini-download`, `d3-mini-preflight` | Model weights (`d3-mini-models`) | Optional D3-mini on this host's NVIDIA GPU, reached by both gateways on the internal `d3-local` network; see [On-host D3-mini](docs/d3-mini-on-host.md) |
+| `bge-m3` | `bge-m3`, `bge-m3-download`, `bge-m3-preflight` | Model weights (`bge-m3-models`) | Optional BGE-M3 on Text Embeddings Inference on this host's NVIDIA GPU, reached only by `litellm-dev` (and scraped by Prometheus) on the internal `bge-m3-local` network; see [On-host BGE-M3](docs/bge-m3-on-host.md) |
 | `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: `zensical serve` on the deployed revision, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
 | `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
 
@@ -144,12 +144,14 @@ provider lacks a credential or its location falls outside the region. It keeps e
 on the Compose network, such as the LiteLLM Lens connection,
 whose `LITELLM_LENS_*` variables it removes from the proxy process when Lens is
 not running. An enabled integration with missing credentials fails closed.
-It also refuses a `D3_DECISION_API_BASE` that is not an HTTPS base URL, except
-`http://d3-mini:8000` for the on-host `d3` profile. The remote GPU host is
-optional: with `D3_DECISION_API_BASE` empty it removes the `d3-mini` model and
-the Claude routers use LiteLLM's local heuristic, and with `BGE_M3_API_BASE`
-empty the development gateway skips the `embeddings` capability and every
-capability that requires it (`skip_without` in the capability module).
+It also refuses a `STRANDS_DECIDER_API_BASE` that is not an HTTPS base URL, a
+`BGE_M3_API_BASE` other than `http://bge-m3:8080/v1` (the on-host `bge-m3`
+profile), and a leftover `D3_DECISION_API_BASE` from the removed D3-mini. The
+remote GPU host is optional: with `STRANDS_DECIDER_API_BASE` empty it removes
+the `strands-decider` model and the Claude routers use LiteLLM's local
+heuristic. With `BGE_M3_API_BASE` empty the development gateway skips the
+`embeddings` capability and every capability that requires it (`skip_without`
+in the capability module).
 
 ## Gateway Configuration
 
@@ -161,10 +163,11 @@ share exists once:
   and hardening. `litellm-prod` and `litellm-dev` in `docker-compose.yml`
   extend it and set only their image, profile, config file, database, trace
   name, public host, Traefik routes, and dev's feature settings. Compose
-  merges `environment`, `depends_on`, `volumes`, and `labels` across
-  `extends`. A contract rejects a gateway that redefines any other key.
+  merges `environment`, `depends_on`, `volumes`, `labels`, and `networks`
+  across `extends`; `litellm-dev` adds only `bge-m3-local` to the shared
+  networks. A contract rejects a gateway that redefines any other key.
 - `litellm/config.base.yaml` holds the LiteLLM settings both gateways share:
-  module includes, the D3-mini model, the Xberg MCP server, privacy, key,
+  module includes, the Strands Decider model, the Xberg MCP server, privacy, key,
   team, and user defaults, callbacks, and retention. `config.prod.yaml` and
   `config.dev.yaml` start with `x-extends: config.base.yaml` and add only what
   differs. `prepare_runtime_config.py` merges them at start with
@@ -202,14 +205,13 @@ share exists once:
    extraction tool uses the same key and headers on `/xberg/mcp`.
 3. LiteLLM authenticates API requests with `LITELLM_MASTER_KEY`.
 4. Requests for `claude-router`, `claude-router-high-complexity`, or
-   `claude-router-max-complexity` are classified by the authenticated D3-mini
-   Decisions endpoint (on the remote GPU host, or on this host with the `d3`
-   profile), or by LiteLLM's local heuristic when
+   `claude-router-max-complexity` are classified by the authenticated Strands
+   Decider v2 E4B on the remote GPU host, or by LiteLLM's local heuristic when
    `CLAUDE_ROUTER_CLASSIFIER=heuristic`. LiteLLM selects a model from that
    router's tier list (`CLAUDE_ROUTER_<TIER>_MODEL`,
    `CLAUDE_ROUTER_HIGH_COMPLEXITY_<TIER>_MODEL`, or
    `CLAUDE_ROUTER_MAX_COMPLEXITY_<TIER>_MODEL`), which may name a
-   `MODEL_EFFORT_VARIANTS` entry, and scores the request locally if D3-mini
+   `MODEL_EFFORT_VARIANTS` entry, and scores the request locally if the Decider
    fails or times out. Each router exists only when its `DEFAULT_MODEL` is
    set.
 5. The `eu-data-protection` policy runs two guardrails. When
@@ -250,25 +252,28 @@ blackbox `/health` probes.
 | `lens-clickhouse-data` | Lens ClickHouse (optional) | Lens agent traces, investigations, findings, datasets, sessions, recorded gateway costs, and Keeper coordination state |
 | `openwebui-data` | Open WebUI (optional) | Uploaded files, their Chroma vector index, and the bundled embedding and speech models; accounts and chats are in the `openwebui` database in `pg-data` |
 
-The D3-mini model and its cache live on a separate GPU host, deployed by the
-separate [`gpu-host/`](gpu-host/README.md) Compose project, and are not part of
-this Compose project's persistence. That host must expose only authenticated
-Decisions routes over verified TLS and should firewall access to the LiteLLM host.
+The Strands Decider model and its cache live on a separate GPU host, deployed by
+the separate [`gpu-host/`](gpu-host/README.md) Compose project, and are not part
+of this Compose project's persistence. That project builds the Decider image on
+a digest-pinned base with a hash-locked `strands-decider` package, downloads
+the weights once at a pinned revision, and serves them offline. The Decider
+server has no authentication, so the host's Nginx proxy publishes only
+`POST /v1/systemone` and `GET /health` over verified TLS and requires the bearer
+key; firewall it to the LiteLLM hosts.
 Both LiteLLM containers mount `GPU_HOST_CA_BUNDLE`, the standard public roots plus
 the GPU host's dedicated mkcert CA, as `SSL_CERT_FILE`, so private-PKI trust does
 not break provider TLS. `./scripts/maintenance.py gpu-host-ca-bundle` builds it.
 With `GPU_HOST_CA_BUNDLE` empty, Compose mounts the certificate-free
 `litellm/no-gpu-host-ca-bundle.pem` instead, and the launcher removes
 `SSL_CERT_FILE` so the image's public roots apply; it refuses to start when an
-`https://` D3-mini or BGE-M3 URL is set without a bundle that holds
+`https://` Strands Decider URL is set without a bundle that holds
 certificates.
 
-The development BGE-M3 embedding model and its cache live on the same remote GPU
-host, served by Text Embeddings Inference from the same `gpu-host/` project
-behind the same TLS proxy. TEI's API key guards every compute route, and only
-`litellm-dev` calls it. Keep the link on a private network and
-firewall it to the LiteLLM dev host. See
-[Remote BGE-M3 embeddings](docs/search-extraction-and-caching.md#remote-bge-m3-embeddings).
+The development BGE-M3 embedding model runs on this host in the optional
+`bge-m3` profile, served by Text Embeddings Inference on the host's GPU with
+its weights in the `bge-m3-models` volume. TEI's API key guards every model
+route, and only `litellm-dev` calls it, on the internal `bge-m3-local` network.
+See [On-host BGE-M3 embeddings](docs/search-extraction-and-caching.md#on-host-bge-m3-embeddings).
 
 The PostgreSQL default database is `litellm_prod`; `postgres-init` creates
 `litellm_dev`. Do not reintroduce an unused default `litellm` database.
@@ -320,9 +325,8 @@ attributes. Message content capture stays disabled
 `no_content`), so spans carry no prompt or response text. The proxies do not depend on the
 collector at startup; spans are dropped while it is unavailable.
 
-With the `d3` profile, D3-mini's vLLM also sends one span per decision as
-service `d3-mini` to Alloy, and Prometheus scrapes its `/metrics` (job
-`d3-mini`); both reach it on the internal `d3-local` network.
+With the `bge-m3` profile, Prometheus also scrapes Text Embeddings
+Inference's `/metrics` (job `bge-m3`) on the internal `bge-m3-local` network.
 
 LiteLLM Lens is not part of this pipeline. With the `lens` profile, agents send
 their own OTLP traces directly to Lens over HTTPS, and the proxies export only
@@ -383,7 +387,7 @@ docker compose --env-file .env --env-file .env.optional \
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile openwebui config --quiet
 docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile d3 config --quiet
+  --profile dev --profile bge-m3 config --quiet
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile docs config --quiet
 docker compose --profile prod --profile dev up -d --wait --wait-timeout 150

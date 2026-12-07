@@ -25,7 +25,7 @@ COMPOSE_PROFILES = (
     "security",
     "lens",
     "openwebui",
-    "d3",
+    "bge-m3",
     "docs",
     "semantic-cache",
     "vector-store",
@@ -88,16 +88,19 @@ OPENWEBUI_TOOL_SERVER_PREFIX = "http://litellm-prod:4000/"
 OPENWEBUI_BRANDING_PATHS = ("/app/build", "/app/backend/open_webui/static")
 
 
-# On-host D3-mini (d3 profile). The gateways keep D3_DECISION_API_BASE and
-# D3_DECISION_API_KEY in .env; the profile's sizing settings live in
-# .env.optional.
-D3_SERVICES = ("d3-mini-preflight", "d3-mini-download", "d3-mini")
+# On-host BGE-M3 (bge-m3 profile). litellm-dev keeps BGE_M3_API_BASE and
+# BGE_M3_API_KEY in .env; the profile's sizing settings live in .env.optional.
+BGE_M3_SERVICES = ("bge-m3-preflight", "bge-m3-download", "bge-m3")
 
 
-D3_CORE_ENV_KEYS = frozenset({"D3_DECISION_API_BASE", "D3_DECISION_API_KEY"})
+BGE_M3_CORE_ENV_KEYS = frozenset({"BGE_M3_API_BASE", "BGE_M3_API_KEY"})
 
 
-D3_GATEWAYS = ("litellm-prod", "litellm-dev")
+# The model directory names the pinned BAAI/bge-m3 revision.
+BGE_M3_MODEL_DIR = re.compile(r"/models/bge-m3/[0-9a-f]{40}")
+
+
+GATEWAYS = ("litellm-prod", "litellm-dev")
 
 
 def compose_profile_arguments() -> list[str]:
@@ -202,7 +205,7 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
 
     failures.extend(lens_compose_failures(services))
     failures.extend(openwebui_compose_failures(services))
-    failures.extend(d3_compose_failures(services))
+    failures.extend(bge_m3_compose_failures(services))
     failures.extend(docs_compose_failures(services))
 
     for name in ("image-security-docker-proxy", "image-security-monitor"):
@@ -627,39 +630,37 @@ def _command_option(service: Mapping[str, Any], option: str) -> str | None:
     return None
 
 
-def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
-    """Keep the on-host D3-mini optional, offline, unpublished, and unprivileged."""
+def bge_m3_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep the on-host BGE-M3 optional, offline, unpublished, and unprivileged."""
     failures: list[str] = []
-    for name in D3_SERVICES:
+    for name in BGE_M3_SERVICES:
         service = services.get(name)
         if not isinstance(service, dict):
-            failures.append(f"Optional D3 service is missing: {name}")
-        elif service.get("profiles") != ["d3"]:
-            failures.append(f"Optional D3 service must stay in the d3 profile: {name}")
+            failures.append(f"Optional BGE-M3 service is missing: {name}")
+        elif service.get("profiles") != ["bge-m3"]:
+            failures.append(f"Optional BGE-M3 service must stay in the bge-m3 profile: {name}")
     for name, dependency in (
-        ("d3-mini-download", "d3-mini-preflight"),
-        ("d3-mini", "d3-mini-download"),
+        ("bge-m3-download", "bge-m3-preflight"),
+        ("bge-m3", "bge-m3-download"),
     ):
         service = services.get(name)
         if isinstance(service, dict) and dependency not in required_dependency_names(service):
             failures.append(f"{name} must depend on {dependency}")
 
-    for name in D3_GATEWAYS:
+    for name in GATEWAYS:
         service = services.get(name)
-        if isinstance(service, dict) and "d3-mini" in required_dependency_names(service):
-            failures.append(
-                f"{name} must not require d3-mini; the claude-router routers fall back to their local heuristic"
-            )
+        if isinstance(service, dict) and "bge-m3" in required_dependency_names(service):
+            failures.append(f"{name} must not require bge-m3; only the embedding features need it")
 
-    preflight = services.get("d3-mini-preflight")
+    preflight = services.get("bge-m3-preflight")
     if isinstance(preflight, dict) and preflight.get("network_mode") != "none":
-        failures.append("d3-mini-preflight must run without a network")
+        failures.append("bge-m3-preflight must run without a network")
 
-    download = services.get("d3-mini-download")
-    server = services.get("d3-mini")
+    download = services.get("bge-m3-download")
+    server = services.get("bge-m3")
     for name, service, network in (
-        ("d3-mini-download", download, "d3-download"),
-        ("d3-mini", server, "d3-local"),
+        ("bge-m3-download", download, "bge-m3-download"),
+        ("bge-m3", server, "bge-m3-local"),
     ):
         if not isinstance(service, dict):
             continue
@@ -682,32 +683,37 @@ def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
         if not isinstance(environment, dict):
             environment = {}
         if str(environment.get("HF_HUB_OFFLINE", "")) != "1":
-            failures.append("d3-mini must run offline (HF_HUB_OFFLINE=1)")
-        if "VLLM_API_KEY" not in environment:
-            failures.append("d3-mini must require D3_DECISION_API_KEY through VLLM_API_KEY")
+            failures.append("bge-m3 must run offline (HF_HUB_OFFLINE=1)")
+        if "API_KEY" not in environment:
+            failures.append("bge-m3 must require BGE_M3_API_KEY through API_KEY")
         if any(
             isinstance(volume, dict)
             and volume.get("target") == "/models"
             and volume.get("read_only") is not True
             for volume in server.get("volumes", []) or []
         ):
-            failures.append("d3-mini must mount its model volume read-only")
+            failures.append("bge-m3 must mount its model volume read-only")
         if isinstance(download, dict):
             download_environment = download.get("environment", {})
-            revision = (
-                download_environment.get("D3_MODEL_REVISION")
+            directory = (
+                download_environment.get("BGE_M3_MODEL_DIR")
                 if isinstance(download_environment, dict)
                 else None
             )
-            if not revision or revision != _command_option(server, "--revision"):
-                failures.append("d3-mini must serve the revision d3-mini-download fetches")
-            if download.get("image") != server.get("image"):
-                failures.append("d3-mini and d3-mini-download must use the same image")
+            if (
+                not isinstance(directory, str)
+                or not BGE_M3_MODEL_DIR.fullmatch(directory)
+                or directory != _command_option(server, "--model-id")
+            ):
+                failures.append(
+                    "bge-m3 must serve the pinned model directory bge-m3-download fetches "
+                    "(/models/bge-m3/<40-character revision>)"
+                )
 
     allowed = {
-        # Telemetry collectors read d3-mini's /metrics and receive its spans.
-        "d3-local": {"d3-mini", *D3_GATEWAYS, "prometheus", "alloy"},
-        "d3-download": {"d3-mini-download"},
+        # Prometheus scrapes bge-m3's /metrics; prod never joins.
+        "bge-m3-local": {"bge-m3", "litellm-dev", "prometheus"},
+        "bge-m3-download": {"bge-m3-download"},
     }
     for network, members in allowed.items():
         outsiders = sorted(
@@ -757,8 +763,10 @@ def shared_compose_fragment_failures(core_source: str, optional_source: str) -> 
 
 GATEWAY_BASE = {"file": "compose.gateway.yml", "service": "litellm-gateway"}
 # What a gateway may set itself; everything else comes from the shared base.
+# Compose adds a gateway's own networks to the shared ones (litellm-dev joins
+# bge-m3-local); the network contracts decide who may join which.
 GATEWAY_OWN_KEYS = frozenset(
-    {"extends", "logging", "profiles", "image", "volumes", "environment", "depends_on", "deploy", "labels"}
+    {"extends", "logging", "profiles", "image", "volumes", "environment", "depends_on", "deploy", "labels", "networks"}
 )
 
 
@@ -773,7 +781,7 @@ def gateway_extension_failures(core_source: str, gateway_source: str) -> list[st
     )
     if not base.get("command") or not base.get("healthcheck"):
         failures.append("compose.gateway.yml must define the litellm-gateway service with its command and healthcheck")
-    for name in D3_GATEWAYS:
+    for name in GATEWAYS:
         gateway = stack_yaml.mapping(services.get(name))
         if gateway.get("extends") != GATEWAY_BASE:
             failures.append(f"{name} must extend litellm-gateway from compose.gateway.yml")

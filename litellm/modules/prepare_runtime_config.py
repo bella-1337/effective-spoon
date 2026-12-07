@@ -49,15 +49,20 @@ LENS_ENV = (
 LENS_SECRETS = ("LITELLM_LENS_SERVICE_TOKEN", "LENS_GATEWAY_SECRET")
 # Lens and LiteLLM both reject connection secrets outside this length range.
 LENS_SECRET_LENGTH = range(32, 513)
-# D3-mini receives every claude-router prompt. A remote host is reached only
-# over HTTPS; plain HTTP is allowed only for the optional on-host d3 profile,
-# whose service is reachable solely on the internal d3-local network. Left
-# empty, the stack runs without D3-mini and the routers use the heuristic.
-D3_API_BASE_ENV = "D3_DECISION_API_BASE"
-D3_API_KEY_ENV = "D3_DECISION_API_KEY"
-D3_LOCAL_API_BASE = "http://d3-mini:8000"
-D3_MODEL_NAME = "d3-mini"
+# The Strands Decider receives every claude-router prompt. It runs on the
+# remote GPU host and is reached only over HTTPS. Left empty, the stack runs
+# without it and the routers use the heuristic.
+DECIDER_API_BASE_ENV = "STRANDS_DECIDER_API_BASE"
+DECIDER_API_KEY_ENV = "STRANDS_DECIDER_API_KEY"
+DECIDER_MODEL_NAME = "strands-decider"
+# D3-mini was removed; a leftover setting stops the gateway with a message.
+LEGACY_D3_API_BASE_ENV = "D3_DECISION_API_BASE"
+# BGE-M3 runs only in the on-host bge-m3 profile, reachable solely on the
+# internal bge-m3-local network. Left empty, the embedding capabilities are
+# skipped.
 BGE_M3_API_BASE_ENV = "BGE_M3_API_BASE"
+BGE_M3_API_KEY_ENV = "BGE_M3_API_KEY"
+BGE_M3_LOCAL_API_BASE = "http://bge-m3:8080/v1"
 # compose.gateway.yml mounts GPU_HOST_CA_BUNDLE here and points SSL_CERT_FILE
 # at it. Without the GPU host the file is empty, and an SSL_CERT_FILE naming it
 # would break every HTTPS call, cloud providers included.
@@ -125,15 +130,18 @@ def validate_lens_environment(environ: Mapping[str, str] = os.environ) -> None:
             )
 
 
-def validate_d3_endpoint(environ: Mapping[str, str] = os.environ) -> bool:
-    """Return whether D3-mini is configured; fail closed on an unsafe endpoint."""
-    value = environ.get(D3_API_BASE_ENV, "").strip()
+def validate_decider_endpoint(environ: Mapping[str, str] = os.environ) -> bool:
+    """Return whether the Strands Decider is configured; fail closed on an unsafe endpoint."""
+    if environ.get(LEGACY_D3_API_BASE_ENV, "").strip():
+        raise ValueError(
+            f"D3-mini was removed: delete {LEGACY_D3_API_BASE_ENV} and D3_DECISION_API_KEY from .env, "
+            f"and set {DECIDER_API_BASE_ENV} and {DECIDER_API_KEY_ENV} for the GPU host's Strands Decider"
+        )
+    value = environ.get(DECIDER_API_BASE_ENV, "").strip()
     if not value:
         return False
-    if not environ.get(D3_API_KEY_ENV, "").strip():
-        raise ValueError(f"{D3_API_BASE_ENV} is set, so {D3_API_KEY_ENV} is required")
-    if value == D3_LOCAL_API_BASE:
-        return True
+    if not environ.get(DECIDER_API_KEY_ENV, "").strip():
+        raise ValueError(f"{DECIDER_API_BASE_ENV} is set, so {DECIDER_API_KEY_ENV} is required")
     parsed = urlsplit(value)
     try:
         port_is_valid = parsed.port is None or parsed.port > 0
@@ -150,17 +158,32 @@ def validate_d3_endpoint(environ: Mapping[str, str] = os.environ) -> bool:
         or parsed.path.rstrip("/")
     ):
         raise ValueError(
-            f"{D3_API_BASE_ENV} must be an https:// base URL without a path, "
-            f"{D3_LOCAL_API_BASE} for the on-host d3 profile, or empty to run without D3-mini"
+            f"{DECIDER_API_BASE_ENV} must be an https:// base URL without a path, "
+            "or empty to run without the Strands Decider"
         )
     return True
 
 
-def without_d3(config: dict[str, Any]) -> None:
-    """Remove the static d3-mini model, which needs D3_DECISION_API_BASE."""
+def validate_bge_m3_endpoint(environ: Mapping[str, str] = os.environ) -> bool:
+    """Return whether BGE-M3 is configured; only the on-host profile is accepted."""
+    value = environ.get(BGE_M3_API_BASE_ENV, "").strip()
+    if not value:
+        return False
+    if value != BGE_M3_LOCAL_API_BASE:
+        raise ValueError(
+            f"{BGE_M3_API_BASE_ENV} must be {BGE_M3_LOCAL_API_BASE} (the on-host bge-m3 profile), "
+            "or empty to run without BGE-M3"
+        )
+    if not environ.get(BGE_M3_API_KEY_ENV, "").strip():
+        raise ValueError(f"{BGE_M3_API_BASE_ENV} is set, so {BGE_M3_API_KEY_ENV} is required")
+    return True
+
+
+def without_decider(config: dict[str, Any]) -> None:
+    """Remove the static strands-decider model, which needs STRANDS_DECIDER_API_BASE."""
     static = config.get("model_list") or []
     config["model_list"] = [
-        item for item in static if not (isinstance(item, dict) and item.get("model_name") == D3_MODEL_NAME)
+        item for item in static if not (isinstance(item, dict) and item.get("model_name") == DECIDER_MODEL_NAME)
     ]
 
 
@@ -168,8 +191,8 @@ def gpu_host_trust(environ: MutableMapping[str, str]) -> bool:
     """Return whether the GPU host CA bundle is trusted.
 
     SSL_CERT_FILE is kept only while it names a file holding certificates.
-    Otherwise it is removed, so the image's public roots apply, and a remote
-    D3-mini or BGE-M3 URL, which needs the GPU host's CA, fails closed.
+    Otherwise it is removed, so the image's public roots apply, and a
+    Strands Decider URL, which needs the GPU host's CA, fails closed.
     """
     path = environ.get("SSL_CERT_FILE")
     if path is None:
@@ -181,12 +204,11 @@ def gpu_host_trust(environ: MutableMapping[str, str]) -> bool:
     if usable:
         return path == GPU_HOST_CA_PATH
     environ.pop("SSL_CERT_FILE")
-    remote = [name for name in (D3_API_BASE_ENV, BGE_M3_API_BASE_ENV) if environ.get(name, "").strip().startswith("https://")]
-    if remote:
+    if environ.get(DECIDER_API_BASE_ENV, "").strip().startswith("https://"):
         raise ValueError(
-            f"{' and '.join(remote)} point at the GPU host, but GPU_HOST_CA_BUNDLE is not a certificate "
+            f"{DECIDER_API_BASE_ENV} points at the GPU host, but GPU_HOST_CA_BUNDLE is not a certificate "
             "bundle; build it with ./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem, "
-            f"or leave {D3_API_BASE_ENV} and {BGE_M3_API_BASE_ENV} empty to run without the GPU host"
+            f"or leave {DECIDER_API_BASE_ENV} empty to run without the GPU host"
         )
     return False
 
@@ -347,10 +369,11 @@ def prepare_config(
     problems = missing_capability_environment(capabilities, current)
     if problems:
         raise ValueError("; ".join(problems))
-    d3_enabled = validate_d3_endpoint(current)
+    decider_enabled = validate_decider_endpoint(current)
+    validate_bge_m3_endpoint(current)
     gpu_host_trusted = gpu_host_trust(current)
-    if not d3_enabled:
-        without_d3(config)
+    if not decider_enabled:
+        without_decider(config)
     region, models = with_sovereign_models(config, current)
     assist_model = with_pii_assist(config, current)
     states = {state.name: state for state in apply_integrations(INTEGRATIONS, config, current)}
@@ -368,10 +391,10 @@ def prepare_config(
     )
     print("Capabilities: " + (", ".join(item["name"] for item in capabilities) or "none"))
     if skipped:
-        print("Capabilities skipped until their GPU host settings are set: " + ", ".join(skipped))
+        print("Capabilities skipped until their BGE-M3 settings are set: " + ", ".join(skipped))
     print(
-        "D3-mini: "
-        + (current[D3_API_BASE_ENV].strip() if d3_enabled else "not configured; Claude routers classify locally")
+        "Strands Decider: "
+        + (current[DECIDER_API_BASE_ENV].strip() if decider_enabled else "not configured; Claude routers classify locally")
         + "; GPU host CA bundle: "
         + ("trusted" if gpu_host_trusted else "not in use")
     )

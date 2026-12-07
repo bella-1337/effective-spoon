@@ -288,7 +288,7 @@ updates:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.write_register_fixture(root, ["python:3.11", "base:1"], "")
-            (root / "gpu-host").mkdir()
+            (root / "gpu-host").mkdir(exist_ok=True)
             (root / contracts.GPU_HOST_COMPOSE).write_text(
                 f"services:\n  model:\n    image: {image}@sha256:{'c' * 64}\n"
                 f"    command: [--revision, {compose_revision}]\n",
@@ -495,6 +495,7 @@ updates:
             ("security/image-monitor.Dockerfile", "base:1 AS builder"),
             ("presidio/Dockerfile", "base:1"),
             ("docs-site/Dockerfile", "base:1 AS build"),
+            ("gpu-host/decider/Dockerfile", "python:3.11@sha256:" + "a" * 64),
         ):
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)

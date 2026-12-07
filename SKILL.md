@@ -67,11 +67,12 @@ Map the change across these surfaces:
   OTLP spans to Loki);
 - `.env.example`, `.env.optional.example`, `.gitignore`, `README.md`, and the
   guides under `docs/`;
-- `gpu-host/` (the separate remote D3-mini and BGE-M3 stack: `compose.yml`,
-  `deploy.py`, and its Nginx configuration), whose image and model pins the
-  licence register must also cover;
-- the optional on-host D3-mini (`d3` profile in `compose.optional.yml`), whose
-  model revision must stay in step with `gpu-host/deploy.py`;
+- `gpu-host/` (the separate remote Strands Decider stack: `compose.yml`,
+  `deploy.py`, the `decider/` image build and its locked requirements, and its
+  Nginx configuration), whose image, package, and model pins the licence
+  register must also cover;
+- the optional on-host BGE-M3 (`bge-m3` profile in `compose.optional.yml`),
+  whose TEI image and model revision the licence register must also cover;
 - the Mermaid diagram sources in `diagrams/*.mmd`;
 - `mkdocs.yml` `nav:` when a Markdown file is added, moved, or removed, so the
   [documentation site](docs/documentation-site.md) strict build keeps passing;
@@ -166,7 +167,7 @@ Run:
 ```sh
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile dev --profile lens \
-  --profile openwebui --profile d3 --profile docs --profile security config --quiet
+  --profile openwebui --profile bge-m3 --profile docs --profile security config --quiet
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json
 jq empty grafana/dashboards/litellm-cost/litellm-cost.json

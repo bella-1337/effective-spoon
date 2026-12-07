@@ -18,16 +18,16 @@ flowchart TD
     XB["Xberg MCP<br/>filtered-egress extraction"]:::backend
     PG[("PostgreSQL<br/>litellm_dev database")]:::database
     OBS[("Prometheus + Loki<br/>default metrics, logs, and traces")]:::database
+    BGE["bge-m3 (optional bge-m3 profile)<br/>TEI · bge-m3-local, internal"]:::backend
   end
   subgraph EX["External services — outside the stack"]
-    D3["Remote D3-mini<br/>Decisions over TLS"]:::external
-    BGE["Remote BGE-M3<br/>embeddings over TLS"]:::external
+    DEC["Strands Decider on the GPU host<br/>decisions over TLS"]:::external
     EUP["Regional model providers<br/>models from .env"]:::external
   end
 
   API ==>|"HTTPS"| TR
   TR ==> LD
-  LD -->|"embeddings · TLS"| BGE
+  LD -->|"embeddings · http://bge-m3:8080/v1"| BGE
   LD --> QD
   LD --> CON
   CON --> VP
@@ -35,7 +35,7 @@ flowchart TD
   LD --> XB
   LD --> PG
   LD -.-> OBS
-  LD ==> D3
+  LD ==> DEC
   LD ==> EUP
 
   classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0

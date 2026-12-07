@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: 35089c19cf2137ed97c29099628c1e707a45cbe335dea2ffbf1442b9845948ec -->
+<!-- human-version-of: docs/getting-started.md sha256: e3deb52cffd635ea6f2b5ff23a79a57ee3b71f087a2868aaab5df1d2bcb9c59d -->
 
 # Getting started
 
@@ -21,11 +21,12 @@ order.
       profile is left behind.
 
 !!! tip "No GPU host needed"
-    The stack starts without the remote GPU host. Without it, the Claude
-    routers pick a model tier with LiteLLM's built-in scoring instead of
-    D3-mini, and the development features that need BGE-M3 embeddings are
-    switched off. You can
-    [connect the GPU host later](#optional-connect-the-remote-gpu-host).
+    The stack starts without any GPU. Without the remote GPU host, the Claude
+    routers pick a model tier with LiteLLM's built-in scoring instead of the
+    Strands Decider. Without the optional `bge-m3` profile, the development
+    features that need BGE-M3 embeddings are switched off. You can
+    [connect the GPU host later](#optional-connect-the-remote-gpu-host) and
+    add [BGE-M3 on this host](bge-m3-on-host.md).
 
 ## 1. Configure the environment
 
@@ -64,9 +65,9 @@ python3 -c 'import pathlib, re, secrets; p = pathlib.Path(".env"); p.write_text(
 - the cloud model lists;
 - `MODEL_EFFORT_VARIANTS` and the `CLAUDE_ROUTER_*` routers;
 - `PII_ASSIST_*`;
-- the five remote GPU host settings: `D3_DECISION_API_BASE`,
-  `D3_DECISION_API_KEY`, `BGE_M3_API_BASE`, `BGE_M3_API_KEY`, and
-  `GPU_HOST_CA_BUNDLE`.
+- the three remote GPU host settings: `STRANDS_DECIDER_API_BASE`,
+  `STRANDS_DECIDER_API_KEY`, and `GPU_HOST_CA_BUNDLE`;
+- the two on-host BGE-M3 settings: `BGE_M3_API_BASE` and `BGE_M3_API_KEY`.
 
 Review the operational defaults, then validate the result before startup:
 
@@ -456,8 +457,8 @@ How this was tested, on Docker Desktop for macOS with Compose 2.31:
 | `lens`, `semantic-cache`, `docs`, or `security` alone | ✅ Works. It starts that profile's services and the shared core, with no gateway. |
 | `demo` without `prod` | ❌ Not supported. Compose refuses, because the demo-data job seeds `litellm-prod`. |
 | `vector-store` without `dev` | ❌ Not supported. Compose refuses, because `litellm-pgvector` embeds through `litellm-dev`. Running the vector store beside `prod` alone is part of its production promotion (`D2P-009`). |
-| `d3`, alone or with others | ⚠️ Needs Linux with an NVIDIA GPU, driver 580 or later, and the NVIDIA Container Toolkit. Not tested on macOS. Its preflight refuses to start unless `D3_DECISION_API_BASE=http://d3-mini:8000`. See [On-host D3-mini](d3-mini-on-host.md). |
-| Every profile except `d3` | ⚠️ Renders, but was not started in the test. It needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below). |
+| `bge-m3`, with `dev` | ⚠️ Needs Linux with an NVIDIA GPU and the NVIDIA Container Toolkit. Not tested; its image has no build for Apple silicon Macs. Its preflight refuses to start unless `BGE_M3_API_BASE=http://bge-m3:8080/v1`. See [On-host BGE-M3](bge-m3-on-host.md). |
+| Every profile except `bge-m3` | ⚠️ Renders, but was not started in the test. It needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below). |
 
 Things to know when you combine profiles:
 
@@ -524,16 +525,13 @@ curl --cacert "$(mkcert -CAROOT)/rootCA.pem" \
 
 ## Optional: connect the remote GPU host
 
-The remote GPU host runs two models:
-
-- **D3-mini** decides which tier each Claude router request belongs to.
-- **BGE-M3** creates embeddings for the development profile's semantic cache,
-  vector store, MCP tool filter, and Xberg indexing.
+The remote GPU host runs one model: the **Strands Decider v2 E4B**, which
+decides which tier each Claude router request belongs to.
 
 Deploy it with the [GPU host guide](../gpu-host/README.md), then connect this
-stack as below. If this host has an NVIDIA GPU, the
-[`d3` profile](d3-mini-on-host.md) can run D3-mini here instead, with no CA
-bundle.
+stack as below. **BGE-M3**, which creates embeddings for the development
+profile's semantic cache, vector store, MCP tool filter, and Xberg indexing,
+runs on this host instead, in the [`bge-m3` profile](bge-m3-on-host.md).
 
 ### Trust the remote GPU host
 
@@ -548,21 +546,18 @@ The GPU host's TLS certificate comes from its own mkcert CA.
    ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
    ```
 
-3. Set the five settings in `.env`, using the values `gpu-host/deploy.py`
+3. Set the three settings in `.env`, using the values `gpu-host/deploy.py`
    prints:
 
    ```dotenv
-   D3_DECISION_API_BASE=https://d3-mini.${STACK_DOMAIN}:8443
-   D3_DECISION_API_KEY=<D3_API_KEY from the GPU host>
-   BGE_M3_API_BASE=https://bge-m3.${STACK_DOMAIN}:9443/v1
-   BGE_M3_API_KEY=<BGE_M3_API_KEY from the GPU host>
+   STRANDS_DECIDER_API_BASE=https://decider.${STACK_DOMAIN}:8443
+   STRANDS_DECIDER_API_KEY=<DECIDER_API_KEY from the GPU host>
    GPU_HOST_CA_BUNDLE=./traefik/certs/gpu-host-ca-bundle.pem
    ```
 
-4. Create DNS records for the names in `D3_DECISION_API_BASE` and
-   `BGE_M3_API_BASE` that point at the GPU host's private IP. The LiteLLM
-   containers resolve names through DNS; this host's `/etc/hosts` is not
-   visible inside them.
+4. Create a DNS record for the name in `STRANDS_DECIDER_API_BASE` that points
+   at the GPU host's private IP. The LiteLLM containers resolve names through
+   DNS; this host's `/etc/hosts` is not visible inside them.
 5. Recreate the gateways:
 
    ```sh
@@ -570,20 +565,21 @@ The GPU host's TLS certificate comes from its own mkcert CA.
    ```
 
 Each gateway's log reports the result, for example
-`D3-mini: https://d3-mini.ai.corp.example:8443; GPU host CA bundle: trusted`.
+`Strands Decider: https://decider.ai.corp.example:8443; GPU host CA bundle: trusted`.
 
 !!! note "Safety checks"
-    A gateway refuses to start when an `https://` GPU host URL is set but
-    `GPU_HOST_CA_BUNDLE` is empty or holds no certificates, or when
-    `D3_DECISION_API_BASE` is set without its key. While the bundle is not in
-    use, the gateways trust only the public certificate authorities in their
-    image.
+    A gateway refuses to start when `STRANDS_DECIDER_API_BASE` is set but
+    `GPU_HOST_CA_BUNDLE` is empty or holds no certificates, when it is not an
+    `https://` address, or when it is set without its key. A leftover
+    `D3_DECISION_API_BASE` from the old D3-mini setup also stops the gateways;
+    delete it and `D3_DECISION_API_KEY`. While the bundle is not in use, the
+    gateways trust only the public certificate authorities in their image.
 
 ### Check the remote models
 
-Check D3-mini through LiteLLM rather than calling the GPU host directly. For
-the development profile, also check that BGE-M3 returns a 1,024-dimension
-embedding:
+Check the Strands Decider through LiteLLM rather than calling the GPU host
+directly. For the development profile with the `bge-m3` profile running, also
+check that BGE-M3 returns a 1,024-dimension embedding:
 
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
@@ -591,7 +587,7 @@ LITELLM_MASTER_KEY="$(grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-)"
 curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model":"d3-mini","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
+  -d '{"model":"strands-decider","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
 curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \

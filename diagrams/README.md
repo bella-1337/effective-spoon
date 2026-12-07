@@ -47,7 +47,7 @@ Who calls the stack, what runs inside the Docker host, and which services live o
 
 **Outside the stack**
 
-- Only the models named in .env serve completions, each from a Bedrock, Azure OpenAI, or Vertex AI location inside DATA_SOVEREIGNTY_REGION; a separate GPU host runs D3-mini and dev BGE-M3 embeddings behind one TLS proxy trusted through its mkcert CA, or the optional d3 profile runs D3-mini on the stack host's own GPU
+- Only the models named in .env serve completions, each from a Bedrock, Azure OpenAI, or Vertex AI location inside DATA_SOVEREIGNTY_REGION; a separate GPU host runs the Strands Decider classifier behind a TLS proxy trusted through its mkcert CA; the optional bge-m3 profile runs dev BGE-M3 embeddings on the stack host's own GPU
 - SearXNG scrapes public engines — review their terms of use
 - Xberg reaches public HTTPS sites through the Squid egress proxy, minus the adult-content and gaming deny lists, or only listed sites in allowlist mode
 
@@ -59,7 +59,7 @@ Source: [`01-system-context.mmd`](01-system-context.mmd)
 
 ### Network boundaries
 
-The `edge`, `internal`, `lens-storage`, `d3-local`, `xberg-sandbox`, `egress`, and Docker-monitor networks, and what each one can reach.
+The `edge`, `internal`, `lens-storage`, `bge-m3-local`, `xberg-sandbox`, `egress`, and Docker-monitor networks, and what each one can reach.
 
 Each Compose network is a trust zone; only Traefik publishes host ports.
 
@@ -71,9 +71,9 @@ Each Compose network is a trust zone; only Traefik publishes host ports.
 
 **Isolation**
 
-- Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor; the optional d3-mini shares d3-local only with the gateways
+- Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor; the optional bge-m3 shares bge-m3-local only with litellm-dev and Prometheus
 - Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses
-- lens-preflight, openwebui-preflight, and d3-mini-preflight (optional profiles) run with no network at all
+- lens-preflight, openwebui-preflight, and bge-m3-preflight (optional profiles) run with no network at all
 - Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
 
 **Docker socket**
@@ -97,8 +97,8 @@ Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read t
 **Ingest paths**
 
 - Alloy ships container logs to Loki and joins multi-line entries
-- The gateways and the optional d3-mini send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
-- Prometheus scrapes the gateways, d3-mini, and the exporters directly
+- The gateways send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
+- Prometheus scrapes the gateways, the optional bge-m3, and the exporters directly
 - Open WebUI pushes OTLP metrics to Alloy, which remote-writes them to Prometheus; only its server spans reach Loki
 - Grafana keeps Open WebUI's dashboard and alert in their own Open WebUI folder
 
@@ -218,35 +218,35 @@ zensical serve behind Traefik at DOCS_HOST, serving the checked-out revision the
 
 Source: [`28-docs-profile.mmd`](28-docs-profile.mmd)
 
-### On-host D3-mini profile
+### On-host BGE-M3 profile
 
-The optional `d3` profile: D3-mini on the stack host's GPU, its preflight and one-shot download, and the internal `d3-local` network.
+The optional `bge-m3` profile: BGE-M3 on Text Embeddings Inference on the stack host's GPU, its preflight and one-shot download, and the internal `bge-m3-local` network.
 
-Claude router decisions on the stack host's own NVIDIA GPU, sized for a single 16 GB RTX PRO 2000 Blackwell.
+Development embeddings on the stack host's own NVIDIA GPU, for litellm-dev's semantic cache, vector store, MCP tool filter, and Xberg auto-indexing.
 
-**Decision path**
+**Embedding path**
 
-- The Claude routers send each prompt to http://d3-mini:8000/v1/systemone with D3_DECISION_API_KEY
-- Inputs over D3_MAX_INPUT_TOKENS are rejected and scored by the local heuristic
-- A failure or timeout falls back to the heuristic too; the gateways never wait for d3-mini
+- litellm-dev sends inputs to http://bge-m3:8080/v1/embeddings with BGE_M3_API_KEY as a bearer token
+- Inputs over 8,192 tokens are rejected, never truncated
+- Without the profile, the embedding capabilities are skipped; production never calls BGE-M3
 
 **Isolation**
 
-- d3-mini sits on the internal d3-local network with the two gateways, Prometheus, and Alloy
+- bge-m3 sits on the internal bge-m3-local network with litellm-dev and Prometheus only
 - It runs offline, without root, with a read-only model volume
 - No host port and no Traefik route
 
 **Start-up**
 
-- d3-mini-preflight rejects out-of-range settings with no network
-- d3-mini-download alone reaches Hugging Face, for the pinned revision
-- vLLM reserves D3_GPU_MEMORY_UTILIZATION and checks the cap before serving
+- bge-m3-preflight rejects bad settings with no network
+- bge-m3-download alone reaches Hugging Face, for the pinned revision, using the pinned prod LiteLLM image
+- bge-m3 serves the directory named after that revision
 
 ```mermaid
---8<-- "diagrams/27-d3-profile.mmd"
+--8<-- "diagrams/27-bge-m3-profile.mmd"
 ```
 
-Source: [`27-d3-profile.mmd`](27-d3-profile.mmd)
+Source: [`27-bge-m3-profile.mmd`](27-bge-m3-profile.mmd)
 
 ### Xberg MCP sandbox
 
@@ -281,9 +281,9 @@ Source: [`06-xberg-mcp-sandbox.mmd`](06-xberg-mcp-sandbox.mmd)
 
 ### Development model plane
 
-The dev-only Qdrant cache, remote BGE-M3 embeddings, and pgvector knowledge store.
+The dev-only Qdrant cache, on-host BGE-M3 embeddings, and pgvector knowledge store.
 
-Dev-only services that give LiteLLM a semantic cache and a pgvector knowledge store, with BGE-M3 embeddings from the remote GPU host.
+Dev-only services that give LiteLLM a semantic cache and a pgvector knowledge store, with BGE-M3 embeddings from the optional on-host bge-m3 profile.
 
 **Semantic cache**
 
@@ -299,7 +299,7 @@ Dev-only services that give LiteLLM a semantic cache and a pgvector knowledge st
 
 **Scope**
 
-- Qdrant and the connector run only in the dev profile; only litellm-dev calls BGE-M3, over TLS
+- Qdrant and the connector run only in the dev profile; only litellm-dev calls BGE-M3, on the internal bge-m3-local network
 - Production lists no vector store and no semantic cache
 - Promote capabilities through the dev-to-prod register
 
@@ -378,7 +378,7 @@ Stable production serving with PII controls, isolated state, the region-locked p
 
 - Clients reach litellm-prod only through Traefik on the production hostname
 - The eu-data-protection policy applies Presidio before and after every model call
-- The Claude routers ask D3-mini for a tier (remote GPU host, or this host with the d3 profile), then call that router's tier model from .env
+- The Claude routers ask the Strands Decider on the remote GPU host for a tier, then call that router's tier model from .env
 
 **State and telemetry**
 
@@ -402,23 +402,23 @@ Source: [`21-prod-profile.mmd`](21-prod-profile.mmd)
 
 Everything the `dev` profile adds, including the local model services.
 
-litellm-dev owns client policy; the remote GPU host serves D3-mini coding-tier decisions and BGE-M3 embeddings over TLS.
+litellm-dev owns client policy; the remote GPU host serves Strands Decider tier decisions over TLS, and the optional bge-m3 profile serves embeddings on this host.
 
 **Request path**
 
 - Clients and the beta Chat UI use the development hostname
 - litellm-dev authenticates, applies policy, and runs the Auto Router
-- D3-mini returns a tier; the completion goes to that tier's model from .env, inside DATA_SOVEREIGNTY_REGION
+- The Strands Decider returns a tier; the completion goes to that tier's model from .env, inside DATA_SOVEREIGNTY_REGION
 
 **Dev-only services**
 
-- Remote BGE-M3 embeds for the semantic cache, tool filter, and pgvector
+- On-host BGE-M3 embeds for the semantic cache, tool filter, and pgvector
 - Qdrant holds the opt-in semantic cache on tmpfs
 - litellm-pgvector serves the sme-knowledge store
 
 **Boundaries**
 
-- Embeddings never pass through D3-mini; both GPU-host links use TLS from its mkcert CA
+- Embeddings stay on this host; the Decider link uses TLS from the GPU host's mkcert CA
 - Xberg egress is filtered by the sandbox resolver and the Squid proxy
 - Do not expose the dev profile or its debug logs to untrusted users
 
@@ -432,7 +432,7 @@ Source: [`22-dev-profile.mmd`](22-dev-profile.mmd)
 
 The components a request to `claude-router`, `claude-router-high-complexity`, or `claude-router-max-complexity` passes through.
 
-A coding prompt is classified by D3-mini and completed by the model assigned to its tier.
+A coding prompt is classified by the Strands Decider and completed by the model assigned to its tier.
 
 **Request path**
 
@@ -442,10 +442,10 @@ A coding prompt is classified by D3-mini and completed by the model assigned to 
 
 **Decision**
 
-- Only the classification request goes to D3-mini
+- Only the classification request goes to the Strands Decider
 - Each tier maps to that router's tier model from .env (CLAUDE_ROUTER_<TIER>_MODEL, CLAUDE_ROUTER_HIGH_COMPLEXITY_<TIER>_MODEL, or CLAUDE_ROUTER_MAX_COMPLEXITY_<TIER>_MODEL)
 - A tier model can be a MODEL_EFFORT_VARIANTS entry: Sonnet or Opus at a fixed thinking effort
-- A slow or failed classification is scored locally by LiteLLM, as is every request when no GPU host (D3_DECISION_API_BASE) is configured
+- A slow or failed classification is scored locally by LiteLLM, as is every request when no GPU host (STRANDS_DECIDER_API_BASE) is configured
 
 **Telemetry**
 
@@ -475,9 +475,9 @@ Source: [`10-chat-request-flow.mmd`](10-chat-request-flow.mmd)
 
 ### Claude router tier selection
 
-D3-mini classification, environment-configured tier mapping, and the default-model fallback.
+Strands Decider classification, environment-configured tier mapping, and the default-model fallback.
 
-Keywords or D3-mini pick the tier; only the classification request goes to D3-mini, on the remote GPU host or on this host with the d3 profile.
+Keywords or the Strands Decider pick the tier; only the classification request goes to the Decider, on the remote GPU host.
 
 ```mermaid
 --8<-- "diagrams/11-coding-router-flow.mmd"

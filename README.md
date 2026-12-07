@@ -50,16 +50,18 @@ available only for a private workstation or trusted development network.
   maintenance tools in `./scripts/maintenance.py`, which declares their
   dependencies (PyYAML for the repository contracts, truststore for the HTTPS
   checks) inline and locks them in `scripts/maintenance.py.lock`
-- Optional: a remote GPU host serving the D3-mini Decisions endpoint and, for
-  the development profile, the BGE-M3 embedding endpoint, both over TLS with a
-  certificate from the host's mkcert CA, deployed with the separate
-  [`gpu-host/`](gpu-host/README.md) stack; see
+- Optional: a remote GPU host serving the Strands Decider v2 E4B, the Claude
+  routers' classifier, over TLS with a certificate from the host's mkcert CA,
+  deployed with the separate [`gpu-host/`](gpu-host/README.md) stack; see
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host). With it,
   `GPU_HOST_CA_BUNDLE` holds the public roots plus that mkcert CA, built with
   `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`. Without
-  it, the Claude routers classify locally and the BGE-M3 development features
-  are skipped; see
+  it, the Claude routers classify locally; see
   [Getting started](docs/getting-started.md#optional-connect-the-remote-gpu-host)
+- Optional: an NVIDIA GPU on the dev host for the `bge-m3` profile, which
+  serves BGE-M3 embeddings to the development profile; without it, the BGE-M3
+  development features are skipped. See
+  [On-host BGE-M3](docs/bge-m3-on-host.md)
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/) for the
   maintenance scripts
 - A delivered TLS certificate and matching private key, or `mkcert` for local
@@ -71,10 +73,11 @@ Run all commands from this repository's root.
 
 ## Hardware sizing
 
-Run each environment on its own host. D3-mini and BGE-M3 run on a separate
-remote GPU host, so neither stack host needs a GPU. For about 100,000
-production requests a day with every optional profile, plan on roughly
-128 GB RAM for prod, 64 GB for dev, and one 48 GB GPU for the remote host.
+Run each environment on its own host. The Strands Decider runs on a separate
+remote GPU host, so the prod host needs no GPU; the dev host needs a small one
+only for the optional `bge-m3` profile. For about 100,000 production requests
+a day with every optional profile, plan on roughly 128 GB RAM for prod, 64 GB
+for dev, and one 48 GB GPU for the remote host.
 The [hardware sizing guide](docs/hardware-sizing.md) has the details:
 
 - [Host specifications](docs/hardware-sizing.md) and cloud equivalents
@@ -118,7 +121,7 @@ see [Documentation site](docs/documentation-site.md).
 | --- | --- |
 | [Data sovereignty and regional models](docs/data-sovereignty.md) | `DATA_SOVEREIGNTY_REGION`, allowed provider locations per region, wiring Bedrock, Azure OpenAI, and Vertex AI models from `.env`, claude-router, provider-side controls |
 | [Getting started](docs/getting-started.md) | Environment files, `STACK_DOMAIN` hostnames, TLS certificates, host resolution, Prometheus authentication, validation, starting and verifying profiles, stopping and removing the stack |
-| [DNS entries](docs/dns-entries.md) | Every internal DNS record of an on-prem deployment: the stack's public hostnames per profile, the remote GPU host's names, names that need no record, and generating and checking the records |
+| [DNS entries](docs/dns-entries.md) | Every internal DNS record of an on-prem deployment: the stack's public hostnames per profile, the remote GPU host's name, names that need no record, and generating and checking the records |
 | [Hardware sizing](docs/hardware-sizing.md) | Prod, dev, and remote GPU host specifications, memory, CPU, and disk budgets, prod resource limits |
 | [Development and delivery workflow](docs/development-workflow.md) | Feature requests, development container, local, GitHub Actions, and GitLab CI checks, release delivery |
 | [Reference stack: BerriAI Inference Stack](docs/reference-inference-stack.md) | How to check feature requests against LiteLLM's reference deployment, and how the two stacks differ |
@@ -135,8 +138,8 @@ see [Documentation site](docs/documentation-site.md).
 | [Databases and pgvector storage](docs/databases-and-pgvector.md) | LiteLLM schema verification, pgvector store, opt-in Xberg auto-indexing |
 | [Maintenance runtime](docs/maintenance-runtime.md) | Installing `uv` for the maintenance tools, the `./scripts/maintenance.py` entry point, why they use Python, and the runtime state and logs they keep in `var/` |
 | [Image security and supply-chain evidence](docs/image-security.md) | Trivy and CISA KEV image scanning, exceptions, alerts, scheduling, SBOMs, licence evidence, OCI image labels |
-| [Remote GPU host](gpu-host/README.md) | D3-mini and BGE-M3 on one shared GPU: engine choice, memory budget, deployment, network security |
-| [On-host D3-mini](docs/d3-mini-on-host.md) | Optional `d3` profile: D3-mini on the stack host's NVIDIA GPU (sized for a 16 GB RTX PRO 2000 Blackwell), settings, GPU memory, verification on the card |
+| [Remote GPU host](gpu-host/README.md) | The Strands Decider v2 E4B for the Claude routers: engine choice, memory budget, deployment, network security |
+| [On-host BGE-M3](docs/bge-m3-on-host.md) | Optional `bge-m3` profile: BGE-M3 embeddings for the dev profile on the stack host's NVIDIA GPU, settings, network and security model, monitoring |
 | [Back up and restore the databases](docs/backup-and-restore.md) | Database backups, restore, and the game-day preflight |
 | [Validate and roll back a LiteLLM image upgrade](docs/upgrades-and-rollback.md) | Maintenance entry point, upgrade compatibility checks, regression suite, rollback |
 

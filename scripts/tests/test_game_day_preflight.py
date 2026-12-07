@@ -157,33 +157,33 @@ class GameDayPreflightTests(unittest.TestCase):
                 },
                 "image-security-docker-proxy": {"profiles": ["security"]},
                 "image-security-monitor": {"profiles": ["security"]},
-                "d3-mini-preflight": {
-                    "profiles": ["d3"],
+                "bge-m3-preflight": {
+                    "profiles": ["bge-m3"],
                     "network_mode": "none",
                     "user": "0:0",
                     "cap_drop": ["ALL"],
                     "cap_add": ["CHOWN"],
                 },
-                "d3-mini-download": {
-                    "profiles": ["d3"],
-                    "image": "vllm/vllm-openai:v0.33.0@sha256:" + "a" * 64,
+                "bge-m3-download": {
+                    "profiles": ["bge-m3"],
+                    "image": "ghcr.io/berriai/litellm:v1@sha256:" + "a" * 64,
                     "user": "10001:10001",
-                    "depends_on": {"d3-mini-preflight": {}},
-                    "networks": {"d3-download": {}},
+                    "depends_on": {"bge-m3-preflight": {}},
+                    "networks": {"bge-m3-download": {}},
                     "read_only": True,
                     "cap_drop": ["ALL"],
-                    "environment": {"D3_MODEL_REVISION": "b" * 40},
+                    "environment": {"BGE_M3_MODEL_DIR": "/models/bge-m3/" + "b" * 40},
                 },
-                "d3-mini": {
-                    "profiles": ["d3"],
-                    "image": "vllm/vllm-openai:v0.33.0@sha256:" + "a" * 64,
+                "bge-m3": {
+                    "profiles": ["bge-m3"],
+                    "image": "ghcr.io/huggingface/text-embeddings-inference:cuda@sha256:" + "c" * 64,
                     "user": "10001:10001",
-                    "command": ["vllm-sr/d3-mini", "--revision", "b" * 40],
-                    "depends_on": {"d3-mini-download": {}},
-                    "networks": {"d3-local": {}},
+                    "command": ["--model-id", "/models/bge-m3/" + "b" * 40, "--served-model-name", "bge-m3"],
+                    "depends_on": {"bge-m3-download": {}},
+                    "networks": {"bge-m3-local": {}},
                     "read_only": True,
                     "cap_drop": ["ALL"],
-                    "environment": {"HF_HUB_OFFLINE": "1", "VLLM_API_KEY": "k" * 64},
+                    "environment": {"HF_HUB_OFFLINE": "1", "API_KEY": "k" * 64},
                     "volumes": [{"target": "/models", "read_only": True}],
                 },
                 "xberg": {
@@ -229,43 +229,48 @@ class GameDayPreflightTests(unittest.TestCase):
 
         self.assertEqual(self.module.validate_compose_contracts(config), [])
 
-    def test_d3_profile_contracts_fail_closed(self) -> None:
+    def test_bge_m3_profile_contracts_fail_closed(self) -> None:
         cases = {
-            "must stay in the d3 profile: d3-mini": lambda s: s["d3-mini"].update(profiles=["prod"]),
-            "d3-mini must depend on d3-mini-download": lambda s: s["d3-mini"].update(depends_on={}),
-            "litellm-prod must not require d3-mini": lambda s: s["litellm-prod"]["depends_on"].update(
-                {"d3-mini": {"condition": "service_healthy"}}
+            "must stay in the bge-m3 profile: bge-m3": lambda s: s["bge-m3"].update(profiles=["prod"]),
+            "bge-m3 must depend on bge-m3-download": lambda s: s["bge-m3"].update(depends_on={}),
+            "litellm-prod must not require bge-m3": lambda s: s["litellm-prod"]["depends_on"].update(
+                {"bge-m3": {"condition": "service_healthy"}}
             ),
-            "d3-mini-preflight must run without a network": lambda s: s["d3-mini-preflight"].pop(
+            "bge-m3-preflight must run without a network": lambda s: s["bge-m3-preflight"].pop(
                 "network_mode"
             ),
-            "d3-mini must join only the d3-local network": lambda s: s["d3-mini"]["networks"].update(
+            "bge-m3 must join only the bge-m3-local network": lambda s: s["bge-m3"]["networks"].update(
                 {"internal": {}}
             ),
-            "d3-mini-download must join only the d3-download network": lambda s: s[
-                "d3-mini-download"
+            "bge-m3-download must join only the bge-m3-download network": lambda s: s[
+                "bge-m3-download"
             ].update(networks={"internal": {}}),
-            "d3-mini must not be published or routed": lambda s: s["d3-mini"].update(
-                ports=[{"target": 8000, "published": "8000"}]
+            "bge-m3 must not be published or routed": lambda s: s["bge-m3"].update(
+                ports=[{"target": 8080, "published": "8080"}]
             ),
-            "d3-mini must run as a non-root user": lambda s: s["d3-mini"].pop("user"),
-            "d3-mini-download must keep a read-only root filesystem": lambda s: s[
-                "d3-mini-download"
+            "bge-m3 must run as a non-root user": lambda s: s["bge-m3"].pop("user"),
+            "bge-m3-download must keep a read-only root filesystem": lambda s: s[
+                "bge-m3-download"
             ].update(read_only=False),
-            "d3-mini must drop all Linux capabilities": lambda s: s["d3-mini"].update(
+            "bge-m3 must drop all Linux capabilities": lambda s: s["bge-m3"].update(
                 cap_add=["SYS_ADMIN"]
             ),
-            "d3-mini must run offline": lambda s: s["d3-mini"]["environment"].pop("HF_HUB_OFFLINE"),
-            "through VLLM_API_KEY": lambda s: s["d3-mini"]["environment"].pop("VLLM_API_KEY"),
-            "mount its model volume read-only": lambda s: s["d3-mini"].update(
+            "bge-m3 must run offline": lambda s: s["bge-m3"]["environment"].pop("HF_HUB_OFFLINE"),
+            "through API_KEY": lambda s: s["bge-m3"]["environment"].pop("API_KEY"),
+            "mount its model volume read-only": lambda s: s["bge-m3"].update(
                 volumes=[{"target": "/models", "read_only": False}]
             ),
-            "serve the revision d3-mini-download fetches": lambda s: s["d3-mini"].update(
-                command=["vllm-sr/d3-mini", "--revision", "c" * 40]
+            "serve the pinned model directory": lambda s: s["bge-m3"].update(
+                command=["--model-id", "/models/bge-m3/" + "c" * 40]
             ),
-            "must use the same image": lambda s: s["d3-mini-download"].update(image="other:1"),
-            "may join d3-local: searxng": lambda s: s["searxng"]["networks"].update({"d3-local": {}}),
-            "Optional D3 service is missing: d3-mini-preflight": lambda s: s.pop("d3-mini-preflight"),
+            "pinned model directory bge-m3-download": lambda s: s["bge-m3-download"].update(
+                environment={"BGE_M3_MODEL_DIR": "/models/bge-m3/main"}
+            ),
+            "may join bge-m3-local: searxng": lambda s: s["searxng"]["networks"].update({"bge-m3-local": {}}),
+            "may join bge-m3-local: litellm-prod": lambda s: s["litellm-prod"].update(
+                networks={"internal": {}, "bge-m3-local": {}}
+            ),
+            "Optional BGE-M3 service is missing: bge-m3-preflight": lambda s: s.pop("bge-m3-preflight"),
         }
         for expected, mutate in cases.items():
             with self.subTest(expected=expected):
@@ -301,24 +306,22 @@ class GameDayPreflightTests(unittest.TestCase):
                 failures = self.module.validate_compose_contracts(config)
                 self.assertTrue(any(expected in failure for failure in failures), failures)
 
-    def test_d3_gateways_and_telemetry_collectors_may_join_d3_local(self) -> None:
+    def test_dev_gateway_and_prometheus_may_join_bge_m3_local(self) -> None:
         config = self.valid_config()
-        config["services"]["litellm-prod"]["networks"] = {"internal": {}, "d3-local": {}}
-        config["services"]["litellm-dev"] = {"networks": {"d3-local": {}}}
-        config["services"]["prometheus"] = {"networks": {"internal": {}, "d3-local": {}}}
-        config["services"]["alloy"] = {"networks": {"internal": {}, "d3-local": {}}}
+        config["services"]["litellm-dev"] = {"networks": {"bge-m3-local": {}}}
+        config["services"]["prometheus"] = {"networks": {"internal": {}, "bge-m3-local": {}}}
 
         failures = self.module.validate_compose_contracts(config)
 
-        self.assertFalse([failure for failure in failures if "d3" in failure.lower()], failures)
+        self.assertFalse([failure for failure in failures if "bge-m3" in failure.lower()], failures)
 
-    def test_grafana_may_not_join_d3_local(self) -> None:
+    def test_grafana_may_not_join_bge_m3_local(self) -> None:
         config = self.valid_config()
-        config["services"]["grafana"]["networks"] = {"internal": {}, "d3-local": {}}
+        config["services"]["grafana"]["networks"] = {"internal": {}, "bge-m3-local": {}}
 
         failures = self.module.validate_compose_contracts(config)
 
-        self.assertTrue(any("may join d3-local: grafana" in f for f in failures), failures)
+        self.assertTrue(any("may join bge-m3-local: grafana" in f for f in failures), failures)
 
     def test_auxiliary_production_dependency_fails(self) -> None:
         config = self.valid_config()

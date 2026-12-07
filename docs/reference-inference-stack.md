@@ -42,7 +42,7 @@ Update this section when a later release changes a row.
 | Area | This stack (Sovereign LLM Gateway) | Inference Stack |
 | --- | --- | --- |
 | Purpose | A region-locked gateway in front of cloud models, plus self-hosted classification and embedding models | Running Hugging Face models on your own GPUs with vLLM |
-| Model source | Bedrock, Azure OpenAI, and Vertex AI models from `.env`, locked to `DATA_SOVEREIGNTY_REGION`. D3-mini and BGE-M3 on a separate GPU host, or D3-mini on the stack host with the optional `d3` profile (plain vLLM, declared statically in Compose). | vLLM servers that the launcher deploys from the Hugging Face catalogue |
+| Model source | Bedrock, Azure OpenAI, and Vertex AI models from `.env`, locked to `DATA_SOVEREIGNTY_REGION`. Strands Decider v2 E4B on a separate GPU host, from an image this repository builds on a digest-pinned base with a hash-locked `strands-decider` package (no vLLM); BGE-M3 on Text Embeddings Inference on the stack host with the optional `bge-m3` profile. Both declared statically in Compose. | vLLM servers that the launcher deploys from the Hugging Face catalogue |
 | Model registration | Static config and environment, built at startup by `prepare_runtime_config.py`, which refuses to start out of region | Registered at runtime through LiteLLM's `/model/new` API (`store_model_in_db: true`) by the launcher or a Helm hook job |
 | Routing | LiteLLM's complexity Auto Router (`claude-router`) chooses a model for each request | llm-d's endpoint picker, behind Envoy, chooses a vLLM replica of one model from queue depth, KV-cache use, and prefix-cache hits |
 | Team fairness | Not implemented | A LiteLLM callback sends the team ID to llm-d (`x-llm-d-inference-fairness-id`) so capacity is shared between teams |
@@ -63,8 +63,8 @@ Update this section when a later release changes a row.
 These ideas from the reference fit this stack, but each still needs a decision
 through the [feature request steps](#feature-requests):
 
-- llm-d replica routing on the GPU host, if D3-mini, BGE-M3, or a development
-  vLLM model ever runs more than one replica.
+- llm-d replica routing on the GPU host, if the Strands Decider, BGE-M3, or a
+  development vLLM model ever runs more than one replica.
 - The team fairness callback, if self-hosted capacity is shared between teams.
 - Refusing short or example passwords when a container starts, not only empty
   ones.

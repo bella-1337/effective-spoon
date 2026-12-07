@@ -243,10 +243,10 @@ def static_checks(report: Reporter) -> None:
         item in text
         for text in (prod_text, dev_text)
         for item in (
-            "model_name: d3-mini",
-            "model: hosted_vllm/vllm-sr/d3-mini",
-            "api_base: os.environ/D3_DECISION_API_BASE",
-            "api_key: os.environ/D3_DECISION_API_KEY",
+            "model_name: strands-decider",
+            "model: strands_decider/strands-decider-E4B-gemma4-v2-2611",
+            "api_base: os.environ/STRANDS_DECIDER_API_BASE",
+            "api_key: os.environ/STRANDS_DECIDER_API_KEY",
             "mode: decisions",
         )
     ) and all(
@@ -255,7 +255,8 @@ def static_checks(report: Reporter) -> None:
             '("claude-router", "CLAUDE_ROUTER")',
             '"reasoning_effort": effort',
             '"model": "auto_router/complexity_router"',
-            '"deployment_name": "d3-mini"',
+            '"deployment_name": DECIDER_MODEL_NAME',
+            'DECIDER_MODEL_NAME = "strands-decider"',
             '"classifier_fallback": "heuristic"',
             '"enable_context_window_escalation": True',
             '"modality_routing": True',
@@ -267,6 +268,8 @@ def static_checks(report: Reporter) -> None:
             "semantic-fast",
             "semantic-reasoning",
             "VLLM_SR_HOST",
+            "vllm-sr/d3-mini",
+            "D3_DECISION_API_KEY",
         )
     ) and all(
         mounts_read_only(proxy, "/etc/ssl/certs/gpu-host-ca-bundle.pem")
@@ -274,7 +277,7 @@ def static_checks(report: Reporter) -> None:
         for proxy in ("litellm-prod", "litellm-dev")
     )
     (report.pass_ if decisions_router_ok else report.fail_)(
-        "Both profiles use the authenticated remote D3 Decisions deployment through LiteLLM Auto Router"
+        "Both profiles use the authenticated remote Strands Decider deployment through LiteLLM Auto Router"
     )
     required_settings = (
         r"^\s*disable_spend_logs:\s*false\s*$", r"^\s*store_prompts_in_spend_logs:\s*false\s*$",
@@ -734,8 +737,8 @@ def main() -> None:
             xberg_container = start_validation_mcp_server(network)
             qdrant_container = start_validation_qdrant(network)
             decision_environment = [
-                "-e", "D3_DECISION_API_BASE=https://d3-mini.example.test:8443",
-                "-e", "D3_DECISION_API_KEY=upgrade-check-placeholder-key",
+                "-e", "STRANDS_DECIDER_API_BASE=https://decider.example.test:8443",
+                "-e", "STRANDS_DECIDER_API_KEY=upgrade-check-placeholder-key",
             ]
             prod_code, prod_output = docker_run_validation(
                 candidate, PROD, network, decision_environment
@@ -746,12 +749,12 @@ def main() -> None:
                                                            "-e", "PG_VECTOR_API_KEY=upgrade-check-placeholder",
                                                            "-e", "QDRANT_API_BASE=http://qdrant:6333",
                                                            "-e", "QDRANT_API_KEY=upgrade-check-placeholder",
-                                                           "-e", "BGE_M3_API_BASE=https://bge-m3.example.test:9443/v1",
+                                                           "-e", "BGE_M3_API_BASE=http://bge-m3:8080/v1",
                                                            "-e", "BGE_M3_API_KEY=upgrade-check-placeholder",
                                                            # Xberg indexing (xberg-index capability); the
                                                            # callback stays off without XBERG_AUTO_INDEX_ENABLED.
                                                            "-e", "VECTOR_DATABASE_URL=postgresql://upgrade-check-placeholder@127.0.0.1:5432/vector_store",
-                                                           "-e", "XBERG_INDEX_EMBEDDING_API_BASE=https://bge-m3.example.test:9443/v1",
+                                                           "-e", "XBERG_INDEX_EMBEDDING_API_BASE=http://bge-m3:8080/v1",
                                                            "-e", "XBERG_INDEX_EMBEDDING_API_KEY=upgrade-check-placeholder"])
         finally:
             if xberg_container:

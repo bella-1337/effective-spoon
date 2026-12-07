@@ -1,0 +1,3 @@
+# Input of requirements.txt, the hash-locked install of the Strands Decider
+# image. Regenerate the lock after changing this file; see gpu-host/README.md.
+strands-decider[cuda]==0.4.0
