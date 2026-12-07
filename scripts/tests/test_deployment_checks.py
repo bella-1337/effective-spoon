@@ -91,11 +91,11 @@ class MaintenanceUpTests(unittest.TestCase):
         calls: list[list[str]] = []
         result = type("Result", (), {"returncode": 0})()
         with patch.object(self.module, "require_docker"), \
-                patch.object(self.module, "compose_capture", return_value="dev\nlangfuse\nprod\n"), \
+                patch.object(self.module, "compose_capture", return_value="dev\nlens\nprod\n"), \
                 patch.object(self.module, "compose", side_effect=lambda args, check: calls.append(args) or result):
             self.module.stop_or_down("stop", [])
             self.module.stop_or_down("down", ["--remove-orphans"])
-        everything = ["--profile", "dev", "--profile", "langfuse", "--profile", "prod"]
+        everything = ["--profile", "dev", "--profile", "lens", "--profile", "prod"]
         self.assertEqual(calls, [[*everything, "stop"], [*everything, "down", "--remove-orphans"]])
 
     def test_stop_and_down_reject_profile_and_file_options(self) -> None:
@@ -125,7 +125,7 @@ class MaintenanceUpTests(unittest.TestCase):
         cases = (
             ("denylist", {"entries": 1}, ["--profile", "prod", "-d"]),
             ("allowlist", None, ["--profile", "prod", "-d"]),
-            ("denylist", None, ["--profile", "langfuse", "-d"]),
+            ("denylist", None, ["--profile", "lens", "-d"]),
         )
         for mode, status, arguments in cases:
             compose_calls: list[object] = []
@@ -175,7 +175,6 @@ class UpgradeCheckRuntimeConfigTests(unittest.TestCase):
             ],
         )
         self.assertIn(f"{self.module.MODULES}:/tmp/modules:ro", command)
-        self.assertIn("langfuse-web:127.0.0.1", command)
         self.assertIn("lens:127.0.0.1", command)
         self.assertIn(f"{self.module.VALIDATION_SECRETS}:/app/secrets:ro", command)
         self.assertIn("DATA_SOVEREIGNTY_REGION=eu", command)
@@ -193,11 +192,11 @@ class UpgradeCheckRuntimeConfigTests(unittest.TestCase):
 
     def test_success_requires_both_integrations_enabled(self) -> None:
         models = self.module.VALIDATION_MODELS_MARKER
-        full = f"{models}\nLangfuse callbacks are enabled\nLiteLLM Lens tracing is enabled\nLiteLLM: config OK\n"
+        full = f"{models}\nLiteLLM Lens tracing is enabled\nLiteLLM: config OK\n"
         self.assertEqual(self.module.prepared_status(full), 0)
-        no_models = "Langfuse callbacks are enabled\nLiteLLM Lens tracing is enabled\nLiteLLM: config OK\n"
+        no_models = "LiteLLM Lens tracing is enabled\nLiteLLM: config OK\n"
         self.assertNotEqual(self.module.prepared_status(no_models), 0)
-        partial = "Langfuse callbacks are enabled\nLiteLLM Lens tracing is disabled\nLiteLLM: config OK\n"
+        partial = f"{models}\nLiteLLM Lens tracing is disabled\nLiteLLM: config OK\n"
         self.assertNotEqual(self.module.prepared_status(partial), 0)
         self.assertIn("LiteLLM Lens tracing is enabled", self.module.validation_failure_detail(125, partial))
 

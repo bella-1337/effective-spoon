@@ -4,7 +4,7 @@ title: Semantic cache
 sequenceDiagram
   actor C as Client
   participant LL as litellm-dev<br/>semantic cache default off
-  participant BGE as bge-m3<br/>remote GPU host
+  participant BGE as bge-m3<br/>on-host bge-m3 profile
   participant Q as Qdrant<br/>tmpfs, end-user scope
   participant GEN as Generation model
 

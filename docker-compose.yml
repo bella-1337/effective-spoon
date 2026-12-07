@@ -80,7 +80,7 @@ volumes:
 services:
   # Services are grouped along the request path: edge, LiteLLM, guardrails and
   # tools, data stores, the dev model plane, then observability. Optional
-  # Langfuse, Lens, D3-mini, docs, and image-security services live in
+  # Lens, Open WebUI, BGE-M3, docs, and image-security services live in
   # compose.optional.yml.
 
   # ---------------------------------------------------------------------------
@@ -105,7 +105,7 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
-      - --entrypoints.websecure.http.middlewares=edge-security-headers@file,edge-rate-limit@file,edge-in-flight@file
+      - --entrypoints.websecure.http.middlewares=edge-security-headers@file,edge-strip-identity-headers@file,edge-rate-limit@file,edge-in-flight@file
       - --entrypoints.metrics.address=:8082
       - --metrics.prometheus=true
       - --metrics.prometheus.entrypoint=metrics
@@ -247,9 +247,9 @@ services:
       VECTOR_DATABASE_URL: postgresql://vector:${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}@vector-postgres:5432/vector_store
       QDRANT_API_BASE: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in .env}
-      # BGE-M3 runs on the optional remote GPU host behind its TLS proxy
-      # (gpu-host/). Empty: the embeddings capability and the ones built on it
-      # are skipped.
+      # BGE-M3 runs in the optional on-host bge-m3 profile
+      # (http://bge-m3:8080/v1). Empty: the embeddings capability and the ones
+      # built on it are skipped.
       BGE_M3_API_BASE: ${BGE_M3_API_BASE:-}
       BGE_M3_API_KEY: ${BGE_M3_API_KEY:-}
       XBERG_INDEX_EMBEDDING_MODEL: ${XBERG_INDEX_EMBEDDING_MODEL:-hosted_vllm/bge-m3}
@@ -267,6 +267,10 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
+    # Added to the shared gateway networks: bge-m3-local reaches the optional
+    # on-host BGE-M3 (bge-m3 profile); prod never joins it. No dependency:
+    # without it, only the embedding features fail their requests.
+    networks: [bge-m3-local]
     deploy: *resources-litellm
     labels:
       - traefik.enable=true
@@ -725,7 +729,7 @@ services:
 
   # ---------------------------------------------------------------------------
   # Development model plane (dev profile): semantic cache and RAG; BGE-M3
-  # embeddings run on the remote GPU host
+  # embeddings run in the optional bge-m3 profile
   # ---------------------------------------------------------------------------
 
   qdrant:
@@ -815,6 +819,9 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
       - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-10GB}
+      # Alloy writes the optional Open WebUI's OTLP metrics here. Prometheus
+      # publishes no port and sits on internal networks only.
+      - --web.enable-remote-write-receiver
     volumes:
       - ./litellm/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-secrets:/etc/prometheus/secrets:ro
@@ -822,8 +829,8 @@ services:
     depends_on:
       prometheus-secrets-init:
         condition: service_completed_successfully
-    # d3-local: scrape the optional on-host D3-mini's vLLM metrics.
-    networks: [internal, d3-local]
+    # bge-m3-local: scrape the optional on-host BGE-M3's TEI metrics.
+    networks: [internal, bge-m3-local]
     restart: unless-stopped
     deploy: *resources-medium
 
@@ -938,8 +945,9 @@ services:
     logging: *default-logging
     image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     user: "473:473"
-    # Container logs to Loki, and OTLP spans from the gateways and the optional
-    # on-host D3-mini to Loki as one log line per span.
+    # Container logs to Loki; OTLP spans from the gateways and the optional
+    # Open WebUI to Loki as one log line per span; Open WebUI's OTLP metrics to
+    # Prometheus by remote write.
     command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-litellm-stack}
@@ -953,8 +961,7 @@ services:
         condition: service_healthy
       alloy-docker-proxy:
         condition: service_healthy
-    # d3-local: receive the optional on-host D3-mini's OTLP spans.
-    networks: [internal, alloy-monitor, d3-local]
+    networks: [internal, alloy-monitor]
     restart: unless-stopped
     deploy: *resources-medium
 
@@ -1039,6 +1046,7 @@ services:
       - grafana-data:/var/lib/grafana
       - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
       - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/openwebui-dashboards:/etc/grafana/dashboards/openwebui:ro
       - ./grafana/start.sh:/etc/grafana/stack/start.sh:ro
       - ./grafana/alerting:/etc/grafana/stack/alerting:ro
       - ./grafana/notifications:/etc/grafana/stack/notifications:ro

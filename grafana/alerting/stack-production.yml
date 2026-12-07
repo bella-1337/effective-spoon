@@ -110,84 +110,6 @@ groups:
           severity: critical
           source: litellm-stack
 
-      - uid: langfuse-clickhouse-unavailable
-        title: Langfuse ClickHouse metrics are unavailable
-        condition: A
-        data:
-          - refId: A
-            datasourceUid: prom
-            relativeTimeRange: { from: 600, to: 0 }
-            model:
-              datasource: { type: prometheus, uid: prom }
-              editorMode: code
-              expr: (up{job="langfuse-clickhouse"} == bool 0) or absent(up{job="langfuse-clickhouse"})
-              instant: true
-              intervalMs: 1000
-              maxDataPoints: 43200
-              range: false
-              refId: A
-        noDataState: Alerting
-        execErrState: Alerting
-        for: 5m
-        annotations:
-          summary: "Prometheus cannot scrape Langfuse ClickHouse"
-          description: "The always-on ClickHouse metrics endpoint has been unavailable for five minutes."
-        labels:
-          severity: critical
-          source: litellm-stack
-
-      - uid: langfuse-clickhouse-disk-low
-        title: Langfuse ClickHouse filesystem space is low
-        condition: A
-        data:
-          - refId: A
-            datasourceUid: prom
-            relativeTimeRange: { from: 900, to: 0 }
-            model:
-              datasource: { type: prometheus, uid: prom }
-              editorMode: code
-              expr: ClickHouseAsyncMetrics_FilesystemMainPathAvailableBytes{job="langfuse-clickhouse"} / ClickHouseAsyncMetrics_FilesystemMainPathTotalBytes{job="langfuse-clickhouse"} < bool 0.15
-              instant: true
-              intervalMs: 1000
-              maxDataPoints: 43200
-              range: false
-              refId: A
-        noDataState: Alerting
-        execErrState: Alerting
-        for: 15m
-        annotations:
-          summary: "Langfuse ClickHouse filesystem has less than 15% free space"
-          description: "ClickHouse has reported sustained filesystem pressure for 15 minutes."
-        labels:
-          severity: critical
-          source: litellm-stack
-
-      - uid: langfuse-clickhouse-log-storm
-        title: Langfuse ClickHouse retained logs are growing rapidly
-        condition: A
-        data:
-          - refId: A
-            datasourceUid: prom
-            relativeTimeRange: { from: 900, to: 0 }
-            model:
-              datasource: { type: prometheus, uid: prom }
-              editorMode: code
-              expr: rate(ClickHouseProfileEvents_AsyncLoggingTextLogTotalMessages{job="langfuse-clickhouse"}[5m]) > bool 5
-              instant: true
-              intervalMs: 1000
-              maxDataPoints: 43200
-              range: false
-              refId: A
-        noDataState: Alerting
-        execErrState: Alerting
-        for: 15m
-        annotations:
-          summary: "ClickHouse is retaining more than five log messages per second"
-          description: "Warning-or-higher ClickHouse diagnostics have remained above the bounded steady-state threshold for 15 minutes."
-        labels:
-          severity: warning
-          source: litellm-stack
-
       - uid: lens-not-ready
         title: LiteLLM Lens is not ready
         condition: A
@@ -215,8 +137,9 @@ groups:
           severity: warning
           source: litellm-stack
 
-      - uid: d3-mini-unavailable
-        title: On-host D3-mini is unavailable
+
+      - uid: bge-m3-unavailable
+        title: On-host BGE-M3 is unavailable
         condition: A
         data:
           - refId: A
@@ -225,20 +148,20 @@ groups:
             model:
               datasource: { type: prometheus, uid: prom }
               editorMode: code
-              expr: up{job="d3-mini"} == bool 0
+              expr: up{job="bge-m3"} == bool 0
               instant: true
               intervalMs: 1000
               maxDataPoints: 43200
               range: false
               refId: A
-        # The optional d3 profile has no target while d3-mini is stopped.
+        # The optional bge-m3 profile has no target while bge-m3 is stopped.
         noDataState: OK
         execErrState: Alerting
         # A first start downloads and loads the model before /metrics answers.
         for: 20m
         annotations:
-          summary: "On-host D3-mini has not answered for 20 minutes"
-          description: "Prometheus cannot scrape d3-mini, so the claude-router routers classify every request with LiteLLM's local heuristic. Check the d3-mini logs for CUDA, out-of-memory, or start-up errors and the d3-mini-download result."
+          summary: "On-host BGE-M3 has not answered for 20 minutes"
+          description: "Prometheus cannot scrape bge-m3, so litellm-dev's semantic cache, vector store, MCP tool filter, and Xberg auto-index cannot embed. Check the bge-m3 logs for CUDA, out-of-memory, or start-up errors and the bge-m3-download result."
         labels:
           severity: warning
           source: litellm-stack

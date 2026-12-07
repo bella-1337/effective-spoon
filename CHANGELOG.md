@@ -8,6 +8,165 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- [Open WebUI](docs/open-webui.md) as the optional `openwebui` profile
+  (`ghcr.io/open-webui/open-webui:v0.13.5`, pinned by digest) at
+  `OPENWEBUI_HOST`. It chats through the production gateway on the internal
+  network with its own virtual key, and forwards each signed-in user:
+  `user_header_mappings` in `litellm/config.prod.yaml` records
+  `X-OpenWebUI-User-Id` as the request's LiteLLM user and
+  `X-OpenWebUI-User-Email` as its customer, so spend, customer budgets, and
+  logs name the person rather than the shared key.
+  - Accounts, chats, and settings live in a new `openwebui` database and role
+    in the shared PostgreSQL, created by the one-shot `openwebui-db-init`;
+    uploads and the vector index live in the `openwebui-data` volume.
+    `./scripts/maintenance.py backup` does not dump that database yet; the
+    guide gives the backup commands.
+  - `openwebui-preflight` refuses to start without the secrets, a dedicated
+    `sk-` virtual key (not the master key), and a first administrator, whom
+    Open WebUI creates on its first start so nobody can claim the instance by
+    signing up first. Open WebUI then turns sign-up off; administrators turn
+    it back on, and new accounts wait as `pending` until approved.
+  - `OFFLINE_MODE` keeps it from downloading models or checking for updates;
+    the image bundles its embedding and speech-to-text models. Ollama,
+    community sharing, and telemetry are off. Prometheus probes it as job
+    `openwebui`, and the **Open WebUI is not ready** alert covers it.
+  - Why this approach: the BerriAI Inference Stack (v0.4.2) has no Open WebUI
+    and forwards no end-user identity. The forwarding follows LiteLLM's own
+    Open WebUI tutorial; the Traefik header strip below is this stack's
+    addition. The image is under the Open WebUI License, which forbids
+    removing its branding above 50 users.
+  - Branding: Open WebUI shows `BRAND_COMPANY_NAME` as
+    `<name> AI Chat (Open WebUI)` through its own `WEBUI_NAME` setting. Its
+    logo, favicon, and splash stay Open WebUI's, because its licence forbids
+    replacing them above 50 users and this stack is sized for about 200. A
+    contract rejects mounts over Open WebUI's built-in images and
+    `CUSTOM_NAME`, which downloads branding from `api.openwebui.com`.
+  - Tools for every approved user: web search on the stack's SearXNG, and
+    the Xberg extraction MCP server through `litellm-prod`'s `/xberg/mcp` with
+    Open WebUI's key, which now needs `object_permission.mcp_servers:
+    ["xberg"]`. Open WebUI forwards the user on tool calls too. Web search
+    calls SearXNG directly, because Open WebUI's search client cannot use
+    LiteLLM's `/v1/search`; those queries are not logged or attributed by
+    LiteLLM, and Open WebUI uses the snippets without fetching the pages.
+    The reference stack has no search or MCP tools. Contracts keep the
+    SearXNG URL internal, the page loader off, and every seeded tool server
+    behind `litellm-prod` with a bearer key; the preflight limits the key to
+    characters safe in the tool-server JSON. Open WebUI keeps these settings
+    in its database after the first start, so the guide covers changing and
+    rotating them in the Admin Panel.
+  - Uploaded files are extracted by Xberg: the new `openwebui-xberg` service
+    runs `xberg serve` (same pinned image, SSRF policy file, sandbox resolver,
+    and egress proxy as `xberg`) on the internal `xberg-sandbox` network,
+    which Open WebUI now joins, and Open WebUI's `external` content
+    extraction engine calls its `PUT /process`. Xberg's API has no
+    authentication, so the sandbox network is its boundary; uploads skip
+    LiteLLM. CORS allows no browser origin. Contracts keep the extractor on
+    the sandbox network only, read-only, on the sandbox resolver and proxy,
+    with the same policy file and image as `xberg`. Sizing for the profile
+    rises by 1 GB and 1 CPU.
+  - OpenTelemetry: Open WebUI sends metrics and spans to Alloy. Alloy
+    remote-writes its metrics to Prometheus (`job="open-webui"`; Prometheus
+    now runs with `--web.enable-remote-write-receiver`) and writes only its
+    inbound server spans to Loki, because its client spans are named by
+    full URL, search queries included. Grafana shows them in a new
+    **Open WebUI** folder with an **Open WebUI** dashboard; the **Open WebUI
+    is not ready** alert moved there too, into `grafana/alerting/openwebui.yml`.
+    The folder contract now allows exactly the LiteLLM and Open WebUI folders.
+
+### Changed
+
+- The Claude routers classify with Strands Decider v2 E4B
+  (`StrandsAgents/strands-decider-E4B-gemma4-v2-2611`) instead of D3-mini.
+  It runs only on the remote GPU host, from an image this repository builds
+  (`gpu-host/decider/`): a base image pinned by digest, a hash-locked
+  `strands-decider[cuda]==0.4.0`, non-root and read-only, with the weights
+  downloaded once at the operator's pinned `DECIDER_MODEL_REVISION` and
+  served offline. The `strands-decider` server has no authentication, so the
+  host's TLS proxy publishes only `POST /v1/systemone` and `GET /health` and
+  requires the bearer key. The gateways call it as the `strands-decider` model
+  (`strands_decider/strands-decider-E4B-gemma4-v2-2611`, LiteLLM's own
+  provider) over HTTPS only; `CLAUDE_ROUTER_CLASSIFIER` takes
+  `strands-decider` or `heuristic`. The code, the fine-tuned weights, and the
+  Gemma 4 base are Apache-2.0. Strands recommends a 40 GB GPU for E4B; the
+  GPU host has 48 GB. Not yet run on a GPU: no NVIDIA GPU was available and
+  huggingface.co was unreachable when this was written.
+  - Upgrade: rename `D3_DECISION_API_BASE` and `D3_DECISION_API_KEY` in
+    `.env` to `STRANDS_DECIDER_API_BASE` and `STRANDS_DECIDER_API_KEY`, and
+    redeploy the GPU host with `gpu-host/deploy.py`. A leftover
+    `D3_DECISION_API_BASE` or `CLAUDE_ROUTER_CLASSIFIER=d3-mini` stops the
+    gateway with a message naming the new settings.
+  - `coding-router-compare` takes `--decider NAME=MODEL@URL` instead of
+    `--d3`, reads `STRANDS_DECIDER_API_KEY`, trusts `GPU_HOST_CA_BUNDLE` (or
+    `--ca-bundle`), and reports `decider_answered`.
+  - Why this approach: the BerriAI Inference Stack has no complexity
+    classifier model. The classifier no longer runs on the vLLM OpenAI image,
+    and Strands publishes no container image, so the stack builds its own
+    from Strands' reference server (`strands-decider serve`).
+- BGE-M3 moved from the GPU host to the stack host, as the optional
+  [`bge-m3` profile](docs/bge-m3-on-host.md) for `litellm-dev`. Text
+  Embeddings Inference (the same pinned `cuda-1.9.4` image) serves
+  `BAAI/bge-m3` at revision `5617a9f…` on the internal `bge-m3-local`
+  network, shared only with `litellm-dev` and Prometheus, with no route out
+  of the host; a one-shot `bge-m3-download` fetches the revision with the
+  pinned prod LiteLLM image, and the server reads it offline. It needs about
+  4 GiB of the host GPU. Prometheus scrapes it as job `bge-m3`, and the
+  **On-host BGE-M3 is unavailable** alert covers it.
+  - Upgrade: set `BGE_M3_API_BASE=http://bge-m3:8080/v1` and a new random
+    `BGE_M3_API_KEY` in `.env`, add `--profile bge-m3` next to `dev`, and
+    remove the old `https://…:9443/v1` value; the gateway now accepts only
+    the on-host address.
+
+### Removed
+
+- The on-host `d3` profile (`d3-mini-preflight`, `d3-mini-download`,
+  `d3-mini` on `vllm/vllm-openai`), its `d3-local` and `d3-download`
+  networks, the `d3-mini-models` volume, every `D3_*` variable in
+  `.env.optional`, the Prometheus `d3-mini` job, and the **On-host D3-mini is
+  unavailable** alert. D3-mini also left the GPU host. Remove the volume with
+  `docker volume rm <project>_d3-mini-models` once nothing needs it.
+- The optional Langfuse integration. Grafana is the stack's observability UI:
+  gateway and Open WebUI spans reach Loki through Alloy, and metrics
+  reach Prometheus. The BerriAI reference stack has no Langfuse either. Gone
+  are the `langfuse` profile and its services (web, worker, PostgreSQL,
+  ClickHouse and its observability setup, Redis, MinIO, and preflight), the
+  gateways' `langfuse_otel` callback and the `langfuse_user_attribution`
+  pre-call hook, the `LITELLM_LANGFUSE` switch and every `LANGFUSE_*`
+  variable, the `LANGFUSE_WEB_HOST` and `LANGFUSE_S3_HOST` routes, the
+  Prometheus scrape job and three ClickHouse alerts, the `upgrade-check`
+  attribution test, the `upgrade-verify` `langfuse` check, the game-day
+  Langfuse drill (drill 3 now isolates Lens), diagram 04, and the
+  documentation. `upgrade-verify`'s `observability` check now verifies the
+  gateways' span-privacy settings instead. Lens is now the only gateway
+  integration.
+
+  Upgrading leaves the old containers and volumes in place. Back up anything
+  you still need from them first. Then start the stack with your usual
+  profiles plus `--remove-orphans`, which removes the Langfuse containers, and
+  delete the volumes:
+
+  ```sh
+  docker compose --env-file .env --env-file .env.optional \
+    --profile prod --profile dev up -d --remove-orphans
+  docker volume ls --filter name=langfuse
+  docker volume rm <project>_langfuse-postgres-data <project>_langfuse-clickhouse-data \
+    <project>_langfuse-clickhouse-logs <project>_langfuse-minio-data <project>_langfuse-redis-data
+  ```
+
+  Delete the `LANGFUSE_*` and `LITELLM_LANGFUSE` values from `.env` and
+  `.env.optional`, and the two Langfuse DNS records.
+
+### Security
+
+- Traefik's `websecure` entrypoint now runs `edge-strip-identity-headers`,
+  which removes every `X-OpenWebUI-*` user, role, chat, and message header from
+  public requests. Without it, any client with a virtual key could make the
+  production gateway bill or log a request as another person. A new contract
+  fails when a gateway config trusts an identity header (`user_header_mappings`
+  or `user_header_name`) that the middleware does not remove. Recreate
+  `traefik` and `litellm-prod` when upgrading.
+
 ## [v0.9.1] - 2026-12-06
 
 ### Security
@@ -775,8 +934,8 @@ All notable changes to this stack are recorded here. The format follows
   now checked against it, and the requester chooses the approach before it is
   implemented (SKILL.md guardrail 9).
 - Optional `d3` profile: D3-mini on the stack host's own NVIDIA GPU, sized for
-  a single 16 GB RTX PRO 2000 Blackwell. See
-  [On-host D3-mini](docs/d3-mini-on-host.md).
+  a single 16 GB RTX PRO 2000 Blackwell (since removed; see the Unreleased
+  notes).
   - It runs on the official `vllm/vllm-openai:v0.33.0` image, pinned by digest.
     Both gateways reach it only on the new internal `d3-local` network, at
     `D3_DECISION_API_BASE=http://d3-mini:8000`.
@@ -808,7 +967,7 @@ All notable changes to this stack are recorded here. The format follows
   labelled prompts, using LiteLLM's own router code in the pinned prod image.
   It reports accuracy, routing too low or too high, D3 fallbacks, and latency,
   and never prints or stores prompt text. See
-  [On-host D3-mini](docs/d3-mini-on-host.md#compare-classifiers-on-your-prompts).
+  [Compare classifiers on your prompts](docs/data-sovereignty.md#compare-classifiers-on-your-prompts).
 
 ### Changed
 

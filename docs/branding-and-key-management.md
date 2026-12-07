@@ -28,6 +28,10 @@ no setting for the page title, login heading, colours, or fonts, so this stack
 does not change them. See [`branding/README.md`](../branding/README.md) and the
 [environment variable reference](environment-variables.md#corporate-branding).
 
+The optional Open WebUI chat interface shows `BRAND_COMPANY_NAME` as
+`<name> AI Chat (Open WebUI)`, for example **Foo-Bar AI Chat (Open WebUI)**, and keeps its own logo and favicon, as its
+licence requires above 50 users. See [Open WebUI](open-webui.md#branding).
+
 ## Automatic virtual-key rotation
 
 LiteLLM 1.104 exposes per-key auto-rotation settings in the UI, but key

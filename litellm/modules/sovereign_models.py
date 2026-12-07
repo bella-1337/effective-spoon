@@ -31,12 +31,13 @@ ROUTERS = (
 )
 ROUTER_NAMES = frozenset(name for name, _ in ROUTERS)
 # Names the static configs already use for self-hosted and internal models.
-RESERVED_MODEL_NAMES = frozenset({"d3-mini", "bge-m3", "test-model", *ROUTER_NAMES})
+RESERVED_MODEL_NAMES = frozenset({"strands-decider", "bge-m3", "test-model", *ROUTER_NAMES})
 # LiteLLM maps reasoning_effort to adaptive thinking with output_config.effort
 # on current Claude models, and to each provider's own effort setting elsewhere.
 REASONING_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 EFFORT_VARIANTS_ENV = "MODEL_EFFORT_VARIANTS"
-D3_API_BASE_ENV = "D3_DECISION_API_BASE"
+DECIDER_API_BASE_ENV = "STRANDS_DECIDER_API_BASE"
+DECIDER_MODEL_NAME = "strands-decider"
 # coding-router became claude-router; a leftover value must stop the gateway,
 # not silently remove the router that clients call.
 LEGACY_ROUTER_ENV = "CODING_ROUTER_DEFAULT_MODEL"
@@ -262,27 +263,34 @@ def tier_keywords(environ: Mapping[str, str], name: str) -> list[str]:
 
 
 def router_classifier(environ: Mapping[str, str]) -> dict[str, Any]:
-    """Classifier settings: D3-mini with a short timeout, or the call-free heuristic.
+    """Classifier settings: Strands Decider with a short timeout, or the call-free heuristic.
 
-    D3-mini is the default only while D3_DECISION_API_BASE is set; without the
-    GPU host (or the d3 profile) the routers use the heuristic.
+    The Strands Decider is the default only while STRANDS_DECIDER_API_BASE is
+    set; without the GPU host the routers use the heuristic.
     """
-    d3_configured = bool(environ.get(D3_API_BASE_ENV, "").strip())
+    decider_configured = bool(environ.get(DECIDER_API_BASE_ENV, "").strip())
     classifier = environ.get("CLAUDE_ROUTER_CLASSIFIER", "").strip().lower() or (
-        "d3-mini" if d3_configured else "heuristic"
+        DECIDER_MODEL_NAME if decider_configured else "heuristic"
     )
-    if classifier == "d3-mini" and not d3_configured:
-        raise ValueError(f"CLAUDE_ROUTER_CLASSIFIER=d3-mini needs {D3_API_BASE_ENV}")
+    if classifier == "d3-mini":
+        raise ValueError(
+            f"CLAUDE_ROUTER_CLASSIFIER=d3-mini was removed; use {DECIDER_MODEL_NAME} "
+            f"(with {DECIDER_API_BASE_ENV}) or heuristic"
+        )
+    if classifier == DECIDER_MODEL_NAME and not decider_configured:
+        raise ValueError(f"CLAUDE_ROUTER_CLASSIFIER={DECIDER_MODEL_NAME} needs {DECIDER_API_BASE_ENV}")
     timeout_ms = env_int(environ, "CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS", DEFAULT_CLASSIFIER_TIMEOUT_MS, 100, 30000)
     if classifier == "heuristic":
         if environ.get("CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS", "").strip():
-            raise ValueError("CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS applies only to CLAUDE_ROUTER_CLASSIFIER=d3-mini")
+            raise ValueError(
+                f"CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS applies only to CLAUDE_ROUTER_CLASSIFIER={DECIDER_MODEL_NAME}"
+            )
         return {"classifier_type": "heuristic"}
-    if classifier != "d3-mini":
-        raise ValueError("CLAUDE_ROUTER_CLASSIFIER must be d3-mini or heuristic")
+    if classifier != DECIDER_MODEL_NAME:
+        raise ValueError(f"CLAUDE_ROUTER_CLASSIFIER must be {DECIDER_MODEL_NAME} or heuristic")
     return {
         "classifier_type": "oss_classifier",
-        "opensource_classifier_config": {"deployment_name": "d3-mini", "timeout_ms": timeout_ms},
+        "opensource_classifier_config": {"deployment_name": DECIDER_MODEL_NAME, "timeout_ms": timeout_ms},
         # A timed-out or failed classification is scored locally instead of
         # sending every such request to the default model.
         "classifier_fallback": "heuristic",

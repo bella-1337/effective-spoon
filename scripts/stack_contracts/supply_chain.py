@@ -28,6 +28,7 @@ LOCAL_BUILD_DOCKERFILES = (
     Path("security") / "image-monitor.Dockerfile",
     Path("presidio") / "Dockerfile",
     Path("docs-site") / "Dockerfile",
+    Path("gpu-host") / "decider" / "Dockerfile",
 )
 
 

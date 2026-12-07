@@ -28,7 +28,65 @@ def traefik_dynamic_config_failures(source: str) -> list[str]:
     return []
 
 
-EDGE_MIDDLEWARES = ("edge-security-headers", "edge-rate-limit", "edge-in-flight")
+EDGE_MIDDLEWARES = (
+    "edge-security-headers",
+    "edge-strip-identity-headers",
+    "edge-rate-limit",
+    "edge-in-flight",
+)
+
+
+IDENTITY_STRIP_MIDDLEWARE = "edge-strip-identity-headers"
+
+
+def gateway_identity_headers(gateway_config_source: str) -> set[str]:
+    """Header names a LiteLLM config trusts for the request's user or customer."""
+    settings = stack_yaml.mapping(
+        stack_yaml.mapping(stack_yaml.loads(gateway_config_source)).get("general_settings")
+    )
+    headers = {
+        str(stack_yaml.mapping(entry).get("header_name"))
+        for entry in stack_yaml.sequence(settings.get("user_header_mappings"))
+        if stack_yaml.mapping(entry).get("header_name")
+    }
+    legacy = settings.get("user_header_name")
+    if isinstance(legacy, str) and legacy.strip():
+        headers.add(legacy.strip())
+    return headers
+
+
+def identity_header_strip_failures(
+    traefik_source: str, gateway_config_sources: Mapping[str, str]
+) -> list[str]:
+    """Require Traefik to remove every header a gateway trusts for identity.
+
+    A gateway that maps a request header to its LiteLLM user or customer would
+    otherwise let any public client with a key bill or log as another person.
+    """
+    middlewares = stack_yaml.mapping(
+        stack_yaml.mapping(stack_yaml.mapping(stack_yaml.loads(traefik_source)).get("http")).get(
+            "middlewares"
+        )
+    )
+    custom = stack_yaml.mapping(
+        stack_yaml.mapping(middlewares.get(IDENTITY_STRIP_MIDDLEWARE).get("headers"))
+        if isinstance(middlewares.get(IDENTITY_STRIP_MIDDLEWARE), dict)
+        else {}
+    ).get("customRequestHeaders")
+    stripped = {
+        str(name).lower()
+        for name, value in stack_yaml.mapping(custom).items()
+        if value == ""
+    }
+    failures: list[str] = []
+    for config_name, source in sorted(gateway_config_sources.items()):
+        for header in sorted(gateway_identity_headers(source)):
+            if header.lower() not in stripped:
+                failures.append(
+                    f"{config_name} trusts identity header {header}, which Traefik "
+                    f"{IDENTITY_STRIP_MIDDLEWARE} does not remove from public requests"
+                )
+    return failures
 
 
 WEAK_TLS12_CIPHER_RE = re.compile(r"_CBC_|_SHA$|_RC4_|_3DES_")

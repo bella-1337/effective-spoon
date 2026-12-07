@@ -13,7 +13,7 @@ host) runs on infrastructure you operate.
 1. `DATA_SOVEREIGNTY_REGION` in `.env` names the region. It is required.
 2. Each cloud provider has its own optional model list in `.env`. No model is
    required: if every list is empty, the gateways start with no cloud models
-   and serve only the self-hosted ones (`d3-mini`, plus `bge-m3` and the mock
+   and serve only the self-hosted ones (`strands-decider`, plus `bge-m3` and the mock
    `test-model` in development).
 3. Both gateways start through `litellm/modules/prepare_runtime_config.py`. It
    calls `litellm/modules/sovereign_models.py`, which turns the lists into
@@ -58,7 +58,7 @@ deployment can process anywhere.
 
 Every list is comma-separated. By default, the public model name clients use is
 derived from the ID. Write `name=ID` to choose a different name. Names must be
-unique across providers and must not be `d3-mini`, `bge-m3`, `test-model`,
+unique across providers and must not be `strands-decider`, `bge-m3`, `test-model`,
 `claude-router`, `claude-router-high-complexity`, or
 `claude-router-max-complexity`.
 
@@ -216,14 +216,14 @@ How each request is routed:
 1. **Keywords.** A prompt containing a word from `CLAUDE_ROUTER_<TIER>_KEYWORDS`
    goes straight to that tier, with no classification. If several tiers match,
    the highest wins.
-2. **Classification.** D3-mini classifies the prompt, on the remote GPU host
-   or, with the optional [`d3` profile](d3-mini-on-host.md), on the stack host
-   itself, so the prompt never leaves it. With
-   `CLAUDE_ROUTER_CLASSIFIER=heuristic`, or when `D3_DECISION_API_BASE` is
+2. **Classification.** The Strands Decider v2 E4B classifies the prompt on
+   the remote GPU host ([`gpu-host/`](../gpu-host/README.md)), your own
+   hardware, reached over TLS with a bearer key. With
+   `CLAUDE_ROUTER_CLASSIFIER=heuristic`, or when `STRANDS_DECIDER_API_BASE` is
    empty because no GPU host is connected, LiteLLM scores it locally instead,
-   with no model call. If D3-mini fails or takes longer than
-   `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3000), the request is scored
-   locally.
+   with no model call, so the prompt never leaves the stack host. If the
+   Decider fails or takes longer than `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS`
+   (default 3000), the request is scored locally.
 3. **Choosing a model in the tier.** A tier that lists several models picks one
    at random. With `CLAUDE_ROUTER_ADAPTIVE=true`, it learns from results which
    model works best, and stores what it learns in the gateway's PostgreSQL
@@ -247,6 +247,87 @@ The router itself is beta in LiteLLM, and its settings can change between
 releases. `./scripts/maintenance.py upgrade-check` starts the candidate image
 with tier pools, keywords, adaptive selection, and session affinity enabled, so
 an upgrade that drops one of them fails the check.
+
+### Compare classifiers on your prompts
+
+Before choosing between LiteLLM's heuristic, its trained `heuristic_v2`
+predictor, and the Strands Decider, measure them on your own prompts. No
+published benchmark compares them for tier routing.
+`./scripts/maintenance.py coding-router-compare` classifies a labelled prompt
+file with each of them. It runs inside the pinned prod LiteLLM image, with
+the same code, tier descriptions, timeout, and heuristic fallback as the
+gateways.
+
+#### Prepare labelled prompts
+
+Spend logs do not store prompts, so collect a sample yourself, following
+your data-protection policy, and label each prompt with the tier it should
+get. Aim for a few hundred prompts that match your real traffic, including
+long agent requests with their system prompts. Keep the file outside the
+repository with mode `0600`; the script refuses a file that other users can
+read.
+
+```json
+{"id": "add-endpoint", "prompt": "Add a paginated GET /orders endpoint with tests.", "system_prompt": "You are a coding agent.", "expected_tier": "COMPLEX"}
+{"id": "split-monolith", "prompt": "Plan how to split this monolith into services.", "expected_tier": "REASONING", "acceptable_tiers": ["COMPLEX"]}
+```
+
+`expected_tier` is one of `SIMPLE`, `MEDIUM`, `COMPLEX`, or `REASONING`.
+`id`, `system_prompt`, and `acceptable_tiers` are optional. A full example is
+in `scripts/tests/fixtures/coding-router-eval.example.jsonl`.
+
+#### Run the comparison
+
+The heuristics alone need no GPU and no network; the classifier container then
+runs with no network at all:
+
+```sh
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl
+```
+
+With the GPU host running, add the Strands Decider:
+
+```sh
+./scripts/maintenance.py coding-router-compare --prompts ~/router-eval.jsonl \
+  --decider strands-decider=strands-decider-E4B-gemma4-v2-2611@https://<DECIDER_SERVER_NAME>:8443 \
+  --report ~/router-eval-decider.json
+```
+
+`--decider` is `NAME=MODEL@URL`, with a base URL without credentials or a
+path; repeat it to compare several endpoints. The script reads
+`STRANDS_DECIDER_API_KEY` from the environment or `.env` and passes it to the
+container through its environment, never on the command line. With
+`--decider`, the container uses Docker's default bridge network so it can
+reach the GPU host; `--network` overrides that. To trust the GPU host's mkcert
+certificate, it mounts `GPU_HOST_CA_BUNDLE`, or the file named by
+`--ca-bundle`, read-only and points `SSL_CERT_FILE` at it, as the gateways do;
+build the bundle with `./scripts/maintenance.py gpu-host-ca-bundle`. The
+container has no capabilities, a read-only root filesystem, and an
+unprivileged user. Output and the optional `--report` file hold prompt ids and
+tiers only.
+
+#### Read the results
+
+| Column | Meaning |
+| --- | --- |
+| Exact | Chose the labelled tier |
+| Accept | Chose the labelled tier or one of `acceptable_tiers` |
+| Under | Chose a lower tier: a weaker model answers, a quality risk |
+| Over | Chose a higher tier: a more expensive model answers |
+| Errors | The classifier raised an error instead of choosing |
+
+For each Decider endpoint the script also reports how many prompts the Decider
+answered itself and how many of those matched the label (`decider_answered`
+and `decider_answered_exact` in the report), how many fell back to the
+heuristic and why, and the median and 95th percentile latency. A rejected
+request shows as `classifier_error`; a slow answer as `timeout`. Run again with
+a larger `--timeout-ms` to see the Decider's own choices without timeouts. The
+confusion tables show which tiers each classifier mixes up.
+
+The comparison measures tier choice against your labels, not the quality or
+cost of the final answers. It calls the Decider with LiteLLM's own HTTP client
+and request, not through the gateway's model list, so it does not test the
+gateway's connection to the Decider.
 
 ## Verify a deployment
 
@@ -273,6 +354,20 @@ therefore accepts its vLLM server only on `host.docker.internal`, a Compose
 service, or a private address, requires that server's API key, and refuses to
 start the gateway otherwise. See
 [Local-model assist](presidio-guardrails.md#local-model-assist).
+
+The optional Open WebUI (`openwebui` profile) offers only the models of the
+production gateway that its virtual key allows, so its requests pass the same
+region lock. Its own features run on the host: document embedding and speech
+recognition use the models bundled in its image, and `OFFLINE_MODE` stops
+update checks and model downloads. Its web search sends queries to the
+stack's SearXNG, which forwards them to public search engines as the gateway's
+`searxng-search` tool does; it does not pass through LiteLLM. Its Xberg
+extraction tool goes through the gateway, and uploaded files are extracted on
+the host by `openwebui-xberg`. An Open WebUI administrator can
+still add another model connection, tool server, or search engine in the Admin
+Panel, which would bypass the gateway. Restrict Open WebUI administrator
+accounts as you restrict the LiteLLM master key. See
+[Open WebUI](open-webui.md#tools).
 
 The region lock checks only the models wired from the environment at startup.
 Both configs set `store_model_in_db: true`, so an administrator can still add a

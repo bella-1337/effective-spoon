@@ -43,9 +43,6 @@ updates:
           - version-update:semver-major
     groups:
       # Components that must run the same version move together.
-      langfuse:
-        patterns:
-          - "*langfuse*"
       presidio:
         patterns:
           - "*presidio*"

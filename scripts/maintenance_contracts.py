@@ -18,9 +18,9 @@ from stack_contracts.compose import (
     COMPOSE_PROFILES,
     LENS_SERVICES,
     LENS_CORE_ENV_KEYS,
-    D3_SERVICES,
-    D3_CORE_ENV_KEYS,
-    D3_GATEWAYS,
+    BGE_M3_SERVICES,
+    BGE_M3_CORE_ENV_KEYS,
+    GATEWAYS,
     compose_profile_arguments,
     load_compose_config,
     required_dependency_names,
@@ -30,7 +30,7 @@ from stack_contracts.compose import (
     docs_compose_failures,
     _is_root_user,
     _command_option,
-    d3_compose_failures,
+    bge_m3_compose_failures,
     SHARED_COMPOSE_FRAGMENTS,
     shared_compose_fragment_failures,
     GATEWAY_BASE,
@@ -93,6 +93,7 @@ from stack_contracts.observability import (
     alert_rule_uids,
     GRAFANA_FOLDER,
     grafana_folder_failures,
+    alloy_openwebui_failures,
     _contains_url,
     grafana_notification_failures,
 )
@@ -103,6 +104,8 @@ from stack_contracts.edge import (
     WEAK_TLS12_CIPHER_RE,
     traefik_edge_hardening_failures,
     edge_and_abuse_compose_failures,
+    gateway_identity_headers,
+    identity_header_strip_failures,
     xberg_sandbox_policy_failures,
 )
 from stack_contracts.gateway import (
@@ -135,9 +138,9 @@ __all__ = [
     "COMPOSE_PROFILES",
     "LENS_SERVICES",
     "LENS_CORE_ENV_KEYS",
-    "D3_SERVICES",
-    "D3_CORE_ENV_KEYS",
-    "D3_GATEWAYS",
+    "BGE_M3_SERVICES",
+    "BGE_M3_CORE_ENV_KEYS",
+    "GATEWAYS",
     "compose_profile_arguments",
     "load_compose_config",
     "required_dependency_names",
@@ -147,7 +150,7 @@ __all__ = [
     "docs_compose_failures",
     "_is_root_user",
     "_command_option",
-    "d3_compose_failures",
+    "bge_m3_compose_failures",
     "SHARED_COMPOSE_FRAGMENTS",
     "shared_compose_fragment_failures",
     "GATEWAY_BASE",
@@ -202,6 +205,7 @@ __all__ = [
     "alert_rule_uids",
     "GRAFANA_FOLDER",
     "grafana_folder_failures",
+    "alloy_openwebui_failures",
     "_contains_url",
     "grafana_notification_failures",
     "_mentions",
@@ -210,6 +214,8 @@ __all__ = [
     "WEAK_TLS12_CIPHER_RE",
     "traefik_edge_hardening_failures",
     "edge_and_abuse_compose_failures",
+    "gateway_identity_headers",
+    "identity_header_strip_failures",
     "xberg_sandbox_policy_failures",
     "_litellm_settings",
     "_positive_int",
@@ -240,6 +246,12 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
         traefik_source = traefik_dynamic.read_text(encoding="utf-8")
         failures.extend(traefik_dynamic_config_failures(traefik_source))
         failures.extend(traefik_edge_hardening_failures(traefik_source))
+        gateway_configs = {
+            f"litellm/{name}": (root / "litellm" / name).read_text(encoding="utf-8")
+            for name in ("config.base.yaml", "config.prod.yaml", "config.dev.yaml")
+            if (root / "litellm" / name).is_file() and not (root / "litellm" / name).is_symlink()
+        }
+        failures.extend(identity_header_strip_failures(traefik_source, gateway_configs))
 
     failures.extend(xberg_sandbox_policy_failures(root))
     failures.extend(litellm_guardrail_failures(root))
@@ -283,11 +295,11 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                     f"Default observability service is in the optional Compose file: {service}"
                 )
         optional_services = (
-            "langfuse-web",
             "lens",
             "lens-clickhouse",
+            "openwebui",
             "image-security-monitor",
-            "d3-mini",
+            "bge-m3",
         )
         for service in optional_services:
             if service in core_declared:
@@ -345,19 +357,13 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 },
             )
         )
-        core_langfuse_keys = {
-            "LANGFUSE_PUBLIC_KEY",
-            "LANGFUSE_SECRET_KEY",
-            "LANGFUSE_USER_ID_SALT",
-        }
         misplaced_optional_keys = {
             key
             for key in core_env_keys
-            if key.startswith(("LANGFUSE_", "LENS_", "IMAGE_SECURITY_"))
-            and key not in core_langfuse_keys
+            if key.startswith(("LENS_", "IMAGE_SECURITY_"))
             and key not in LENS_CORE_ENV_KEYS
         } | {
-            key for key in core_env_keys if key.startswith("D3_") and key not in D3_CORE_ENV_KEYS
+            key for key in core_env_keys if key.startswith("BGE_M3_") and key not in BGE_M3_CORE_ENV_KEYS
         }
         if misplaced_optional_keys:
             failures.append(
@@ -378,30 +384,21 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 "Core variables are missing from .env.example: "
                 + ", ".join(sorted(missing_core_keys))
             )
-        missing_core_langfuse_keys = core_langfuse_keys - core_env_keys
-        if missing_core_langfuse_keys:
-            failures.append(
-                "Core-consumed Langfuse variables are missing from .env.example: "
-                + ", ".join(sorted(missing_core_langfuse_keys))
-            )
-        duplicated_core_langfuse_keys = core_langfuse_keys & optional_env_keys
-        if duplicated_core_langfuse_keys:
-            failures.append(
-                "Core-consumed Langfuse variables remain in .env.optional.example: "
-                + ", ".join(sorted(duplicated_core_langfuse_keys))
-            )
         missing_core_lens_keys = LENS_CORE_ENV_KEYS - core_env_keys
         if missing_core_lens_keys:
             failures.append(
                 "Core-consumed Lens variables are missing from .env.example: "
                 + ", ".join(sorted(missing_core_lens_keys))
             )
-        duplicated_core_d3_keys = D3_CORE_ENV_KEYS & optional_env_keys
-        if duplicated_core_d3_keys:
+        duplicated_core_bge_m3_keys = BGE_M3_CORE_ENV_KEYS & optional_env_keys
+        if duplicated_core_bge_m3_keys:
             failures.append(
-                "Core-consumed D3 variables remain in .env.optional.example: "
-                + ", ".join(sorted(duplicated_core_d3_keys))
+                "Core-consumed BGE-M3 variables remain in .env.optional.example: "
+                + ", ".join(sorted(duplicated_core_bge_m3_keys))
             )
+        leftover_d3_keys = {key for key in core_env_keys | optional_env_keys if key.startswith("D3_")}
+        if leftover_d3_keys:
+            failures.append("Removed D3-mini variables remain in the env examples: " + ", ".join(sorted(leftover_d3_keys)))
         duplicated_core_lens_keys = LENS_CORE_ENV_KEYS & optional_env_keys
         if duplicated_core_lens_keys:
             failures.append(
@@ -409,7 +406,6 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 + ", ".join(sorted(duplicated_core_lens_keys))
             )
         required_optional_keys = {
-            "LANGFUSE_POSTGRES_PASSWORD",
             "LENS_ADMIN_TOKEN",
             "LENS_CLICKHOUSE_PASSWORD",
             "IMAGE_SECURITY_UID",
@@ -430,6 +426,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             + ", ".join(sorted(missing_alerts))
         )
     failures.extend(grafana_folder_failures(root))
+    failures.extend(alloy_openwebui_failures(root))
     failures.extend(grafana_notification_failures(root))
 
     # The helpers' behaviour is covered by unit tests; the workflow bindings

@@ -31,13 +31,6 @@ scrape_configs:
   - job_name: cadvisor
     static_configs: [{ targets: ["cadvisor:8080"] }]
 
-  - job_name: langfuse-clickhouse
-    dns_sd_configs:
-      - names: ["langfuse-clickhouse"]
-        type: A
-        port: 9363
-        refresh_interval: 30s
-
   # Optional lens profile: the readiness probe exists only while the lens
   # service resolves, so a stack without the profile has no failing target.
   - job_name: lens
@@ -57,18 +50,38 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox:9115
 
-  # Optional d3 profile: vLLM's /metrics (no key needed; only the gateways,
-  # Prometheus, and Alloy share d3-local). The target exists only while d3-mini
-  # resolves.
-  - job_name: d3-mini
+  # Optional openwebui profile: the health probe exists only while the
+  # openwebui service resolves, so a stack without the profile has no failing
+  # target.
+  - job_name: openwebui
+    metrics_path: /probe
+    params: { module: [http_2xx] }
     dns_sd_configs:
-      - names: ["d3-mini"]
+      - names: ["openwebui"]
         type: A
-        port: 8000
+        port: 8080
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+        replacement: http://${1}/health
+      - target_label: instance
+        replacement: http://openwebui:8080/health
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # Optional bge-m3 profile: Text Embeddings Inference's /metrics (TEI serves
+  # it without the API key; only litellm-dev and Prometheus share
+  # bge-m3-local). The target exists only while bge-m3 resolves.
+  - job_name: bge-m3
+    dns_sd_configs:
+      - names: ["bge-m3"]
+        type: A
+        port: 8080
         refresh_interval: 30s
     relabel_configs:
       - target_label: instance
-        replacement: d3-mini:8000
+        replacement: bge-m3:8080
 
   - job_name: blackbox-http
     metrics_path: /probe

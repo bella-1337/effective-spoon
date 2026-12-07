@@ -95,9 +95,9 @@ module without a register entry and a config that lists an unknown module.
 | `D2P-011` | LiteLLM pgvector connector | `dev-only` | `unverified` | service |
 | `D2P-012` | Xberg automatic indexing | `dev-only` | `unverified` | callback |
 | `D2P-013` | Feature environment and secrets | `dev-only` | not version-gated | service |
-| `D2P-014` | Remote D3-mini decision model | shared | `unverified` | service |
+| `D2P-014` | Remote Strands Decider decision model | shared | `unverified` | service |
 | `D2P-015` | LiteLLM coding Auto Router | shared | `unverified` | config |
-| `D2P-016` | D3 DNS, TLS, and network policy | shared | not version-gated | infrastructure |
+| `D2P-016` | Decider DNS, TLS, and network policy | shared | not version-gated | infrastructure |
 | `D2P-017` | Automatic demo-data seeding | `never-promote` | not applicable | profile |
 | `D2P-018` | Dev database, hostname, and route | `never-promote` | not applicable | isolation |
 | `D2P-019` | Feature monitoring and dashboards | `dev-only` | not version-gated | observability |
@@ -129,7 +129,7 @@ Promotion plan:
 Tags: `register-added:v1.0.0`, `state:mixed`,
 `stable-support:unverified`, `activation:config`.
 
-Dev adds `test-model` and `bge-m3`. Both profiles expose `d3-mini` for direct
+Dev adds `test-model` and `bge-m3`. Both profiles expose `strands-decider` for direct
 Decisions calls and, when their `DEFAULT_MODEL` settings are set,
 `claude-router`, `claude-router-high-complexity`, and
 `claude-router-max-complexity` for four-tier coding classification.
@@ -138,7 +138,7 @@ Promotion plan:
 
 - `test-model`: tag `state:never-promote`; keep a regression assertion that it is
   absent from production.
-- `d3-mini` and `claude-router`: validate with `D2P-014` and `D2P-015`; assign
+- `strands-decider` and `claude-router`: validate with `D2P-014` and `D2P-015`; assign
   budgets, rate limits, tier models, and fallback behavior before broad access.
 - `bge-m3`: promote with `D2P-008`; do not expose it before production embedding
   capacity and access policy are defined.
@@ -235,16 +235,17 @@ Promotion plan:
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:not-litellm-only`, `activation:service`.
 
-Dev calls BGE-M3 on the remote GPU host, served by Text Embeddings Inference
-from the `gpu-host/` stack over verified TLS with an API key. The image and model
-revision are pinned in `gpu-host/compose.yml`.
+Dev calls BGE-M3 in the optional on-host `bge-m3` profile, served by Text
+Embeddings Inference on the stack host's GPU, on the internal `bge-m3-local`
+network with an API key. The image and model revision are pinned in
+`compose.optional.yml`.
 
 Promotion plan:
 
-1. Select a production embedding service: a separate instance of the remote
-   deployment or a managed service. Do not share the dev instance.
-2. Keep verified TLS and a production-only API key; consider a certificate from
-   the organisation's CA instead of the GPU host's mkcert CA.
+1. Select a production embedding service: a separate instance of the on-host
+   profile or a managed service. Do not share the dev instance.
+2. Keep the network internal and use a production-only API key; add verified
+   TLS if the service ever leaves the stack host.
 3. Review the pinned image and model artifact provenance and license.
 4. Validate 1,024-dimensional output compatibility and multilingual quality.
 5. Capacity-test GPU memory, concurrency, cold starts, and request limits.
@@ -338,21 +339,22 @@ Promotion plan:
 4. Never reuse dev credentials or publish resolved Compose output.
 5. Add rotation and revocation procedures.
 
-### D2P-014 - Remote D3-mini decision model
+### D2P-014 - Remote Strands Decider decision model
 
 Tags: `register-added:v1.0.0`, `state:shared`,
 `stable-support:unverified`, `activation:service`.
 
 Promotion plan:
 
-1. Deploy the pinned D3-mini CUDA image and model revision on the separate GPU
-   host with the `gpu-host/` stack (`gpu-host/deploy.py`).
+1. Build the Strands Decider image and deploy it with the pinned model revision
+   on the separate GPU host with the `gpu-host/` stack (`gpu-host/deploy.py`).
 2. Benchmark memory, latency, throughput, and thermal stability on the actual
-   16 GB GPU.
-3. Evaluate the four coding tiers on a representative, labeled prompt set.
+   GPU; Strands recommends 40 GB for E4B.
+3. Evaluate the four coding tiers on a representative, labeled prompt set with
+   `./scripts/maintenance.py coding-router-compare`.
 4. Test malformed requests, oversized input, concurrency, and model unavailability.
-5. Keep the D3 credential independent from LiteLLM client credentials and rotate it.
-6. Use `d3-nano` if D3-mini lacks safe memory headroom.
+5. Keep the Decider credential independent from LiteLLM client credentials and rotate it.
+6. Try a smaller Strands Decider v2 checkpoint if E4B lacks safe memory headroom.
 
 ### D2P-015 - LiteLLM coding Auto Router
 
@@ -361,14 +363,14 @@ Tags: `register-added:v1.0.0`, `state:shared`,
 
 Promotion plan:
 
-1. Keep `d3-mini` registered as a Decisions deployment in both profiles.
+1. Keep `strands-decider` registered as a Decisions deployment in both profiles.
 2. Keep clients on the normal LiteLLM authentication and policy boundary.
 3. Review SIMPLE, MEDIUM, COMPLEX, and REASONING model assignments.
 4. Review `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds) and keep the local heuristic fallback.
 5. Verify the classifier response header so fallback cannot masquerade as success.
 6. Monitor classifier latency, errors, tier distribution, and fallback rate.
 
-### D2P-016 - D3 DNS, TLS, and network policy
+### D2P-016 - Decider DNS, TLS, and network policy
 
 Tags: `register-added:v1.0.0`, `state:shared`,
 `stable-support:not-version-gated`, `activation:infrastructure`.
@@ -376,9 +378,10 @@ Tags: `register-added:v1.0.0`, `state:shared`,
 Promotion plan:
 
 1. Allocate an internal DNS name covered by an operator-managed certificate.
-2. Restrict the D3 port at the firewall to LiteLLM hosts.
+2. Restrict the Decider port at the firewall to LiteLLM hosts.
 3. Enforce TLS 1.2+ and certificate verification; never add an insecure mode.
-4. Expose only `/v1/systemone`, `/v1/decisions`, and model discovery.
+4. Expose only `POST /v1/systemone` and `GET /health`, with the bearer key
+   enforced by the proxy, because the Decider server has no authentication.
 5. Define credential and certificate rotation plus rollback procedures.
 
 ### D2P-017 - Automatic demo-data seeding
@@ -414,7 +417,7 @@ Tags: `register-added:v1.0.0`, `state:dev-only`,
 
 Feature monitoring includes LiteLLM classifier metrics and logs, pgvector
 dashboards, alerts, and the development PostgreSQL Grafana datasource. The
-separate D3 host must be monitored by its infrastructure owner.
+separate GPU host must be monitored by its infrastructure owner.
 
 Promotion plan:
 

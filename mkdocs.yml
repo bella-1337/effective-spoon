@@ -191,7 +191,7 @@ nav:
       - DNS entries: docs/dns-entries.md
       - Hardware sizing: docs/hardware-sizing.md
       - Remote GPU host: gpu-host/README.md
-      - On-host D3-mini: docs/d3-mini-on-host.md
+      - On-host BGE-M3: docs/bge-m3-on-host.md
       - Data sovereignty and regional models: docs/data-sovereignty.md
       - Environment variables: docs/environment-variables.md
       - Component versions: docs/component-versions.md
@@ -204,6 +204,7 @@ nav:
   - Operations:
       - Observability: docs/observability.md
       - LiteLLM Lens: docs/lens.md
+      - Open WebUI: docs/open-webui.md
       - Maintenance runtime: docs/maintenance-runtime.md
       - Backup and restore: docs/backup-and-restore.md
       - Upgrades and rollback: docs/upgrades-and-rollback.md

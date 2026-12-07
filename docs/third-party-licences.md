@@ -7,7 +7,7 @@ repository itself installs. Generated SBOMs
 (see [Generate SBOMs and licence evidence](image-security.md#generate-sboms-and-licence-evidence)) are
 supporting evidence; they cannot replace this register because scanners do not
 detect the licence of most single-binary applications (for example Grafana,
-Loki, MinIO, Traefik, Qdrant, and ClickHouse).
+Loki, Traefik, Qdrant, and ClickHouse).
 
 `./scripts/maintenance.py doctor` and `scripts/ci/validate.sh` fail when a
 Compose image, Dockerfile base image, auxiliary deployment image, or pinned
@@ -44,20 +44,16 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 
 | Image | Services (profile) | Licence | Category | Obligations and notes |
 | --- | --- | --- | --- | --- |
-| `ghcr.io/berriai/litellm:v1.108.9` | `litellm-prod` (prod) | MIT; `enterprise/` code under the BerriAI commercial licence | Permissive, with commercial add-ons | No key is configured. SSO beyond 5 users, audit logs, key rotation, team/key policy attachment, secret managers, IP allow-lists, organisations, and `DOCS_*`/`EMAIL_*` branding need a LiteLLM Enterprise licence. `store_audit_logs: true` writes nothing without a licence. |
+| `ghcr.io/berriai/litellm:v1.108.9` | `litellm-prod` (prod); `bge-m3-download` (bge-m3) | MIT; `enterprise/` code under the BerriAI commercial licence | Permissive, with commercial add-ons | No key is configured. SSO beyond 5 users, audit logs, key rotation, team/key policy attachment, secret managers, IP allow-lists, organisations, and `DOCS_*`/`EMAIL_*` branding need a LiteLLM Enterprise licence. `store_audit_logs: true` writes nothing without a licence. |
 | `ghcr.io/berriai/litellm:v1.111.0-dev.4` | `litellm-dev` (dev; nightly) | Same as above | Permissive, with commercial add-ons | Same as above. |
 | `litellm-pgvector:5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` (dev) | MIT (`BerriAI/litellm-pgvector`), built on the Python base below | Permissive | Local build from upstream commit `5bd8f3ab`; the image carries OCI source, revision, and licence labels. |
 | `litellm-lens:1.108.0-rc.1` | `lens` (lens) | MIT (`BerriAI/lens`; no `enterprise/` directory exists at the pinned commit), built on `cgr.dev/chainguard/wolfi-base` with Node.js (MIT) and Python 3.13 (PSF-2.0); bundled npm packages and Rust crates under their own licences | Permissive | Local build of upstream release-candidate commit `b2ac5f8a289c3f77f02b81d67ca1ee075bfead6d` (tag `v1.108.0-rc.1`) with the upstream `deploy/runtime/Dockerfile`, because Lens publishes no image yet; the image carries OCI source, revision, and licence labels. Investigations send selected trace content to the configured analysis model; see [LiteLLM Lens](lens.md#data-protection). |
-| `vllm/vllm-openai:v0.33.0` | `d3-mini`, `d3-mini-download` (d3) | vLLM: Apache-2.0; PyTorch (BSD-3-Clause), Triton (MIT), and other Python packages under their own licences; bundles NVIDIA CUDA 13.0 runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the bundled CUDA libraries is permitted without a fee. Re-review before redistributing the image. Pinned by digest. Usage statistics are turned off (`VLLM_NO_USAGE_STATS`, `DO_NOT_TRACK`). |
+| `ghcr.io/open-webui/open-webui:v0.13.5` | `openwebui` (openwebui) | Open WebUI License: BSD-3-Clause with an added branding clause; Python and npm packages under their own licences; bundled models `sentence-transformers/all-MiniLM-L6-v2` and `TaylorAI/bge-micro-v2` (Apache-2.0 and MIT) and `Systran/faster-whisper-base` (MIT) | Source-available | The branding clause forbids removing or altering the "Open WebUI" name and logo in a deployment with more than 50 end users in any 30-day period, unless the copyright holder gave written permission or an enterprise licence allows it. The stack adds only a name through Open WebUI's own `WEBUI_NAME`, which Open WebUI suffixes with "(Open WebUI)", and keeps its logo and favicon; a contract rejects mounts over its built-in images. Pinned by digest; `OFFLINE_MODE` keeps it from downloading models or checking for updates. See [Open WebUI](open-webui.md#licence). |
+| `ghcr.io/huggingface/text-embeddings-inference:cuda-1.9.4` | `bge-m3` (bge-m3) | Text Embeddings Inference: Apache-2.0; bundles NVIDIA CUDA runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the bundled CUDA libraries is permitted without a fee. Re-review before redistributing the image. Pinned by digest. `bge-m3-download` fetches the weights with the pinned prod LiteLLM image listed above. |
 | `litellm-stack-docs:0.1.0` | `docs` (docs) | Repository documentation and code under MIT; the Zensical toolchain and Mermaid.js listed under [documentation toolchain](#documentation-toolchain); uv (MIT OR Apache-2.0), Python (PSF-2.0), and Debian packages under their own licences | Permissive base, mixed OS packages | Local build of `docs-site/Dockerfile`, which runs `zensical serve`. |
 | `litellm-image-security-monitor:0.1.0` | `image-security-monitor` (security) | Repository code under MIT plus Trivy (Apache-2.0), Docker CLI and buildx (Apache-2.0), uv (MIT OR Apache-2.0) | Permissive | Local build. |
-| `docker.langfuse.com/langfuse/langfuse:4.80.0` | `langfuse-web` (langfuse) | MIT; `ee/` code under the Langfuse Enterprise licence | Permissive, with commercial add-ons | Enterprise features (project-level retention, SCIM, organisation APIs, fine-grained project access) need a licence key and are not used. |
-| `docker.langfuse.com/langfuse/langfuse-worker:4.80.0` | `langfuse-worker` (langfuse) | Same as above | Permissive, with commercial add-ons | Same as above. |
-| `clickhouse/clickhouse-server:26.3.64.3` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) | Apache-2.0 | Permissive | None. |
-| `clickhouse/clickhouse-server:26.9.29.5` | `lens-clickhouse` (lens) | Apache-2.0 | Permissive | The latest patch of the 26.9 series that Lens pins (26.9.6.6) at its release-candidate commit; kept separate from the Langfuse ClickHouse so each upgrades with its own application. |
-| `cgr.dev/chainguard/minio:latest` | `langfuse-minio` (langfuse) | MinIO: AGPL-3.0; image distributed under Chainguard's free-tier terms | Strong copyleft | Unmodified internal use creates no AGPL obligation. Chainguard's free tier offers only the `latest` tag without support; pin by digest (done) and review the terms if a paid Chainguard or MinIO subscription is introduced. |
-| `redis:7.4.12` | `langfuse-redis` (langfuse) | RSALv2 or SSPLv1 (dual) | Source-available | Internal use is permitted. Offering Redis itself as a service to third parties is not. Valkey (BSD-3-Clause) is a drop-in alternative if legal policy rejects source-available licences. |
-| `postgres:17.12` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) | PostgreSQL Licence | Permissive | None. |
+| `clickhouse/clickhouse-server:26.9.29.5` | `lens-clickhouse` (lens) | Apache-2.0 | Permissive | The latest patch of the 26.9 series that Lens pins (26.9.6.6) at its release-candidate commit. |
+| `postgres:17.12` | `grafana-db-init` (core); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `bge-m3-preflight` (bge-m3) | PostgreSQL Licence | Permissive | None. |
 | `postgres:16.16-alpine3.24` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) | PostgreSQL Licence | Permissive | None. |
 | `pgvector/pgvector:0.8.7-pg16` | `vector-postgres` (`dev` profile) | PostgreSQL Licence | Permissive | None. |
 | `grafana/grafana:13.3.1` | `grafana` (core) | AGPL-3.0 | Strong copyleft | Unmodified internal use creates no obligation. Do not patch Grafana source and expose it to external users without legal review. |
@@ -85,15 +81,14 @@ stack is built, scanned, or extended.
 
 | Image | Used by | Licence | Category | Obligations and notes |
 | --- | --- | --- | --- | --- |
-| `python:3.11-slim-bookworm` | Base of `pgvector/Dockerfile` | Python: PSF-2.0; Debian packages under their own licences | Permissive base, mixed OS packages | None for internal use. |
+| `python:3.11-slim-bookworm` | Base of `pgvector/Dockerfile` and `gpu-host/decider/Dockerfile` | Python: PSF-2.0; Debian packages under their own licences | Permissive base, mixed OS packages | None for internal use. |
 | `mcr.microsoft.com/presidio-analyzer:2.2.362` | Base of `presidio/Dockerfile` | MIT; includes the spaCy `en_core_web_lg` model (see [models](#models)) | Permissive | None. |
 | `ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim` | Base of `security/image-monitor.Dockerfile` and `docs-site/Dockerfile` | uv: MIT OR Apache-2.0; Python: PSF-2.0; Debian packages under their own licences | Permissive base, mixed OS packages | None for internal use. |
 | `docker:29.9.3-cli` | Docker CLI and buildx copied into `security/image-monitor.Dockerfile` | Apache-2.0 | Permissive | None. |
 | `aquasec/trivy:0.76.2` | Trivy copied into the monitor image; also run directly by host-mode scans | Apache-2.0 | Permissive | Trivy vulnerability and Java databases are downloaded at scan time under Aqua's database terms; internal use is permitted. |
-| `ghcr.io/huggingface/text-embeddings-inference:cuda-1.9.4` | `gpu-host/compose.yml` (`bge-m3`, remote GPU host) | Text Embeddings Inference: Apache-2.0; bundles NVIDIA CUDA runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the bundled CUDA libraries is permitted without a fee. Re-review before redistributing the image. |
-| `ghcr.io/vllm-project/semantic-router/vllm-sr-cuda:latest` | `gpu-host/compose.yml` (`d3-mini`, remote GPU host) | Apache-2.0; bundles NVIDIA CUDA runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Same CUDA note as Text Embeddings Inference. Pinned by digest despite the `latest` tag. |
+| `gpu-models/strands-decider:0.4.0` | `gpu-host/compose.yml` (`decider`, `decider-download`, remote GPU host); built from `gpu-host/decider/Dockerfile` | strands-decider 0.4.0: Apache-2.0; PyTorch (BSD-3-Clause), Transformers and PEFT (Apache-2.0), flash-linear-attention (MIT), and other Python packages under their own licences, installed from the hash-locked `gpu-host/decider/requirements.txt`; NVIDIA CUDA 12.8 runtime wheels (`nvidia-*`, `cuda-toolkit`) under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the CUDA libraries is permitted without a fee. Re-review before redistributing the image. Built on the GPU host; upstream publishes no image. |
 | `cgr.dev/chainguard/wolfi-base` and `node:24` (build digests pinned upstream; runtime base digest overridden in `compose.optional.yml`) | Build and runtime bases of the upstream Lens `deploy/runtime/Dockerfile` at the pinned commit | Wolfi packages and Node.js under their own licences (Apache-2.0, MIT, and others) | Permissive bases, mixed OS packages | None for internal use. Not listed as rows the contracts check, because the Dockerfile is fetched from the pinned Lens commit rather than kept in this repository. |
-| `docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine` | `gpu-host/compose.yml` (`d3-tls`, D3 TLS terminator) | nginx: BSD-2-Clause; Alpine packages under their own licences | Permissive | None. |
+| `docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine` | `gpu-host/compose.yml` (`tls`, the Decider's TLS terminator and bearer-key check) | nginx: BSD-2-Clause; Alpine packages under their own licences | Permissive | None. |
 
 ## Models
 
@@ -102,11 +97,12 @@ Each model is pinned to an immutable revision.
 
 | Model | Revision | Used by | Licence | Notes |
 | --- | --- | --- | --- | --- |
-| `BAAI/bge-m3` | `5617a9f61b028005a4858fdac845db406aefb181` | `gpu-host/compose.yml` (`bge-m3`) | MIT | This revision ships `pytorch_model.bin` (pickle format) rather than safetensors; load it only from the pinned revision. Text Embeddings Inference reads it with its own pickle parser, without executing Python code. |
-| `vllm-sr/d3-mini` | `a475367de0d8133a3c1a2a0dc12303d89cfa2ab4` (tag `v3.1.0`) | `gpu-host/deploy.py`; `compose.optional.yml` (`d3-mini`, d3 profile) | Apache-2.0 | Fine-tuned from Qwen3.5-4B (Apache-2.0). Newer revisions exist; re-review the model card when updating the pin. |
+| `BAAI/bge-m3` | `5617a9f61b028005a4858fdac845db406aefb181` | `compose.optional.yml` (`bge-m3-download`, `bge-m3`; bge-m3 profile) | MIT | This revision ships `pytorch_model.bin` (pickle format) rather than safetensors; load it only from the pinned revision. Text Embeddings Inference reads it with its own pickle parser, without executing Python code. |
+| `StrandsAgents/strands-decider-E4B-gemma4-v2-2611` | Chosen by the operator as `DECIDER_MODEL_REVISION` (a 40-character commit) in `gpu-host/.env`; `gpu-host/deploy.py` refuses anything else | `decider` on the remote GPU host (`strands-decider` model of both gateways) | Apache-2.0 | Strands Decider v2 E4B, fine-tuned from `google/gemma-4-E4B-it` (Apache-2.0). The v2 checkpoint carries its full weights, so the Gemma base is not downloaded. Re-review the model card when changing the revision. |
 | `spacy/en_core_web_lg` | Bundled in `mcr.microsoft.com/presidio-analyzer:2.2.362` at build time | `presidio-analyzer` | MIT | Trained partly on OntoNotes 5, which Explosion licenses commercially; the released model package is MIT. |
 | `spacy/de_core_news_lg` | `3.8.0`, wheel SHA-256 `36fda650e476b54d5e87803635e36dadd1e8e034c4b5962088586d684f4c9fed` (`presidio/spacy-models.txt`) | `presidio-analyzer` | MIT | Trained on the TIGER Corpus, Tiger2Dep, and WikiNER; the released model package is MIT. |
 | `spacy/fr_core_news_lg` | `3.8.0`, wheel SHA-256 `da5bf7fc860af64293d88638b4416b3de3a29005b785bfff67d09b06c77345de` (`presidio/spacy-models.txt`) | `presidio-analyzer` | LGPL-LR (Lesser General Public License For Linguistic Resources) | Weak copyleft inherited from the UD French Sequoia corpus. Internal, unmodified use creates no obligation; distributing the analyzer image to third parties requires providing the model under LGPL-LR. Review with legal before such distribution. |
+| `sentence-transformers/all-MiniLM-L6-v2`, `TaylorAI/bge-micro-v2`, `Systran/faster-whisper-base` | Bundled in `ghcr.io/open-webui/open-webui:v0.13.5` at build time | `openwebui` (document embedding and speech-to-text) | Apache-2.0 (all-MiniLM-L6-v2); MIT (bge-micro-v2, faster-whisper-base) | Pinned by the image digest; `OFFLINE_MODE` stops Open WebUI from downloading other revisions. Run on the host; no content leaves it. |
 | Operator-chosen model, served as `gemma4` by default | Chosen and pinned (`vllm serve --revision`) by the operator; not pinned by the stack | `pii-assist` model of both gateways, when `PII_ASSIST_API_BASE` is set | Depends on the model; earlier Gemma releases use Google's Gemma Terms of Use, not an OSI licence | Runs outside the stack on the operator's vLLM server (vLLM: Apache-2.0). Review the chosen model's licence and use restrictions before enabling it, and pin its revision. |
 
 ## Runtime-downloaded data
@@ -190,7 +186,7 @@ required for compliant operation.
 | Search engines queried by SearXNG | Each engine's terms of service | Restrict engines, use contracted APIs, or formally accept the risk. See [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use). |
 | jsDelivr CDN and GitHub (Xberg deny lists) | Each service's terms of use and each list's licence | `xberg-denylist update` downloads the lists listed under [runtime-downloaded data](#runtime-downloaded-data) when an operator or a scheduled job runs it. |
 | Hugging Face Hub | Hugging Face terms of service and each model's licence | Download only the pinned revisions listed under [models](#models). |
-| Docker Hub, GHCR, MCR, Chainguard, Langfuse registry, GitHub (Lens source) | Each registry's terms of service | Anonymous pulls are rate-limited on Docker Hub; authenticate pulls if limits are reached. |
+| Docker Hub, GHCR, MCR, Chainguard, GitHub (Lens source) | Each registry's terms of service | Anonymous pulls are rate-limited on Docker Hub; authenticate pulls if limits are reached. |
 
 ## Review procedure
 
@@ -201,7 +197,7 @@ required for compliant operation.
    `forbidden`, `restricted`, `reciprocal`, or `unknown` findings. The generator
    prints these as `REVIEW:` lines.
 3. Re-review the whole register when the [usage basis](#usage-basis) changes,
-   when a LiteLLM or Langfuse licence key is introduced, and at least yearly.
+   when a LiteLLM licence key is introduced, and at least yearly.
 
 | Date | Reviewer | Scope |
 | --- | --- | --- |

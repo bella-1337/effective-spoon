@@ -21,11 +21,14 @@ model_list:
   # whose CLAUDE_ROUTER_*DEFAULT_MODEL is set. With none set, only the
   # self-hosted models below and in the profile configs are served. See
   # docs/data-sovereignty.md.
-  - model_name: d3-mini
+  # Strands Decider v2 E4B on the optional remote GPU host (gpu-host/), the
+  # claude-router routers' classifier. Removed at startup while
+  # STRANDS_DECIDER_API_BASE is empty.
+  - model_name: strands-decider
     litellm_params:
-      model: hosted_vllm/vllm-sr/d3-mini
-      api_base: os.environ/D3_DECISION_API_BASE
-      api_key: os.environ/D3_DECISION_API_KEY
+      model: strands_decider/strands-decider-E4B-gemma4-v2-2611
+      api_base: os.environ/STRANDS_DECIDER_API_BASE
+      api_key: os.environ/STRANDS_DECIDER_API_KEY
     model_info:
       mode: decisions
 
@@ -66,9 +69,6 @@ litellm_settings:
     user_role: internal_user
     max_budget: 50
     budget_duration: 30d
-  callbacks:
-    - modules.langfuse_user_attribution.proxy_handler_instance
-    - langfuse_otel
   success_callback: ["prometheus"]
   failure_callback: ["prometheus"]
 

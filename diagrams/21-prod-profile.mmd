@@ -18,7 +18,7 @@ flowchart TD
   end
   subgraph EX["External services — outside the stack"]
     EUP["Regional model providers<br/>in DATA_SOVEREIGNTY_REGION<br/>Bedrock · Azure OpenAI · Vertex AI"]:::external
-    D3["D3-mini GPU host<br/>coding-tier decisions<br/>or on-host d3 profile"]:::external
+    DEC["Strands Decider on the GPU host<br/>claude-router tier decisions<br/>HTTPS :8443"]:::external
     SE["Public search engines<br/>queried by SearXNG"]:::external
   end
 
@@ -31,7 +31,7 @@ flowchart TD
   LP --> PM
   LP -.-> LK
   LP ==> EUP
-  LP --> D3
+  LP --> DEC
   SX --> SE
 
   classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0

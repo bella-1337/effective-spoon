@@ -8,3 +8,14 @@ litellm_settings:
 general_settings:
   # The admin UI accepts master-key sign-in (dev-to-prod register D2P-004).
   disable_env_credential_login: false
+  # Open WebUI (openwebui profile) forwards its signed-in user. The Id header
+  # becomes the request's LiteLLM user and the Email header its customer (end
+  # user), so spend, budgets, and logs show the person, not Open WebUI's key.
+  # Traefik strips these headers from public requests
+  # (edge-strip-identity-headers in traefik/dynamic.yml); only callers on the
+  # Compose networks can set them. See docs/open-webui.md.
+  user_header_mappings:
+    - header_name: X-OpenWebUI-User-Id
+      litellm_user_role: internal_user
+    - header_name: X-OpenWebUI-User-Email
+      litellm_user_role: customer

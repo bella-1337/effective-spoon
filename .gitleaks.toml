@@ -8,7 +8,7 @@ description = "Documented placeholders in the committed example environment file
 stopwords = ['''replace_with_''']
 
 [[allowlists]]
-# In a Helm secretKeyRef, `key: D3_DECISION_API_KEY` names an entry in a
+# In a Helm secretKeyRef, `key: STRANDS_DECIDER_API_KEY` names an entry in a
 # Kubernetes Secret; the value lives in the cluster, not in Git. Only whole
 # lines of that shape are skipped: an upper-case environment-variable name with
 # at least one underscore, under deploy/helm/, for the generic-api-key rule.
@@ -21,8 +21,8 @@ regexes = ['''^\s*key:\s*["']?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+["']?\s*$''']
 
 [[allowlists]]
 # The maintenance contracts list which environment variables belong in .env,
-# for example D3_CORE_ENV_KEYS = frozenset({"D3_DECISION_API_BASE",
-# "D3_DECISION_API_KEY"}), and the generic-api-key rule reads the second name
+# for example BGE_M3_CORE_ENV_KEYS = frozenset({"BGE_M3_API_BASE",
+# "BGE_M3_API_KEY"}), and the generic-api-key rule reads the second name
 # as a key. Only a "secret" that is itself an upper-case variable name with at
 # least one underscore is skipped, only in scripts/maintenance_contracts.py and
 # the scripts/stack_contracts/ modules split from it, and only for that rule; a
@@ -36,7 +36,7 @@ regexes = ['''^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$''']
 
 [[allowlists]]
 # The gateway modules name the environment variables they read, for example
-# D3_API_KEY_ENV = "D3_DECISION_API_KEY", which the generic-api-key rule reads
+# DECIDER_API_KEY_ENV = "STRANDS_DECIDER_API_KEY", which the generic-api-key rule reads
 # as a key. Only a "secret" that is itself an upper-case variable name with at
 # least one underscore is skipped, only in litellm/modules/, and only for that
 # rule; a real key there is still reported.
@@ -48,8 +48,8 @@ regexes = ['''^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$''']
 
 [[allowlists]]
 # In the example environment files, an empty setting such as
-# D3_DECISION_API_BASE= is followed by the next line's name, which the
-# generic-api-key rule reads as its value ("D3_DECISION_API_KEY="). Only a
+# STRANDS_DECIDER_API_BASE= is followed by the next line's name, which the
+# generic-api-key rule reads as its value ("STRANDS_DECIDER_API_KEY="). Only a
 # "secret" that is an upper-case variable name, with or without its "=", is
 # skipped, only in the committed examples, and only for that rule.
 description = "Next setting's name after an empty value in example env files, not credentials"

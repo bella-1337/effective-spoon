@@ -139,7 +139,7 @@ class SovereignModelListTests(unittest.TestCase):
 
     def router_config(self, **overrides: str) -> dict[str, Any]:
         environment = full_environment(
-            CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", D3_DECISION_API_BASE="https://d3.example.test", **overrides
+            CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", STRANDS_DECIDER_API_BASE="https://decider.example.test", **overrides
         )
         return self.models(environment)["claude-router"]["complexity_router_config"]
 
@@ -157,7 +157,7 @@ class SovereignModelListTests(unittest.TestCase):
     def test_claude_router_defaults(self) -> None:
         config = self.router_config()
         self.assertEqual(config["classifier_type"], "oss_classifier")
-        self.assertEqual(config["opensource_classifier_config"], {"deployment_name": "d3-mini", "timeout_ms": 3000})
+        self.assertEqual(config["opensource_classifier_config"], {"deployment_name": "strands-decider", "timeout_ms": 3000})
         self.assertEqual(config["classifier_fallback"], "heuristic")
         self.assertFalse(config["adaptive"] or config["session_affinity"] or config["stall_escalation_enabled"])
         self.assertTrue(config["enable_context_window_escalation"] and config["modality_routing"])
@@ -182,13 +182,17 @@ class SovereignModelListTests(unittest.TestCase):
         self.assertEqual(self.router_config(CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS="1500")
                          ["opensource_classifier_config"]["timeout_ms"], 1500)
 
-    def test_claude_router_uses_the_heuristic_without_d3(self) -> None:
+    def test_claude_router_uses_the_heuristic_without_the_decider(self) -> None:
         models = self.models(full_environment(CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5"))
         self.assertEqual(models["claude-router"]["complexity_router_config"]["classifier_type"], "heuristic")
-        with self.assertRaisesRegex(ValueError, "CLAUDE_ROUTER_CLASSIFIER=d3-mini needs D3_DECISION_API_BASE"):
+        with self.assertRaisesRegex(ValueError, "CLAUDE_ROUTER_CLASSIFIER=strands-decider needs STRANDS_DECIDER_API_BASE"):
             self.module.sovereign_model_list(full_environment(
-                CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", CLAUDE_ROUTER_CLASSIFIER="d3-mini",
+                CLAUDE_ROUTER_DEFAULT_MODEL="claude-sonnet-5-5", CLAUDE_ROUTER_CLASSIFIER="strands-decider",
             ))
+
+    def test_claude_router_rejects_the_removed_d3_classifier(self) -> None:
+        with self.assertRaisesRegex(ValueError, "CLAUDE_ROUTER_CLASSIFIER=d3-mini was removed"):
+            self.router_config(CLAUDE_ROUTER_CLASSIFIER="d3-mini")
 
     def test_claude_router_keyword_rules(self) -> None:
         config = self.router_config(
@@ -207,7 +211,7 @@ class SovereignModelListTests(unittest.TestCase):
 
     def test_claude_router_rejects_invalid_settings(self) -> None:
         cases = (
-            ({"CLAUDE_ROUTER_CLASSIFIER": "gpt-5.5"}, "d3-mini or heuristic"),
+            ({"CLAUDE_ROUTER_CLASSIFIER": "gpt-5.5"}, "strands-decider or heuristic"),
             ({"CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS": "50"}, "from 100 to 30000"),
             ({"CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS": "-1"}, "from 100 to 30000"),
             ({"CLAUDE_ROUTER_CLASSIFIER": "heuristic", "CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS": "2000"}, "applies only"),
@@ -345,19 +349,18 @@ class LauncherWiringTests(unittest.TestCase):
     def prepare(self, directory: str, environment: dict[str, str]) -> dict[str, Any]:
         source, destination = Path(directory) / "config.yaml", Path(directory) / "runtime.yaml"
         source.write_text(json.dumps({
-            "model_list": [{"model_name": "d3-mini", "litellm_params": {"model": "hosted_vllm/vllm-sr/d3-mini"}}],
+            "model_list": [{"model_name": "strands-decider", "litellm_params": {"model": "strands_decider/strands-decider-E4B-gemma4-v2-2611"}}],
             "litellm_settings": {},
         }), encoding="utf-8")
         with (
-            patch.object(self.launcher, "langfuse_is_available", return_value=False),
             patch.object(self.launcher, "lens_is_available", return_value=False),
             patch("sys.stdout"),
         ):
-            # Every gateway start also checks the D3-mini endpoint.
+            # Every gateway start also checks the Strands Decider endpoint.
             self.launcher.prepare_config(
                 source,
                 destination,
-                {"D3_DECISION_API_BASE": "https://d3-mini.example.test:8443", "D3_DECISION_API_KEY": "k" * 32,
+                {"STRANDS_DECIDER_API_BASE": "https://decider.example.test:8443", "STRANDS_DECIDER_API_KEY": "k" * 32,
                  **environment},
             )
         return json.loads(destination.read_text(encoding="utf-8"))
@@ -374,7 +377,7 @@ class LauncherWiringTests(unittest.TestCase):
             ):
                 config = self.prepare(directory, full_environment())
         names = [entry["model_name"] for entry in config["model_list"]]
-        self.assertEqual(names, ["claude-sonnet-5-5", "opus", "gpt-5.5", "gemini-3.5-flash", "d3-mini"])
+        self.assertEqual(names, ["claude-sonnet-5-5", "opus", "gpt-5.5", "gemini-3.5-flash", "strands-decider"])
 
     def test_aliases_choose_public_model_names(self) -> None:
         environment = full_environment(
@@ -382,12 +385,12 @@ class LauncherWiringTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as directory:
             config = self.prepare(directory, environment)
-        self.assertEqual([entry["model_name"] for entry in config["model_list"]], ["d3", "d3-mini"])
+        self.assertEqual([entry["model_name"] for entry in config["model_list"]], ["d3", "strands-decider"])
 
     def test_no_provider_models_keeps_only_static_models(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             config = self.prepare(directory, {"DATA_SOVEREIGNTY_REGION": "eu"})
-        self.assertEqual([entry["model_name"] for entry in config["model_list"]], ["d3-mini"])
+        self.assertEqual([entry["model_name"] for entry in config["model_list"]], ["strands-decider"])
 
     def test_fails_closed_when_vertex_credentials_file_is_missing(self) -> None:
         environment = full_environment(BEDROCK_MODELS="", AZURE_OPENAI_DEPLOYMENTS="")

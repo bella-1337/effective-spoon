@@ -11,7 +11,7 @@ under **Lens**.
 
 Enable it when you build or operate agents and want trace review inside the
 gateway. It does not replace the gateway request spans for every caller (in
-Loki through Alloy) or Langfuse (LLM trace UI, prompts, and evaluations): Lens
+Loki through Alloy, viewed in Grafana): Lens
 stores the traces that *agents* send it, with their full inputs, outputs, and
 tool calls.
 

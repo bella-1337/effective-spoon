@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 39115b1e0bed5fd074fd792a6d8b6448b5c431cac9417343a53436625f91cdfb -->
+<!-- human-version-of: README.md sha256: 7d8fe227cda8e78ee95272cc9a1ce6a6978011027c7000583240825ff395cc74 -->
 
 # Sovereign LLM Gateway
 
@@ -40,8 +40,9 @@ LiteLLM production and development proxies behind Traefik, together with:
   Loki, Grafana Alloy, and Grafana, for metrics, logs, request traces,
   dashboards, and alerting.
 
-Optional profiles add Langfuse and LiteLLM Lens (AI review of agent traces
-inside the LiteLLM dashboard).
+Optional profiles add LiteLLM Lens (AI review of agent traces
+inside the LiteLLM dashboard), and Open WebUI (a chat interface that tells the
+production gateway who each signed-in person is).
 
 In this documentation, `prod` and `dev` name LiteLLM runtime profiles.
 
@@ -69,16 +70,19 @@ Have these ready before your first deployment:
   dependencies inline (PyYAML for the repository contracts, truststore for the
   HTTPS checks) and locks them in `scripts/maintenance.py.lock`.
 - Optional: a remote GPU host, deployed with the separate
-  [`gpu-host/`](gpu-host/README.md) stack. It serves the D3-mini Decisions
-  endpoint and, for the development profile, the BGE-M3 embedding endpoint.
-  Both use TLS with a certificate from the host's mkcert CA. See
+  [`gpu-host/`](gpu-host/README.md) stack. It serves the Strands Decider v2
+  E4B, which picks a tier for the Claude routers. It uses TLS with a
+  certificate from the host's mkcert CA. See
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host).
   - With it, `GPU_HOST_CA_BUNDLE` holds the public roots plus that mkcert CA.
     Build it with
     `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`.
-  - Without it, the Claude routers pick a tier locally and the BGE-M3
-    development features are switched off. See
+  - Without it, the Claude routers pick a tier locally. See
     [Getting started](docs/getting-started.md#optional-connect-the-remote-gpu-host).
+- Optional: an NVIDIA GPU on the dev host, for the `bge-m3` profile. It serves
+  BGE-M3 embeddings to the development profile. Without it, the BGE-M3
+  development features are switched off. See
+  [On-host BGE-M3](docs/bge-m3-on-host.md).
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/), for the
   maintenance scripts.
 - A delivered TLS certificate and matching private key. For local development
@@ -90,8 +94,9 @@ Run all commands from this repository's root.
 
 ## Hardware sizing
 
-Run each environment on its own host. D3-mini and BGE-M3 run on a separate
-remote GPU host, so neither stack host needs a GPU.
+Run each environment on its own host. The Strands Decider runs on a separate
+remote GPU host, so the prod host needs no GPU. The dev host needs a small GPU
+only for the optional `bge-m3` profile.
 
 For about 100,000 production requests a day with every optional profile, plan
 on roughly:
@@ -146,15 +151,16 @@ See [Documentation site](docs/documentation-site.md).
 | --- | --- |
 | [Data sovereignty and regional models](docs/data-sovereignty.md) | `DATA_SOVEREIGNTY_REGION`, allowed provider locations per region, wiring Bedrock, Azure OpenAI, and Vertex AI models from `.env`, claude-router, provider-side controls |
 | [Getting started](docs/getting-started.md) | Environment files, `STACK_DOMAIN` hostnames, TLS certificates, host resolution, Prometheus authentication, validation, starting and verifying profiles, stopping and removing the stack |
-| [DNS entries](docs/dns-entries.md) | Every internal DNS record of an on-prem deployment: the stack's public hostnames per profile, the remote GPU host's names, names that need no record, and generating and checking the records |
+| [DNS entries](docs/dns-entries.md) | Every internal DNS record of an on-prem deployment: the stack's public hostnames per profile, the remote GPU host's name, names that need no record, and generating and checking the records |
 | [Hardware sizing](docs/hardware-sizing.md) | Prod, dev, and remote GPU host specifications, memory, CPU, and disk budgets, prod resource limits |
 | [Development and delivery workflow](docs/development-workflow.md) | Feature requests, development container, local, GitHub Actions, and GitLab CI checks, release delivery |
 | [Reference stack: BerriAI Inference Stack](docs/reference-inference-stack.md) | How to check feature requests against LiteLLM's reference deployment, and how the two stacks differ |
 | [Documentation site](docs/documentation-site.md) | Local preview, versions and the dev switch, the optional `docs` profile that serves the deployed revision at `DOCS_HOST`, GitHub Pages and GitLab Pages publishing |
 | [Demo videos](docs/demo-videos.md) | Explainer films of the stack made with Claude Code's `/motion` command in parallel subagents, the series' settings and sources, MP4 export, and stitching the films into one reel with title cards |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
-| [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; optional Langfuse; demonstration data and telemetry stores |
+| [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
+| [Open WebUI](docs/open-webui.md) | Optional `openwebui` profile: chat interface on the production gateway, user forwarding to LiteLLM spend and customer budgets, accounts and sign-up approval, data protection, backup, and upgrades |
 | [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, development semantic response cache |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |
 | [Edge and abuse protection](docs/edge-and-abuse-protection.md) | TLS policy, HSTS, per-client rate limits, per-key defaults, Xberg sandbox egress and DNS, prompt-injection screening, and residual risks |
@@ -162,8 +168,8 @@ See [Documentation site](docs/documentation-site.md).
 | [Databases and pgvector storage](docs/databases-and-pgvector.md) | LiteLLM schema verification, pgvector store, opt-in Xberg auto-indexing |
 | [Maintenance runtime](docs/maintenance-runtime.md) | Installing `uv` for the maintenance tools, the `./scripts/maintenance.py` entry point, why they use Python, and the runtime state and logs they keep in `var/` |
 | [Image security and supply-chain evidence](docs/image-security.md) | Trivy and CISA KEV image scanning, exceptions, alerts, scheduling, SBOMs, licence evidence, OCI image labels |
-| [Remote GPU host](gpu-host/README.md) | D3-mini and BGE-M3 on one shared GPU: engine choice, memory budget, deployment, network security |
-| [On-host D3-mini](docs/d3-mini-on-host.md) | Optional `d3` profile: D3-mini on the stack host's NVIDIA GPU (sized for a 16 GB RTX PRO 2000 Blackwell), settings, GPU memory, verification on the card |
+| [Remote GPU host](gpu-host/README.md) | The Strands Decider v2 E4B for the Claude routers: engine choice, memory budget, deployment, network security |
+| [On-host BGE-M3](docs/bge-m3-on-host.md) | Optional `bge-m3` profile: BGE-M3 embeddings for the dev profile on the stack host's NVIDIA GPU, settings, network and security model, monitoring |
 | [Back up and restore the databases](docs/backup-and-restore.md) | Database backups, restore, and the game-day preflight |
 | [Validate and roll back a LiteLLM image upgrade](docs/upgrades-and-rollback.md) | Maintenance entry point, upgrade compatibility checks, regression suite, rollback |
 

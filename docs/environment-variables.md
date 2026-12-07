@@ -2,7 +2,7 @@
 
 This document is the operator reference for configuration accepted by the
 LiteLLM stack. Copy `.env.example` to `.env` for the core stack. When enabling
-Langfuse or the image-security monitor, also copy
+LiteLLM Lens, Open WebUI, or the image-security monitor, also copy
 `.env.optional.example` to `.env.optional`. Replace every required placeholder
 and review every default before deployment.
 
@@ -26,7 +26,7 @@ units such as `30s`, `15m`, or `15d`.
 | Variable | Requirement / default | Format | Description and guidance |
 | --- | --- | --- | --- |
 | `COMPOSE_PROJECT_NAME` | Optional: `litellm-stack` | Docker Compose project name | Prefixes containers, networks, and volumes and is used by image-security inventory. Changing it creates a logically separate stack and new named volumes. Use lowercase letters, digits, hyphens, and underscores. |
-| `STACK_TIMEZONE` | Optional: `Europe/Berlin` | IANA timezone | Central European local time with automatic CET/CEST daylight-saving transitions. Used by the image-security scheduler. Keep an IANA region name rather than fixed `CET`, which cannot represent all civil-time transitions safely. Langfuse infrastructure remains on its required UTC default. |
+| `STACK_TIMEZONE` | Optional: `Europe/Berlin` | IANA timezone | Central European local time with automatic CET/CEST daylight-saving transitions. Used by the image-security scheduler. Keep an IANA region name rather than fixed `CET`, which cannot represent all civil-time transitions safely. |
 | `LOG_MAX_SIZE` | Optional: `10m` | Docker size | Maximum size of one container JSON log file before rotation. Lower values reduce disk spikes; higher values retain more local troubleshooting context. |
 | `LOG_MAX_FILE` | Optional: `3` | Positive integer | Number of rotated JSON log files retained per container. Total upper bound is approximately `LOG_MAX_SIZE * LOG_MAX_FILE` per container. |
 | `DOCKER_SOCKET_PROXY_LOG_LEVEL` | Optional: `warning` | `debug`, `info`, `warning`, `error`, or `critical` | Shared log level for the restricted Docker socket proxies. Avoid `debug` in routine production because it increases noise and may reveal operational metadata. |
@@ -36,10 +36,9 @@ units such as `30s`, `15m`, or `15d`.
 | `LITELLM_PROD_HOST` | Required; example: `llm.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the production-profile LiteLLM proxy. It must be covered by the TLS certificate. Do not include a scheme or path. |
 | `LITELLM_DEV_HOST` | Required; example: `llm-dev.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the development-profile LiteLLM proxy. It must be covered by the TLS certificate. |
 | `GRAFANA_HOST` | Required; example: `grafana.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and root URL of Grafana, the default dashboard and alerting UI. It must be covered by the TLS certificate. Changing it can invalidate generated links and browser sessions. |
-| `LANGFUSE_WEB_HOST` | Optional: `langfuse.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `langfuse` profile: public Traefik hostname for Langfuse web/API routing and `NEXTAUTH_URL`. |
-| `LANGFUSE_S3_HOST` | Optional: `langfuse-s3.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `langfuse` profile for signed media upload URLs. It must resolve to this stack and be covered by the TLS certificate. |
 | `DOCS_HOST` | Optional: `gateway-deployment-docs.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `docs` profile: public Traefik hostname of the [documentation site](documentation-site.md#serve-the-site-from-the-stack) built into the `docs` image. It must be covered by the TLS certificate. The site has no sign-in, so anyone who can reach Traefik can read it. Export `STACK_REPOSITORY_REVISION` before building the image so the pages name the deployed commit; see [Documentation site](documentation-site.md#serve-the-site-from-the-stack). |
 | `LENS_HOST` | Optional: `lens.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `lens` profile: public Traefik hostname of LiteLLM Lens (`LENS_PUBLIC_URL`) and the trace upload address the gateways show to agent exporters (`LITELLM_LENS_PUBLIC_URL`). It must be covered by the TLS certificate and reachable by the agents that send traces. Changing it invalidates Lens browser sessions and the address in existing agent configurations. |
+| `OPENWEBUI_HOST` | Optional: `chat.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `openwebui` profile: public Traefik hostname of Open WebUI (`WEBUI_URL` and its CORS origin). It must be covered by the TLS certificate. Changing it signs users out, because Open WebUI's secure cookies belong to the old name. |
 
 Public hostnames have no hard-coded fallback in the Compose files or scripts.
 Keep the `${STACK_DOMAIN}` reference to follow the naming convention, or replace
@@ -87,8 +86,8 @@ locations, model-name aliases, and provider-side controls are in
 | `CLAUDE_ROUTER_SIMPLE_MODEL`, `CLAUDE_ROUTER_MEDIUM_MODEL`, `CLAUDE_ROUTER_COMPLEX_MODEL`, `CLAUDE_ROUTER_REASONING_MODEL` | Optional: the default model | Comma-separated configured provider models or effort variants | Model, or pool of models, for each `claude-router` tier. |
 | `CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL`, `CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL` | Optional: empty (router off) | Configured provider model or effort variant | Enables `claude-router-high-complexity` or `claude-router-max-complexity` and fills its empty tiers. |
 | `CLAUDE_ROUTER_HIGH_COMPLEXITY_<TIER>_MODEL`, `CLAUDE_ROUTER_MAX_COMPLEXITY_<TIER>_MODEL` | Optional: that router's default model | As for `claude-router` tiers; `<TIER>` is `SIMPLE`, `MEDIUM`, `COMPLEX`, or `REASONING` | Model, or pool of models, for each tier of that router. |
-| `CLAUDE_ROUTER_CLASSIFIER` | Optional: `d3-mini` when `D3_DECISION_API_BASE` is set, otherwise `heuristic` | `d3-mini` or `heuristic` | `heuristic` classifies locally with no model call. `d3-mini` needs `D3_DECISION_API_BASE`. Applies to every router, as do the settings below; they need at least one router. |
-| `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` | Optional: `3000` | 100 to 30000 | D3-mini timeout; after it, the request is classified locally. Not allowed with `heuristic`. |
+| `CLAUDE_ROUTER_CLASSIFIER` | Optional: `strands-decider` when `STRANDS_DECIDER_API_BASE` is set, otherwise `heuristic` | `strands-decider` or `heuristic` | `heuristic` classifies locally with no model call. `strands-decider` needs `STRANDS_DECIDER_API_BASE`. The removed value `d3-mini` stops the gateway with a message. Applies to every router, as do the settings below; they need at least one router. |
+| `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` | Optional: `3000` | 100 to 30000 | Strands Decider timeout; after it, the request is classified locally. Not allowed with `heuristic`. |
 | `CLAUDE_ROUTER_SIMPLE_KEYWORDS`, `CLAUDE_ROUTER_MEDIUM_KEYWORDS`, `CLAUDE_ROUTER_COMPLEX_KEYWORDS`, `CLAUDE_ROUTER_REASONING_KEYWORDS` | Optional: empty | Up to 50 comma-separated words or phrases | A prompt containing one goes straight to that tier, before classification. If several tiers match, the highest wins. |
 | `CLAUDE_ROUTER_ADAPTIVE` | Optional: `false` | `true` or `false` | Learns which model in a tier works best and stores what it learns in the gateway's PostgreSQL database. |
 | `CLAUDE_ROUTER_SESSION_AFFINITY` | Optional: `false` | `true` or `false` | Keeps a conversation that sends a `session_id` on one model and deployment, so provider prompt caches are reused. |
@@ -104,7 +103,7 @@ for the asset contract. Recreate `litellm-prod` and `litellm-dev` after a change
 
 | Variable | Requirement / default | Format | Description and guidance |
 | --- | --- | --- | --- |
-| `BRAND_COMPANY_NAME` | Optional: `Foo-Bar` in the example | Text | Referenced only inside `.env` to compose the text values below; it is not passed to any container. |
+| `BRAND_COMPANY_NAME` | Optional: `Foo-Bar` in the example; required for the `openwebui` profile | Text | Composes the text values below inside `.env`. The optional Open WebUI also shows it as `WEBUI_NAME` (`<name> AI Chat`, to which Open WebUI appends `(Open WebUI)`); see [Open WebUI branding](open-webui.md#branding). |
 | `BRAND_ASSETS_DIR` | Optional: `./branding/foo-bar` | Host directory path | Mounted read-only at `/app/branding` in both LiteLLM containers. Keep only public brand images here. |
 | `UI_LOGO_PATH` | Optional: `/app/branding/logo.png` | File under `/app/branding/` or `https://` URL | Admin UI sidebar logo. LiteLLM serves local PNG, JPEG, GIF, WEBP, or ICO files and redirects browsers to URLs; use a URL for SVG. Unsupported files fall back to the LiteLLM logo. |
 | `UI_LOGO_PATH_DARK` | Optional: `/app/branding/logo-dark.png` | Same as `UI_LOGO_PATH` | Admin UI logo in dark mode. LiteLLM falls back to `UI_LOGO_PATH`. |
@@ -125,14 +124,12 @@ image formats LiteLLM can serve.
 
 ## Credentials and cryptographic material
 
-All secret values in this section are required except the Langfuse and Lens
-values, which are required only when their optional profiles are started. The
+All secret values in this section are required except the Lens and
+Open WebUI values, which are required only when their optional profiles are
+started. The
 Grafana values are required in `.env`: Grafana is part of the default stack.
-Langfuse infrastructure values live in `.env.optional`. The Langfuse public
-key, secret key, and user-ID salt remain in `.env` because core services
-consume them. Preflight checks refuse to start an optional profile while a
-required value is empty: `langfuse-preflight` exits with code 64 and
-`Set <variable> in .env.optional to use the langfuse profile`.
+Preflight checks refuse to start an optional profile while a required value is
+empty.
 `GRAFANA_DATABASE_USER` has a fixed compatibility default. Recreate every
 consumer after a rotation. For production, inject values from a secrets manager
 rather than persisting them in developer-managed environment files. Write that
@@ -158,36 +155,21 @@ validating placeholder values.
 | `GRAFANA_ADMIN_PASSWORD` | Secret; strong random password; `.env`, required | Initial Grafana administrator password. Grafana persists credentials in its volume, so changing this value does not reset an already initialized administrator; use Grafana's supported reset workflow. |
 | `GRAFANA_SECURITY_SECRET_KEY` | Secret; stable 32+ byte value; `.env`, required | Encrypts Grafana datasource and alerting credentials. Back it up securely. Changing it can make existing encrypted values unreadable. |
 | `SEARXNG_SECRET` | Secret; 32+ random bytes | SearXNG signing secret. Rotation invalidates signed state and existing sessions. |
-| `LANGFUSE_POSTGRES_PASSWORD` | Secret; URL-safe random string; `langfuse` profile only | Password for Langfuse PostgreSQL. Rotate the database role and Langfuse web/worker configuration together. |
-| `LANGFUSE_CLICKHOUSE_PASSWORD` | Secret; URL-safe random string; `langfuse` profile only | Password for Langfuse ClickHouse trace storage. Rotate ClickHouse and both Langfuse application services together. |
-| `LANGFUSE_REDIS_AUTH` | Secret; strong random string; `langfuse` profile only | Password for the Langfuse Redis queue. Rotate Redis and both Langfuse application services together. |
-| `LANGFUSE_MINIO_PASSWORD` | Secret; strong random string; `langfuse` profile only | MinIO root password and Langfuse S3 secret access key. Rotate MinIO and both Langfuse application services together. |
-| `LANGFUSE_NEXTAUTH_SECRET` | Secret; 32+ random bytes; `langfuse` profile only | Protects Langfuse web sessions. Rotation intentionally invalidates active sessions. |
-| `LANGFUSE_SALT` | Secret; stable 32+ byte value; `langfuse` profile only | Salt used by Langfuse credential encryption. Treat it as persistent key material; rotation may require an application-supported migration. |
-| `LANGFUSE_ENCRYPTION_KEY` | Secret; exactly 64 hexadecimal characters; `langfuse` profile only | 32-byte key used by Langfuse encryption. Generate with `openssl rand -hex 32`. Back it up securely; uncoordinated replacement can make encrypted data unreadable. |
-| `LANGFUSE_PUBLIC_KEY` | Sensitive; `pk-lf-...`; `.env`, required for `langfuse` profile | Public identifier for the pre-provisioned Langfuse project. It remains in the core environment because both LiteLLM services consume it. Keep it paired with `LANGFUSE_SECRET_KEY`. |
-| `LANGFUSE_SECRET_KEY` | Secret; `sk-lf-...`; `.env`, required for `langfuse` profile | Secret key for the pre-provisioned Langfuse project and LiteLLM callbacks. It remains in the core environment so ordinary LiteLLM lifecycle commands preserve the integration. Rotate in Langfuse and both LiteLLM profiles together. |
-| `LANGFUSE_USER_ID_SALT` | Secret; 32+ random bytes; `.env`, required for `langfuse` profile | HMAC salt used by core LiteLLM attribution. Keep stable to preserve longitudinal attribution; rotation changes all derived identifiers. |
-| `LANGFUSE_INIT_USER_EMAIL` | Sensitive; email address; `langfuse` profile only | Bootstrap Langfuse administrator email. Used during first initialization; later changes do not rename an existing account. |
-| `LANGFUSE_INIT_USER_NAME` | Sensitive; display name; `langfuse` profile only | Bootstrap Langfuse administrator display name. Used during first initialization. |
 | `LITELLM_LENS_SERVICE_TOKEN` | Secret; 32-512 characters; `.env`, required for `lens` profile | Authenticates the LiteLLM gateways' internal requests and spend export to Lens. Both gateways and Lens read it, so it lives in the core environment. Must differ from `LENS_GATEWAY_SECRET` and `LENS_ADMIN_TOKEN`. Rotate on Lens and both gateways together; until all three are recreated, the gateways cannot reach Lens. |
 | `LENS_GATEWAY_SECRET` | Secret; 32-512 characters; `.env`, required for `lens` profile | HMAC key with which the gateways sign each dashboard user's identity for Lens, and with which Lens signs its own analysis calls to the gateway. Anyone holding it can act as any gateway user in Lens. Rotate on Lens and both gateways together; rotation ends embedded Lens sessions. |
 | `LENS_ADMIN_TOKEN` | Secret; 32-512 characters; `lens` profile only | Administrator sign-in for the standalone Lens UI at `https://$LENS_HOST/ui/` and the Lens API. It grants access to every trace. Rotation signs out standalone sessions; agent tracing keys are unaffected. |
 | `LENS_CLICKHOUSE_PASSWORD` | Secret; 32-512 characters; `lens` profile only | Password of the `lens` user in the Lens ClickHouse store. ClickHouse stores it in its volume at first start, so rotate it inside ClickHouse (`ALTER USER lens IDENTIFIED BY ...`) and then recreate `lens-clickhouse` and `lens` with the new value. |
-| `LANGFUSE_INIT_USER_PASSWORD` | Secret; strong random password; `langfuse` profile only | Bootstrap Langfuse administrator password. Keep it in the secrets manager for the life of the deployment. Langfuse only uses it to create a missing user and never resets an existing user's password. Public sign-up is disabled and no SMTP is configured, so this stored credential is the recovery path. If you change the password in Langfuse, store the new password in the secrets manager immediately. |
+| `OPENWEBUI_SECRET_KEY` | Secret; 32-512 characters; `openwebui` profile only | Signs Open WebUI sessions (`WEBUI_SECRET_KEY`). Must differ from `OPENWEBUI_DATABASE_PASSWORD`. Rotation signs every user out. |
+| `OPENWEBUI_DATABASE_PASSWORD` | Secret; 32-512 letters, digits, `_`, or `-`; `openwebui` profile only | Password of the `openwebui` PostgreSQL role, which owns only the `openwebui` database. It is part of Open WebUI's `DATABASE_URL`, hence the URL-safe characters. To rotate, change the value and recreate `openwebui-db-init` and `openwebui`: the init job resets the role's password on every run. |
+| `OPENWEBUI_LITELLM_API_KEY` | Secret; LiteLLM virtual key `sk-...`; `openwebui` profile only | Key Open WebUI uses on the production gateway for every user. Create it for Open WebUI alone, limited to the models it may offer, with a budget and rate limits sized for all its users; the preflight rejects `LITELLM_MASTER_KEY`. Grant it `object_permission.mcp_servers: ["xberg"]` for the extraction tool. Letters, digits, `_`, and `-` only. Open WebUI copies it into its database on the first start; to rotate, generate a new key, enter it in the Admin Panel under **Connections** and **Integrations → Tools**, then delete the old key. See [Open WebUI tools](open-webui.md#tools). |
+| `OPENWEBUI_ADMIN_EMAIL` | Sensitive; email address; `openwebui` profile only | First Open WebUI administrator, created only while the Open WebUI database has no users. Later changes do not rename or add an account. |
+| `OPENWEBUI_ADMIN_PASSWORD` | Secret; 16-512 characters; `openwebui` profile only | Password of the first administrator, used only when that account is created. Change it in Open WebUI after the first sign-in; Open WebUI never resets an existing password from this value. |
 
 Recommended generation commands:
 
 ```sh
 # URL-safe passwords and generic 256-bit secrets
 openssl rand -hex 32
-
-# Langfuse encryption key: exactly 64 hexadecimal characters
-openssl rand -hex 32
-
-# Pre-provisioned Langfuse project keys
-printf 'pk-lf-%s\n' "$(openssl rand -hex 16)"
-printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 
 # Every empty LiteLLM Lens secret, written into .env and .env.optional
 ./scripts/maintenance.py lens secrets
@@ -201,9 +183,8 @@ printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 | `LITELLM_USE_V2_MIGRATION_RESOLVER` | `false`; boolean | Uses LiteLLM's documented legacy migration fallback. LiteLLM 1.108.x cannot verify and baseline this stack's fresh Wolfi-backed PostgreSQL databases with the default v2 resolver. Keep `false` until an upstream image passes both fresh-database startup and upgrade verification with the v2 resolver. |
 | `LITELLM_OTEL_V2` | `true`; boolean | Enables LiteLLM OpenTelemetry v2 behavior. Disable only after validating trace compatibility and accepting reduced observability. |
 | `LITELLM_FORWARDED_ALLOW_IPS` | `*`; comma-separated IPs or networks | Controls which forwarding proxies LiteLLM trusts for `X-Forwarded-For`. With the wildcard default, any container that reaches LiteLLM directly can choose the client address recorded in spend logs and checked by per-key `allowed_ips`; the 2026-11 probe confirmed this from the Xberg sandbox. Traefik itself discards client-supplied forwarding headers. Do not rely on per-key `allowed_ips` while the wildcard is set; set the `edge` network subnet (or a pinned Traefik address) when you need trustworthy client addresses. Never expose LiteLLM directly with wildcard trust. |
-| `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans besides Langfuse. `otlp_grpc` delivers them to the core `alloy`, which writes one log line per span to Loki (`job="traces"`). `console` prints every span as multi-line JSON to stdout and should be used only for short debugging sessions. |
-| `LITELLM_LANGFUSE` | `auto`; `auto`, `on`, or `off` | Langfuse integration switch for both gateways. `auto` enables the Langfuse callbacks while `langfuse-web` resolves when the gateway starts; `on` refuses to start the gateway unless it does and the Langfuse keys are set; `off` never enables them. Recreate the gateways after changing it. |
-| `LITELLM_LENS` | `auto`; `auto`, `on`, or `off` | Lens integration switch, with the same meaning for the `lens` service. With `off` or a stopped profile, the launcher removes the Lens connection variables before LiteLLM starts. |
+| `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans. `otlp_grpc` delivers them to the core `alloy`, which writes one log line per span to Loki (`job="traces"`). `console` prints every span as multi-line JSON to stdout and should be used only for short debugging sessions. |
+| `LITELLM_LENS` | `auto`; `auto`, `on`, or `off` | Lens integration switch for both gateways. `auto` enables Lens while the `lens` service resolves when the gateway starts; `on` refuses to start the gateway unless it does; `off` never enables it. Recreate the gateways after changing it. With `off` or a stopped profile, the launcher removes the Lens connection variables before LiteLLM starts. |
 | `LITELLM_DEV_CAPABILITIES` | empty; comma-separated capability names, or `none` | Narrows the development gateway's capabilities (`x-capabilities` in `litellm/config.dev.yaml`) for a run, for example `embeddings,semantic-cache`. Empty keeps them all. A name the config does not list is refused, so it cannot enable a capability. |
 | `OTEL_GENAI_CAPTURE_MESSAGE_CONTENT` | `no_content`; enum supported by the installed OpenTelemetry instrumentation | Controls whether prompt and response content is captured in telemetry. Keep `no_content` to avoid recording credentials, personal data, or proprietary prompts. |
 | `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` | `.*`; regular expression | Excludes matching FastAPI URLs from automatic tracing. The default excludes all auto-instrumented routes because stack-owned callbacks provide controlled telemetry. Test regex changes to avoid sensitive or high-cardinality trace data. |
@@ -235,63 +216,17 @@ lists the [prod host values](hardware-sizing.md#resource-limits).
 | --- | --- | --- |
 | `RESOURCE_TINY_CPU_LIMIT` | `0.5`; positive decimal CPUs | Socket proxies, PostgreSQL and pgvector exporters, node-exporter, and blackbox. |
 | `RESOURCE_TINY_MEMORY_LIMIT` | `256m`; Docker size | Memory cap for the tiny tier. These services idle below 50 MiB. |
-| `RESOURCE_SMALL_CPU_LIMIT` | `1`; positive decimal CPUs | Traefik, Presidio Anonymizer, SearXNG, the Xberg egress proxy, cAdvisor, `litellm-pgvector`, Grafana, and Langfuse Redis and MinIO. Raise for Traefik when TLS handshakes throttle at peak. |
+| `RESOURCE_SMALL_CPU_LIMIT` | `1`; positive decimal CPUs | Traefik, Presidio Anonymizer, SearXNG, the Xberg egress proxy, cAdvisor, `litellm-pgvector`, and Grafana. Raise for Traefik when TLS handshakes throttle at peak. |
 | `RESOURCE_SMALL_MEMORY_LIMIT` | `1g`; Docker size | Memory cap for the small tier. Raise with `PRESIDIO_ANONYMIZER_WORKERS` (about 80 MiB each). |
-| `RESOURCE_MEDIUM_CPU_LIMIT` | `2`; positive decimal CPUs | Prometheus, Loki, `alloy`, and Langfuse web and worker. |
+| `RESOURCE_MEDIUM_CPU_LIMIT` | `2`; positive decimal CPUs | Prometheus, Loki, and `alloy`. |
 | `RESOURCE_MEDIUM_MEMORY_LIMIT` | `2g`; Docker size | Memory cap for the medium tier. Prometheus memory grows with active series; Alloy idles at about 0.5 GiB. |
-| `RESOURCE_DATABASE_CPU_LIMIT` | `2`; positive decimal CPUs | PostgreSQL, vector-postgres, Langfuse PostgreSQL and ClickHouse, and Lens ClickHouse. |
+| `RESOURCE_DATABASE_CPU_LIMIT` | `2`; positive decimal CPUs | PostgreSQL, vector-postgres, and Lens ClickHouse. |
 | `RESOURCE_DATABASE_MEMORY_LIMIT` | `4g`; Docker size | Memory cap for each database in the tier. ClickHouse sizes its own memory and caches from this cap. Larger values let the databases keep more data in cache. |
 | `LITELLM_CPU_LIMIT` | `2`; positive decimal CPUs | Cap for each LiteLLM proxy (`litellm-prod` and `litellm-dev`). LiteLLM recommends 1 CPU per worker; the proxy runs one worker. |
 | `LITELLM_MEMORY_LIMIT` | `4g`; Docker size | Memory cap for each LiteLLM proxy. LiteLLM recommends at least 4 GiB per worker: the Prisma query engine keeps its largest-ever allocation, and the 2026-11 probe grew the proxy to 2.6 GiB with four large unauthenticated bodies. |
 
 Recreate the affected services after changing a value. Check `docker stats`
 after a change and leave headroom above observed peaks.
-
-## Optional Langfuse profile behavior and bootstrap metadata
-
-| Variable | Default / format | Description and guidance |
-| --- | --- | --- |
-| `LANGFUSE_TELEMETRY_ENABLED` | `false`; boolean | Controls Langfuse product telemetry. Keep disabled unless organizational policy explicitly permits outbound telemetry. |
-| `LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES` | `false`; boolean | Enables experimental Langfuse features. Keep disabled in production because behavior and data models may change. |
-| `LANGFUSE_S3_BATCH_EXPORT_ENABLED` | `false`; boolean | Enables Langfuse S3 batch export. Enabling it can create additional object-storage data and requires a retention and access-control review. |
-| `LANGFUSE_REDIS_TLS_ENABLED` | `false`; boolean | Controls TLS for Langfuse-to-Redis traffic. The bundled Redis endpoint is isolated and plaintext; enabling this requires a TLS-enabled Redis deployment and matching trust configuration. |
-| `LANGFUSE_INIT_ORG_ID` | `litellm-stack`; stable slug | Identifier for the bootstrap organization. Treat as immutable after initialization. |
-| `LANGFUSE_INIT_ORG_NAME` | `LiteLLM Stack`; text | Display name for the bootstrap organization. Primarily used on first initialization. |
-| `LANGFUSE_INIT_PROJECT_ID` | `litellm`; stable slug | Identifier for the bootstrap Langfuse project. Keep aligned with the provisioned public and secret keys. |
-| `LANGFUSE_INIT_PROJECT_NAME` | `LiteLLM`; text | Display name for the bootstrap project. Primarily used on first initialization. |
-| `LANGFUSE_TRUSTED_PROXY_COUNT` | `1`; non-negative integer | Number of reverse proxies trusted when resolving client information. The bundled path has exactly one proxy, Traefik. Incorrectly high values can trust attacker-supplied forwarding headers. |
-| `LANGFUSE_DISABLE_SIGNUP_ONBOARDING` | `true`; boolean | Skips the post-signup newsletter step so the browser makes no request to langfuse.com. It does **not** control registration: Compose pins `AUTH_DISABLE_SIGNUP=true` on `langfuse-web`, so public self-registration is always off. Users come from the headless `LANGFUSE_INIT_USER_*` bootstrap; per Langfuse, this also blocks invited users who do not yet have an account. |
-
-Bootstrap variables are not a general migration mechanism. After Langfuse has
-initialized its database, make supported identity or tenant changes through
-Langfuse and verify whether the bootstrap values should remain unchanged.
-Langfuse web, worker, PostgreSQL, and ClickHouse infrastructure remains on UTC
-because Langfuse does not support overriding its infrastructure timezone.
-
-### Langfuse operator accounts and lockout recovery
-
-Langfuse has public sign-up disabled (`AUTH_DISABLE_SIGNUP=true`), no SMTP, and
-no SSO provider. Self-service sign-up, invitation acceptance for new accounts,
-and "forgot password" therefore do not work. On every `langfuse-web` start,
-Langfuse creates the `LANGFUSE_INIT_USER_EMAIL` user only if it does not exist.
-It then makes that user an `OWNER` of `LANGFUSE_INIT_ORG_ID` and never changes
-an existing password. Use that behavior for both cases below:
-
-1. **Add an operator or recover a locked-out administrator.** In
-   `.env.optional`, set `LANGFUSE_INIT_USER_EMAIL` to an address that has no
-   Langfuse account yet, `LANGFUSE_INIT_USER_NAME` to the person's name, and
-   `LANGFUSE_INIT_USER_PASSWORD` to a new value generated with
-   `openssl rand -hex 32`. Store all three in the secrets manager, then run
-   `docker compose --env-file .env --env-file .env.optional --profile prod --profile langfuse up -d langfuse-web`.
-   The new account signs in as an organization owner and can grant project
-   access to existing accounts or remove a compromised or unrecoverable one.
-2. **Restore the original bootstrap values** afterward if they are still the
-   intended break-glass identity. Every account created this way stays an
-   owner until an owner removes it in **Organization settings → Members**.
-
-Never edit password hashes in `langfuse-postgres` directly. Never set
-`AUTH_DISABLE_SIGNUP=false` to onboard users: the repository contract rejects it,
-and it would let anyone who can reach the hostname create an account.
 
 ## Optional LiteLLM Lens profile behavior and sizing
 
@@ -307,41 +242,56 @@ and it would let anyone who can reach the hostname create an account.
 
 See [LiteLLM Lens](lens.md) for the operating guide.
 
-## Optional on-host D3-mini profile
-
-Used only by the optional `d3` profile, which runs D3-mini on this host's
-NVIDIA GPU. Set them in `.env.optional`. `d3-mini-preflight` refuses to start
-the profile when a value is outside its range or when `D3_DECISION_API_BASE`
-in `.env` is not `http://d3-mini:8000`.
+## Optional Open WebUI profile sizing
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `D3_MAX_INPUT_TOKENS` | `4096`; whole number from 512 to 8192 | Longest input D3-mini reads, passed to vLLM as `--max-model-len`. LiteLLM sends the whole prompt, including the system prompt; vLLM rejects a longer one, and `claude-router` then classifies it with the local heuristic. vLLM refuses to start when an input of this length does not fit in its memory share. Keep `4096` on a 16 GB card until a larger value is [verified on the card](d3-mini-on-host.md#verify-on-the-card). |
-| `D3_GPU_MEMORY_UTILIZATION` | `0.90`; decimal from 0.50 to 0.95 | Share of the GPU's total memory vLLM reserves at start-up for the weights, one maximum-length input, and cache. Lower it when a display or another process uses the card; vLLM refuses to start when the share is not free. |
-| `D3_GPU_DEVICE_ID` | `0`; one `nvidia-smi` index or GPU UUID | The GPU that Docker passes to `d3-mini`. |
-| `D3_CPU_LIMIT` | `4`; positive decimal CPUs | CPU cap of `d3-mini` (vLLM API server, tokenizer, and engine). |
-| `D3_MEMORY_LIMIT` | `16g`; Docker size | Host memory cap of `d3-mini`, which loads the 9.1 GB weights through host memory. |
-| `D3_SHM_SIZE` | `2g`; Docker size | Shared memory between vLLM's API server and engine processes. |
+| `OPENWEBUI_ADMIN_NAME` | `Admin`; display name | Display name of the first administrator, used only when that account is created. |
+| `OPENWEBUI_CPU_LIMIT` | `2`; positive decimal CPUs | CPU cap of Open WebUI. Document uploads embed text on the CPU with the bundled model. |
+| `OPENWEBUI_MEMORY_LIMIT` | `4g`; Docker size | Memory cap of Open WebUI, which loads its embedding and speech-to-text models into memory. |
+| `OPENWEBUI_PIDS_LIMIT` | `512`; positive integer | Process and thread limit of Open WebUI. |
+| `OPENWEBUI_TMP_SIZE` | `1g`; Docker size | Size of the `noexec` tmpfs at `/tmp`, used for uploads in progress. |
 
-See [On-host D3-mini](d3-mini-on-host.md) for the operating guide.
+See [Open WebUI](open-webui.md) for the operating guide.
+
+## Optional on-host BGE-M3 profile
+
+Used only by the optional `bge-m3` profile, which runs BGE-M3 for
+`litellm-dev` on this host's NVIDIA GPU. Set them in `.env.optional`; the
+endpoint and key are `BGE_M3_API_BASE` and `BGE_M3_API_KEY` in `.env` (see
+[On-host BGE-M3 embeddings](#on-host-bge-m3-embeddings)). `bge-m3-preflight`
+refuses to start the profile when `BGE_M3_API_BASE` is not
+`http://bge-m3:8080/v1`, the key is not 32 to 512 URL-safe characters, or the
+device id is invalid.
+
+| Variable | Default / format | Description and guidance |
+| --- | --- | --- |
+| `BGE_M3_GPU_DEVICE_ID` | `0`; one `nvidia-smi` index or GPU UUID | The GPU that Docker passes to `bge-m3`. |
+| `BGE_M3_MAX_BATCH_TOKENS` | `16384`; whole number | Tokens Text Embeddings Inference batches at once. GPU memory grows roughly in proportion; 16384 peaks near 4 GiB. |
+| `BGE_M3_MAX_CLIENT_BATCH_SIZE` | `64`; whole number | Most inputs one embedding request may carry. |
+| `BGE_M3_CPU_LIMIT` | `2`; positive decimal CPUs | CPU cap of `bge-m3`. |
+| `BGE_M3_MEMORY_LIMIT` | `8g`; Docker size | Host memory cap of `bge-m3`. |
+
+See [On-host BGE-M3](bge-m3-on-host.md) for the operating guide.
 
 ## Development model and data services
 
 These variables primarily affect the `dev` profile. Embedding model and dimension
-changes must be validated together with the remote BGE-M3 deployment;
+changes must be validated together with the on-host BGE-M3 deployment;
 incompatible values can cause startup failures or corrupt semantic-cache
 expectations.
 
-### Remote BGE-M3 embeddings
+### On-host BGE-M3 embeddings
 
-BGE-M3 runs on the remote GPU host. Its model, revision, dtype, context length,
-and container sizing are set by the separate [`gpu-host/`](../gpu-host/README.md) stack;
-see [Remote BGE-M3 embeddings](search-extraction-and-caching.md#remote-bge-m3-embeddings).
+BGE-M3 runs on this host in the optional `bge-m3` profile. Its revision is
+pinned in `compose.optional.yml` and its sizing is in
+[the profile's settings](#optional-on-host-bge-m3-profile); see
+[On-host BGE-M3](bge-m3-on-host.md).
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `BGE_M3_API_BASE` | Optional: empty (BGE-M3 off); HTTPS base URL ending in `/v1`; example: `https://bge-m3.${STACK_DOMAIN}:9443/v1` | Remote BGE-M3 endpoint behind the GPU host's TLS proxy, used by LiteLLM development and Xberg auto-indexing. LiteLLM appends `/embeddings` and verifies the certificate against `GPU_HOST_CA_BUNDLE`. The hostname must be in the GPU host's certificate. Prod never calls it. Empty: the development gateway skips the `embeddings` capability and the ones built on it (semantic cache, vector store, MCP tool filter, Xberg indexing) unless `LITELLM_DEV_CAPABILITIES` names them. |
-| `BGE_M3_API_KEY` | With `BGE_M3_API_BASE`; secret; at least 32 URL-safe random characters | API key enforced by Text Embeddings Inference on the GPU host. Rotate it on the GPU host and in `.env` together. |
+| `BGE_M3_API_BASE` | Optional: empty (BGE-M3 off); exactly `http://bge-m3:8080/v1` | On-host BGE-M3 endpoint, used by LiteLLM development and Xberg auto-indexing, reachable only on the internal `bge-m3-local` network. LiteLLM appends `/embeddings`. Prod never calls it. The gateway refuses to start with any other non-empty value. Empty: the development gateway skips the `embeddings` capability and the ones built on it (semantic cache, vector store, MCP tool filter, Xberg indexing) unless `LITELLM_DEV_CAPABILITIES` names them. |
+| `BGE_M3_API_KEY` | With `BGE_M3_API_BASE`; secret; 32 to 512 URL-safe random characters | Bearer key Text Embeddings Inference requires on every model route. Rotate it by recreating `bge-m3` and then `litellm-dev`. |
 
 ### Qdrant and semantic router
 
@@ -350,9 +300,9 @@ see [Remote BGE-M3 embeddings](search-extraction-and-caching.md#remote-bge-m3-em
 | `QDRANT_STORAGE_SIZE` | `1g`; Docker tmpfs size | Volatile Qdrant storage limit. The bundled development cache is intentionally non-persistent; all contents disappear on recreation. |
 | `QDRANT_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Qdrant. |
 | `QDRANT_MEMORY_LIMIT` | `2g`; Docker size | Memory limit for Qdrant. Keep enough headroom for indexes and query peaks. |
-| `D3_DECISION_API_BASE` | Optional: empty (no D3-mini; the Claude routers use the local heuristic); HTTPS base URL without a path, or exactly `http://d3-mini:8000`; example: `https://d3-mini.${STACK_DOMAIN}:8443` | D3-mini endpoint for `claude-router`, without `/v1/systemone`. LiteLLM appends the path. For the remote GPU host, use its HTTPS address, allowlist it in network policy, and use a certificate trusted by the LiteLLM host. For the optional [on-host `d3` profile](d3-mini-on-host.md), use `http://d3-mini:8000`, which is reachable only on the internal `d3-local` network. The gateways refuse to start with any other plain-HTTP, credential-bearing, or path-bearing value. |
-| `D3_DECISION_API_KEY` | Required with `D3_DECISION_API_BASE`; secret, at least 32 random characters; 32-512 URL-safe characters with the `d3` profile | Bearer credential shared only by LiteLLM and the D3-mini listener (the remote GPU host, or vLLM's `VLLM_API_KEY` in the `d3` profile). Rotate it independently of LiteLLM client keys. |
-| `GPU_HOST_CA_BUNDLE` | Required whenever an `https://` D3-mini or BGE-M3 URL is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
+| `STRANDS_DECIDER_API_BASE` | Optional: empty (no Decider; the Claude routers use the local heuristic); HTTPS base URL without a path; example: `https://decider.${STACK_DOMAIN}:8443` | Strands Decider endpoint on the [remote GPU host](../gpu-host/README.md) for `claude-router`, without `/v1/systemone`. LiteLLM appends the path. Allowlist it in network policy; the certificate is checked against `GPU_HOST_CA_BUNDLE`. The gateways refuse to start with a plain-HTTP, credential-bearing, or path-bearing value. Replaces `D3_DECISION_API_BASE`; a leftover `D3_DECISION_API_BASE` stops the gateways with a message. |
+| `STRANDS_DECIDER_API_KEY` | Required with `STRANDS_DECIDER_API_BASE`; secret, the GPU host's `DECIDER_API_KEY` | Bearer credential shared only by LiteLLM and the GPU host's TLS proxy, which checks it because the Decider server has no authentication. Rotate it on the GPU host and on both LiteLLM hosts together. Replaces `D3_DECISION_API_KEY`. |
+| `GPU_HOST_CA_BUNDLE` | Required whenever `STRANDS_DECIDER_API_BASE` is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
 
 ### Presidio, Xberg, and pgvector connector
 
@@ -373,10 +323,10 @@ see [Remote BGE-M3 embeddings](search-extraction-and-caching.md#remote-bge-m3-em
 | `XBERG_AUTO_INDEX_ENABLED` | `false`; boolean | Explicit opt-in for automatic development extraction indexing. Enabling it sends eligible content through Xberg, Presidio, the embedding service, and pgvector; complete a data-handling review first. |
 | `XBERG_INDEX_EMBEDDING_MODEL` | `hosted_vllm/bge-m3`; LiteLLM model alias | Embedding model used by automatic indexing. Keep compatible with the configured vector dimensions. |
 | `XBERG_LOG_LEVEL` | `info`; Rust log filter | Xberg logging verbosity. Avoid verbose logging for sensitive document workloads. |
-| `XBERG_MAX_REQUEST_BODY_BYTES` | `10485760`; positive integer bytes | Maximum HTTP request body accepted by Xberg; default is 10 MiB. Keep bounded to reduce denial-of-service risk. |
+| `XBERG_MAX_REQUEST_BODY_BYTES` | `10485760`; positive integer bytes | Maximum HTTP request body accepted by Xberg; default is 10 MiB. Keep bounded to reduce denial-of-service risk. Also applies to `openwebui-xberg`, where it is the largest Open WebUI upload that can be extracted. |
 | `XBERG_MAX_MULTIPART_FIELD_BYTES` | `10485760`; positive integer bytes | Maximum multipart field size accepted by Xberg; default is 10 MiB. It should not exceed the request body limit without a documented reason. |
-| `XBERG_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Xberg. |
-| `XBERG_MEMORY_LIMIT` | `1g`; Docker size | Memory limit for Xberg. Consider request-size limits when tuning it. |
+| `XBERG_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for each Xberg container (`xberg`, and `openwebui-xberg` with the `openwebui` profile). |
+| `XBERG_MEMORY_LIMIT` | `1g`; Docker size | Memory limit for each Xberg container (`xberg`, and `openwebui-xberg` with the `openwebui` profile). Consider request-size limits when tuning it. |
 | `XBERG_SANDBOX_SUBNET` | `172.29.0.0/24`; private IPv4 CIDR | Dedicated internal subnet for Xberg and its restricted egress helpers. Change it if the default overlaps another Docker or host network. |
 | `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver, so it must resolve in the current egress mode and, in denylist mode, must not be denied. While `security/xberg-destinations.toml` lists any `[[destination]]`, `python3 scripts/maintenance.py doctor` rejects a name that is not one of them, so change it when you remove `docs.xberg.io` from that list. See [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy). |
 | `XBERG_DNS_IP` | `172.29.0.53`; IPv4 address within `XBERG_SANDBOX_SUBNET` | Fixed address of the sandbox resolver, `xberg-dns`, which Xberg and the Squid egress proxy both resolve names through, so neither reaches a name the resolver denies. It applies the egress policy to DNS: in denylist mode it answers `NXDOMAIN` for denied names, in allowlist mode for every name that is not a destination. Xberg gets no direct Internet access. |

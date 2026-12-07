@@ -95,9 +95,13 @@ services:
       # Renamed to CLAUDE_ROUTER_DEFAULT_MODEL; passed only so a leftover value
       # stops the gateway with a rename message instead of dropping the router.
       CODING_ROUTER_DEFAULT_MODEL: ${CODING_ROUTER_DEFAULT_MODEL:-}
-      # Optional: empty runs without D3-mini (routers use the local heuristic).
+      # Optional Strands Decider on the remote GPU host (gpu-host/); empty runs
+      # without it (the claude-router routers use the local heuristic).
+      STRANDS_DECIDER_API_BASE: ${STRANDS_DECIDER_API_BASE:-}
+      STRANDS_DECIDER_API_KEY: ${STRANDS_DECIDER_API_KEY:-}
+      # D3-mini was removed; passed only so a leftover value stops the gateway
+      # with a message instead of silently dropping the classifier.
       D3_DECISION_API_BASE: ${D3_DECISION_API_BASE:-}
-      D3_DECISION_API_KEY: ${D3_DECISION_API_KEY:-}
       # Optional local model, served by your own vLLM server, for language and
       # personal-data detection before Presidio (pii-assist guardrail); empty
       # disables it. Never a cloud API. The key is required when it is set.
@@ -117,12 +121,11 @@ services:
       # auto-index callback both use them.
       PRESIDIO_ANALYZER_API_BASE: http://presidio-analyzer:3000
       PRESIDIO_ANONYMIZER_API_BASE: http://presidio-anonymizer:3000
-      # Public roots plus the GPU host mkcert CA (D3-mini and BGE-M3 over TLS).
+      # Public roots plus the GPU host mkcert CA (Strands Decider over TLS).
       # The launcher removes it when the mounted bundle holds no certificates.
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
       # Request and service spans go to Alloy, which writes them to Loki.
-      # Langfuse keeps its own exporter.
       OTEL_EXPORTER: ${LITELLM_OTEL_TRACE_EXPORTER:-otlp_grpc}
       OTEL_ENDPOINT: http://alloy:4317
       LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS: ""
@@ -130,14 +133,9 @@ services:
       LITELLM_OTEL_BAGGAGE_TEAM_METADATA_KEYS: ""
       OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: ${OTEL_GENAI_CAPTURE_MESSAGE_CONTENT:-no_content}
       OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "${OTEL_PYTHON_FASTAPI_EXCLUDED_URLS:-.*}"
-      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
-      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_USER_ID_SALT: ${LANGFUSE_USER_ID_SALT:-}
-      LANGFUSE_HOST: http://langfuse-web:3000
       # Integration switches (litellm/modules/gateway_features.py): auto
       # follows whether the profile runs at gateway start, on requires it,
       # off never enables it.
-      LITELLM_LANGFUSE: ${LITELLM_LANGFUSE:-auto}
       LITELLM_LENS: ${LITELLM_LENS:-auto}
       # Optional LiteLLM Lens connection (lens profile). The runtime-config
       # launcher removes these while Lens is off.
@@ -153,9 +151,6 @@ services:
         condition: service_healthy
       presidio-anonymizer:
         condition: service_healthy
-      langfuse-web:
-        condition: service_healthy
-        required: false
       lens:
         condition: service_healthy
         required: false
@@ -164,9 +159,7 @@ services:
     # PII_ASSIST_API_BASE (built in on Docker Desktop; needed on Linux).
     extra_hosts:
       - host.docker.internal:host-gateway
-    # d3-local reaches the optional on-host D3-mini (d3 profile). No
-    # dependency: until it is healthy, the claude-router routers classify locally.
-    networks: [edge, internal, xberg-sandbox, d3-local]
+    networks: [edge, internal, xberg-sandbox]
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5)"]

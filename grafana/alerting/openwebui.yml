@@ -1,0 +1,36 @@
+apiVersion: 1
+
+# Alerts for the optional openwebui profile, in the Open WebUI folder beside
+# its dashboard.
+groups:
+  - orgId: 1
+    name: openwebui
+    folder: Open WebUI
+    interval: 1m
+    rules:
+      - uid: openwebui-not-ready
+        title: Open WebUI is not ready
+        condition: A
+        data:
+          - refId: A
+            datasourceUid: prom
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              datasource: { type: prometheus, uid: prom }
+              editorMode: code
+              expr: probe_success{job="openwebui"} == bool 0
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+        # The optional openwebui profile has no probe target while it is stopped.
+        noDataState: OK
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          summary: "Open WebUI health probe is failing"
+          description: "The running Open WebUI service has not answered /health for five minutes, so users cannot chat through it. Check its logs, the openwebui database in postgres, and litellm-prod health."
+        labels:
+          severity: warning
+          source: litellm-stack

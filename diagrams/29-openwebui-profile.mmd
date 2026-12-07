@@ -1,0 +1,63 @@
+---
+title: Optional Open WebUI profile
+---
+flowchart TD
+
+  subgraph CL["Clients — outside the stack"]
+    US["Signed-in user<br/>web browser"]:::frontend
+    EV["Any other client<br/>sends forged X-OpenWebUI-* headers"]:::frontend
+  end
+  subgraph ST["LiteLLM stack — Docker Compose host"]
+    TR["Traefik<br/>OPENWEBUI_HOST · LITELLM_PROD_HOST<br/>edge-strip-identity-headers"]:::security
+    LL["litellm-prod<br/>user_header_mappings<br/>Id → user · Email → customer"]:::backend
+    PG[("postgres<br/>litellm_prod · openwebui")]:::database
+    AL["alloy<br/>OTLP :4317 · server spans only"]:::backend
+    PM[("prometheus<br/>job open-webui")]:::database
+    LK[("loki<br/>span lines")]:::database
+    GF["grafana<br/>Open WebUI folder"]:::frontend
+    SX["searxng<br/>internal-only search"]:::backend
+    XB["xberg<br/>MCP extraction · egress policy"]:::backend
+    subgraph OP["openwebui profile — compose.optional.yml"]
+      PF["openwebui-preflight<br/>secret and key checks · no network"]:::security
+      DI["openwebui-db-init<br/>openwebui role and database"]:::backend
+      OW["openwebui<br/>chat UI · offline · bundled embeddings"]:::frontend
+      VOL[("openwebui-data<br/>uploads · vector index")]:::database
+      XBA["openwebui-xberg<br/>Xberg REST API · xberg-sandbox only"]:::backend
+    end
+  end
+  subgraph EX["External services — outside the stack"]
+    PROV["Regional model providers<br/>region-locked"]:::external
+    SE["Public search engines"]:::external
+    WEB["Web pages and documents"]:::external
+  end
+
+  US ==>|"HTTPS"| TR
+  EV -->|"HTTPS · headers removed"| TR
+  TR ==> OW
+  TR --> LL
+  OW ==>|"internal · virtual key<br/>X-OpenWebUI-User-Id · -Email"| LL
+  OW -->|"web search · snippets only<br/>bypasses LiteLLM"| SX
+  OW -->|"MCP /xberg/mcp · same key + user headers"| LL
+  LL -->|"key grant mcp_servers: xberg"| XB
+  SX --> SE
+  XB --> WEB
+  OW --> PG
+  OW -.->|"OTLP metrics and spans"| AL
+  AL -.->|"remote write"| PM
+  AL -.-> LK
+  GF --> PM
+  GF --> LK
+  OW --> VOL
+  OW -->|"uploaded files · PUT /process<br/>xberg-sandbox"| XBA
+  DI --> PG
+  LL --> PG
+  LL ==> PROV
+  PF -.->|"must succeed first"| DI
+  DI -.->|"must succeed first"| OW
+
+  classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0
+  classDef cloud fill:#78350f,stroke:#fbbf24,color:#e2e8f0
+  classDef database fill:#4c1d95,stroke:#a78bfa,color:#e2e8f0
+  classDef external fill:#1e293b,stroke:#94a3b8,color:#e2e8f0
+  classDef frontend fill:#083344,stroke:#22d3ee,color:#e2e8f0
+  classDef security fill:#881337,stroke:#fb7185,color:#e2e8f0

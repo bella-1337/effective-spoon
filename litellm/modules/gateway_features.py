@@ -4,8 +4,8 @@ prepare_runtime_config.py walks these registries instead of hard-coding each
 feature, so adding one means adding an entry here (and its module), not
 editing the launcher.
 
-Integrations connect the gateway to an optional profile's service (Langfuse,
-Lens). Each has a switch variable:
+Integrations connect the gateway to an optional profile's service (Lens).
+Each has a switch variable:
 
 - ``on``: required. The gateway refuses to start when the service does not
   resolve on the Compose network or its credentials are missing.
@@ -102,7 +102,7 @@ def skipped_capabilities(
 ) -> list[str]:
     """Capabilities left out because a ``skip_without`` setting is empty.
 
-    Such a capability (BGE-M3 embeddings without the GPU host) and every
+    Such a capability (BGE-M3 embeddings without the bge-m3 profile) and every
     capability that requires it are skipped, so the gateway starts without
     them. Naming any of them in LITELLM_CAPABILITIES keeps them, and the
     gateway then fails closed on the missing setting.

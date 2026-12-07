@@ -20,7 +20,7 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| LiteLLM (production, LTS) | `v1.108.9` | `ghcr.io/berriai/litellm` | `litellm-prod` (prod) |
+| LiteLLM (production, LTS) | `v1.108.9` | `ghcr.io/berriai/litellm` | `litellm-prod` (prod); `bge-m3-download` (bge-m3) |
 | LiteLLM (development, nightly) | `v1.111.0-dev.4` | `ghcr.io/berriai/litellm` | `litellm-dev` (dev) |
 | Traefik | `v3.7.19` | `traefik` | `traefik` (core) |
 | Docker socket proxy | `v0.5.0` | `ghcr.io/tecnativa/docker-socket-proxy` | `traefik-docker-proxy`, `alloy-docker-proxy` (core); `image-security-docker-proxy` (security) |
@@ -32,7 +32,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | Presidio analyzer, English, German, and French (local build) | `2.2.362-2` | `litellm-presidio-analyzer` | `presidio-analyzer` (core) |
 | Presidio anonymizer | `2.2.362` | `mcr.microsoft.com/presidio-anonymizer` | `presidio-anonymizer` (core) |
 | SearXNG | `2026.11.15-2d500cb6b` | `searxng/searxng` | `searxng` (core) |
-| Xberg | `1.4.2-core` | `ghcr.io/xberg-io/xberg` | `xberg` (prod, dev) |
+| Xberg | `1.4.2-core` | `ghcr.io/xberg-io/xberg` | `xberg` (prod, dev); `openwebui-xberg` (openwebui) |
 | BIND 9 (Xberg DNS) | `9.20-26.04_stable` | `ubuntu/bind9` | `xberg-dns` (prod, dev) |
 | Squid (Xberg egress proxy) | `7.2-26.04_edge` | `ubuntu/squid` | `xberg-egress-proxy` (core) |
 
@@ -42,6 +42,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | --- | --- | --- | --- |
 | PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
 | PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
+| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `bge-m3-preflight` (bge-m3) |
 | LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
 | Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
 
@@ -58,17 +59,6 @@ Profile `core` services run without a profile. Other profiles are described in
 | Grafana | `13.3.1` | `grafana/grafana` | `grafana` (core) |
 | Loki | `3.7.10` | `grafana/loki` | `loki` (core) |
 
-## Langfuse
-
-| Component | Version | Image | Used by (profile) |
-| --- | --- | --- | --- |
-| Langfuse web | `4.80.0` | `docker.langfuse.com/langfuse/langfuse` | `langfuse-web` (langfuse) |
-| Langfuse worker | `4.80.0` | `docker.langfuse.com/langfuse/langfuse-worker` | `langfuse-worker` (langfuse) |
-| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
-| ClickHouse | `26.3.64.3` | `clickhouse/clickhouse-server` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) |
-| Redis | `7.4.12` | `redis` | `langfuse-redis` (langfuse) |
-| MinIO (Chainguard) | `latest` | `cgr.dev/chainguard/minio` | `langfuse-minio` (langfuse) |
-
 ## LiteLLM Lens
 
 | Component | Version | Image | Used by (profile) |
@@ -83,15 +73,26 @@ images are pinned by digest upstream; the runtime base is overridden with a
 newer `cgr.dev/chainguard/wolfi-base` digest in `compose.optional.yml`. See
 [LiteLLM Lens](lens.md#upgrade-lens).
 
-## On-host D3-mini
+## Open WebUI
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| vLLM (CUDA 13.0) | `v0.33.0` | `vllm/vllm-openai` | `d3-mini`, `d3-mini-download` (d3) |
+| Open WebUI | `v0.13.5` | `ghcr.io/open-webui/open-webui` | `openwebui` (openwebui) |
 
-The first vLLM release that serves Decision 3.0 models. Its image needs NVIDIA
-driver 580 or newer. `d3-mini-preflight` reuses the `postgres:17.12` image
-listed under Langfuse. See [On-host D3-mini](d3-mini-on-host.md).
+`openwebui-preflight` and `openwebui-db-init` use the PostgreSQL 17 image
+listed under [Data stores](#data-stores). See
+[Open WebUI](open-webui.md#upgrade-open-webui).
+
+## On-host BGE-M3
+
+| Component | Version | Image | Used by (profile) |
+| --- | --- | --- | --- |
+| Text Embeddings Inference (CUDA) | `cuda-1.9.4` | `ghcr.io/huggingface/text-embeddings-inference` | `bge-m3` (bge-m3) |
+
+The image selects kernels for Turing through Blackwell GPUs at start-up.
+`bge-m3-download` reuses the prod LiteLLM image for its Hugging Face client,
+and `bge-m3-preflight` the `postgres:17.12` image listed under
+[Data stores](#data-stores). See [On-host BGE-M3](bge-m3-on-host.md).
 
 ## Image security
 
@@ -111,7 +112,7 @@ listed under Langfuse. See [On-host D3-mini](d3-mini-on-host.md).
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile` |
+| Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile` and `gpu-host/decider/Dockerfile` |
 | Presidio analyzer (upstream) | `2.2.362` | `mcr.microsoft.com/presidio-analyzer` | Base of `presidio/Dockerfile` |
 | uv with Python 3.13 | `0.9.30-python3.13-bookworm-slim` | `ghcr.io/astral-sh/uv` | Base of `security/image-monitor.Dockerfile` and `docs-site/Dockerfile` |
 
@@ -121,16 +122,19 @@ Deployed separately with [`gpu-host/`](../gpu-host/README.md).
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| vLLM Semantic Router (CUDA) | `latest` | `ghcr.io/vllm-project/semantic-router/vllm-sr-cuda` | `d3-mini` |
-| Text Embeddings Inference (CUDA) | `cuda-1.9.4` | `ghcr.io/huggingface/text-embeddings-inference` | `bge-m3` |
-| nginx (unprivileged) | `1.31.7-alpine` | `docker.io/nginxinc/nginx-unprivileged` | `d3-tls` |
+| Strands Decider server (local build, CUDA 12.8 PyTorch) | `0.4.0` | `gpu-models/strands-decider` | `decider`, `decider-download` |
+| nginx (unprivileged) | `1.31.7-alpine` | `docker.io/nginxinc/nginx-unprivileged` | `tls` |
+
+The Decider image is built on the GPU host from `gpu-host/decider/Dockerfile`
+with the hash-locked packages in `gpu-host/decider/requirements.txt`; upstream
+publishes no image.
 
 ## Models
 
 | Model | Revision | Loaded by |
 | --- | --- | --- |
-| `vllm-sr/d3-mini` | `a475367de0d8133a3c1a2a0dc12303d89cfa2ab4` (tag `v3.1.0`) | `d3-mini` on the remote GPU host; `d3-mini` (d3 profile) |
-| `BAAI/bge-m3` | `5617a9f61b028005a4858fdac845db406aefb181` | `bge-m3` on the remote GPU host |
+| `StrandsAgents/strands-decider-E4B-gemma4-v2-2611` | `DECIDER_MODEL_REVISION` in `gpu-host/.env`, a 40-character commit chosen by the operator | `decider` on the remote GPU host |
+| `BAAI/bge-m3` | `5617a9f61b028005a4858fdac845db406aefb181` (`x-bge-m3-model-dir` in `compose.optional.yml`) | `bge-m3` (bge-m3 profile) |
 | `spacy/en_core_web_lg` | Bundled in Presidio analyzer `2.2.362` | `presidio-analyzer` |
 | `spacy/de_core_news_lg` | `3.8.0` (`presidio/spacy-models.txt`) | `presidio-analyzer` |
 | `spacy/fr_core_news_lg` | `3.8.0` (`presidio/spacy-models.txt`) | `presidio-analyzer` |

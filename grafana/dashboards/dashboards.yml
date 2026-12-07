@@ -14,6 +14,19 @@ providers:
     allowUiUpdates: true
     options:
       path: /etc/grafana/provisioning/dashboards
-      # Every dashboard goes into the single LiteLLM folder above. The files
-      # stay in one subdirectory each, but those must not become folders.
+      # Every dashboard goes into the LiteLLM folder above. The files stay in
+      # one subdirectory each, but those must not become folders.
+      foldersFromFilesStructure: false
+  # The optional Open WebUI's metrics, spans, and logs, in their own folder.
+  # Its files are mounted outside the LiteLLM provider's path, so they are not
+  # provisioned twice.
+  - name: openwebui-dashboards
+    orgId: 1
+    folder: Open WebUI
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards/openwebui
       foldersFromFilesStructure: false

@@ -23,9 +23,9 @@ COMPOSE_PROFILES = (
     "dev",
     "demo",
     "security",
-    "langfuse",
     "lens",
-    "d3",
+    "openwebui",
+    "bge-m3",
     "docs",
     "semantic-cache",
     "vector-store",
@@ -40,16 +40,67 @@ LENS_SERVICES = ("lens-preflight", "lens-clickhouse", "lens")
 LENS_CORE_ENV_KEYS = frozenset({"LITELLM_LENS_SERVICE_TOKEN", "LENS_GATEWAY_SECRET"})
 
 
-# On-host D3-mini (d3 profile). The gateways keep D3_DECISION_API_BASE and
-# D3_DECISION_API_KEY in .env; the profile's sizing settings live in
-# .env.optional.
-D3_SERVICES = ("d3-mini-preflight", "d3-mini-download", "d3-mini")
+# Open WebUI (openwebui profile): its preflight, its database bootstrap in the
+# shared PostgreSQL, and the web application itself.
+OPENWEBUI_SERVICES = ("openwebui-preflight", "openwebui-db-init", "openwebui")
 
 
-D3_CORE_ENV_KEYS = frozenset({"D3_DECISION_API_BASE", "D3_DECISION_API_KEY"})
+# Settings that keep Open WebUI on the region-locked production gateway, with
+# forwarded user identity and no outbound calls of its own.
+OPENWEBUI_REQUIRED_ENVIRONMENT = {
+    "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
+    "ENABLE_OLLAMA_API": "false",
+    "ENABLE_FORWARD_USER_INFO_HEADERS": "true",
+    "OFFLINE_MODE": "true",
+    "ENABLE_COMMUNITY_SHARING": "false",
+    "DEFAULT_USER_ROLE": "pending",
+    "WEBUI_SESSION_COOKIE_SECURE": "true",
+    "WEBUI_AUTH_COOKIE_SECURE": "true",
+    # Web search uses the stack's SearXNG and its snippets only; Open WebUI
+    # does not fetch the result pages itself.
+    "WEB_SEARCH_ENGINE": "searxng",
+    "SEARXNG_QUERY_URL": "http://searxng:8080/search",
+    "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
+    # Uploaded files are extracted by the sandboxed openwebui-xberg.
+    "CONTENT_EXTRACTION_ENGINE": "external",
+    "EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000",
+    # Traces and metrics to Alloy; logs already reach Loki from the container.
+    "ENABLE_OTEL": "true",
+    "ENABLE_OTEL_TRACES": "true",
+    "ENABLE_OTEL_METRICS": "true",
+    "ENABLE_OTEL_LOGS": "false",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://alloy:4317",
+}
+
+# Open WebUI joins xberg-sandbox only to reach openwebui-xberg.
+OPENWEBUI_NETWORKS = {"edge", "internal", "xberg-sandbox"}
+XBERG_PROXY_ENVIRONMENT = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+
+# Open WebUI reaches tool servers only through the production gateway, so its
+# key's MCP grant, guardrails, and per-user attribution apply to each call.
+OPENWEBUI_TOOL_SERVER_PREFIX = "http://litellm-prod:4000/"
 
 
-D3_GATEWAYS = ("litellm-prod", "litellm-dev")
+# Open WebUI's licence forbids replacing its logo, favicon, or splash in a
+# deployment of more than 50 users without written permission or an enterprise
+# licence. It copies them from /app/build/static into its static directory at
+# every start, so a mount at either place would replace them.
+OPENWEBUI_BRANDING_PATHS = ("/app/build", "/app/backend/open_webui/static")
+
+
+# On-host BGE-M3 (bge-m3 profile). litellm-dev keeps BGE_M3_API_BASE and
+# BGE_M3_API_KEY in .env; the profile's sizing settings live in .env.optional.
+BGE_M3_SERVICES = ("bge-m3-preflight", "bge-m3-download", "bge-m3")
+
+
+BGE_M3_CORE_ENV_KEYS = frozenset({"BGE_M3_API_BASE", "BGE_M3_API_KEY"})
+
+
+# The model directory names the pinned BAAI/bge-m3 revision.
+BGE_M3_MODEL_DIR = re.compile(r"/models/bge-m3/[0-9a-f]{40}")
+
+
+GATEWAYS = ("litellm-prod", "litellm-dev")
 
 
 def compose_profile_arguments() -> list[str]:
@@ -115,7 +166,7 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
     if not isinstance(production, dict):
         failures.append("Compose configuration has no litellm-prod service")
     else:
-        forbidden = required_dependency_names(production) & {"langfuse-web", "lens", "xberg"}
+        forbidden = required_dependency_names(production) & {"lens", "xberg"}
         if forbidden:
             failures.append(
                 "Production LiteLLM still depends on auxiliary services: "
@@ -152,60 +203,9 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
     if retired:
         failures.append("Retired OpenSearch services are defined again: " + ", ".join(retired))
 
-    langfuse_services = (
-        "langfuse-preflight",
-        "langfuse-postgres",
-        "langfuse-clickhouse",
-        "langfuse-clickhouse-observability-setup",
-        "langfuse-minio",
-        "langfuse-redis",
-        "langfuse-worker",
-        "langfuse-web",
-    )
-    for name in langfuse_services:
-        service = services.get(name)
-        if not isinstance(service, dict):
-            failures.append(f"Optional Langfuse service is missing: {name}")
-        elif service.get("profiles") != ["langfuse"]:
-            failures.append(
-                f"Optional Langfuse service must stay in the langfuse profile: {name}"
-            )
-
-    for name in ("litellm-prod", "litellm-dev"):
-        service = services.get(name)
-        if not isinstance(service, dict):
-            continue
-        depends_on = service.get("depends_on", {})
-        langfuse_dependency = (
-            depends_on.get("langfuse-web") if isinstance(depends_on, dict) else None
-        )
-        if not isinstance(langfuse_dependency, dict) or (
-            langfuse_dependency.get("condition") != "service_healthy"
-            or langfuse_dependency.get("required") is not False
-        ):
-            failures.append(
-                f"{name} must treat healthy Langfuse as an optional dependency"
-            )
-
-    langfuse_web = services.get("langfuse-web")
-    if isinstance(langfuse_web, dict):
-        web_environment = langfuse_web.get("environment", {})
-        if (
-            not isinstance(web_environment, dict)
-            or str(web_environment.get("AUTH_DISABLE_SIGNUP", "")).lower() != "true"
-        ):
-            failures.append("langfuse-web must disable public self-registration")
-
-    for name in langfuse_services[1:]:
-        service = services.get(name)
-        if (
-            isinstance(service, dict)
-            and "langfuse-preflight" not in required_dependency_names(service)
-        ):
-            failures.append(f"{name} must depend on langfuse-preflight")
-
     failures.extend(lens_compose_failures(services))
-    failures.extend(d3_compose_failures(services))
+    failures.extend(openwebui_compose_failures(services))
+    failures.extend(bge_m3_compose_failures(services))
     failures.extend(docs_compose_failures(services))
 
     for name in ("image-security-docker-proxy", "image-security-monitor"):
@@ -420,6 +420,174 @@ def lens_compose_failures(services: Mapping[str, Any]) -> list[str]:
     return failures
 
 
+def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep Open WebUI optional, on the production gateway, and least-privileged."""
+    failures: list[str] = []
+    for name in OPENWEBUI_SERVICES:
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"Optional Open WebUI service is missing: {name}")
+        elif service.get("profiles") != ["openwebui"]:
+            failures.append(
+                f"Optional Open WebUI service must stay in the openwebui profile: {name}"
+            )
+        elif name != "openwebui-preflight" and "openwebui-preflight" not in required_dependency_names(
+            service
+        ):
+            failures.append(f"{name} must depend on openwebui-preflight")
+
+    for name in ("litellm-prod", "litellm-dev"):
+        service = services.get(name)
+        if isinstance(service, dict) and "openwebui" in required_dependency_names(service):
+            failures.append(f"{name} must not depend on Open WebUI")
+
+    preflight = services.get("openwebui-preflight")
+    if isinstance(preflight, dict) and preflight.get("network_mode") != "none":
+        failures.append("openwebui-preflight must run without a network")
+
+    webui = services.get("openwebui")
+    if not isinstance(webui, dict):
+        return failures
+    if webui.get("ports"):
+        failures.append("Open WebUI must not publish host ports; route it through Traefik")
+    if set(webui.get("networks", {}) or {}) != OPENWEBUI_NETWORKS:
+        failures.append("Open WebUI must join only the edge, internal, and xberg-sandbox networks")
+    cap_drop = {str(cap).upper() for cap in webui.get("cap_drop", []) or []}
+    if "ALL" not in cap_drop:
+        failures.append("Open WebUI must drop all Linux capabilities")
+    gateway = webui.get("depends_on", {}).get("litellm-prod") if isinstance(
+        webui.get("depends_on"), dict
+    ) else None
+    if not isinstance(gateway, dict) or gateway.get("required") is not False:
+        failures.append("Open WebUI must treat litellm-prod as an optional dependency")
+    environment = webui.get("environment", {})
+    environment = environment if isinstance(environment, dict) else {}
+    for key, expected in OPENWEBUI_REQUIRED_ENVIRONMENT.items():
+        if str(environment.get(key, "")).lower() != expected.lower():
+            failures.append(f"Open WebUI must set {key}={expected}")
+    if not str(environment.get("WEBUI_URL", "")).startswith("https://"):
+        failures.append("Open WebUI public URL must use HTTPS so its session cookies stay secure")
+    name = str(environment.get("WEBUI_NAME", "")).strip()
+    if not name or name.lower().startswith("ai chat"):
+        failures.append("Open WebUI must take its name (WEBUI_NAME) from BRAND_COMPANY_NAME")
+    if "(open webui)" in name.lower():
+        failures.append(
+            "WEBUI_NAME must not contain \"(Open WebUI)\"; Open WebUI appends it itself"
+        )
+    if environment.get("CUSTOM_NAME"):
+        failures.append(
+            "Open WebUI must not set CUSTOM_NAME: it downloads branding from api.openwebui.com"
+        )
+    for volume in webui.get("volumes", []) or []:
+        # The rendered model lists mounts as mappings; short syntax is source:target.
+        if isinstance(volume, dict):
+            target = str(volume.get("target", ""))
+        else:
+            parts = str(volume).split(":")
+            target = parts[1] if len(parts) > 1 else parts[0]
+        target = target.rstrip("/")
+        if any(
+            target == path or target.startswith(path + "/") for path in OPENWEBUI_BRANDING_PATHS
+        ):
+            failures.append(
+                f"Open WebUI must not mount over its built-in branding ({target}); "
+                "its licence forbids replacing the logo or favicon above 50 users"
+            )
+    if not str(environment.get("DATABASE_URL", "")).startswith(
+        "postgresql://openwebui:"
+    ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
+        failures.append("Open WebUI must use its own openwebui role and database in postgres")
+    failures.extend(openwebui_tool_server_failures(environment.get("TOOL_SERVER_CONNECTIONS")))
+    failures.extend(openwebui_xberg_failures(services))
+    return failures
+
+
+def openwebui_xberg_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep Open WebUI's upload extractor inside the Xberg sandbox, like xberg."""
+    extractor = services.get("openwebui-xberg")
+    if not isinstance(extractor, dict):
+        return ["Optional Open WebUI service is missing: openwebui-xberg"]
+    failures: list[str] = []
+    if extractor.get("profiles") != ["openwebui"]:
+        failures.append(
+            "Optional Open WebUI service must stay in the openwebui profile: openwebui-xberg"
+        )
+    # Its API has no authentication: the internal sandbox network is the boundary.
+    if set(extractor.get("networks", {}) or {}) != {"xberg-sandbox"}:
+        failures.append("openwebui-xberg must join only the xberg-sandbox network")
+    if extractor.get("ports"):
+        failures.append("openwebui-xberg must not publish host ports")
+    if extractor.get("read_only") is not True:
+        failures.append("openwebui-xberg must keep a read-only root filesystem")
+    if "ALL" not in {str(cap).upper() for cap in extractor.get("cap_drop", []) or []}:
+        failures.append("openwebui-xberg must drop all Linux capabilities")
+    command = extractor.get("command", [])
+    if (
+        not isinstance(command, list)
+        or not command
+        or command[0] != "serve"
+        or "--config" not in command
+        or "/etc/xberg/xberg.toml" not in command
+    ):
+        failures.append("openwebui-xberg must run `xberg serve` with the operator-owned SSRF policy")
+    xberg = services.get("xberg")
+    if isinstance(xberg, dict):
+        if extractor.get("image") != xberg.get("image"):
+            failures.append("openwebui-xberg must use the same image as xberg")
+        if extractor.get("dns") != xberg.get("dns"):
+            failures.append("openwebui-xberg must resolve names through the sandbox DNS relay")
+        sandbox_env = xberg.get("environment", {}) if isinstance(xberg.get("environment"), dict) else {}
+        extractor_env = (
+            extractor.get("environment", {}) if isinstance(extractor.get("environment"), dict) else {}
+        )
+        cors = str(extractor_env.get("XBERG_CORS_ORIGINS", "")).strip()
+        if not cors or "*" in cors:
+            failures.append("openwebui-xberg must not allow every browser origin (XBERG_CORS_ORIGINS)")
+        for key in XBERG_PROXY_ENVIRONMENT:
+            if not sandbox_env.get(key) or extractor_env.get(key) != sandbox_env.get(key):
+                failures.append(f"openwebui-xberg must send egress through the Xberg proxy ({key})")
+        sandbox_mounts = {
+            (str(m.get("source", "")), str(m.get("target", "")))
+            for m in xberg.get("volumes", []) or []
+            if isinstance(m, dict)
+        }
+        extractor_mounts = {
+            (str(m.get("source", "")), str(m.get("target", "")))
+            for m in extractor.get("volumes", []) or []
+            if isinstance(m, dict)
+        }
+        if not any(target == "/etc/xberg/xberg.toml" for _, target in sandbox_mounts & extractor_mounts):
+            failures.append("openwebui-xberg must mount the same SSRF policy file as xberg")
+    return failures
+
+
+def openwebui_tool_server_failures(raw: Any) -> list[str]:
+    """Keep Open WebUI's seeded tool servers behind the production gateway."""
+    if raw in (None, ""):
+        return []
+    try:
+        connections = json.loads(str(raw))
+    except json.JSONDecodeError:
+        return ["Open WebUI TOOL_SERVER_CONNECTIONS must be valid JSON"]
+    if not isinstance(connections, list):
+        return ["Open WebUI TOOL_SERVER_CONNECTIONS must be a JSON list"]
+    failures: list[str] = []
+    for connection in connections:
+        if not isinstance(connection, dict):
+            failures.append("Each Open WebUI tool server must be a JSON object")
+            continue
+        server = (connection.get("info") or {}).get("id") or connection.get("url", "?")
+        if not str(connection.get("url", "")).startswith(OPENWEBUI_TOOL_SERVER_PREFIX):
+            failures.append(
+                f"Open WebUI tool server {server} must go through {OPENWEBUI_TOOL_SERVER_PREFIX}"
+            )
+        if connection.get("auth_type") != "bearer":
+            failures.append(
+                f"Open WebUI tool server {server} must authenticate with Open WebUI's gateway key (bearer)"
+            )
+    return failures
+
+
 def docs_compose_failures(services: Mapping[str, Any]) -> list[str]:
     """Keep the documentation site optional, edge-only, stateless, and read-only."""
     docs = services.get("docs")
@@ -462,39 +630,37 @@ def _command_option(service: Mapping[str, Any], option: str) -> str | None:
     return None
 
 
-def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
-    """Keep the on-host D3-mini optional, offline, unpublished, and unprivileged."""
+def bge_m3_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep the on-host BGE-M3 optional, offline, unpublished, and unprivileged."""
     failures: list[str] = []
-    for name in D3_SERVICES:
+    for name in BGE_M3_SERVICES:
         service = services.get(name)
         if not isinstance(service, dict):
-            failures.append(f"Optional D3 service is missing: {name}")
-        elif service.get("profiles") != ["d3"]:
-            failures.append(f"Optional D3 service must stay in the d3 profile: {name}")
+            failures.append(f"Optional BGE-M3 service is missing: {name}")
+        elif service.get("profiles") != ["bge-m3"]:
+            failures.append(f"Optional BGE-M3 service must stay in the bge-m3 profile: {name}")
     for name, dependency in (
-        ("d3-mini-download", "d3-mini-preflight"),
-        ("d3-mini", "d3-mini-download"),
+        ("bge-m3-download", "bge-m3-preflight"),
+        ("bge-m3", "bge-m3-download"),
     ):
         service = services.get(name)
         if isinstance(service, dict) and dependency not in required_dependency_names(service):
             failures.append(f"{name} must depend on {dependency}")
 
-    for name in D3_GATEWAYS:
+    for name in GATEWAYS:
         service = services.get(name)
-        if isinstance(service, dict) and "d3-mini" in required_dependency_names(service):
-            failures.append(
-                f"{name} must not require d3-mini; the claude-router routers fall back to their local heuristic"
-            )
+        if isinstance(service, dict) and "bge-m3" in required_dependency_names(service):
+            failures.append(f"{name} must not require bge-m3; only the embedding features need it")
 
-    preflight = services.get("d3-mini-preflight")
+    preflight = services.get("bge-m3-preflight")
     if isinstance(preflight, dict) and preflight.get("network_mode") != "none":
-        failures.append("d3-mini-preflight must run without a network")
+        failures.append("bge-m3-preflight must run without a network")
 
-    download = services.get("d3-mini-download")
-    server = services.get("d3-mini")
+    download = services.get("bge-m3-download")
+    server = services.get("bge-m3")
     for name, service, network in (
-        ("d3-mini-download", download, "d3-download"),
-        ("d3-mini", server, "d3-local"),
+        ("bge-m3-download", download, "bge-m3-download"),
+        ("bge-m3", server, "bge-m3-local"),
     ):
         if not isinstance(service, dict):
             continue
@@ -517,32 +683,37 @@ def d3_compose_failures(services: Mapping[str, Any]) -> list[str]:
         if not isinstance(environment, dict):
             environment = {}
         if str(environment.get("HF_HUB_OFFLINE", "")) != "1":
-            failures.append("d3-mini must run offline (HF_HUB_OFFLINE=1)")
-        if "VLLM_API_KEY" not in environment:
-            failures.append("d3-mini must require D3_DECISION_API_KEY through VLLM_API_KEY")
+            failures.append("bge-m3 must run offline (HF_HUB_OFFLINE=1)")
+        if "API_KEY" not in environment:
+            failures.append("bge-m3 must require BGE_M3_API_KEY through API_KEY")
         if any(
             isinstance(volume, dict)
             and volume.get("target") == "/models"
             and volume.get("read_only") is not True
             for volume in server.get("volumes", []) or []
         ):
-            failures.append("d3-mini must mount its model volume read-only")
+            failures.append("bge-m3 must mount its model volume read-only")
         if isinstance(download, dict):
             download_environment = download.get("environment", {})
-            revision = (
-                download_environment.get("D3_MODEL_REVISION")
+            directory = (
+                download_environment.get("BGE_M3_MODEL_DIR")
                 if isinstance(download_environment, dict)
                 else None
             )
-            if not revision or revision != _command_option(server, "--revision"):
-                failures.append("d3-mini must serve the revision d3-mini-download fetches")
-            if download.get("image") != server.get("image"):
-                failures.append("d3-mini and d3-mini-download must use the same image")
+            if (
+                not isinstance(directory, str)
+                or not BGE_M3_MODEL_DIR.fullmatch(directory)
+                or directory != _command_option(server, "--model-id")
+            ):
+                failures.append(
+                    "bge-m3 must serve the pinned model directory bge-m3-download fetches "
+                    "(/models/bge-m3/<40-character revision>)"
+                )
 
     allowed = {
-        # Telemetry collectors read d3-mini's /metrics and receive its spans.
-        "d3-local": {"d3-mini", *D3_GATEWAYS, "prometheus", "alloy"},
-        "d3-download": {"d3-mini-download"},
+        # Prometheus scrapes bge-m3's /metrics; prod never joins.
+        "bge-m3-local": {"bge-m3", "litellm-dev", "prometheus"},
+        "bge-m3-download": {"bge-m3-download"},
     }
     for network, members in allowed.items():
         outsiders = sorted(
@@ -592,8 +763,10 @@ def shared_compose_fragment_failures(core_source: str, optional_source: str) -> 
 
 GATEWAY_BASE = {"file": "compose.gateway.yml", "service": "litellm-gateway"}
 # What a gateway may set itself; everything else comes from the shared base.
+# Compose adds a gateway's own networks to the shared ones (litellm-dev joins
+# bge-m3-local); the network contracts decide who may join which.
 GATEWAY_OWN_KEYS = frozenset(
-    {"extends", "logging", "profiles", "image", "volumes", "environment", "depends_on", "deploy", "labels"}
+    {"extends", "logging", "profiles", "image", "volumes", "environment", "depends_on", "deploy", "labels", "networks"}
 )
 
 
@@ -608,7 +781,7 @@ def gateway_extension_failures(core_source: str, gateway_source: str) -> list[st
     )
     if not base.get("command") or not base.get("healthcheck"):
         failures.append("compose.gateway.yml must define the litellm-gateway service with its command and healthcheck")
-    for name in D3_GATEWAYS:
+    for name in GATEWAYS:
         gateway = stack_yaml.mapping(services.get(name))
         if gateway.get("extends") != GATEWAY_BASE:
             failures.append(f"{name} must extend litellm-gateway from compose.gateway.yml")

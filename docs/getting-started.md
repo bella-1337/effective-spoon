@@ -11,10 +11,12 @@ it starts anything; `up`, `stop`, and `down` all load `.env` and, when present,
 `.env.optional`; and `stop` and `down` act on every profile, so no container
 of an optional profile is left behind.
 
-The stack needs no remote GPU host. Without one, the Claude routers classify
-requests with LiteLLM's local heuristic, and the development features that
-embed with BGE-M3 are skipped. Add the GPU host later, as described in
-[Optional: connect the remote GPU host](#optional-connect-the-remote-gpu-host).
+The stack needs no GPU. Without the remote GPU host, the Claude routers
+classify requests with LiteLLM's local heuristic; without the optional
+`bge-m3` profile, the development features that embed with BGE-M3 are
+skipped. Add the GPU host later, as described in
+[Optional: connect the remote GPU host](#optional-connect-the-remote-gpu-host),
+and BGE-M3 with [On-host BGE-M3](bge-m3-on-host.md).
 
 ## 1. Configure the environment
 
@@ -26,8 +28,8 @@ chmod 600 .env
 ```
 
 Optional services live in `compose.optional.yml` and remain gated by Compose
-profiles. Only when enabling Langfuse, LiteLLM Lens, or the image-security
-monitor, create their separate environment file:
+profiles. Only when enabling LiteLLM Lens, Open WebUI, or the
+image-security monitor, create their separate environment file:
 
 ```sh
 cp .env.optional.example .env.optional
@@ -46,9 +48,10 @@ Fill in `.env`:
   ```
 
 - **Can stay empty.** The cloud model lists, `MODEL_EFFORT_VARIANTS` and the
-  `CLAUDE_ROUTER_*` routers, `PII_ASSIST_*`, and the five remote GPU host
-  settings (`D3_DECISION_API_BASE`, `D3_DECISION_API_KEY`, `BGE_M3_API_BASE`,
-  `BGE_M3_API_KEY`, `GPU_HOST_CA_BUNDLE`).
+  `CLAUDE_ROUTER_*` routers, `PII_ASSIST_*`, the three remote GPU host
+  settings (`STRANDS_DECIDER_API_BASE`, `STRANDS_DECIDER_API_KEY`,
+  `GPU_HOST_CA_BUNDLE`), and the two on-host BGE-M3 settings
+  (`BGE_M3_API_BASE`, `BGE_M3_API_KEY`).
 
 Review the operational defaults and validate the core result before startup.
 Both files must be regular files:
@@ -146,14 +149,13 @@ mkcert \
   -cert-file traefik/certs/litellm-stack.pem \
   -key-file traefik/certs/litellm-stack-key.pem \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST"
+  "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST"
 ```
 
 The names come from `.env` and `.env.optional`, so the certificate always
 matches the configured routes. `GRAFANA_HOST` is part of the default stack.
-The two Langfuse names are needed only for the optional `langfuse` profile,
-`LENS_HOST` only for the `lens` profile, and `DOCS_HOST` only for the `docs`
-profile.
+`LENS_HOST` is needed only for the optional `lens` profile, `OPENWEBUI_HOST` only for the
+`openwebui` profile, and `DOCS_HOST` only for the `docs` profile.
 
 `mkcert` creates a locally trusted CA and a private key. Its certificates are
 for local/private use only: browsers on other devices will not trust them
@@ -171,9 +173,9 @@ configured names and append it:
 
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
-printf '127.0.0.1 %s %s %s %s %s %s %s\n' \
+printf '127.0.0.1 %s %s %s %s %s %s\n' \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST" |
+  "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST" |
   sudo tee -a /etc/hosts
 ```
 
@@ -296,23 +298,6 @@ service creates and updates the least-privilege `grafana_ro` database role.
 Alloy ships container logs to Loki and receives the gateways' OpenTelemetry
 spans, which it writes to Loki as one log line per span.
 
-Langfuse is also optional. Alloy already receives standards-based LiteLLM
-traces, so Langfuse is not needed when it would only duplicate observability.
-Enable it when you specifically want Langfuse's LLM trace UI, datasets, prompt
-management, or evaluations:
-
-```sh
-./scripts/maintenance.py up --profile prod --profile langfuse -d --wait
-```
-
-Set the Langfuse infrastructure values in `.env.optional` first. The three
-core-side integration values (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, and
-`LANGFUSE_USER_ID_SALT`) remain in `.env` because LiteLLM consumes them during
-ordinary core lifecycle commands. The `langfuse-preflight` job rejects missing credentials before any Langfuse
-datastore starts. When the profile is absent, LiteLLM removes the Langfuse
-callback and attribution hook from its generated runtime config; OpenTelemetry
-tracing through Alloy remains enabled.
-
 LiteLLM Lens is optional as well. Enable it when you want AI agents to review
 your own agents' traces, group recurring failures, and turn runs into datasets,
 inside the LiteLLM dashboard. Lens has no published image yet, so the first
@@ -330,6 +315,20 @@ without rotating existing values. Start Lens together with the gateways, or
 recreate the gateways after Lens is healthy: a gateway that started without
 Lens keeps it disabled. See [LiteLLM Lens](lens.md) for agent tracing keys,
 analysis models, data protection, backups, and upgrades.
+
+Open WebUI is an optional chat interface on the production gateway. It
+forwards each signed-in person to LiteLLM, so spend and customer budgets name
+the person rather than Open WebUI's key. Create a virtual key for it on the
+production gateway, fill the `OPENWEBUI_*` values in `.env.optional`, and
+start it with the gateway:
+
+```sh
+./scripts/maintenance.py up --profile prod --profile openwebui -d --wait
+```
+
+Open WebUI creates the first administrator from `OPENWEBUI_ADMIN_EMAIL` and
+turns sign-up off; an administrator turns it back on, and new accounts wait
+for approval. See [Open WebUI](open-webui.md).
 
 To serve this documentation from the stack at `DOCS_HOST`
 (`gateway-deployment-docs.${STACK_DOMAIN}` by default), start the `docs`
@@ -354,8 +353,8 @@ the `demo` profile together with production:
 
 The production and development proxies use separate databases and config files,
 while PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG, Presidio,
-and exporters are shared. Langfuse and Lens are shared only when their optional
-profiles are enabled.
+and exporters are shared. Lens is shared only when its optional profile is
+enabled.
 
 ### Profile combinations
 
@@ -373,15 +372,14 @@ combinations were also rendered with `docker compose config`.
 | `dev` | Works |
 | `prod` + `dev` | Works |
 | `prod` + `demo` | Works |
-| `prod` or `dev` + `langfuse` | Works |
 | `prod` or `dev` + `lens` | Works |
 | `prod` + `semantic-cache` | Works |
 | `prod` + `docs` | Works |
-| `langfuse`, `lens`, `semantic-cache`, `docs`, or `security` alone | Works: starts that profile's services and the shared core, with no gateway |
+| `lens`, `semantic-cache`, `docs`, or `security` alone | Works: starts that profile's services and the shared core, with no gateway |
 | `demo` without `prod` | Not supported: Compose refuses, because the demo-data job seeds `litellm-prod` |
 | `vector-store` without `dev` | Not supported: Compose refuses, because `litellm-pgvector` embeds through `litellm-dev`. Running the vector store beside `prod` alone is part of its production promotion (`D2P-009`) |
-| `d3`, alone or with others | Needs Linux with an NVIDIA GPU, driver 580 or later, and the NVIDIA Container Toolkit; not tested on macOS. Its preflight refuses to start unless `D3_DECISION_API_BASE=http://d3-mini:8000`; see [On-host D3-mini](d3-mini-on-host.md) |
-| Every profile except `d3` | Renders, but was not started in the test: it needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below) |
+| `bge-m3`, with `dev` | Needs Linux with an NVIDIA GPU and the NVIDIA Container Toolkit; not tested, and its image has no arm64 build for macOS. Its preflight refuses to start unless `BGE_M3_API_BASE=http://bge-m3:8080/v1`; see [On-host BGE-M3](bge-m3-on-host.md) |
+| Every profile except `bge-m3` | Renders, but was not started in the test: it needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below) |
 
 Things to know when combining profiles:
 
@@ -413,11 +411,10 @@ HTTPS routes using the configured hostnames:
 eval "$(python3 scripts/maintenance.py stack-env)"
 curl --fail --show-error --silent "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail --show-error --silent "https://$GRAFANA_HOST/api/health"
-# Optional langfuse profile only:
-curl --fail --show-error --silent \
-  "https://$LANGFUSE_WEB_HOST/api/public/health?failIfDatabaseUnavailable=true"
 # Optional lens profile only:
 curl --fail --show-error --silent "https://$LENS_HOST/health/ready"
+# Optional openwebui profile only:
+curl --fail --show-error --silent "https://$OPENWEBUI_HOST/health"
 # Optional docs profile only:
 curl --fail --show-error --silent --output /dev/null "https://$DOCS_HOST/"
 # SearXNG is internal-only; Traefik must not route it (expect 404).
@@ -440,12 +437,12 @@ verification. Open `https://$GRAFANA_HOST`, sign in as `admin` with
 
 ## Optional: connect the remote GPU host
 
-The remote GPU host runs D3-mini, which classifies requests for the Claude
-routers, and BGE-M3, which the development profile's semantic cache, vector
-store, MCP tool filter, and Xberg indexing embed with. Deploy it with the
-[GPU host guide](../gpu-host/README.md), then connect this stack. With a
-local NVIDIA GPU, the [`d3` profile](d3-mini-on-host.md) runs D3-mini on this
-host instead, with no CA bundle.
+The remote GPU host runs the Strands Decider v2 E4B, which classifies
+requests for the Claude routers. Deploy it with the
+[GPU host guide](../gpu-host/README.md), then connect this stack. BGE-M3,
+which the development profile's semantic cache, vector store, MCP tool
+filter, and Xberg indexing embed with, runs on this host instead, in the
+[`bge-m3` profile](bge-m3-on-host.md).
 
 ### Trust the remote GPU host
 
@@ -458,39 +455,39 @@ containers:
 ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
 ```
 
-Then set the five settings in `.env`, using the values `gpu-host/deploy.py`
+Then set the three settings in `.env`, using the values `gpu-host/deploy.py`
 prints:
 
 ```dotenv
-D3_DECISION_API_BASE=https://d3-mini.${STACK_DOMAIN}:8443
-D3_DECISION_API_KEY=<D3_API_KEY from the GPU host>
-BGE_M3_API_BASE=https://bge-m3.${STACK_DOMAIN}:9443/v1
-BGE_M3_API_KEY=<BGE_M3_API_KEY from the GPU host>
+STRANDS_DECIDER_API_BASE=https://decider.${STACK_DOMAIN}:8443
+STRANDS_DECIDER_API_KEY=<DECIDER_API_KEY from the GPU host>
 GPU_HOST_CA_BUNDLE=./traefik/certs/gpu-host-ca-bundle.pem
 ```
 
-A gateway refuses to start when an `https://` GPU host URL is set but
-`GPU_HOST_CA_BUNDLE` is empty or holds no certificates, and when
-`D3_DECISION_API_BASE` is set without its key. While the bundle is not in use,
+A gateway refuses to start when `STRANDS_DECIDER_API_BASE` is set but
+`GPU_HOST_CA_BUNDLE` is empty or holds no certificates, when it is not an
+`https://` base URL, and when it is set without its key. A leftover
+`D3_DECISION_API_BASE` from before the Strands Decider also stops the
+gateways; delete it and `D3_DECISION_API_KEY`. While the bundle is not in use,
 the gateways trust only the public certificate authorities in their image.
 
-The LiteLLM containers resolve the GPU host's names through DNS; entries in
-this host's `/etc/hosts` are not visible inside containers. Create DNS records
-for the names in `D3_DECISION_API_BASE` and `BGE_M3_API_BASE` that point at
-the GPU host's private IP. Then recreate the gateways:
+The LiteLLM containers resolve the GPU host's name through DNS; entries in
+this host's `/etc/hosts` are not visible inside containers. Create a DNS record
+for the name in `STRANDS_DECIDER_API_BASE` that points at the GPU host's
+private IP. Then recreate the gateways:
 
 ```sh
 ./scripts/maintenance.py up --profile prod --profile dev -d --wait --force-recreate litellm-prod litellm-dev
 ```
 
 Each gateway's log reports the result, for example
-`D3-mini: https://d3-mini.ai.corp.example:8443; GPU host CA bundle: trusted`.
+`Strands Decider: https://decider.ai.corp.example:8443; GPU host CA bundle: trusted`.
 
 ### Check the remote models
 
-Verify D3-mini through LiteLLM rather than calling the classifier host
-directly, and, for the development profile, that BGE-M3 returns a
-1,024-dimension embedding:
+Verify the Strands Decider through LiteLLM rather than calling the GPU host
+directly, and, for the development profile with the `bge-m3` profile running,
+that BGE-M3 returns a 1,024-dimension embedding:
 
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
@@ -498,7 +495,7 @@ LITELLM_MASTER_KEY="$(grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-)"
 curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model":"d3-mini","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
+  -d '{"model":"strands-decider","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
 curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
@@ -521,5 +518,5 @@ curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
 
 `stop` and `down` act on every profile, whichever ones you started. Use
 `./scripts/maintenance.py down --volumes` only when you intentionally want to
-delete PostgreSQL, Prometheus, Grafana, Loki, Langfuse, and Lens data. That
+delete PostgreSQL, Prometheus, Grafana, Loki, and Lens data. That
 operation is destructive.

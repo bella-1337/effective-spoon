@@ -27,7 +27,7 @@ class GatewayModuleCheckTests(unittest.TestCase):
 
     def test_references_are_found_anywhere_in_a_config(self) -> None:
         config = {
-            "litellm_settings": {"callbacks": ["modules.a.handler", "langfuse_otel"]},
+            "litellm_settings": {"callbacks": ["modules.a.handler", "prometheus"]},
             "guardrails": [{"litellm_params": {"guardrail": "modules.b.Guard"}}],
             "other": "modules.not_a_reference",
         }
@@ -38,7 +38,6 @@ class GatewayModuleCheckTests(unittest.TestCase):
         for expected in (
             "modules.pii_assist.PiiAssistGuardrail",
             "modules.pii_vault.PiiRestoreGuardrail",
-            "modules.langfuse_user_attribution.proxy_handler_instance",
             "modules.xberg_auto_index.proxy_handler_instance",
         ):
             self.assertIn(expected, references)

@@ -13,14 +13,14 @@ flowchart TD
     OBS[("Metrics + traces<br/>classifier and completion")]:::database
   end
   subgraph EX["External services — outside the stack"]
-    D3["D3-mini (optional)<br/>four-tier decision"]:::external
+    DEC["Strands Decider (optional)<br/>four-tier decision · GPU host"]:::external
     EUP["Regional model provider<br/>router tier model from .env,<br/>optionally at a fixed effort"]:::external
   end
 
   CLI ==>|"HTTPS"| TR
   TR ==> LL
   LL ==> AR
-  AR ==>|"classification only"| D3
+  AR ==>|"classification only"| DEC
   AR ==>|"selected tier"| EUP
   LL -.-> OBS
   AR -.-> OBS

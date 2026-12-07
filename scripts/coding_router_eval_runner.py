@@ -8,7 +8,7 @@ would.
 
 stdin: one JSON object
   {"cases": [{"id": str, "prompt": str, "system_prompt": str | null}],
-   "d3": [{"name": str, "model": str, "api_base": str}],
+   "decider": [{"name": str, "model": str, "api_base": str}],
    "timeout_ms": int}
 stdout: one JSON object
   {"litellm_version": str,
@@ -16,8 +16,13 @@ stdout: one JSON object
                 "cause": str | null, "fallback_reason": str | null,
                 "error": str | null, "latency_ms": float}]}
 
-The D3 key comes from the D3_DECISION_API_KEY environment variable. Prompt
-text never appears in the output; errors are reported by exception type only.
+Each "decider" entry is a Strands Decider endpoint (normally the GPU host's
+https://DECIDER_SERVER_NAME:8443), which speaks the System One protocol
+LiteLLM's HttpJevClassifierClient sends; the Decider ignores "model". The key
+comes from the STRANDS_DECIDER_API_KEY environment variable, and an https
+endpoint is verified against SSL_CERT_FILE when the caller mounts the GPU host
+CA bundle, else the image's public roots. Prompt text and the key never appear
+in the output; errors are reported by exception type only.
 """
 
 from __future__ import annotations
@@ -41,15 +46,15 @@ from litellm.types.llms.custom_http import httpxSpecialProvider
 TIERS = {tier: f"eval-{tier.lower()}" for tier in ("SIMPLE", "MEDIUM", "COMPLEX", "REASONING")}
 
 
-def build_router(classifier_type: str, d3: dict[str, str] | None, timeout_ms: int) -> ComplexityRouter:
+def build_router(classifier_type: str, decider: dict[str, str] | None, timeout_ms: int) -> ComplexityRouter:
     config: dict[str, Any] = {"classifier_type": classifier_type, "tiers": TIERS}
     client = None
-    if d3 is not None:
+    if decider is not None:
         config.update(
             {
                 # The endpoint and key live in the injected client below.
                 "opensource_classifier_config": {
-                    "model": d3["model"],
+                    "model": decider["model"],
                     "timeout_ms": timeout_ms,
                     # Try every prompt: an open circuit would hide later answers.
                     "circuit_breaker_enabled": False,
@@ -58,8 +63,8 @@ def build_router(classifier_type: str, d3: dict[str, str] | None, timeout_ms: in
             }
         )
         client = HttpJevClassifierClient(
-            api_key=os.environ.get("D3_DECISION_API_KEY") or None,
-            api_base=d3["api_base"],
+            api_key=os.environ.get("STRANDS_DECIDER_API_KEY") or None,
+            api_base=decider["api_base"],
             http_client=get_async_httpx_client(httpxSpecialProvider.PassThroughEndpoint),
         )
     return ComplexityRouter(
@@ -79,7 +84,10 @@ async def classify_all(request: dict[str, Any]) -> list[dict[str, Any]]:
     classifiers: list[tuple[str, ComplexityRouter]] = [
         ("heuristic", build_router("heuristic", None, timeout_ms)),
         ("heuristic_v2", build_router("heuristic_v2", None, timeout_ms)),
-        *((d3["name"], build_router("oss_classifier", d3, timeout_ms)) for d3 in request["d3"]),
+        *(
+            (decider["name"], build_router("oss_classifier", decider, timeout_ms))
+            for decider in request["decider"]
+        ),
     ]
     results: list[dict[str, Any]] = []
     for case in request["cases"]:
@@ -89,7 +97,7 @@ async def classify_all(request: dict[str, Any]) -> list[dict[str, Any]]:
             try:
                 outcome = await router.aclassify(case["prompt"], case.get("system_prompt"))
                 tier, cause = tier_name(outcome.tier), str(outcome.cause)
-                # Set when D3 failed and LiteLLM fell back to the heuristic:
+                # Set when the Decider failed and LiteLLM fell back to the heuristic:
                 # timeout, classifier_error (for example a 400 over the input
                 # cap), or invalid_response.
                 reason = outcome.classifier_failure_reason

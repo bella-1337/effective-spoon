@@ -1,11 +1,11 @@
-# BGE-M3 embeddings from the remote GPU host (gpu-host/), served through the
+# BGE-M3 embeddings from the optional on-host bge-m3 profile, served through the
 # gateway as bge-m3. The semantic cache, the vector store, and MCP tool
 # filtering embed through it.
 x-capability:
   register: D2P-008
   requires: []
   env: [BGE_M3_API_BASE, BGE_M3_API_KEY]
-  # Without the GPU host, this capability and the ones that require it are
+  # Without the bge-m3 profile, this capability and the ones that require it are
   # skipped unless LITELLM_CAPABILITIES names them.
   skip_without: [BGE_M3_API_BASE]
 

@@ -305,7 +305,7 @@ class RuntimeConfigTests(unittest.TestCase):
     KEY = "k" * 64
 
     def test_adds_local_vllm_model(self) -> None:
-        config: dict[str, Any] = {"model_list": [{"model_name": "d3-mini"}]}
+        config: dict[str, Any] = {"model_list": [{"model_name": "strands-decider"}]}
         environ = {"PII_ASSIST_API_BASE": "http://host.docker.internal:8000/", "PII_ASSIST_API_KEY": self.KEY}
         model = self.module.with_pii_assist(config, environ)
         self.assertEqual(model, "gemma4")

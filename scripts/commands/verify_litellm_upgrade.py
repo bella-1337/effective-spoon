@@ -43,7 +43,7 @@ from commands.lens import check_status as check_lens_status
 ALL_CHECKS = (
     "compose-config", "compose-health", "network-exposure", "prod-auth", "dev-auth", "isolation",
     "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp", "xberg-egress",
-    "langfuse", "lens", "observability", "logs",
+    "lens", "observability", "logs",
 )
 USAGE = """Usage: scripts/maintenance.py upgrade-verify [--only CHECK[,CHECK...]] [--skip CHECK[,CHECK...]] [--list]
 
@@ -56,9 +56,8 @@ already-running Compose stack. Start the desired profile(s) first:
 Checks (run in this order unless filtered):
   compose-config compose-health network-exposure prod-auth dev-auth isolation
   dev-vllm-embedding coding-routing pgvector presidio searxng xberg-mcp
-  langfuse lens observability logs
+  lens observability logs
 
-The `langfuse` check applies only when the optional Langfuse profile is running.
 The `lens` check verifies Lens health and each gateway's Lens connection when
 the optional lens profile is running, and otherwise that the gateways run
 without a Lens connection.
@@ -104,10 +103,8 @@ class Suite:
         self.grafana_host = public_host("GRAFANA_HOST")
         # Former public SearXNG name; the probe proves Traefik no longer routes it.
         self.searxng_legacy_host = "search." + public_host("STACK_DOMAIN")
-        self.langfuse_host = public_host("LANGFUSE_WEB_HOST")
         self.prod_url, self.dev_url = f"https://{self.prod_host}", f"https://{self.dev_host}"
         self.grafana_url = f"https://{self.grafana_host}"
-        self.langfuse_url = f"https://{self.langfuse_host}"
         self.prod_running, self.dev_running = service_is_running("litellm-prod"), service_is_running("litellm-dev")
         self.nonce = ""
         self.nonce_service = ""
@@ -322,9 +319,6 @@ WHERE vector_store_id = 'sme-knowledge'
         shared = ["traefik", "postgres", "presidio-analyzer", "presidio-anonymizer", "searxng", "xberg",
                   *CORE_OBSERVABILITY_SERVICES]
         jobs = ["postgres-init", "pgvector-migrate", "prometheus-secrets-init", "grafana-db-init", "lens-preflight"]
-        if states.get("langfuse-web") == "running":
-            shared += ["langfuse-postgres", "langfuse-clickhouse", "langfuse-minio",
-                       "langfuse-redis", "langfuse-worker", "langfuse-web"]
         if states.get("lens") == "running":
             shared += ["lens-clickhouse", "lens"]
         for service in shared:
@@ -491,7 +485,7 @@ WHERE vector_store_id = 'sme-knowledge'
                 "Content-Type": "application/json",
             },
             {
-                "model": "d3-mini",
+                "model": "strands-decider",
                 "state": "Refactor authentication across several modules and preserve compatibility.",
                 "questions": {
                     "tier": {
@@ -517,7 +511,7 @@ WHERE vector_store_id = 'sme-knowledge'
             "SIMPLE", "MEDIUM", "COMPLEX", "REASONING"
         }:
             self.fail_(
-                "coding-routing: D3 Decisions probe failed "
+                "coding-routing: Strands Decider probe failed "
                 f"(HTTP {decision_status}, tier {tier or 'none'})"
             )
             return 1
@@ -553,10 +547,10 @@ WHERE vector_store_id = 'sme-knowledge'
             and classifier_cause == "jev_classifier"
         ):
             self.nonce_service = "litellm-dev"
-            self.pass_("coding-routing: D3 classified a request and LiteLLM Auto Router completed it")
+            self.pass_("coding-routing: the Strands Decider classified a request and LiteLLM Auto Router completed it")
             return 0
         self.fail_(
-            "coding-routing: Auto Router did not use the D3 classifier "
+            "coding-routing: Auto Router did not use the Strands Decider classifier "
             f"(HTTP {status}, model {routed_model or 'none'}, cause {classifier_cause or 'none'})"
         )
         return 1
@@ -645,7 +639,7 @@ WHERE vector_store_id = 'sme-knowledge'
                     continue
                 _, resolution = self.request(f"{url}/policies/resolve", "POST",
                                               {"Authorization": headers["Authorization"], "Content-Type": "application/json"},
-                                              {"model": verification_chat_model() or "d3-mini"})
+                                              {"model": verification_chat_model() or "strands-decider"})
                 guards = resolution.get("effective_guardrails", []) if isinstance(resolution, dict) else []
                 if guards == ["pii-assist", "presidio-pii", "pii-restore"]:
                     self.pass_(f"presidio: {profile} policy resolution runs pii-assist, presidio-pii, then pii-restore")
@@ -904,52 +898,6 @@ WHERE vector_store_id = 'sme-knowledge'
                 self.pass_(f"xberg-egress: unlisted {unlisted} is not resolved")
         return int(bad)
 
-    def check_langfuse(self) -> int:
-        if not service_is_running("langfuse-web"): return self.skip("langfuse: web service is not running")
-        if not service_is_running("langfuse-worker"): self.fail_("langfuse: worker service is not running"); return 1
-        bad = False
-        status, _ = self.request(f"{self.langfuse_url}/api/public/health?failIfDatabaseUnavailable=true")
-        if status == 200: self.pass_("langfuse: public health endpoint and PostgreSQL check returned HTTP 200")
-        else: self.fail_(f"langfuse: public health endpoint returned HTTP {status} (expected 200)"); bad = True
-        worker = compose(
-            [
-                "exec",
-                "-T",
-                "langfuse-worker",
-                "node",
-                "-e",
-                "fetch('http://127.0.0.1:3030/api/health')"
-                ".then(response => process.exit(response.ok ? 0 : 1))"
-                ".catch(() => process.exit(1))",
-            ],
-            check=False,
-        )
-        if worker.returncode == 0: self.pass_("langfuse: worker health endpoint is reachable")
-        else: self.fail_("langfuse: worker health endpoint is not reachable"); bad = True
-        expected = {
-            "LITELLM_OTEL_V2": "true",
-            "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "no_content",
-            "LANGFUSE_HOST": "http://langfuse-web:3000",
-            "OTEL_PYTHON_FASTAPI_EXCLUDED_URLS": ".*",
-        }
-        for service in ("litellm-prod", "litellm-dev"):
-            if not service_is_running(service):
-                continue
-            values = {
-                key: compose(["exec", "-T", service, "printenv", key], capture_output=True, check=False).stdout.strip()
-                for key in expected
-            }
-            baggage = [
-                compose(["exec", "-T", service, "printenv", key], capture_output=True, check=False).stdout.strip()
-                for key in ("LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS", "LITELLM_OTEL_BAGGAGE_METADATA_KEYS", "LITELLM_OTEL_BAGGAGE_TEAM_METADATA_KEYS")
-            ]
-            if values == expected and not any(baggage):
-                self.pass_(f"langfuse: {service} uses privacy-hardened OTel v2 with message content and server spans disabled")
-            else:
-                self.fail_(f"langfuse: {service} OTel environment is not privacy-hardened")
-                bad = True
-        return int(bad)
-
     def check_lens(self) -> int:
         lens_running = service_is_running("lens")
         if not (lens_running or self.prod_running or self.dev_running):
@@ -966,8 +914,34 @@ WHERE vector_store_id = 'sme-knowledge'
             bad = True
         return int(bad)
 
-    def check_observability(self) -> int:
+    def gateway_span_privacy_failures(self) -> bool:
+        """Gateway spans go to Alloy and Loki: no message content, baggage, or server spans."""
+        expected = {
+            "LITELLM_OTEL_V2": "true",
+            "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "no_content",
+            "OTEL_PYTHON_FASTAPI_EXCLUDED_URLS": ".*",
+        }
         bad = False
+        for service in ("litellm-prod", "litellm-dev"):
+            if not service_is_running(service):
+                continue
+            values = {
+                key: compose(["exec", "-T", service, "printenv", key], capture_output=True, check=False).stdout.strip()
+                for key in expected
+            }
+            baggage = [
+                compose(["exec", "-T", service, "printenv", key], capture_output=True, check=False).stdout.strip()
+                for key in ("LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS", "LITELLM_OTEL_BAGGAGE_METADATA_KEYS", "LITELLM_OTEL_BAGGAGE_TEAM_METADATA_KEYS")
+            ]
+            if values == expected and not any(baggage):
+                self.pass_(f"observability: {service} uses privacy-hardened OTel v2 with message content and server spans disabled")
+            else:
+                self.fail_(f"observability: {service} OTel environment is not privacy-hardened")
+                bad = True
+        return bad
+
+    def check_observability(self) -> int:
+        bad = self.gateway_span_privacy_failures()
         headers: dict[str, str] | None = None
         if service_is_running("grafana"):
             admin_password = self.grafana_admin_password()

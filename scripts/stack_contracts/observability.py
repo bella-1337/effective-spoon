@@ -31,27 +31,63 @@ def alert_rule_uids(alert_directory: Path) -> set[str]:
 
 
 GRAFANA_FOLDER = "LiteLLM"
+# The optional Open WebUI keeps its dashboards and alerts in a folder of its
+# own; everything else stays in the LiteLLM folder.
+OPENWEBUI_GRAFANA_FOLDER = "Open WebUI"
+OPENWEBUI_DASHBOARD_PATH = "/etc/grafana/dashboards/openwebui"
+OPENWEBUI_ALERT_FILE = "openwebui.yml"
 
 
 def grafana_folder_failures(root: Path) -> list[str]:
-    """Keep every provisioned dashboard and alert group in the one LiteLLM folder."""
+    """Keep dashboards and alerts in the LiteLLM folder, and Open WebUI's in its own."""
     failures: list[str] = []
     provider = stack_yaml.mapping(stack_yaml.load(root / "grafana" / "dashboards" / "dashboards.yml"))
     providers = [stack_yaml.mapping(item) for item in stack_yaml.sequence(provider.get("providers"))]
-    if [item.get("folder") for item in providers] != [GRAFANA_FOLDER]:
-        failures.append(f"Grafana dashboards must be provisioned into the single {GRAFANA_FOLDER} folder")
-    if not providers or stack_yaml.mapping(providers[0].get("options")).get("foldersFromFilesStructure") is not False:
+    if [item.get("folder") for item in providers] != [GRAFANA_FOLDER, OPENWEBUI_GRAFANA_FOLDER]:
+        failures.append(
+            f"Grafana dashboards must be provisioned into the {GRAFANA_FOLDER} folder "
+            f"and the {OPENWEBUI_GRAFANA_FOLDER} folder only"
+        )
+    if not providers or any(
+        stack_yaml.mapping(item.get("options")).get("foldersFromFilesStructure") is not False
+        for item in providers
+    ):
         failures.append(
             "Grafana must not create a folder per dashboard directory "
             "(set foldersFromFilesStructure: false)"
         )
+    if len(providers) > 1 and (
+        stack_yaml.mapping(providers[1].get("options")).get("path") != OPENWEBUI_DASHBOARD_PATH
+    ):
+        failures.append(
+            f"The {OPENWEBUI_GRAFANA_FOLDER} dashboards must load from {OPENWEBUI_DASHBOARD_PATH}, "
+            "outside the LiteLLM provider's path"
+        )
     for path in sorted((root / "grafana" / "alerting").glob("*.yml")):
+        expected = OPENWEBUI_GRAFANA_FOLDER if path.name == OPENWEBUI_ALERT_FILE else GRAFANA_FOLDER
         for group in stack_yaml.sequence(stack_yaml.mapping(stack_yaml.load(path)).get("groups")):
             folder = stack_yaml.mapping(group).get("folder")
-            if folder != GRAFANA_FOLDER:
+            if folder != expected:
                 failures.append(
-                    f"Grafana alert groups in {path.name} must use the {GRAFANA_FOLDER} folder, not {folder}"
+                    f"Grafana alert groups in {path.name} must use the {expected} folder, not {folder}"
                 )
+    return failures
+
+
+def alloy_openwebui_failures(root: Path) -> list[str]:
+    """Keep Open WebUI's URL-named client and database spans out of Loki."""
+    source = (root / "alloy" / "config.alloy").read_text(encoding="utf-8")
+    failures: list[str] = []
+    if not re.search(
+        r'resource\.attributes\[\\"service\.name\\"\] == \\"open-webui\\" and kind != SPAN_KIND_SERVER',
+        source,
+    ):
+        failures.append(
+            "Alloy must drop Open WebUI's non-server spans: they are named by full URL, "
+            "query strings included"
+        )
+    if not re.search(r"traces\s*=\s*\[otelcol\.processor\.filter\.spans\.input\]", source):
+        failures.append("Alloy's OTLP receiver must send spans through the Open WebUI span filter")
     return failures
 
 

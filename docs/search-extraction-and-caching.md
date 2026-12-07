@@ -11,8 +11,16 @@ see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-an
 Both LiteLLM profiles expose the internal SearXNG service as the native
 `searxng-search` search tool. SearXNG is internal-only in every profile: it is
 attached only to the internal Compose network, has no Traefik route, and
-publishes no host port. Clients authenticate to LiteLLM, which is the only way
-to reach it; there is no public search UI.
+publishes no host port. Clients authenticate to LiteLLM to reach it; there is
+no public search UI.
+
+One service is the exception: the optional
+[Open WebUI](open-webui.md#tools) queries SearXNG directly over the internal
+network for its built-in web search, because Open WebUI's search client does
+not speak LiteLLM's `/v1/search` format. Those queries bypass LiteLLM, so they
+appear in neither its spend logs nor its per-user attribution, and no LiteLLM
+key permission limits them. Open WebUI uses the result snippets only and does
+not fetch the result pages.
 
 Test production search with:
 
@@ -111,7 +119,12 @@ curl --fail --show-error --silent \
 
 Use `https://$LITELLM_DEV_HOST` for the development profile. Xberg accepts
 remote URLs and therefore acts as a server-side fetcher. Grant MCP access only
-to trusted keys and teams.
+to trusted keys and teams. The optional Open WebUI's key holds this grant and
+offers the tool to every approved Open WebUI user; see
+[Open WebUI tools](open-webui.md#tools). With the `openwebui` profile, a
+second Xberg process, `openwebui-xberg`, serves Xberg's REST API in the same
+sandbox to extract Open WebUI uploads; see
+[Uploaded files](open-webui.md#uploaded-files).
 
 ### Xberg egress policy
 
@@ -350,55 +363,60 @@ a `[[destination]]` entry (if you remove `docs.xberg.io`, set
 
 ### Semantic tool filtering in development
 
-The development gateway uses `BAAI/bge-m3` on the remote GPU host (see
-[Remote BGE-M3 embeddings](#remote-bge-m3-embeddings)) to semantically select up
-to three relevant MCP tools with a minimum similarity score of `0.3`.
+The development gateway uses `BAAI/bge-m3` from the optional on-host `bge-m3`
+profile (see [On-host BGE-M3 embeddings](#on-host-bge-m3-embeddings)) to
+semantically select up to three relevant MCP tools with a minimum similarity
+score of `0.3`.
 This affects MCP tools offered automatically through Chat Completions and the
 Responses API; it does not change MCP permissions or direct
 `/mcp-rest/tools/call` requests. Production keeps semantic filtering disabled
 because the embedding model is intentionally development-only.
 
-### D3-mini and the Claude routers
+### Strands Decider and the Claude routers
 
-Both LiteLLM profiles register a remote `vllm-sr/d3-mini` deployment as a native
+Both LiteLLM profiles register a remote Strands Decider v2 E4B deployment
+(`strands-decider`, LiteLLM's native `strands_decider` provider) as a
 Decisions model. The `claude-router`, `claude-router-high-complexity`, and
 `claude-router-max-complexity` Auto Routers send only the classification
-request to D3, then send the request to the model that router configures for
-its tier (for example `CLAUDE_ROUTER_REASONING_MODEL` or
+request to the Decider, then send the request to the model that router
+configures for its tier (for example `CLAUDE_ROUTER_REASONING_MODEL` or
 `CLAUDE_ROUTER_MAX_COMPLEXITY_REASONING_MODEL`). If the
 classifier is unavailable or takes longer than
 `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` (default 3 seconds), LiteLLM scores the
 request locally instead. Each router exists only when its `DEFAULT_MODEL`
 names a configured provider model or effort variant; see
-[Data sovereignty and regional models](data-sovereignty.md#claude-routers). BGE-M3 is a separate remote pooling
-service; embeddings never pass through D3.
+[Data sovereignty and regional models](data-sovereignty.md#claude-routers).
+Embeddings never pass through the Decider: BGE-M3 runs on the stack host.
 
-Deploy D3-mini on the separate NVIDIA GPU host before starting this stack, with
-the [`gpu-host/`](../gpu-host/README.md) Compose project, which also serves
-BGE-M3. It needs Docker Compose, one CUDA-capable GPU, `mkcert`, two DNS names
-that resolve to the host, and a random API key of at least 32 characters per
-model:
+Deploy the Decider on the separate NVIDIA GPU host before starting this stack,
+with the [`gpu-host/`](../gpu-host/README.md) Compose project. It needs Docker
+Compose, one CUDA-capable GPU with about 40 GB of memory, `mkcert`, a DNS name
+that resolves to the host, a random API key of at least 32 characters, and the
+40-character model revision to pin:
 
 ```sh
 cd gpu-host
-install -m 600 .env.example .env   # set the server names and keys
+install -m 600 .env.example .env   # set the server name, key, and model revision
 ./deploy.py
 ```
 
-D3-mini runs on the vLLM Semantic Router model runtime behind an unprivileged
-Nginx TLS proxy, both pinned by digest. The model revision is pinned, model
-downloads persist, only the three Decisions routes are published, and the
-deployment checks a real four-tier decision before reporting success. Restrict
-the port at the firewall to the LiteLLM hosts. Copy the endpoint and the same
-secret to `D3_DECISION_API_BASE` and `D3_DECISION_API_KEY` in this stack's
-`.env`. Left empty, the gateways register no `d3-mini` model and the Claude
-routers use LiteLLM's local heuristic.
+The Decider runs from an image this repository builds on a base pinned by
+digest, with a hash-locked `strands-decider[cuda]==0.4.0`. The weights are
+downloaded once at the pinned revision and served offline. The Decider server
+has no authentication of its own, so an unprivileged Nginx TLS proxy publishes
+only `POST /v1/systemone` and `GET /health` on port 8443 and requires the
+bearer key on every decision. Restrict the port at the firewall to the LiteLLM
+hosts. Copy the endpoint and the same secret to `STRANDS_DECIDER_API_BASE` and
+`STRANDS_DECIDER_API_KEY` in this stack's `.env`. Left empty, the gateways
+register no `strands-decider` model and the Claude routers use LiteLLM's local
+heuristic. A leftover `D3_DECISION_API_BASE` stops the gateway with a message
+naming the new settings.
 
 ### Trusting the GPU host's certificate
 
-The proxy's certificate for both models comes from a dedicated mkcert CA on the
-GPU host. Copy its public `rootCA.pem` (never `rootCA-key.pem`) to each LiteLLM
-host and build the combined bundle:
+The proxy's certificate comes from a dedicated mkcert CA on the GPU host. Copy
+its public `rootCA.pem` (never `rootCA-key.pem`) to each LiteLLM host and build
+the combined bundle:
 
 ```sh
 ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
@@ -406,12 +424,11 @@ host and build the combined bundle:
 
 The script joins the operating system's public roots with that CA in
 `traefik/certs/gpu-host-ca-bundle.pem`, which `GPU_HOST_CA_BUNDLE` mounts into
-both LiteLLM containers as `SSL_CERT_FILE`. LiteLLM verifies D3, BGE-M3, and
+both LiteLLM containers as `SSL_CERT_FILE`. LiteLLM verifies the Decider and
 every completion provider against it, so it must contain the public roots as
 well; a bundle holding only the mkcert CA would break the cloud model providers. Because mkcert CAs
 carry no name constraints, the CA's private key can impersonate any server to
-LiteLLM; protect it as described in the
-[GPU host guide](../gpu-host/README.md#network-and-security).
+LiteLLM; protect it as described in the [GPU host guide](../gpu-host/README.md).
 
 ### Calling the router
 
@@ -440,31 +457,33 @@ curl --fail --silent "https://$LITELLM_DEV_HOST/v1/chat/completions" \
 LiteLLM remains the only client-facing authentication, policy, guardrail,
 provider, spend, and observability boundary. The remote listener uses a separate
 bearer credential, TLS 1.2+, and a narrow route allowlist. Neither endpoint logs
-prompt content by default. Validate D3's coding-tier accuracy on representative
-internal prompts before relying on cost savings.
+prompt content by default. Validate the Decider's tier accuracy on
+representative internal prompts before relying on cost savings; see
+[Compare classifiers on your prompts](data-sovereignty.md#compare-classifiers-on-your-prompts).
 
-## Remote BGE-M3 embeddings
+## On-host BGE-M3 embeddings
 
 The development profile's embeddings (MCP tool filtering, the semantic cache,
-the `sme-knowledge` store, and Xberg auto-indexing) come from `BAAI/bge-m3` on
-the remote GPU host. Production does not use BGE-M3. The
-[`gpu-host/`](../gpu-host/README.md) stack serves it with Hugging Face Text
-Embeddings Inference next to D3-mini on the same GPU; that README explains the
-engine choice and the 48 GB memory budget.
+the `sme-knowledge` store, and Xberg auto-indexing) come from `BAAI/bge-m3` in
+the optional `bge-m3` profile, which runs Hugging Face Text Embeddings
+Inference on the stack host's own NVIDIA GPU. Production does not use BGE-M3.
+[On-host BGE-M3](bge-m3-on-host.md) covers the requirements, start-up, and
+operation.
 
-BGE-M3 is reached over the same verified TLS as D3: the proxy publishes only
-`/v1/embeddings` and `/health`. TEI's image and the model revision are pinned,
-the container runs unprivileged on a read-only root filesystem, and its API key
-guards every compute route. Inputs over 8,192 tokens are rejected rather than
-truncated, so a long prompt cannot match a cached answer for a shared prefix.
-The deployment reports success only after an unauthenticated request is refused
-and a real embedding has 1,024 dimensions.
+`bge-m3` sits on the internal `bge-m3-local` network with `litellm-dev` and
+Prometheus only, with no published port and no Traefik route. TEI's image and
+the model revision are pinned; a one-shot `bge-m3-download` fetches that
+revision, and the server runs offline, unprivileged, on a read-only root
+filesystem, and requires `BGE_M3_API_KEY` as a bearer token on every model
+route. Inputs over 8,192 tokens are rejected rather than truncated, so a long
+prompt cannot match a cached answer for a shared prefix.
 
-Set `BGE_M3_API_BASE` (for example `https://bge-m3.${STACK_DOMAIN}:9443/v1`) and
-the same `BGE_M3_API_KEY` in the dev host's `.env`. LiteLLM's `hosted_vllm`
-provider is its generic OpenAI-compatible adapter and works with TEI. Left
-empty, the development gateway skips the `embeddings` capability and the
-semantic cache, vector store, MCP tool filter, and Xberg indexing built on it.
+Set `BGE_M3_API_BASE=http://bge-m3:8080/v1` and a random `BGE_M3_API_KEY` in
+the dev host's `.env`; the gateway accepts no other address. LiteLLM's
+`hosted_vllm` provider is its generic OpenAI-compatible adapter and works with
+TEI. Left empty, the development gateway skips the `embeddings` capability and
+the semantic cache, vector store, MCP tool filter, and Xberg indexing built on
+it.
 
 ## Development semantic response cache
 
@@ -473,7 +492,7 @@ semantic cache, vector store, MCP tool filter, and Xberg indexing built on it.
 *Film, 30 seconds: Semantic Cache, an opted-in question matched to a saved answer, and a miss sent to the model. [Download the MP4](assets/videos/semantic-cache.mp4).*
 
 The development profile uses an authenticated, internal Qdrant service for an
-opt-in semantic response cache. LiteLLM embeds request messages with the remote
+opt-in semantic response cache. LiteLLM embeds request messages with the on-host
 `bge-m3` model and reuses a previous complete response only when cosine
 similarity is at least `0.92`. A cache hit does not call the configured
 generation model.
@@ -507,7 +526,7 @@ permission-sensitive RAG, personalized responses, or time-sensitive queries.
 Semantically similar text can have materially different answers, and a false
 match replays the earlier answer without calling the model.
 
-After the remote BGE-M3 and D3-mini endpoints are healthy, run the end-to-end verification:
+After the on-host `bge-m3` service is healthy, run the end-to-end verification:
 
 ```sh
 ./scripts/maintenance.py verify-semantic-cache

@@ -288,7 +288,7 @@ updates:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.write_register_fixture(root, ["python:3.11", "base:1"], "")
-            (root / "gpu-host").mkdir()
+            (root / "gpu-host").mkdir(exist_ok=True)
             (root / contracts.GPU_HOST_COMPOSE).write_text(
                 f"services:\n  model:\n    image: {image}@sha256:{'c' * 64}\n"
                 f"    command: [--revision, {compose_revision}]\n",
@@ -374,7 +374,6 @@ updates:
             },
             ".env.optional.example": {
                 "GRAFANA_HOST": "grafana.${STACK_DOMAIN}",
-                "LANGFUSE_WEB_HOST": "langfuse.${STACK_DOMAIN}",
                 "LENS_HOST": "lens.${STACK_DOMAIN}",
             },
         }
@@ -394,7 +393,7 @@ updates:
                 "${LITELLM_PROD_HOST:-llm.example.test}",
                 "docker-compose.yml does not require STACK_DOMAIN",
                 "LITELLM_DEV_HOST example must derive from ${STACK_DOMAIN}",
-                "LANGFUSE_S3_HOST must be defined in exactly one environment example",
+                "OPENWEBUI_HOST must be defined in exactly one environment example",
                 "DOCS_HOST must be defined in exactly one environment example",
             ],
         )
@@ -496,6 +495,7 @@ updates:
             ("security/image-monitor.Dockerfile", "base:1 AS builder"),
             ("presidio/Dockerfile", "base:1"),
             ("docs-site/Dockerfile", "base:1 AS build"),
+            ("gpu-host/decider/Dockerfile", "python:3.11@sha256:" + "a" * 64),
         ):
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -723,6 +723,33 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
 
     REPO = SCRIPTS.parent
 
+    def test_repository_strips_every_trusted_identity_header(self) -> None:
+        traefik = (self.REPO / "traefik" / "dynamic.yml").read_text(encoding="utf-8")
+        configs = {
+            name: (self.REPO / "litellm" / name).read_text(encoding="utf-8")
+            for name in ("config.base.yaml", "config.prod.yaml", "config.dev.yaml")
+        }
+        self.assertIn(
+            "X-OpenWebUI-User-Id",
+            contracts.gateway_identity_headers(configs["config.prod.yaml"]),
+        )
+        self.assertEqual(contracts.identity_header_strip_failures(traefik, configs), [])
+
+    def test_identity_header_without_edge_strip_is_rejected(self) -> None:
+        traefik = (
+            "http:\n  middlewares:\n    edge-strip-identity-headers:\n      headers:\n"
+            "        customRequestHeaders:\n          X-OpenWebUI-User-Id: \"\"\n"
+        )
+        gateway = (
+            "general_settings:\n  user_header_name: X-Legacy-User\n  user_header_mappings:\n"
+            "    - header_name: X-OpenWebUI-User-Id\n      litellm_user_role: internal_user\n"
+            "    - header_name: X-OpenWebUI-User-Email\n      litellm_user_role: customer\n"
+        )
+        failures = contracts.identity_header_strip_failures(traefik, {"prod": gateway})
+        self.assertEqual(len(failures), 2, failures)
+        self.assertTrue(any("X-OpenWebUI-User-Email" in failure for failure in failures))
+        self.assertTrue(any("X-Legacy-User" in failure for failure in failures))
+
     def _copy_policy_files(self, root: Path) -> None:
         for relative in (
             "security/xberg-destinations.toml",
@@ -769,7 +796,8 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "traefik": {
                 "command": [
                     "--entrypoints.websecure.http.middlewares="
-                    "edge-security-headers@file,edge-rate-limit@file,edge-in-flight@file",
+                    "edge-security-headers@file,edge-strip-identity-headers@file,"
+                    "edge-rate-limit@file,edge-in-flight@file",
                     "--providers.docker.constraints=Label(`com.docker.compose.project`,`litellm-stack`)",
                 ],
                 "cap_drop": ["NET_RAW"],
@@ -868,19 +896,38 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 
-    def test_grafana_keeps_dashboards_and_alerts_in_one_folder(self) -> None:
+    def test_alloy_drops_openwebui_url_named_spans(self) -> None:
+        self.assertEqual(contracts.alloy_openwebui_failures(self.REPO), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "alloy/config.alloy"
+            target.parent.mkdir(parents=True)
+            target.write_text((self.REPO / "alloy/config.alloy").read_text(encoding="utf-8"), encoding="utf-8")
+            self._replace(target, " and kind != SPAN_KIND_SERVER", " and kind == SPAN_KIND_INTERNAL")
+            failures = contracts.alloy_openwebui_failures(root)
+        self.assertTrue(any("non-server spans" in failure for failure in failures), failures)
+
+    def test_grafana_keeps_litellm_and_openwebui_folders_apart(self) -> None:
         self.assertEqual(contracts.grafana_folder_failures(self.REPO), [])
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for relative in ("grafana/dashboards/dashboards.yml", "grafana/alerting/image-security.yml"):
+            for relative in (
+                "grafana/dashboards/dashboards.yml",
+                "grafana/alerting/image-security.yml",
+                "grafana/alerting/openwebui.yml",
+            ):
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text((self.REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
             self._replace(root / "grafana/dashboards/dashboards.yml", "foldersFromFilesStructure: false", "foldersFromFilesStructure: true")
             self._replace(root / "grafana/alerting/image-security.yml", "folder: LiteLLM", "folder: Security")
+            self._replace(root / "grafana/alerting/openwebui.yml", "folder: Open WebUI", "folder: LiteLLM")
+            self._replace(root / "grafana/dashboards/dashboards.yml", "path: /etc/grafana/dashboards/openwebui", "path: /etc/grafana/provisioning/dashboards/openwebui")
             failures = contracts.grafana_folder_failures(root)
         self.assertTrue(any("folder per dashboard directory" in failure for failure in failures), failures)
         self.assertTrue(any("image-security.yml must use the LiteLLM folder, not Security" in failure for failure in failures), failures)
+        self.assertTrue(any("openwebui.yml must use the Open WebUI folder, not LiteLLM" in failure for failure in failures), failures)
+        self.assertTrue(any("outside the LiteLLM provider's path" in failure for failure in failures), failures)
 
     def test_grafana_teams_channel_stays_env_only_and_critical_only(self) -> None:
         self.assertEqual(contracts.grafana_notification_failures(self.REPO), [])

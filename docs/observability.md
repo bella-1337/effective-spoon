@@ -18,7 +18,8 @@ Grafana is the stack's dashboard UI.
 | Metrics | Prometheus, shown in Grafana |
 | Container logs | `alloy` → Loki |
 | Gateway spans | `alloy` → Loki (`job="traces"`) |
-| On-host D3-mini spans (`d3` profile) | `alloy` → Loki (`job="traces"`) |
+| Open WebUI request spans (`openwebui` profile) | `alloy` → Loki (`job="traces"`, `svc=open-webui`) |
+| Open WebUI metrics (`openwebui` profile) | OTLP → `alloy` → Prometheus remote write (`job="open-webui"`) |
 | Alert rules (`grafana/alerting/`) | Grafana |
 
 ## Choose where gateway spans go
@@ -29,76 +30,22 @@ gateways always send their spans to Alloy, which writes them to Loki
 `.env`) selects the exporter; set it to `console` only for debugging, which
 prints spans to stdout instead. Recreate the gateways after changing it.
 
-## Optional Langfuse profile
+## Span privacy
 
-With the optional `langfuse` profile, LiteLLM additionally loads its
-`langfuse_otel` integration. Open `https://$LANGFUSE_WEB_HOST`, sign in with
-the initial administrator account, and select the pre-provisioned **LiteLLM**
-project. Public sign-up is disabled (`AUTH_DISABLE_SIGNUP=true`), so only the
-initial administrator account can sign in. Keep its credentials in the secrets
-manager, and follow the
-[Langfuse operator account runbook](environment-variables.md#langfuse-operator-accounts-and-lockout-recovery)
-to add operators or recover access. Traces include model, provider, token, cost, timing, and error metadata.
-Prompt and response content is deliberately excluded by both
+Gateway spans carry model, provider, token, cost, timing, and error metadata.
+Prompt and response content is excluded by both
 `turn_off_message_logging: true` and
-`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=no_content`. Do not enable
-the legacy `langfuse` callback alongside `langfuse_otel`, because doing so
-duplicates traces.
+`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=no_content`. The OTel v2
+baggage allowlists are empty, so raw user IDs, key identities, and client IP
+metadata are not copied to child spans. FastAPI server spans are excluded
+(`OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=.*`), so request URLs, query strings, user
+agents, and peer IPs never reach Loki. The `observability` check of
+`./scripts/maintenance.py upgrade-verify` confirms these settings on the
+running gateways.
 
-When enabled, the callback is global in both LiteLLM profiles, so requests made
-by every authenticated LiteLLM user or virtual key are traced to the
-administrator project. The trusted pre-call hook replaces any caller-supplied
-`trace_user_id`
-with a stable HMAC pseudonym derived from the authenticated LiteLLM user ID (or
-the authenticated key identity when no user owns the key). It also strips
-caller-supplied `langfuse_*` headers and pseudonymizes a supplied `user` field.
-The same hook maps the common agent identifiers `session_id`, `conversation_id`,
-`thread_id`, and `run_id` from request metadata to Langfuse `session.id`.
-LiteLLM's standard `x-litellm-session-id`, `x-session-id`, and
-`x-<toolkit>-session-id` headers are also supported. Session identifiers are
-validated, removed from exported metadata, and replaced with stable
-principal-scoped HMAC identifiers, preventing two authenticated users or keys
-from merging traces by supplying the same identifier.
-
-For reliable multi-turn grouping, send one stable identifier on every request in
-the logical conversation. The portable OpenAI-compatible form is:
-
-```python
-client.chat.completions.create(
-    model="your-model",
-    messages=[{"role": "user", "content": "Hello"}],
-    extra_body={"metadata": {"session_id": conversation_id}},
-)
-```
-
-When a toolkit supplies no session identifier, the hook uses its propagated OTel
-trace ID. If neither exists, it creates a request-scoped fallback so the trace is
-still visible in Langfuse Sessions. A request-scoped fallback cannot infer or
-merge later turns; clients that need multi-turn sessions must send a stable
-identifier or propagate one OTel trace across those calls.
-The OTel v2 baggage allowlists are empty, so raw user IDs, key identities, and
-client IP metadata are not copied to child spans, and FastAPI server spans are
-excluded to prevent request URLs, query strings, user agents, or peer IPs from
-reaching Langfuse. Team ID and alias remain on administrator-only generation
-traces for team analytics. Rotate
-`LANGFUSE_USER_ID_SALT` only when intentionally breaking historical user
-correlation.
-
-Per-LiteLLM-user Langfuse UI access is **not available in this OSS deployment**.
-Langfuse does not treat `trace_user_id` as an authorization boundary, so a
-project viewer can remove a user filter and see every trace in that project.
-LiteLLM and Langfuse accounts are not synchronized, and project-level membership
-is not available on the installed plan. Supported automated provisioning through
-Langfuse organization/SCIM APIs requires Enterprise. Keep the shared Langfuse
-project restricted to administrators and operators; do not present a saved user
-filter as access isolation.
-
-The production LiteLLM proxy does not require Xberg or an inactive Langfuse
-profile to start. When Langfuse is explicitly enabled, LiteLLM waits for its web
-service before retaining the optional callbacks in the runtime config. Later
-Langfuse outages do not block model requests; their failures remain visible
-through service health, callback logs in Loki, and the Prometheus checks shown
-in Grafana.
+The production LiteLLM proxy does not require Xberg to start, and it does not
+wait for Alloy: spans are dropped while Alloy is unavailable, and model
+requests continue.
 
 ## Optional LiteLLM Lens profile
 
@@ -112,7 +59,42 @@ service (`{compose_service="lens"}`). Prometheus probes its
 readiness as job `lens`, and the **LiteLLM Lens is not ready** alert fires when
 a running Lens stays unready for five minutes.
 
-## Claude routers and on-host D3-mini
+## Optional Open WebUI profile
+
+The optional `openwebui` profile adds [Open WebUI](open-webui.md). Its requests
+reach `litellm-prod` like any other client's, so they appear in the gateway
+spans and LiteLLM metrics, with each request's `end_user` set to the signed-in
+user's email. Prometheus probes Open WebUI's `/health` as job `openwebui`, and
+the **Open WebUI is not ready** alert fires when a running Open WebUI stays
+unhealthy for five minutes. Its logs are in Loki under
+`{compose_service="openwebui"}`.
+
+Open WebUI also sends OpenTelemetry to Alloy (`alloy:4317`):
+
+- **Metrics** every 15 seconds: requests and latency by route and status
+  (`http_server_requests_total`, `http_server_duration_milliseconds`),
+  in-flight requests, registered and active users (`webui_users_total`,
+  `webui_users_active`, `webui_users_active_today`), database connections, and
+  process and host resources. Alloy keeps only metrics whose service is
+  `open-webui` and remote-writes them to Prometheus, where they carry
+  `job="open-webui"`. Prometheus runs with `--web.enable-remote-write-receiver`
+  for this; it publishes no port and is on internal networks only, but any
+  container on those networks can now write series into it.
+- **Spans**: Alloy keeps only Open WebUI's inbound server spans, which FastAPI
+  names by route template (`POST /api/chat/completions`), and writes them to
+  Loki like the gateways' spans. It drops Open WebUI's client and database
+  spans, because Open WebUI names outbound HTTP spans by their full URL, query
+  string included, which would put web search queries in Loki. A contract
+  keeps that filter. Health and static-file requests are not traced.
+- **Logs** stay container logs; OTel logs are off so lines are not stored
+  twice.
+
+Grafana shows these in the **Open WebUI** folder: the **Open WebUI** dashboard
+(health, users, request rate, 5xx share, latency, in-flight requests, memory,
+CPU, database connections, request spans, and warnings from `openwebui` and
+`openwebui-xberg`) and the **Open WebUI is not ready** alert.
+
+## Claude routers and on-host BGE-M3
 
 Decisions of `claude-router` and its high- and max-complexity versions travel
 on the gateways' request spans as
@@ -123,10 +105,14 @@ duration, and status, and of the span attributes only the model, token, and
 HTTP status attributes listed in `alloy/config.alloy`, so they do not carry the
 `litellm.routing.*` attributes.
 
-With the optional [`d3` profile](d3-mini-on-host.md#observe), Prometheus also
-scrapes D3-mini's vLLM metrics (job `d3-mini`), vLLM sends one span per
-decision to Alloy, which writes it to Loki (`job="traces"`), and the
-**On-host D3-mini is unavailable** alert watches the scrape.
+The Strands Decider runs on the separate GPU host, which this stack does not
+scrape; its calls appear only on the gateways' spans and metrics.
+
+With the optional [`bge-m3` profile](bge-m3-on-host.md), Prometheus also
+scrapes Text Embeddings Inference's `/metrics` (job `bge-m3`) on the internal
+`bge-m3-local` network, and the **On-host BGE-M3 is unavailable** alert fires
+when a running `bge-m3` stops answering for 20 minutes. BGE-M3 sends no spans;
+its calls appear on `litellm-dev`'s spans.
 
 ## Grafana, Loki, and Alloy: the default observability platform
 
@@ -188,7 +174,8 @@ For example, show all span lines, or the spans of one trace:
 These span lines are searchable logs, not a trace store: Grafana shows no trace
 waterfall or service map for them.
 
-Grafana provisions five dashboards in the **LiteLLM** folder:
+Grafana provisions five dashboards in the **LiteLLM** folder, and one in the
+**Open WebUI** folder (see [Optional Open WebUI profile](#optional-open-webui-profile)):
 
 - **LiteLLM Management Summary** for executive usage, cost, reliability,
   governance, and directional ROI. It displays both successful-request and
@@ -203,12 +190,15 @@ Grafana provisions five dashboards in the **LiteLLM** folder:
   attribution, and expensive requests. Select any current team; new teams appear
   automatically.
 
-It is the only folder: the stack's Grafana alert rules, including the
-image-security groups, live there too. `grafana/dashboards/dashboards.yml`
-puts every dashboard into it with `foldersFromFilesStructure: false`, so the
-one-subdirectory-per-dashboard layout under `grafana/dashboards/` does not
-create folders, and the `maintenance.py doctor` contracts reject a second
-folder for dashboards or alert groups.
+The stack's other Grafana alert rules, including the image-security groups,
+live in the **LiteLLM** folder too. `grafana/dashboards/dashboards.yml` has two
+providers, both with `foldersFromFilesStructure: false`: one puts every
+dashboard under `grafana/dashboards/` into **LiteLLM**, so the
+one-subdirectory-per-dashboard layout does not create folders; the other loads
+`grafana/openwebui-dashboards/`, mounted at `/etc/grafana/dashboards/openwebui`
+outside the first provider's path, into **Open WebUI**. Open WebUI's alert
+group is in `grafana/alerting/openwebui.yml`. The `maintenance.py doctor`
+contracts reject any other folder for dashboards or alert groups.
 
 Grafana is the stack's dashboard UI. Grafana sign-up
 (`GRAFANA_ALLOW_SIGN_UP=false`) and anonymous access remain disabled. Grafana
@@ -263,7 +253,6 @@ content or creating competing calculations:
 | --- | --- | --- |
 | Grafana | **LiteLLM Management Summary** in the **LiteLLM** folder | Default operator-only summary with request/session contribution breakdown and direct read-only PostgreSQL queries |
 | LiteLLM Admin UI | Native Usage, Models, Teams, Users, Keys, and Budgets pages | System-of-record operational administration and entity-level drill-down; no separate provisioned dashboard is required |
-| Langfuse | Native project dashboard, usage, latency, score, and trace analytics | Administrator/operator trace-quality and adoption drill-down; it is not an authorization-safe per-user management portal in this OSS deployment |
 | LiteLLM Lens (`lens` profile) | Agent traces, investigations, findings, and datasets in the LiteLLM dashboard | Agent-quality review for the teams that instrument their agents; it sees only the traces agents upload, not every gateway request |
 | Prometheus | Expression browser and source metrics for usage, reliability, and infrastructure | Diagnostic source of truth rather than a curated management dashboard; use Grafana for reviewed summaries |
 | Loki | Explore container logs and span log lines through Grafana | Operational drill-down only; it has no independent management dashboard UI |
@@ -287,11 +276,12 @@ the read-only `LiteLLM_ManagementROIConfig` table.
 
 ## Demonstration data and telemetry stores
 
-D3 classifier and dev BGE-M3 embedding calls flow through LiteLLM and therefore
-use the normal LiteLLM request, failure, latency, spend-log, and trace surfaces.
-The external GPU host is intentionally not scraped across the trust boundary by
-this Compose stack; its owner must monitor GPU memory, utilization, temperature,
-process readiness, and D3's TLS certificate expiry.
+Strands Decider classifier and dev BGE-M3 embedding calls flow through LiteLLM
+and therefore use the normal LiteLLM request, failure, latency, spend-log, and
+trace surfaces. The external GPU host is intentionally not scraped across the
+trust boundary by this Compose stack; its owner must monitor GPU memory,
+utilization, temperature, process readiness, and the Decider's TLS certificate
+expiry.
 
 The development profile automatically seeds two persistent demonstration teams
 and four users after its database schema is ready. Production seeds the same
@@ -310,9 +300,8 @@ the persistent database until they are intentionally removed or expire.
 Use each observability store for its intended telemetry:
 
 - **Loki** contains raw container log lines and one content-free log line per
-  span from the gateways and the on-host D3-mini (`job="traces"`), for 168
+  span from the gateways and the optional Open WebUI (`job="traces"`), for 168
   hours.
-- **Langfuse** contains content-redacted LiteLLM request traces.
 - **LiteLLM Lens** (optional `lens` profile) contains the agent traces that
   agents upload, with their full content, for `LENS_TRACE_RETENTION_DAYS`.
 - **Prometheus** contains every scraped time series and remains the metrics

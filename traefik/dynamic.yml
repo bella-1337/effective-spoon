@@ -22,7 +22,8 @@ tls:
 http:
   middlewares:
     # Attached to the websecure entrypoint in docker-compose.yml, so every
-    # route, including optional Grafana and Langfuse, inherits them.
+    # route, including Grafana and the optional Open WebUI, inherits
+    # them.
     edge-security-headers:
       headers:
         # One day: browsers still refuse SSL stripping for daily users, but an
@@ -47,6 +48,23 @@ http:
     edge-in-flight:
       inFlightReq:
         amount: 1024
+
+    # The production gateway takes the LiteLLM user and customer of a request
+    # from Open WebUI's user headers (user_header_mappings in
+    # litellm/config.prod.yaml). An empty value removes the header, so no
+    # client outside the Compose networks can claim another user's identity;
+    # Open WebUI reaches litellm-prod directly, not through Traefik.
+    edge-strip-identity-headers:
+      headers:
+        customRequestHeaders:
+          X-OpenWebUI-User-Id: ""
+          X-OpenWebUI-User-Email: ""
+          X-OpenWebUI-User-Name: ""
+          X-OpenWebUI-User-Role: ""
+          X-OpenWebUI-User-Jwt: ""
+          X-OpenWebUI-Auth-Type: ""
+          X-OpenWebUI-Chat-Id: ""
+          X-OpenWebUI-Message-Id: ""
 
     # LiteLLM's Admin UI links its bundled /favicon.ico (with sizes="48x48")
     # before /get_favicon, and browsers also request /favicon.ico on their own,

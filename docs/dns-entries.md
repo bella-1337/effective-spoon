@@ -32,9 +32,8 @@ name.
 | `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
 | `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
 | `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | Always (core stack) | Operators using Grafana |
-| `LANGFUSE_WEB_HOST` | `langfuse.${STACK_DOMAIN}` | `langfuse` profile | Users of the Langfuse web UI |
-| `LANGFUSE_S3_HOST` | `langfuse-s3.${STACK_DOMAIN}` | `langfuse` profile | Signed media upload URLs that Langfuse hands out (`LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT`) |
 | `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
+| `OPENWEBUI_HOST` | `chat.${STACK_DOMAIN}` | `openwebui` profile | People chatting through Open WebUI |
 | `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
 
 The `prod`, `dev`, and `GRAFANA_HOST` variables are required in `.env`:
@@ -47,32 +46,30 @@ keep `DOCS_HOST` on the private network; see
 
 ## Records for the remote GPU host
 
-D3-mini and BGE-M3 run on a separate GPU host
-([GPU host guide](../gpu-host/README.md)). Their names come from
-`gpu-host/.env` and must match the names in the gateway's `.env`:
+The Strands Decider runs on a separate GPU host
+([GPU host guide](../gpu-host/README.md)). Its name comes from
+`gpu-host/.env` and must match the name in the gateway's `.env`:
 
 | GPU host variable | Example | Gateway variable that uses it | Port |
 | --- | --- | --- | --- |
-| `D3_SERVER_NAME` | `d3-mini.example.test` | `D3_DECISION_API_BASE` (`https://d3-mini.${STACK_DOMAIN}:8443`) | `D3_PUBLIC_PORT`, default `8443` |
-| `BGE_M3_SERVER_NAME` | `bge-m3.example.test` | `BGE_M3_API_BASE` (`https://bge-m3.${STACK_DOMAIN}:9443/v1`) | `BGE_M3_PUBLIC_PORT`, default `9443` |
+| `DECIDER_SERVER_NAME` | `decider.example.test` | `STRANDS_DECIDER_API_BASE` (`https://decider.${STACK_DOMAIN}:8443`) | `DECIDER_PUBLIC_PORT`, default `8443` |
 
-Point both names at the GPU host's private IP. These records must be in DNS:
+Point the name at the GPU host's private IP. These records must be in DNS:
 the LiteLLM containers resolve names through DNS, and entries in the stack
 host's `/etc/hosts` are not visible inside them. The GPU host's certificate,
-issued by its own mkcert CA, covers the same names, and the gateway trusts it
+issued by its own mkcert CA, covers the same name, and the gateway trusts it
 through `GPU_HOST_CA_BUNDLE`
 ([Trust the remote GPU host](getting-started.md#trust-the-remote-gpu-host)).
 
-With the optional on-host `d3` profile, `D3_DECISION_API_BASE` is
-`http://d3-mini:8000`, a container name, and D3-mini needs no DNS record; see
-[On-host D3-mini](d3-mini-on-host.md). The `dev` profile still reaches BGE-M3
-on the GPU host when `BGE_M3_API_BASE` is set. Without the GPU host, leave
-these settings empty and create neither record.
+BGE-M3 runs on the stack host in the optional `bge-m3` profile:
+`BGE_M3_API_BASE` is `http://bge-m3:8080/v1`, a container name, and needs no
+DNS record; see [On-host BGE-M3](bge-m3-on-host.md). Without the GPU host,
+leave `STRANDS_DECIDER_API_BASE` empty and create no record.
 
 ## Names that need no record
 
 - **Container names**, such as `litellm-prod`, `postgres`, `alloy`, or
-  `d3-mini`, resolve through Docker's embedded DNS on the stack's own
+  `bge-m3`, resolve through Docker's embedded DNS on the stack's own
   networks.
 - **`host.docker.internal`** is mapped by `extra_hosts: host-gateway` in both
   gateway services, so they can reach a model server on the Docker host, such
@@ -97,15 +94,15 @@ you do not run:
 eval "$(python3 scripts/maintenance.py stack-env)"
 STACK_IP=10.0.0.10   # the stack host's private IP
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST"; do
+  "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST"; do
   printf '%s. IN A %s\n' "$name" "$STACK_IP"
 done
 ```
 
-Add the GPU host's two names with the GPU host's IP in the same way. On a
+Add the GPU host's name with the GPU host's IP in the same way. On a
 single workstation without internal DNS, use `/etc/hosts` instead, as in
 [Resolve the hostnames](getting-started.md#3-resolve-the-hostnames); that
-works for the stack's own names but not for the GPU host's names, which the
+works for the stack's own names but not for the GPU host's name, which the
 containers must resolve through DNS.
 
 ## Check the records
@@ -119,12 +116,12 @@ for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST"; do
 done
 ```
 
-From inside a gateway container, the GPU host's names must resolve to the GPU
-host (replace the example name with `D3_SERVER_NAME`):
+From inside a gateway container, the GPU host's name must resolve to the GPU
+host (replace the example name with `DECIDER_SERVER_NAME`):
 
 ```sh
 docker compose exec -T litellm-prod python3 -c \
-  'import socket, sys; print(socket.gethostbyname(sys.argv[1]))' d3-mini.example.test
+  'import socket, sys; print(socket.gethostbyname(sys.argv[1]))' decider.example.test
 ```
 
 Then confirm that the certificate covers the same names:
