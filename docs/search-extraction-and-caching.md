@@ -121,7 +121,10 @@ Use `https://$LITELLM_DEV_HOST` for the development profile. Xberg accepts
 remote URLs and therefore acts as a server-side fetcher. Grant MCP access only
 to trusted keys and teams. The optional Open WebUI's key holds this grant and
 offers the tool to every approved Open WebUI user; see
-[Open WebUI tools](open-webui.md#tools).
+[Open WebUI tools](open-webui.md#tools). With the `openwebui` profile, a
+second Xberg process, `openwebui-xberg`, serves Xberg's REST API in the same
+sandbox to extract Open WebUI uploads; see
+[Uploaded files](open-webui.md#uploaded-files).
 
 ### Xberg egress policy
 

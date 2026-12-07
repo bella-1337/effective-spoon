@@ -21,7 +21,8 @@ shows these services and the forwarded identity.
 | --- | --- | --- | --- |
 | `openwebui-preflight` | One-shot check of the profile's secrets, virtual key, and first administrator | none | None |
 | `openwebui-db-init` | One-shot creation of the `openwebui` role and database in the shared PostgreSQL; idempotent, and resets the role's password on every start | `internal` | None |
-| `openwebui` | Open WebUI web application and API on port 8080 | `edge`, `internal` | `openwebui` database in `pg-data`; `openwebui-data` volume |
+| `openwebui` | Open WebUI web application and API on port 8080 | `edge`, `internal`, `xberg-sandbox` | `openwebui` database in `pg-data`; `openwebui-data` volume |
+| `openwebui-xberg` | Xberg REST API on port 8000 that extracts uploaded files ([Uploaded files](#uploaded-files)) | `xberg-sandbox` | None |
 
 - Traefik routes `https://$OPENWEBUI_HOST` to Open WebUI. No host port is
   published.
@@ -32,11 +33,14 @@ shows these services and the forwarded identity.
   already contains its document-embedding model
   (`sentence-transformers/all-MiniLM-L6-v2`) and speech-to-text model
   (`faster-whisper-base`), so uploads and voice input run on the host.
+  Uploaded files are extracted by `openwebui-xberg`, also on the host.
   Community sharing and telemetry are off.
 - The `openwebui` role owns only the `openwebui` database. It cannot connect to
   `litellm_prod` or `litellm_dev`.
 - Open WebUI's [tools](#tools) are web search against the stack's SearXNG and
-  Xberg extraction through the production gateway's MCP endpoint.
+  Xberg extraction through the production gateway's MCP endpoint. Its
+  [uploaded files](#uploaded-files) are extracted by `openwebui-xberg` in the
+  Xberg sandbox.
 - The profile needs `prod`. Open WebUI starts without a healthy gateway and
   lists its models once `litellm-prod` answers. Neither gateway depends on
   Open WebUI.
@@ -197,6 +201,46 @@ replace the public access with a group. To remove it, delete the connection
 there, or revoke the key's MCP grant with `POST /key/update` and
 `"object_permission": {"mcp_servers": []}`.
 
+## Uploaded files
+
+Open WebUI's **Content Extraction Engine** is `external`, pointed at
+`openwebui-xberg` (`http://openwebui-xberg:8000`). Xberg's API answers Open
+WebUI's external-loader contract itself (`PUT /process`), so there is no
+adapter. Open WebUI sends each uploaded file there, then chunks and embeds the
+text with its bundled model as before. Xberg reads PDF, Office, HTML, e-mail,
+image, and many other formats, and runs Tesseract OCR on scanned pages and
+images. The `core` image ships English OCR language data only.
+
+`openwebui-xberg` is a second process of the sandboxed Xberg, not the `xberg`
+MCP container: `xberg serve` and `xberg mcp` are separate commands. It runs
+the same pinned image with the same SSRF policy file
+(`security/xberg-config.toml`), sandbox resolver, and egress proxy, on the
+internal `xberg-sandbox` network only. Open WebUI joins that network to reach
+it; the network has no route out, so this gives Open WebUI no new egress.
+
+- **No authentication.** Xberg's API has none. Open WebUI must send a key for
+  this engine, so the compose file sets a fixed placeholder that Xberg
+  ignores. The boundary is the network: Open WebUI and both gateways, which
+  are on `xberg-sandbox`, can call it; nothing on `edge` or `internal` can.
+  It allows no browser origin (`XBERG_CORS_ORIGINS`).
+- **Not through LiteLLM.** Uploads go straight from Open WebUI to Xberg, so
+  LiteLLM does not log them. Open WebUI records who uploaded each file.
+- **The whole API is reachable on the sandbox.** Besides `/process`, it serves
+  `/extract` (which can fetch `https://` URLs through the egress policy) and
+  the cache endpoints that the MCP server leaves out. Only services on
+  `xberg-sandbox` reach them.
+- **Size limit.** `XBERG_MAX_REQUEST_BODY_BYTES` (10 MiB by default) caps each
+  upload's extraction; it applies to both Xberg processes.
+- **Joining the sandbox.** Open WebUI can also reach the `xberg` MCP server on
+  port 8001 without a LiteLLM key. Its tool server still uses the gateway, and
+  the contracts require that, but an Open WebUI administrator could add a
+  direct connection. Restrict administrator accounts accordingly.
+
+To go back to Open WebUI's built-in loaders, set **Content Extraction Engine**
+to **Default** under **Admin Panel → Settings → Documents**. To change the
+engine for new deployments, edit the `CONTENT_EXTRACTION_ENGINE` and
+`EXTERNAL_DOCUMENT_LOADER_*` lines in `compose.optional.yml`.
+
 ### Settings owned by the database
 
 Open WebUI reads its tool, web-search, and connection settings from the
@@ -209,6 +253,7 @@ them in the Admin Panel:
 | Web search engine and SearXNG URL | **Settings → Web Search** |
 | Xberg tool server, its key, and who may use it | **Settings → Integrations → Tools** |
 | Gateway key for models | **Settings → Connections** |
+| Content extraction engine and its URL | **Settings → Documents** |
 
 To rotate `OPENWEBUI_LITELLM_API_KEY`, generate a new key with the same models
 and MCP grant, set it in `.env.optional`, and enter it under both
@@ -220,7 +265,7 @@ still load, and delete the old key.
 | Data | Where | Notes |
 | --- | --- | --- |
 | Accounts, chats, prompts, and replies | `openwebui` database in `pg-data` | Open WebUI keeps full chat history. LiteLLM does not: the gateway still stores no prompts (`store_prompts_in_spend_logs: false`, `turn_off_message_logging: true`) |
-| Uploaded files and their vector index | `openwebui-data` volume | Embedded on the host with the bundled model; nothing is sent to Hugging Face |
+| Uploaded files and their vector index | `openwebui-data` volume | Extracted on the host by `openwebui-xberg` and embedded with the bundled model; nothing is sent to Hugging Face |
 | User ID and email | LiteLLM `LiteLLM_SpendLogs` (`user`, `end_user`) and `LiteLLM_EndUserTable` | Personal data: kept for `maximum_spend_logs_retention_period` (180 days) and in database backups |
 | Web search queries | Sent from Open WebUI to SearXNG, which forwards them to its public search engines | Not logged by LiteLLM; see [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use) |
 
@@ -341,5 +386,6 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | **Xberg extraction** is missing or lists no tools | The key lacks the MCP grant: check `object_permission` in `GET /key/info`, then press **Verify Connection** on the connection under **Admin Panel → Settings → Integrations → Tools** |
 | The model never calls a tool | The model does not support tool calling: try **Function Calling** **Legacy** in the chat's advanced parameters, or another model |
 | Web search returns nothing | `docker compose logs searxng`; check the SearXNG URL under **Admin Panel → Settings → Web Search** |
+| An upload fails with `Error loading document` | `docker compose logs openwebui-xberg`. A file larger than `XBERG_MAX_REQUEST_BODY_BYTES` is refused; if `openwebui-xberg` is down, start it with the profile |
 | Changed tool or search settings in `compose.optional.yml` have no effect | The database owns them after the first start: see [Settings owned by the database](#settings-owned-by-the-database) |
 | `openwebui-db-init` fails with an authentication error | `PG_USER` and `PG_PASSWORD` in `.env` no longer match the `postgres` volume |

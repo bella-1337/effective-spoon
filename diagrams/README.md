@@ -71,7 +71,7 @@ Each Compose network is a trust zone; only Traefik publishes host ports.
 
 **Isolation**
 
-- Xberg sits alone on xberg-sandbox with LiteLLM and its proxies; the optional d3-mini shares d3-local only with the gateways
+- Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor; the optional d3-mini shares d3-local only with the gateways
 - Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses
 - lens-preflight, openwebui-preflight, and d3-mini-preflight (optional profiles) run with no network at all
 - Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
@@ -207,6 +207,7 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 - Web search queries SearXNG directly on the internal network and uses snippets only, bypassing LiteLLM
 - Xberg extraction goes through litellm-prod's /xberg/mcp with the same key and user headers
 - The key needs the xberg MCP grant; every approved user may use both tools
+- Uploaded files are extracted by openwebui-xberg, an Xberg REST API on the xberg-sandbox network that Open WebUI joins
 
 ```mermaid
 --8<-- "diagrams/29-openwebui-profile.mmd"
@@ -291,6 +292,7 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 - Xberg has no route to the internal network or the Internet
 - Local paths and file:// URIs are disabled; only uploads and https:// URLs
 - In dev, extraction results can feed opt-in pgvector auto-indexing
+- With the openwebui profile, openwebui-xberg runs the Xberg REST API in the same sandbox for Open WebUI's uploads; it has no authentication, so only services on xberg-sandbox reach it
 
 **Egress control**
 

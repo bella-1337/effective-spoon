@@ -13,7 +13,7 @@ flowchart TD
       GF["Grafana<br/>also on internal"]:::frontend
       WEBUI["Langfuse web · docs site<br/>optional profiles"]:::frontend
       LENS["Lens (optional)<br/>also on internal + lens-storage"]:::backend
-      OWUI["Open WebUI (optional)<br/>also on internal"]:::frontend
+      OWUI["Open WebUI (optional)<br/>also on internal + xberg-sandbox"]:::frontend
     end
     subgraph INT["internal network — service-to-service"]
       PR["Presidio<br/>analyzer · anonymizer"]:::security
@@ -30,6 +30,7 @@ flowchart TD
     end
     subgraph SBX["xberg-sandbox — internal-only MCP"]
       XB["Xberg MCP<br/>no Internet, no internal route"]:::backend
+      XBA["openwebui-xberg (optional)<br/>Xberg REST API · upload extraction"]:::backend
     end
     subgraph EGR["egress — the only Internet route for Xberg"]
       DNS["xberg-dns<br/>deny lists or allowlist"]:::security
@@ -67,6 +68,9 @@ flowchart TD
   D3M -.->|"OTLP spans"| OBS
   LL -->|"MCP"| XB
   XB --> DNS
+  OWUI -->|"PUT /process · uploaded files"| XBA
+  XBA --> DNS
+  XBA --> SQ
   XB --> SQ
   SQ --> DNS
   TR --> TDP

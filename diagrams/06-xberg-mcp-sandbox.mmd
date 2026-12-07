@@ -12,6 +12,7 @@ flowchart TD
     DL[("Downloaded deny lists<br/>security/xberg-denylists/")]:::database
     subgraph SBX["xberg-sandbox network"]
       XB["Xberg MCP<br/>Streamable HTTP :8001"]:::backend
+      XBA["openwebui-xberg (openwebui profile)<br/>Xberg REST API :8000 · no auth"]:::backend
     end
     subgraph EGR["egress network"]
       DNS["xberg-dns<br/>deny-list or allowlist resolver"]:::security
@@ -28,6 +29,9 @@ flowchart TD
   AG ==>|"HTTPS + virtual key"| TR
   TR ==> LL
   LL ==>|"MCP tools/call"| XB
+  OW["Open WebUI (optional)<br/>joins xberg-sandbox"]:::frontend
+  OW -->|"uploaded files · PUT /process"| XBA
+  XBA -->|"same resolver and proxy"| SQ
   XB -->|"DNS lookups"| DNS
   XB ==>|"HTTPS CONNECT via proxy"| SQ
   SQ -->|"resolves through"| DNS

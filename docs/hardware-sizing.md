@@ -40,9 +40,9 @@ Planning peaks, not idle use. The core and prod profile idles at about 7 GiB.
 | LiteLLM prod | 4 workers × (1 vCPU, 4 GB) | 16 GB | 4 |
 | `langfuse` | Web, worker, PostgreSQL, ClickHouse, Redis, MinIO | 11 GB | 4 |
 | `lens` | Lens (2 GB limit), ClickHouse | 6 GB | 3 |
-| `openwebui` | Open WebUI (4 GB limit), in the shared PostgreSQL | 4 GB | 2 |
+| `openwebui` | Open WebUI (4 GB limit), in the shared PostgreSQL; `openwebui-xberg` upload extraction (`XBERG_MEMORY_LIMIT`, 1 GB) | 5 GB | 3 |
 | `security` | Image scanner (bursty) | 2.5 GB | 2 |
-| **Total** | | **~59 GB** | **~27** |
+| **Total** | | **~60 GB** | **~28** |
 
 Add about 4 GB for the OS and Docker and at least 25 GB of page cache for
 PostgreSQL and ClickHouse. That makes 84 GB the minimum. At 128 GB, LiteLLM

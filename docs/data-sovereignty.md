@@ -281,7 +281,8 @@ recognition use the models bundled in its image, and `OFFLINE_MODE` stops
 update checks and model downloads. Its web search sends queries to the
 stack's SearXNG, which forwards them to public search engines as the gateway's
 `searxng-search` tool does; it does not pass through LiteLLM. Its Xberg
-extraction tool goes through the gateway. An Open WebUI administrator can
+extraction tool goes through the gateway, and uploaded files are extracted on
+the host by `openwebui-xberg`. An Open WebUI administrator can
 still add another model connection, tool server, or search engine in the Admin
 Panel, which would bypass the gateway. Restrict Open WebUI administrator
 accounts as you restrict the LiteLLM master key. See

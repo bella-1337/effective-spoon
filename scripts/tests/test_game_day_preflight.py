@@ -9,6 +9,15 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
 
+XBERG_PROXY_ENVIRONMENT = {
+    key: "http://xberg-egress-proxy:3128" for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+}
+XBERG_CONFIG_MOUNT = {
+    "type": "bind",
+    "source": "/repo/security/xberg-config.toml",
+    "target": "/etc/xberg/xberg.toml",
+}
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
@@ -118,7 +127,7 @@ class GameDayPreflightTests(unittest.TestCase):
                         "openwebui-db-init": {},
                         "litellm-prod": {"condition": "service_healthy", "required": False},
                     },
-                    "networks": {"edge": {}, "internal": {}},
+                    "networks": {"edge": {}, "internal": {}, "xberg-sandbox": {}},
                     "cap_drop": ["ALL"],
                     "environment": {
                         "WEBUI_URL": "https://chat.example.test",
@@ -135,6 +144,8 @@ class GameDayPreflightTests(unittest.TestCase):
                         "WEB_SEARCH_ENGINE": "searxng",
                         "SEARXNG_QUERY_URL": "http://searxng:8080/search",
                         "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
+                        "CONTENT_EXTRACTION_ENGINE": "external",
+                        "EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000",
                         "TOOL_SERVER_CONNECTIONS": json.dumps(
                             [
                                 {
@@ -149,6 +160,20 @@ class GameDayPreflightTests(unittest.TestCase):
                     "labels": {
                         "traefik.http.routers.openwebui.rule": "Host(`chat.example.test`)"
                     },
+                },
+                "openwebui-xberg": {
+                    "profiles": ["openwebui"],
+                    "image": "ghcr.io/xberg-io/xberg:test",
+                    "command": ["serve", "--config", "/etc/xberg/xberg.toml"],
+                    "volumes": [XBERG_CONFIG_MOUNT],
+                    "environment": {
+                        **XBERG_PROXY_ENVIRONMENT,
+                        "XBERG_CORS_ORIGINS": "http://openwebui-xberg:8000",
+                    },
+                    "dns": ["172.29.0.53"],
+                    "networks": {"xberg-sandbox": {}},
+                    "read_only": True,
+                    "cap_drop": ["ALL"],
                 },
                 "docs": {
                     "profiles": ["docs"],
@@ -191,7 +216,9 @@ class GameDayPreflightTests(unittest.TestCase):
                     "volumes": [{"target": "/models", "read_only": True}],
                 },
                 "xberg": {
-                    "environment": {"NO_PROXY": "127.0.0.1,localhost"},
+                    "image": "ghcr.io/xberg-io/xberg:test",
+                    "volumes": [XBERG_CONFIG_MOUNT],
+                    "environment": {"NO_PROXY": "127.0.0.1,localhost", **XBERG_PROXY_ENVIRONMENT},
                     "dns": ["172.29.0.53"],
                     "networks": {"xberg-sandbox": {}},
                     "command": [
@@ -224,6 +251,7 @@ class GameDayPreflightTests(unittest.TestCase):
     def test_custom_xberg_dns_address_passes_when_services_match(self) -> None:
         config = self.valid_config()
         config["services"]["xberg"]["dns"] = ["172.29.0.54"]
+        config["services"]["openwebui-xberg"]["dns"] = ["172.29.0.54"]
         config["services"]["xberg-dns"]["networks"]["xberg-sandbox"][
             "ipv4_address"
         ] = "172.29.0.54"
@@ -495,6 +523,37 @@ class GameDayPreflightTests(unittest.TestCase):
         environment["TOOL_SERVER_CONNECTIONS"] = "[{not json"
         self.assertIn(
             "Open WebUI TOOL_SERVER_CONNECTIONS must be valid JSON",
+            self.module.validate_compose_contracts(config),
+        )
+
+    def test_openwebui_extractor_stays_in_the_xberg_sandbox(self) -> None:
+        config = self.valid_config()
+        extractor = config["services"]["openwebui-xberg"]
+        extractor["networks"] = {"xberg-sandbox": {}, "internal": {}}
+        extractor["read_only"] = False
+        extractor["dns"] = ["1.1.1.1"]
+        extractor["command"] = ["serve"]
+        extractor["environment"] = {}
+        extractor["volumes"] = []
+        config["services"]["openwebui"]["environment"]["CONTENT_EXTRACTION_ENGINE"] = ""
+
+        failures = self.module.validate_compose_contracts(config)
+
+        for expected in (
+            "openwebui-xberg must join only the xberg-sandbox network",
+            "openwebui-xberg must keep a read-only root filesystem",
+            "openwebui-xberg must resolve names through the sandbox DNS relay",
+            "openwebui-xberg must run `xberg serve` with the operator-owned SSRF policy",
+            "openwebui-xberg must send egress through the Xberg proxy (HTTPS_PROXY)",
+            "openwebui-xberg must mount the same SSRF policy file as xberg",
+            "openwebui-xberg must not allow every browser origin (XBERG_CORS_ORIGINS)",
+            "Open WebUI must set CONTENT_EXTRACTION_ENGINE=external",
+        ):
+            self.assertIn(expected, failures)
+
+        del config["services"]["openwebui-xberg"]
+        self.assertIn(
+            "Optional Open WebUI service is missing: openwebui-xberg",
             self.module.validate_compose_contracts(config),
         )
 

@@ -62,7 +62,14 @@ OPENWEBUI_REQUIRED_ENVIRONMENT = {
     "WEB_SEARCH_ENGINE": "searxng",
     "SEARXNG_QUERY_URL": "http://searxng:8080/search",
     "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
+    # Uploaded files are extracted by the sandboxed openwebui-xberg.
+    "CONTENT_EXTRACTION_ENGINE": "external",
+    "EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000",
 }
+
+# Open WebUI joins xberg-sandbox only to reach openwebui-xberg.
+OPENWEBUI_NETWORKS = {"edge", "internal", "xberg-sandbox"}
+XBERG_PROXY_ENVIRONMENT = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
 
 # Open WebUI reaches tool servers only through the production gateway, so its
 # key's MCP grant, guardrails, and per-user attribution apply to each call.
@@ -487,8 +494,8 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
         return failures
     if webui.get("ports"):
         failures.append("Open WebUI must not publish host ports; route it through Traefik")
-    if set(webui.get("networks", {}) or {}) != {"edge", "internal"}:
-        failures.append("Open WebUI must join only the edge and internal networks")
+    if set(webui.get("networks", {}) or {}) != OPENWEBUI_NETWORKS:
+        failures.append("Open WebUI must join only the edge, internal, and xberg-sandbox networks")
     cap_drop = {str(cap).upper() for cap in webui.get("cap_drop", []) or []}
     if "ALL" not in cap_drop:
         failures.append("Open WebUI must drop all Linux capabilities")
@@ -535,6 +542,66 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
     ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
         failures.append("Open WebUI must use its own openwebui role and database in postgres")
     failures.extend(openwebui_tool_server_failures(environment.get("TOOL_SERVER_CONNECTIONS")))
+    failures.extend(openwebui_xberg_failures(services))
+    return failures
+
+
+def openwebui_xberg_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep Open WebUI's upload extractor inside the Xberg sandbox, like xberg."""
+    extractor = services.get("openwebui-xberg")
+    if not isinstance(extractor, dict):
+        return ["Optional Open WebUI service is missing: openwebui-xberg"]
+    failures: list[str] = []
+    if extractor.get("profiles") != ["openwebui"]:
+        failures.append(
+            "Optional Open WebUI service must stay in the openwebui profile: openwebui-xberg"
+        )
+    # Its API has no authentication: the internal sandbox network is the boundary.
+    if set(extractor.get("networks", {}) or {}) != {"xberg-sandbox"}:
+        failures.append("openwebui-xberg must join only the xberg-sandbox network")
+    if extractor.get("ports"):
+        failures.append("openwebui-xberg must not publish host ports")
+    if extractor.get("read_only") is not True:
+        failures.append("openwebui-xberg must keep a read-only root filesystem")
+    if "ALL" not in {str(cap).upper() for cap in extractor.get("cap_drop", []) or []}:
+        failures.append("openwebui-xberg must drop all Linux capabilities")
+    command = extractor.get("command", [])
+    if (
+        not isinstance(command, list)
+        or not command
+        or command[0] != "serve"
+        or "--config" not in command
+        or "/etc/xberg/xberg.toml" not in command
+    ):
+        failures.append("openwebui-xberg must run `xberg serve` with the operator-owned SSRF policy")
+    xberg = services.get("xberg")
+    if isinstance(xberg, dict):
+        if extractor.get("image") != xberg.get("image"):
+            failures.append("openwebui-xberg must use the same image as xberg")
+        if extractor.get("dns") != xberg.get("dns"):
+            failures.append("openwebui-xberg must resolve names through the sandbox DNS relay")
+        sandbox_env = xberg.get("environment", {}) if isinstance(xberg.get("environment"), dict) else {}
+        extractor_env = (
+            extractor.get("environment", {}) if isinstance(extractor.get("environment"), dict) else {}
+        )
+        cors = str(extractor_env.get("XBERG_CORS_ORIGINS", "")).strip()
+        if not cors or "*" in cors:
+            failures.append("openwebui-xberg must not allow every browser origin (XBERG_CORS_ORIGINS)")
+        for key in XBERG_PROXY_ENVIRONMENT:
+            if not sandbox_env.get(key) or extractor_env.get(key) != sandbox_env.get(key):
+                failures.append(f"openwebui-xberg must send egress through the Xberg proxy ({key})")
+        sandbox_mounts = {
+            (str(m.get("source", "")), str(m.get("target", "")))
+            for m in xberg.get("volumes", []) or []
+            if isinstance(m, dict)
+        }
+        extractor_mounts = {
+            (str(m.get("source", "")), str(m.get("target", "")))
+            for m in extractor.get("volumes", []) or []
+            if isinstance(m, dict)
+        }
+        if not any(target == "/etc/xberg/xberg.toml" for _, target in sandbox_mounts & extractor_mounts):
+            failures.append("openwebui-xberg must mount the same SSRF policy file as xberg")
     return failures
 
 

@@ -631,6 +631,67 @@ services:
       - no-new-privileges:true
     restart: "no"
 
+  # Extracts the files people upload to Open WebUI (its "External" content
+  # extraction engine, PUT /process). A second process of the sandboxed Xberg:
+  # `xberg mcp` and `xberg serve` are separate commands, so it runs beside the
+  # `xberg` MCP server with the same image, SSRF policy file, sandbox resolver,
+  # and egress proxy, on the internal xberg-sandbox network only. Its API has
+  # no authentication, so that network is its boundary: Open WebUI and the
+  # gateways reach it, nothing on edge or internal does.
+  openwebui-xberg:
+    logging: *default-logging
+    profiles: [openwebui]
+    image: ghcr.io/xberg-io/xberg:1.4.2-core@sha256:9c09c5a7027e102653433bce458f05b88eaaf6d9c37e65583b9831bc47988935
+    command:
+      - serve
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --config
+      - /etc/xberg/xberg.toml
+    volumes:
+      - ./security/xberg-config.toml:/etc/xberg/xberg.toml:ro
+    environment:
+      RUST_LOG: ${XBERG_LOG_LEVEL:-info}
+      XBERG_CACHE_DIR: /tmp/xberg-cache
+      HF_HOME: /tmp/huggingface
+      XBERG_MAX_REQUEST_BODY_BYTES: "${XBERG_MAX_REQUEST_BODY_BYTES:-10485760}"
+      XBERG_MAX_MULTIPART_FIELD_BYTES: "${XBERG_MAX_MULTIPART_FIELD_BYTES:-10485760}"
+      # The API's default allows every browser origin. Only Open WebUI's
+      # server calls it, so no browser origin is allowed.
+      XBERG_CORS_ORIGINS: http://openwebui-xberg:8000
+      HTTP_PROXY: http://xberg-egress-proxy:3128
+      HTTPS_PROXY: http://xberg-egress-proxy:3128
+      ALL_PROXY: http://xberg-egress-proxy:3128
+      NO_PROXY: 127.0.0.1,localhost
+    dns:
+      - "${XBERG_DNS_IP:-172.29.0.53}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    deploy:
+      resources:
+        limits:
+          cpus: "${XBERG_CPU_LIMIT:-1}"
+          memory: ${XBERG_MEMORY_LIMIT:-1g}
+    depends_on:
+      xberg-dns:
+        condition: service_started
+      xberg-egress-proxy:
+        condition: service_healthy
+    networks: [xberg-sandbox]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   openwebui:
     logging: *default-logging
     profiles: [openwebui]
@@ -661,6 +722,13 @@ services:
       OPENAI_API_BASE_URL: http://litellm-prod:4000/v1
       OPENAI_API_KEY: ${OPENWEBUI_LITELLM_API_KEY:-}
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      # Uploaded files are extracted by openwebui-xberg on the sandbox
+      # network. Open WebUI requires a key for this engine and sends it as a
+      # bearer token; Xberg's API has no authentication and ignores it, so
+      # this is a fixed placeholder, not a secret.
+      CONTENT_EXTRACTION_ENGINE: external
+      EXTERNAL_DOCUMENT_LOADER_URL: http://openwebui-xberg:8000
+      EXTERNAL_DOCUMENT_LOADER_API_KEY: xberg-api-has-no-authentication
       # Tools. Open WebUI copies these settings into its database on the first
       # start only; afterwards the Admin Panel (or its admin API) owns them.
       # See docs/open-webui.md#tools.
@@ -705,7 +773,13 @@ services:
       litellm-prod:
         condition: service_healthy
         required: false
-    networks: [edge, internal]
+      # Chats work without it; uploads fail to extract until it is healthy.
+      openwebui-xberg:
+        condition: service_healthy
+        required: false
+    # xberg-sandbox only to reach openwebui-xberg; it is internal, so it adds
+    # no route out.
+    networks: [edge, internal, xberg-sandbox]
     # Not read_only: Open WebUI rewrites its static branding files under
     # /app/backend/open_webui/static at every start. It still runs without
     # any Linux capability.

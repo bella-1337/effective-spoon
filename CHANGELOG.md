@@ -56,6 +56,16 @@ All notable changes to this stack are recorded here. The format follows
     characters safe in the tool-server JSON. Open WebUI keeps these settings
     in its database after the first start, so the guide covers changing and
     rotating them in the Admin Panel.
+  - Uploaded files are extracted by Xberg: the new `openwebui-xberg` service
+    runs `xberg serve` (same pinned image, SSRF policy file, sandbox resolver,
+    and egress proxy as `xberg`) on the internal `xberg-sandbox` network,
+    which Open WebUI now joins, and Open WebUI's `external` content
+    extraction engine calls its `PUT /process`. Xberg's API has no
+    authentication, so the sandbox network is its boundary; uploads skip
+    LiteLLM. CORS allows no browser origin. Contracts keep the extractor on
+    the sandbox network only, read-only, on the sandbox resolver and proxy,
+    with the same policy file and image as `xberg`. Sizing for the profile
+    rises by 1 GB and 1 CPU.
 
 ### Security
 

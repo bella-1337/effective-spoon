@@ -18,6 +18,7 @@ flowchart TD
       DI["openwebui-db-init<br/>openwebui role and database"]:::backend
       OW["openwebui<br/>chat UI · offline · bundled embeddings"]:::frontend
       VOL[("openwebui-data<br/>uploads · vector index")]:::database
+      XBA["openwebui-xberg<br/>Xberg REST API · xberg-sandbox only"]:::backend
     end
   end
   subgraph EX["External services — outside the stack"]
@@ -38,6 +39,7 @@ flowchart TD
   XB --> WEB
   OW --> PG
   OW --> VOL
+  OW -->|"uploaded files · PUT /process<br/>xberg-sandbox"| XBA
   DI --> PG
   LL --> PG
   LL ==> PROV
