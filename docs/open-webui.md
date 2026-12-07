@@ -222,13 +222,42 @@ database (`DROP DATABASE openwebui; DROP ROLE openwebui;`) and delete the
 volume. The header mappings in `config.prod.yaml` are harmless without Open
 WebUI, because Traefik strips the headers.
 
+## Branding
+
+Open WebUI takes its name from `BRAND_COMPANY_NAME` in `.env`. `WEBUI_NAME` is
+set to `<BRAND_COMPANY_NAME> AI Chat`, and Open WebUI itself appends
+`(Open WebUI)`, so the example shows **Foo-Bar AI Chat (Open WebUI)** in the
+browser tab, on the sign-in page, and in the sidebar. The profile does not
+start without `BRAND_COMPANY_NAME`. Change the name, then recreate the service:
+
+```sh
+docker compose --env-file .env --env-file .env.optional \
+  --profile prod --profile openwebui up -d --force-recreate --no-deps openwebui
+```
+
+The logo, favicon, and splash screen stay Open WebUI's. The stack brands only
+through each application's own settings, as it does for LiteLLM. Open WebUI has
+no setting for these images, and it restores its own copies at every start. The
+repository contracts fail when `compose.optional.yml` mounts anything over
+`/app/build` or `/app/backend/open_webui/static`, or sets `CUSTOM_NAME`, which
+downloads branding from `api.openwebui.com`.
+
+Replacing those images is allowed only under the conditions in
+[Licence](#licence). If your deployment qualifies, record which condition
+applies before you change this.
+
+Administrators can still add announcement banners under
+**Admin Panel → Settings → Interface**. Those are content, not branding.
+
 ## Licence
 
 Open WebUI is distributed under the **Open WebUI License**, a BSD-3-Clause
-licence with an added branding clause. Deployments with more than 50 end users
-in any 30-day period must keep the "Open WebUI" name and logo unless they hold
-written permission or an enterprise licence. The stack does not rebrand it.
-See the [licence register](third-party-licences.md).
+licence with an added branding clause. You may not alter, remove, or replace
+the "Open WebUI" name, logo, or other identifiers. This applies unless the
+deployment has 50 or fewer end users in every 30-day period, or you hold
+written permission or an enterprise licence. The stack is sized for about 200
+users, so it adds your name next to Open WebUI's and keeps its logo. See
+[Branding](#branding) and the [licence register](third-party-licences.md).
 
 ## Troubleshooting
 

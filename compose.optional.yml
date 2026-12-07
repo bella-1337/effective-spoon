@@ -633,6 +633,11 @@ services:
     image: ghcr.io/open-webui/open-webui:v0.13.5@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22
     environment:
       WEBUI_URL: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}
+      # Branding: Open WebUI's own name setting only. It shows as
+      # "<name> (Open WebUI)"; its licence forbids replacing the Open WebUI
+      # logo, favicon, or splash above 50 users, so no image is mounted over
+      # them. See docs/open-webui.md#branding.
+      WEBUI_NAME: ${BRAND_COMPANY_NAME:?Set BRAND_COMPANY_NAME in .env to use the openwebui profile} AI Chat
       CORS_ALLOW_ORIGIN: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}
       WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET_KEY:-}
       WEBUI_SESSION_COOKIE_SECURE: "true"

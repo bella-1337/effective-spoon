@@ -121,6 +121,7 @@ class GameDayPreflightTests(unittest.TestCase):
                     "cap_drop": ["ALL"],
                     "environment": {
                         "WEBUI_URL": "https://chat.example.test",
+                        "WEBUI_NAME": "Foo-Bar AI Chat",
                         "DATABASE_URL": "postgresql://openwebui:secret@postgres:5432/openwebui",
                         "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
                         "ENABLE_OLLAMA_API": "false",
@@ -426,6 +427,35 @@ class GameDayPreflightTests(unittest.TestCase):
             "Open WebUI public URL must use HTTPS so its session cookies stay secure",
         ):
             self.assertIn(expected, failures)
+
+    def test_openwebui_branding_stays_within_its_licence(self) -> None:
+        config = self.valid_config()
+        webui = config["services"]["openwebui"]
+        webui["environment"]["WEBUI_NAME"] = "Foo-Bar AI Chat (Open WebUI)"
+        webui["environment"]["CUSTOM_NAME"] = "foo-bar"
+        webui["volumes"] = [
+            {"type": "volume", "source": "openwebui-data", "target": "/app/backend/data"},
+            {"type": "bind", "source": "./branding/foo-bar/favicon.png", "target": "/app/build/static/favicon.png"},
+            {"type": "bind", "source": "./branding/foo-bar", "target": "/app/backend/open_webui/static"},
+        ]
+
+        failures = self.module.validate_compose_contracts(config)
+
+        self.assertIn(
+            'WEBUI_NAME must not contain "(Open WebUI)"; Open WebUI appends it itself', failures
+        )
+        self.assertIn(
+            "Open WebUI must not set CUSTOM_NAME: it downloads branding from api.openwebui.com",
+            failures,
+        )
+        mounts = [f for f in failures if "must not mount over its built-in branding" in f]
+        self.assertEqual(len(mounts), 2, failures)
+
+        webui["environment"]["WEBUI_NAME"] = " AI Chat"
+        self.assertIn(
+            "Open WebUI must take its name (WEBUI_NAME) from BRAND_COMPANY_NAME",
+            self.module.validate_compose_contracts(config),
+        )
 
     def test_gateway_must_launch_through_lens_gate_on_private_network(self) -> None:
         config = self.valid_config()

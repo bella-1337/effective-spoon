@@ -25,6 +25,12 @@ links the bundled `/favicon.ico`. Traefik sends `/favicon.ico` to
 LiteLLM has no setting for the page title, login heading, colours, or fonts, so
 those keep the LiteLLM defaults.
 
+The optional Open WebUI chat interface uses only the name:
+`BRAND_COMPANY_NAME` becomes `<name> AI Chat (Open WebUI)`. Its licence forbids
+replacing the Open WebUI logo and favicon in a deployment of more than 50
+users, so the images in this directory are not used there. See
+[Open WebUI branding](../docs/open-webui.md#branding).
+
 ## `foo-bar/` example
 
 | File | Use |

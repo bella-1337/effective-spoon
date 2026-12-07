@@ -60,6 +60,13 @@ OPENWEBUI_REQUIRED_ENVIRONMENT = {
 }
 
 
+# Open WebUI's licence forbids replacing its logo, favicon, or splash in a
+# deployment of more than 50 users without written permission or an enterprise
+# licence. It copies them from /app/build/static into its static directory at
+# every start, so a mount at either place would replace them.
+OPENWEBUI_BRANDING_PATHS = ("/app/build", "/app/backend/open_webui/static")
+
+
 # On-host D3-mini (d3 profile). The gateways keep D3_DECISION_API_BASE and
 # D3_DECISION_API_KEY in .env; the profile's sizing settings live in
 # .env.optional.
@@ -488,6 +495,32 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
             failures.append(f"Open WebUI must set {key}={expected}")
     if not str(environment.get("WEBUI_URL", "")).startswith("https://"):
         failures.append("Open WebUI public URL must use HTTPS so its session cookies stay secure")
+    name = str(environment.get("WEBUI_NAME", "")).strip()
+    if not name or name.lower().startswith("ai chat"):
+        failures.append("Open WebUI must take its name (WEBUI_NAME) from BRAND_COMPANY_NAME")
+    if "(open webui)" in name.lower():
+        failures.append(
+            "WEBUI_NAME must not contain \"(Open WebUI)\"; Open WebUI appends it itself"
+        )
+    if environment.get("CUSTOM_NAME"):
+        failures.append(
+            "Open WebUI must not set CUSTOM_NAME: it downloads branding from api.openwebui.com"
+        )
+    for volume in webui.get("volumes", []) or []:
+        # The rendered model lists mounts as mappings; short syntax is source:target.
+        if isinstance(volume, dict):
+            target = str(volume.get("target", ""))
+        else:
+            parts = str(volume).split(":")
+            target = parts[1] if len(parts) > 1 else parts[0]
+        target = target.rstrip("/")
+        if any(
+            target == path or target.startswith(path + "/") for path in OPENWEBUI_BRANDING_PATHS
+        ):
+            failures.append(
+                f"Open WebUI must not mount over its built-in branding ({target}); "
+                "its licence forbids replacing the logo or favicon above 50 users"
+            )
     if not str(environment.get("DATABASE_URL", "")).startswith(
         "postgresql://openwebui:"
     ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):

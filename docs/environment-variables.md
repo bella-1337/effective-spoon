@@ -105,7 +105,7 @@ for the asset contract. Recreate `litellm-prod` and `litellm-dev` after a change
 
 | Variable | Requirement / default | Format | Description and guidance |
 | --- | --- | --- | --- |
-| `BRAND_COMPANY_NAME` | Optional: `Foo-Bar` in the example | Text | Referenced only inside `.env` to compose the text values below; it is not passed to any container. |
+| `BRAND_COMPANY_NAME` | Optional: `Foo-Bar` in the example; required for the `openwebui` profile | Text | Composes the text values below inside `.env`. The optional Open WebUI also shows it as `WEBUI_NAME` (`<name> AI Chat`, to which Open WebUI appends `(Open WebUI)`); see [Open WebUI branding](open-webui.md#branding). |
 | `BRAND_ASSETS_DIR` | Optional: `./branding/foo-bar` | Host directory path | Mounted read-only at `/app/branding` in both LiteLLM containers. Keep only public brand images here. |
 | `UI_LOGO_PATH` | Optional: `/app/branding/logo.png` | File under `/app/branding/` or `https://` URL | Admin UI sidebar logo. LiteLLM serves local PNG, JPEG, GIF, WEBP, or ICO files and redirects browsers to URLs; use a URL for SVG. Unsupported files fall back to the LiteLLM logo. |
 | `UI_LOGO_PATH_DARK` | Optional: `/app/branding/logo-dark.png` | Same as `UI_LOGO_PATH` | Admin UI logo in dark mode. LiteLLM falls back to `UI_LOGO_PATH`. |

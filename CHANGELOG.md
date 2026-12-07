@@ -36,7 +36,13 @@ All notable changes to this stack are recorded here. The format follows
     and forwards no end-user identity. The forwarding follows LiteLLM's own
     Open WebUI tutorial; the Traefik header strip below is this stack's
     addition. The image is under the Open WebUI License, which forbids
-    removing its branding above 50 users; the stack does not rebrand it.
+    removing its branding above 50 users.
+  - Branding: Open WebUI shows `BRAND_COMPANY_NAME` as
+    `<name> AI Chat (Open WebUI)` through its own `WEBUI_NAME` setting. Its
+    logo, favicon, and splash stay Open WebUI's, because its licence forbids
+    replacing them above 50 users and this stack is sized for about 200. A
+    contract rejects mounts over Open WebUI's built-in images and
+    `CUSTOM_NAME`, which downloads branding from `api.openwebui.com`.
 
 ### Security
 
