@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 39115b1e0bed5fd074fd792a6d8b6448b5c431cac9417343a53436625f91cdfb -->
+<!-- human-version-of: README.md sha256: c2985b66a5c2aaedfc51d6a6f14fda357016cda600af7a876a3b22f3ffb61a4c -->
 
 # Sovereign LLM Gateway
 
@@ -40,8 +40,9 @@ LiteLLM production and development proxies behind Traefik, together with:
   Loki, Grafana Alloy, and Grafana, for metrics, logs, request traces,
   dashboards, and alerting.
 
-Optional profiles add Langfuse and LiteLLM Lens (AI review of agent traces
-inside the LiteLLM dashboard).
+Optional profiles add Langfuse, LiteLLM Lens (AI review of agent traces
+inside the LiteLLM dashboard), and Open WebUI (a chat interface that tells the
+production gateway who each signed-in person is).
 
 In this documentation, `prod` and `dev` name LiteLLM runtime profiles.
 
@@ -155,6 +156,7 @@ See [Documentation site](docs/documentation-site.md).
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
 | [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; optional Langfuse; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
+| [Open WebUI](docs/open-webui.md) | Optional `openwebui` profile: chat interface on the production gateway, user forwarding to LiteLLM spend and customer budgets, accounts and sign-up approval, data protection, backup, and upgrades |
 | [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, development semantic response cache |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |
 | [Edge and abuse protection](docs/edge-and-abuse-protection.md) | TLS policy, HSTS, per-client rate limits, per-key defaults, Xberg sandbox egress and DNS, prompt-injection screening, and residual risks |

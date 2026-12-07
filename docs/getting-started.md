@@ -26,8 +26,8 @@ chmod 600 .env
 ```
 
 Optional services live in `compose.optional.yml` and remain gated by Compose
-profiles. Only when enabling Langfuse, LiteLLM Lens, or the image-security
-monitor, create their separate environment file:
+profiles. Only when enabling Langfuse, LiteLLM Lens, Open WebUI, or the
+image-security monitor, create their separate environment file:
 
 ```sh
 cp .env.optional.example .env.optional
@@ -146,14 +146,15 @@ mkcert \
   -cert-file traefik/certs/litellm-stack.pem \
   -key-file traefik/certs/litellm-stack-key.pem \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST"
+  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$OPENWEBUI_HOST" \
+  "$DOCS_HOST"
 ```
 
 The names come from `.env` and `.env.optional`, so the certificate always
 matches the configured routes. `GRAFANA_HOST` is part of the default stack.
 The two Langfuse names are needed only for the optional `langfuse` profile,
-`LENS_HOST` only for the `lens` profile, and `DOCS_HOST` only for the `docs`
-profile.
+`LENS_HOST` only for the `lens` profile, `OPENWEBUI_HOST` only for the
+`openwebui` profile, and `DOCS_HOST` only for the `docs` profile.
 
 `mkcert` creates a locally trusted CA and a private key. Its certificates are
 for local/private use only: browsers on other devices will not trust them
@@ -171,9 +172,10 @@ configured names and append it:
 
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
-printf '127.0.0.1 %s %s %s %s %s %s %s\n' \
+printf '127.0.0.1 %s %s %s %s %s %s %s %s\n' \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$DOCS_HOST" |
+  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$OPENWEBUI_HOST" \
+  "$DOCS_HOST" |
   sudo tee -a /etc/hosts
 ```
 
@@ -331,6 +333,20 @@ recreate the gateways after Lens is healthy: a gateway that started without
 Lens keeps it disabled. See [LiteLLM Lens](lens.md) for agent tracing keys,
 analysis models, data protection, backups, and upgrades.
 
+Open WebUI is an optional chat interface on the production gateway. It
+forwards each signed-in person to LiteLLM, so spend and customer budgets name
+the person rather than Open WebUI's key. Create a virtual key for it on the
+production gateway, fill the `OPENWEBUI_*` values in `.env.optional`, and
+start it with the gateway:
+
+```sh
+./scripts/maintenance.py up --profile prod --profile openwebui -d --wait
+```
+
+Open WebUI creates the first administrator from `OPENWEBUI_ADMIN_EMAIL` and
+turns sign-up off; an administrator turns it back on, and new accounts wait
+for approval. See [Open WebUI](open-webui.md).
+
 To serve this documentation from the stack at `DOCS_HOST`
 (`gateway-deployment-docs.${STACK_DOMAIN}` by default), start the `docs`
 profile. It runs `zensical serve` on the checked-out revision, built into the
@@ -418,6 +434,8 @@ curl --fail --show-error --silent \
   "https://$LANGFUSE_WEB_HOST/api/public/health?failIfDatabaseUnavailable=true"
 # Optional lens profile only:
 curl --fail --show-error --silent "https://$LENS_HOST/health/ready"
+# Optional openwebui profile only:
+curl --fail --show-error --silent "https://$OPENWEBUI_HOST/health"
 # Optional docs profile only:
 curl --fail --show-error --silent --output /dev/null "https://$DOCS_HOST/"
 # SearXNG is internal-only; Traefik must not route it (expect 404).

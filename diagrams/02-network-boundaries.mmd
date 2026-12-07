@@ -13,6 +13,7 @@ flowchart TD
       GF["Grafana<br/>also on internal"]:::frontend
       WEBUI["Langfuse web · docs site<br/>optional profiles"]:::frontend
       LENS["Lens (optional)<br/>also on internal + lens-storage"]:::backend
+      OWUI["Open WebUI (optional)<br/>also on internal"]:::frontend
     end
     subgraph INT["internal network — service-to-service"]
       PR["Presidio<br/>analyzer · anonymizer"]:::security
@@ -52,6 +53,9 @@ flowchart TD
   TR --> GF
   TR --> WEBUI
   TR --> LENS
+  TR -->|"identity headers stripped"| OWUI
+  OWUI -->|"http://litellm-prod:4000 + user headers"| LL
+  OWUI --> DB
   LL -->|"http://lens:4318"| LENS
   LENS --> LCH
   LL --> PR

@@ -37,7 +37,7 @@ Who calls the stack, what runs inside the Docker host, and which services live o
 
 - Browsers, SDKs, and agents reach the stack only through Traefik over HTTPS
 - API clients authenticate to LiteLLM with a virtual key or the master key
-- Operators use Grafana, plus Langfuse, Lens, or the documentation site when enabled
+- Operators use Grafana, plus Langfuse, Lens, or the documentation site when enabled; people chat through Open WebUI when its profile runs
 
 **Inside the stack**
 
@@ -73,7 +73,8 @@ Each Compose network is a trust zone; only Traefik publishes host ports.
 
 - Xberg sits alone on xberg-sandbox with LiteLLM and its proxies; the optional d3-mini shares d3-local only with the gateways
 - Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses
-- lens-preflight and d3-mini-preflight (optional profiles) run with no network at all
+- lens-preflight, openwebui-preflight, and d3-mini-preflight (optional profiles) run with no network at all
+- Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
 
 **Docker socket**
 
@@ -176,6 +177,36 @@ AI review of agent traces, embedded in the LiteLLM dashboard and built from a pi
 ```
 
 Source: [`26-lens-profile.mmd`](26-lens-profile.mmd)
+
+### Open WebUI profile
+
+The optional Open WebUI chat interface, its database in the shared PostgreSQL, and how it forwards each signed-in user to the production gateway.
+
+A chat interface on litellm-prod whose requests are billed and logged to the person, not to its shared key.
+
+**User forwarding**
+
+- Open WebUI calls litellm-prod on the internal network with its own virtual key
+- It adds X-OpenWebUI-User-Id and X-OpenWebUI-User-Email to every model request
+- litellm-prod records the Id as the request's user and the Email as its customer
+
+**Trust boundary**
+
+- Traefik removes every X-OpenWebUI-* identity header from public requests
+- The contracts fail if a gateway trusts a header that Traefik does not remove
+- The key's models, budget, and rate limits still apply to every user
+
+**Accounts and data**
+
+- The first administrator comes from .env.optional; new sign-ups wait as pending
+- The openwebui role owns only the openwebui database
+- OFFLINE_MODE: bundled embedding and speech models, no downloads or update checks
+
+```mermaid
+--8<-- "diagrams/29-openwebui-profile.mmd"
+```
+
+Source: [`29-openwebui-profile.mmd`](29-openwebui-profile.mmd)
 
 ### Documentation site profile
 

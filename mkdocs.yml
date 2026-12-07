@@ -204,6 +204,7 @@ nav:
   - Operations:
       - Observability: docs/observability.md
       - LiteLLM Lens: docs/lens.md
+      - Open WebUI: docs/open-webui.md
       - Maintenance runtime: docs/maintenance-runtime.md
       - Backup and restore: docs/backup-and-restore.md
       - Upgrades and rollback: docs/upgrades-and-rollback.md

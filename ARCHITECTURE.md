@@ -28,6 +28,9 @@ It provides:
   beyond the default request traces in Loki;
 - optional LiteLLM Lens (`lens` profile), embedded in the LiteLLM dashboard,
   for AI review of agent traces, backed by its own ClickHouse;
+- optional Open WebUI (`openwebui` profile) at `OPENWEBUI_HOST`, a chat
+  interface on the production gateway that forwards each signed-in user to
+  LiteLLM;
 - optional on-host D3-mini (`d3` profile) on the stack host's NVIDIA GPU, in
   place of the remote GPU host, for `claude-router` decisions;
 - an optional documentation site (`docs` profile) at `DOCS_HOST`
@@ -78,7 +81,7 @@ Docker metadata access, image-security monitoring, and untrusted fetch egress.
 
 | Network | Members | Purpose |
 | --- | --- | --- |
-| `edge` | Traefik, Grafana, optional Langfuse web/MinIO, Lens, and the documentation site, LiteLLM prod/dev | Services reachable through Traefik routes |
+| `edge` | Traefik, Grafana, optional Langfuse web/MinIO, Lens, Open WebUI, and the documentation site, LiteLLM prod/dev | Services reachable through Traefik routes |
 | `internal` | Trusted application, data, and observability services, including SearXNG | Databases, telemetry, Presidio, SearXNG (internal-only, reached through LiteLLM), and service-to-service calls |
 | `xberg-sandbox` | Xberg, its DNS and egress proxies, LiteLLM prod/dev | Internal-only MCP traffic; Xberg has no direct route to `internal` or the Internet |
 | `lens-storage` | Optional Lens and its ClickHouse store | Internal-only trace storage; no other service, including Prometheus, can reach Lens ClickHouse |
@@ -89,7 +92,7 @@ Docker metadata access, image-security monitoring, and untrusted fetch egress.
 
 Only Traefik publishes host ports `80` and `443`. Prometheus, Loki, Alloy,
 PostgreSQL, exporters, socket proxies, and the Xberg egress proxy remain
-internal-only. `lens-preflight` runs without any network.
+internal-only. `lens-preflight` and `openwebui-preflight` run without any network.
 
 ## Runtime Profiles
 
@@ -111,7 +114,7 @@ docker compose --env-file .env --env-file .env.optional \
 ```
 
 The root `docker-compose.yml` includes `compose.optional.yml`, which owns
-Langfuse, Lens, on-host D3-mini, documentation site, and image-security services and state. The core file
+Langfuse, Lens, Open WebUI, on-host D3-mini, documentation site, and image-security services and state. The core file
 groups its services along the request path (edge, LiteLLM, guardrails and
 tools, data stores, the dev model plane, observability); the optional file
 groups them by profile. YAML anchors cannot cross the include boundary, so the
@@ -128,6 +131,7 @@ commands pass it after `.env`.
 | `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
 | `langfuse` | Langfuse web/worker, PostgreSQL, ClickHouse, Redis, MinIO | Langfuse-specific stores | Optional LLM trace UI, datasets, prompt management, and evaluations |
 | `lens` | `lens`, `lens-clickhouse`, `lens-preflight` | Lens ClickHouse (`lens-clickhouse-data`) | Optional AI review of agent traces, findings, and datasets inside the LiteLLM dashboard; see [LiteLLM Lens](docs/lens.md) |
+| `openwebui` | `openwebui`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; see [Open WebUI](docs/open-webui.md) |
 | `d3` | `d3-mini`, `d3-mini-download`, `d3-mini-preflight` | Model weights (`d3-mini-models`) | Optional D3-mini on this host's NVIDIA GPU, reached by both gateways on the internal `d3-local` network; see [On-host D3-mini](docs/d3-mini-on-host.md) |
 | `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: `zensical serve` on the deployed revision, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
 | `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
@@ -192,8 +196,12 @@ share exists once:
 
 1. A client connects to a configured hostname over HTTPS.
 2. Traefik selects the matching LiteLLM, Grafana, or optional Langfuse, Lens,
-   or documentation route. SearXNG has no route; it is reachable only through
-   LiteLLM's authenticated `searxng-search` tool.
+   Open WebUI, or documentation route, after removing any client-supplied
+   `X-OpenWebUI-*` identity header (`edge-strip-identity-headers`). SearXNG has
+   no route; it is reachable only through LiteLLM's authenticated
+   `searxng-search` tool. Open WebUI itself calls `litellm-prod` on the
+   internal network, adding the signed-in user's ID and email, which the
+   production gateway records as the request's user and customer.
 3. LiteLLM authenticates API requests with `LITELLM_MASTER_KEY`.
 4. Requests for `claude-router`, `claude-router-high-complexity`, or
    `claude-router-max-complexity` are classified by the authenticated D3-mini
@@ -247,6 +255,7 @@ blackbox `/health` probes.
 | `langfuse-minio-data` | MinIO (optional) | Langfuse events and media objects |
 | `langfuse-redis-data` | Redis (optional) | Langfuse queues |
 | `lens-clickhouse-data` | Lens ClickHouse (optional) | Lens agent traces, investigations, findings, datasets, sessions, recorded gateway costs, and Keeper coordination state |
+| `openwebui-data` | Open WebUI (optional) | Uploaded files, their Chroma vector index, and the bundled embedding and speech models; accounts and chats are in the `openwebui` database in `pg-data` |
 
 The D3-mini model and its cache live on a separate GPU host, deployed by the
 separate [`gpu-host/`](gpu-host/README.md) Compose project, and are not part of
@@ -288,7 +297,9 @@ Prometheus scrapes:
 - Traefik, PostgreSQL exporter, node exporter, and cAdvisor;
 - Blackbox `/health` probes for Presidio and SearXNG;
 - with the `lens` profile, a blackbox `/health/ready` probe of Lens (job
-  `lens`), discovered through DNS so it disappears with the profile.
+  `lens`), discovered through DNS so it disappears with the profile;
+- with the `openwebui` profile, a blackbox `/health` probe of Open WebUI (job
+  `openwebui`), discovered the same way.
 
 Grafana's dashboards query Prometheus directly, and every series stays
 queryable in Grafana Explore. Do not remove exporters merely because a panel is
@@ -378,6 +389,8 @@ docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile langfuse config --quiet
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile lens config --quiet
+docker compose --env-file .env --env-file .env.optional \
+  --profile prod --profile openwebui config --quiet
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile d3 config --quiet
 docker compose --env-file .env --env-file .env.optional \

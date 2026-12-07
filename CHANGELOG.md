@@ -8,6 +8,46 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- [Open WebUI](docs/open-webui.md) as the optional `openwebui` profile
+  (`ghcr.io/open-webui/open-webui:v0.13.5`, pinned by digest) at
+  `OPENWEBUI_HOST`. It chats through the production gateway on the internal
+  network with its own virtual key, and forwards each signed-in user:
+  `user_header_mappings` in `litellm/config.prod.yaml` records
+  `X-OpenWebUI-User-Id` as the request's LiteLLM user and
+  `X-OpenWebUI-User-Email` as its customer, so spend, customer budgets, and
+  logs name the person rather than the shared key.
+  - Accounts, chats, and settings live in a new `openwebui` database and role
+    in the shared PostgreSQL, created by the one-shot `openwebui-db-init`;
+    uploads and the vector index live in the `openwebui-data` volume.
+    `./scripts/maintenance.py backup` does not dump that database yet; the
+    guide gives the backup commands.
+  - `openwebui-preflight` refuses to start without the secrets, a dedicated
+    `sk-` virtual key (not the master key), and a first administrator, whom
+    Open WebUI creates on its first start so nobody can claim the instance by
+    signing up first. Open WebUI then turns sign-up off; administrators turn
+    it back on, and new accounts wait as `pending` until approved.
+  - `OFFLINE_MODE` keeps it from downloading models or checking for updates;
+    the image bundles its embedding and speech-to-text models. Ollama,
+    community sharing, and telemetry are off. Prometheus probes it as job
+    `openwebui`, and the **Open WebUI is not ready** alert covers it.
+  - Why this approach: the BerriAI Inference Stack (v0.4.2) has no Open WebUI
+    and forwards no end-user identity. The forwarding follows LiteLLM's own
+    Open WebUI tutorial; the Traefik header strip below is this stack's
+    addition. The image is under the Open WebUI License, which forbids
+    removing its branding above 50 users; the stack does not rebrand it.
+
+### Security
+
+- Traefik's `websecure` entrypoint now runs `edge-strip-identity-headers`,
+  which removes every `X-OpenWebUI-*` user, role, chat, and message header from
+  public requests. Without it, any client with a virtual key could make the
+  production gateway bill or log a request as another person. A new contract
+  fails when a gateway config trusts an identity header (`user_header_mappings`
+  or `user_header_name`) that the middleware does not remove. Recreate
+  `traefik` and `litellm-prod` when upgrading.
+
 ## [v0.9.1] - 2026-12-06
 
 ### Security

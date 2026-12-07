@@ -11,7 +11,8 @@ flowchart TD
     LD["litellm-dev<br/>read/write"]:::backend
     CON["litellm-pgvector<br/>dev connector"]:::backend
     BK["maintenance.py backup<br/>pg_dump · pg_restore check"]:::backend
-    PG[("postgres<br/>litellm_prod · litellm_dev")]:::database
+    PG[("postgres<br/>litellm_prod · litellm_dev · openwebui")]:::database
+    OW["openwebui · optional<br/>owns only the openwebui database"]:::frontend
     VP[("vector-postgres · dev profile<br/>vector_store · pgvector")]:::database
     EXP["postgres / pgvector exporters<br/>metrics only"]:::backend
     GF["Grafana<br/>grafana_ro"]:::frontend
@@ -24,6 +25,7 @@ flowchart TD
   OP ==>|"run"| BK
   LP ==> PG
   LD --> PG
+  OW --> PG
   CON --> VP
   LD -.->|"auto-index"| VP
   BK --> PG

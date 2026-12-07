@@ -103,6 +103,8 @@ from stack_contracts.edge import (
     WEAK_TLS12_CIPHER_RE,
     traefik_edge_hardening_failures,
     edge_and_abuse_compose_failures,
+    gateway_identity_headers,
+    identity_header_strip_failures,
     xberg_sandbox_policy_failures,
 )
 from stack_contracts.gateway import (
@@ -210,6 +212,8 @@ __all__ = [
     "WEAK_TLS12_CIPHER_RE",
     "traefik_edge_hardening_failures",
     "edge_and_abuse_compose_failures",
+    "gateway_identity_headers",
+    "identity_header_strip_failures",
     "xberg_sandbox_policy_failures",
     "_litellm_settings",
     "_positive_int",
@@ -240,6 +244,12 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
         traefik_source = traefik_dynamic.read_text(encoding="utf-8")
         failures.extend(traefik_dynamic_config_failures(traefik_source))
         failures.extend(traefik_edge_hardening_failures(traefik_source))
+        gateway_configs = {
+            f"litellm/{name}": (root / "litellm" / name).read_text(encoding="utf-8")
+            for name in ("config.base.yaml", "config.prod.yaml", "config.dev.yaml")
+            if (root / "litellm" / name).is_file() and not (root / "litellm" / name).is_symlink()
+        }
+        failures.extend(identity_header_strip_failures(traefik_source, gateway_configs))
 
     failures.extend(xberg_sandbox_policy_failures(root))
     failures.extend(litellm_guardrail_failures(root))
@@ -286,6 +296,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             "langfuse-web",
             "lens",
             "lens-clickhouse",
+            "openwebui",
             "image-security-monitor",
             "d3-mini",
         )

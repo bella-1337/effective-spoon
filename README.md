@@ -24,9 +24,10 @@ Under the hood, this is a Docker Compose stack for running separate LiteLLM
 production and development proxies behind Traefik, with PostgreSQL, Presidio, SearXNG, Xberg MCP,
 development vLLM model servers, and a default observability set of
 Prometheus with host/container exporters, Loki, Grafana Alloy, and Grafana for
-metrics, logs, request traces, dashboards, and alerting. Langfuse and LiteLLM
-Lens (AI review of agent traces inside the LiteLLM dashboard) are available
-through optional profiles.
+metrics, logs, request traces, dashboards, and alerting. Langfuse, LiteLLM
+Lens (AI review of agent traces inside the LiteLLM dashboard), and Open WebUI
+(a chat interface that forwards each signed-in user to the production gateway)
+are available through optional profiles.
 
 The `prod` and `dev` names below describe LiteLLM runtime profiles. The on-prem
 deployment expects a certificate delivery process to place the configured TLS
@@ -126,6 +127,7 @@ see [Documentation site](docs/documentation-site.md).
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
 | [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; optional Langfuse; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
+| [Open WebUI](docs/open-webui.md) | Optional `openwebui` profile: chat interface on the production gateway, user forwarding to LiteLLM spend and customer budgets, accounts and sign-up approval, data protection, backup, and upgrades |
 | [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, development semantic response cache |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |
 | [Edge and abuse protection](docs/edge-and-abuse-protection.md) | TLS policy, HSTS, per-client rate limits, per-key defaults, Xberg sandbox egress and DNS, prompt-injection screening, and residual risks |

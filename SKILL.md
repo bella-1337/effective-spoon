@@ -1,6 +1,6 @@
 ---
 name: litellm-stack-maintenance
-description: Maintain, troubleshoot, validate, and safely upgrade this Docker Compose LiteLLM, Prometheus, Grafana, Loki, and Grafana Alloy stack with its optional Langfuse and LiteLLM Lens profiles.
+description: Maintain, troubleshoot, validate, and safely upgrade this Docker Compose LiteLLM, Prometheus, Grafana, Loki, and Grafana Alloy stack with its optional Langfuse, LiteLLM Lens, and Open WebUI profiles.
 ---
 
 # LiteLLM Stack Maintenance
@@ -22,20 +22,24 @@ configuration, observability, TLS, runtime profiles, or dependency images.
    observability set, with the gateways' OTLP spans going through `alloy` to
    Loki. Grafana is the dashboard UI, and `grafana/alerting/` holds the only
    alert rules.
-6. Keep LiteLLM Lens inside the optional `lens` profile, its ClickHouse alone on
+6. Keep Open WebUI inside the optional `openwebui` profile on `litellm-prod`.
+   Every header a gateway config trusts for identity
+   (`user_header_mappings`, `user_header_name`) must be removed from public
+   requests by Traefik's `edge-strip-identity-headers` middleware.
+7. Keep LiteLLM Lens inside the optional `lens` profile, its ClickHouse alone on
    the internal `lens-storage` network, and both gateways starting through
    `prepare_runtime_config.py`, which enables the Lens connection only while
    Lens runs. Never give a gateway a hard dependency on Lens.
-7. Do not remove services, exporters, databases, datasources, or volumes just
+8. Do not remove services, exporters, databases, datasources, or volumes just
    because they have no recent activity. Trace their consumers first.
-8. Keep the stack region-locked. Never list a cloud provider model in
+9. Keep the stack region-locked. Never list a cloud provider model in
    `litellm/config.*.yaml` (base or profile) or hard-code a provider credential: cloud models come
    only from the environment through `litellm/modules/sovereign_models.py`,
    which locks them to `DATA_SOVEREIGNTY_REGION`. Add a region or provider
    location only to `REGION_POLICIES`, after confirming that location in the
    provider's residency documentation, and keep
    [data-sovereignty.md](docs/data-sovereignty.md) in step.
-9. For every feature request, first check how
+10. For every feature request, first check how
    [BerriAI Inference Stack](https://github.com/BerriAI/inference-stack) does
    the same thing. Then present that approach, or say that it has none, with
    any better fit for this stack and a recommendation, and ask the user which
@@ -162,7 +166,7 @@ Run:
 ```sh
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile dev --profile langfuse --profile lens \
-  --profile d3 --profile docs --profile security config --quiet
+  --profile openwebui --profile d3 --profile docs --profile security config --quiet
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json
 jq empty grafana/dashboards/litellm-cost/litellm-cost.json

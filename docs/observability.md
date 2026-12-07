@@ -112,6 +112,14 @@ service (`{compose_service="lens"}`). Prometheus probes its
 readiness as job `lens`, and the **LiteLLM Lens is not ready** alert fires when
 a running Lens stays unready for five minutes.
 
+The optional `openwebui` profile adds [Open WebUI](open-webui.md). Its requests
+reach `litellm-prod` like any other client's, so they appear in the gateway
+spans and LiteLLM metrics, with each request's `end_user` set to the signed-in
+user's email. Prometheus probes Open WebUI's `/health` as job `openwebui`, and
+the **Open WebUI is not ready** alert fires when a running Open WebUI stays
+unhealthy for five minutes. Its logs are in Loki under
+`{compose_service="openwebui"}`.
+
 ## Claude routers and on-host D3-mini
 
 Decisions of `claude-router` and its high- and max-complexity versions travel

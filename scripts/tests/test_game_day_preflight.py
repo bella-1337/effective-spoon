@@ -104,6 +104,37 @@ class GameDayPreflightTests(unittest.TestCase):
                     "cap_drop": ["ALL"],
                     "environment": {"LENS_PUBLIC_URL": "https://lens.example.test"},
                 },
+                "openwebui-preflight": {"profiles": ["openwebui"], "network_mode": "none"},
+                "openwebui-db-init": {
+                    "profiles": ["openwebui"],
+                    "depends_on": {"openwebui-preflight": {}},
+                    "networks": {"internal": {}},
+                },
+                "openwebui": {
+                    "profiles": ["openwebui"],
+                    "depends_on": {
+                        "openwebui-preflight": {},
+                        "openwebui-db-init": {},
+                        "litellm-prod": {"condition": "service_healthy", "required": False},
+                    },
+                    "networks": {"edge": {}, "internal": {}},
+                    "cap_drop": ["ALL"],
+                    "environment": {
+                        "WEBUI_URL": "https://chat.example.test",
+                        "DATABASE_URL": "postgresql://openwebui:secret@postgres:5432/openwebui",
+                        "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
+                        "ENABLE_OLLAMA_API": "false",
+                        "ENABLE_FORWARD_USER_INFO_HEADERS": "true",
+                        "OFFLINE_MODE": "true",
+                        "ENABLE_COMMUNITY_SHARING": "false",
+                        "DEFAULT_USER_ROLE": "pending",
+                        "WEBUI_SESSION_COOKIE_SECURE": "true",
+                        "WEBUI_AUTH_COOKIE_SECURE": "true",
+                    },
+                    "labels": {
+                        "traefik.http.routers.openwebui.rule": "Host(`chat.example.test`)"
+                    },
+                },
                 "docs": {
                     "profiles": ["docs"],
                     "networks": {"edge": {}},
@@ -367,6 +398,34 @@ class GameDayPreflightTests(unittest.TestCase):
         self.assertIn(
             "litellm-prod must treat healthy Lens as an optional dependency", failures
         )
+
+    def test_openwebui_must_stay_optional_on_production_gateway(self) -> None:
+        config = self.valid_config()
+        webui = config["services"]["openwebui"]
+        webui["profiles"] = []
+        webui["ports"] = [{"target": 8080, "published": "8080"}]
+        webui["cap_drop"] = ["NET_RAW"]
+        webui["depends_on"]["litellm-prod"] = {"condition": "service_healthy"}
+        webui["environment"]["OPENAI_API_BASE_URL"] = "https://api.openai.com/v1"
+        webui["environment"]["OFFLINE_MODE"] = "false"
+        webui["environment"]["DEFAULT_USER_ROLE"] = "user"
+        webui["environment"]["WEBUI_URL"] = "http://chat.example.test"
+        del config["services"]["openwebui-preflight"]
+
+        failures = self.module.validate_compose_contracts(config)
+
+        for expected in (
+            "Optional Open WebUI service must stay in the openwebui profile: openwebui",
+            "Optional Open WebUI service is missing: openwebui-preflight",
+            "Open WebUI must not publish host ports; route it through Traefik",
+            "Open WebUI must drop all Linux capabilities",
+            "Open WebUI must treat litellm-prod as an optional dependency",
+            "Open WebUI must set OPENAI_API_BASE_URL=http://litellm-prod:4000/v1",
+            "Open WebUI must set OFFLINE_MODE=true",
+            "Open WebUI must set DEFAULT_USER_ROLE=pending",
+            "Open WebUI public URL must use HTTPS so its session cookies stay secure",
+        ):
+            self.assertIn(expected, failures)
 
     def test_gateway_must_launch_through_lens_gate_on_private_network(self) -> None:
         config = self.valid_config()

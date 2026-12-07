@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 1be18ccaac9db884a2adfa0302f4aee58251e1f0072244fa61010d2bf3c17653 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: a426d88e6c1424ee244bb676912eac3932e1d5325a544797416421ba2f2ed69d -->
 
 # Back up and restore the databases
 
@@ -37,8 +37,13 @@ as complete.
 
 !!! note "PostgreSQL only"
     The script covers PostgreSQL only. Optional profiles keep their own state:
-    see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens
-    guide for the `lens-clickhouse-data` volume.
+
+    - see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM
+      Lens guide for the `lens-clickhouse-data` volume;
+    - see [Back up and restore](open-webui.md#back-up-and-restore) in the Open
+      WebUI guide for its `openwebui` database and `openwebui-data` volume.
+      The script does not dump that database, even though it lives in the
+      same PostgreSQL.
 
 ### When a database is missing or unavailable
 

@@ -64,7 +64,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | --- | --- | --- | --- |
 | Langfuse web | `4.80.0` | `docker.langfuse.com/langfuse/langfuse` | `langfuse-web` (langfuse) |
 | Langfuse worker | `4.80.0` | `docker.langfuse.com/langfuse/langfuse-worker` | `langfuse-worker` (langfuse) |
-| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `d3-mini-preflight` (d3) |
+| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `d3-mini-preflight` (d3) |
 | ClickHouse | `26.3.64.3` | `clickhouse/clickhouse-server` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) |
 | Redis | `7.4.12` | `redis` | `langfuse-redis` (langfuse) |
 | MinIO (Chainguard) | `latest` | `cgr.dev/chainguard/minio` | `langfuse-minio` (langfuse) |
@@ -82,6 +82,16 @@ Lens publishes no release image yet. The stack builds the upstream
 images are pinned by digest upstream; the runtime base is overridden with a
 newer `cgr.dev/chainguard/wolfi-base` digest in `compose.optional.yml`. See
 [LiteLLM Lens](lens.md#upgrade-lens).
+
+## Open WebUI
+
+| Component | Version | Image | Used by (profile) |
+| --- | --- | --- | --- |
+| Open WebUI | `v0.13.5` | `ghcr.io/open-webui/open-webui` | `openwebui` (openwebui) |
+
+`openwebui-preflight` and `openwebui-db-init` use the PostgreSQL 17 image
+listed under [Langfuse](#langfuse). See
+[Open WebUI](open-webui.md#upgrade-open-webui).
 
 ## On-host D3-mini
 

@@ -1,0 +1,43 @@
+---
+title: Optional Open WebUI profile
+---
+flowchart TD
+
+  subgraph CL["Clients — outside the stack"]
+    US["Signed-in user<br/>web browser"]:::frontend
+    EV["Any other client<br/>sends forged X-OpenWebUI-* headers"]:::frontend
+  end
+  subgraph ST["LiteLLM stack — Docker Compose host"]
+    TR["Traefik<br/>OPENWEBUI_HOST · LITELLM_PROD_HOST<br/>edge-strip-identity-headers"]:::security
+    LL["litellm-prod<br/>user_header_mappings<br/>Id → user · Email → customer"]:::backend
+    PG[("postgres<br/>litellm_prod · openwebui")]:::database
+    subgraph OP["openwebui profile — compose.optional.yml"]
+      PF["openwebui-preflight<br/>secret and key checks · no network"]:::security
+      DI["openwebui-db-init<br/>openwebui role and database"]:::backend
+      OW["openwebui<br/>chat UI · offline · bundled embeddings"]:::frontend
+      VOL[("openwebui-data<br/>uploads · vector index")]:::database
+    end
+  end
+  subgraph EX["External services — outside the stack"]
+    PROV["Regional model providers<br/>region-locked"]:::external
+  end
+
+  US ==>|"HTTPS"| TR
+  EV -->|"HTTPS · headers removed"| TR
+  TR ==> OW
+  TR --> LL
+  OW ==>|"internal · virtual key<br/>X-OpenWebUI-User-Id · -Email"| LL
+  OW --> PG
+  OW --> VOL
+  DI --> PG
+  LL --> PG
+  LL ==> PROV
+  PF -.->|"must succeed first"| DI
+  DI -.->|"must succeed first"| OW
+
+  classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0
+  classDef cloud fill:#78350f,stroke:#fbbf24,color:#e2e8f0
+  classDef database fill:#4c1d95,stroke:#a78bfa,color:#e2e8f0
+  classDef external fill:#1e293b,stroke:#94a3b8,color:#e2e8f0
+  classDef frontend fill:#083344,stroke:#22d3ee,color:#e2e8f0
+  classDef security fill:#881337,stroke:#fb7185,color:#e2e8f0

@@ -24,7 +24,10 @@ partial, as for any other unavailable database.
 
 The script covers PostgreSQL only. Optional profiles keep their own state:
 see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens
-guide for the `lens-clickhouse-data` volume.
+guide for the `lens-clickhouse-data` volume, and
+[Back up and restore](open-webui.md#back-up-and-restore) in the Open WebUI
+guide for its `openwebui` database, which this script does not dump although
+it lives in the same PostgreSQL, and its `openwebui-data` volume.
 
 If a configured database service is unavailable or a database does not exist,
 the script writes a warning, records the reason in `metadata.txt`, and continues

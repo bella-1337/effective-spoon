@@ -40,6 +40,7 @@ units such as `30s`, `15m`, or `15d`.
 | `LANGFUSE_S3_HOST` | Optional: `langfuse-s3.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `langfuse` profile for signed media upload URLs. It must resolve to this stack and be covered by the TLS certificate. |
 | `DOCS_HOST` | Optional: `gateway-deployment-docs.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `docs` profile: public Traefik hostname of the [documentation site](documentation-site.md#serve-the-site-from-the-stack) built into the `docs` image. It must be covered by the TLS certificate. The site has no sign-in, so anyone who can reach Traefik can read it. Export `STACK_REPOSITORY_REVISION` before building the image so the pages name the deployed commit; see [Documentation site](documentation-site.md#serve-the-site-from-the-stack). |
 | `LENS_HOST` | Optional: `lens.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `lens` profile: public Traefik hostname of LiteLLM Lens (`LENS_PUBLIC_URL`) and the trace upload address the gateways show to agent exporters (`LITELLM_LENS_PUBLIC_URL`). It must be covered by the TLS certificate and reachable by the agents that send traces. Changing it invalidates Lens browser sessions and the address in existing agent configurations. |
+| `OPENWEBUI_HOST` | Optional: `chat.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `openwebui` profile: public Traefik hostname of Open WebUI (`WEBUI_URL` and its CORS origin). It must be covered by the TLS certificate. Changing it signs users out, because Open WebUI's secure cookies belong to the old name. |
 
 Public hostnames have no hard-coded fallback in the Compose files or scripts.
 Keep the `${STACK_DOMAIN}` reference to follow the naming convention, or replace
@@ -125,8 +126,9 @@ image formats LiteLLM can serve.
 
 ## Credentials and cryptographic material
 
-All secret values in this section are required except the Langfuse and Lens
-values, which are required only when their optional profiles are started. The
+All secret values in this section are required except the Langfuse, Lens, and
+Open WebUI values, which are required only when their optional profiles are
+started. The
 Grafana values are required in `.env`: Grafana is part of the default stack.
 Langfuse infrastructure values live in `.env.optional`. The Langfuse public
 key, secret key, and user-ID salt remain in `.env` because core services
@@ -174,6 +176,11 @@ validating placeholder values.
 | `LENS_GATEWAY_SECRET` | Secret; 32-512 characters; `.env`, required for `lens` profile | HMAC key with which the gateways sign each dashboard user's identity for Lens, and with which Lens signs its own analysis calls to the gateway. Anyone holding it can act as any gateway user in Lens. Rotate on Lens and both gateways together; rotation ends embedded Lens sessions. |
 | `LENS_ADMIN_TOKEN` | Secret; 32-512 characters; `lens` profile only | Administrator sign-in for the standalone Lens UI at `https://$LENS_HOST/ui/` and the Lens API. It grants access to every trace. Rotation signs out standalone sessions; agent tracing keys are unaffected. |
 | `LENS_CLICKHOUSE_PASSWORD` | Secret; 32-512 characters; `lens` profile only | Password of the `lens` user in the Lens ClickHouse store. ClickHouse stores it in its volume at first start, so rotate it inside ClickHouse (`ALTER USER lens IDENTIFIED BY ...`) and then recreate `lens-clickhouse` and `lens` with the new value. |
+| `OPENWEBUI_SECRET_KEY` | Secret; 32-512 characters; `openwebui` profile only | Signs Open WebUI sessions (`WEBUI_SECRET_KEY`). Must differ from `OPENWEBUI_DATABASE_PASSWORD`. Rotation signs every user out. |
+| `OPENWEBUI_DATABASE_PASSWORD` | Secret; 32-512 letters, digits, `_`, or `-`; `openwebui` profile only | Password of the `openwebui` PostgreSQL role, which owns only the `openwebui` database. It is part of Open WebUI's `DATABASE_URL`, hence the URL-safe characters. To rotate, change the value and recreate `openwebui-db-init` and `openwebui`: the init job resets the role's password on every run. |
+| `OPENWEBUI_LITELLM_API_KEY` | Secret; LiteLLM virtual key `sk-...`; `openwebui` profile only | Key Open WebUI uses on the production gateway for every user. Create it for Open WebUI alone, limited to the models it may offer, with a budget and rate limits sized for all its users; the preflight rejects `LITELLM_MASTER_KEY`. Rotate by generating a new key, recreating `openwebui`, then deleting the old key. |
+| `OPENWEBUI_ADMIN_EMAIL` | Sensitive; email address; `openwebui` profile only | First Open WebUI administrator, created only while the Open WebUI database has no users. Later changes do not rename or add an account. |
+| `OPENWEBUI_ADMIN_PASSWORD` | Secret; 16-512 characters; `openwebui` profile only | Password of the first administrator, used only when that account is created. Change it in Open WebUI after the first sign-in; Open WebUI never resets an existing password from this value. |
 | `LANGFUSE_INIT_USER_PASSWORD` | Secret; strong random password; `langfuse` profile only | Bootstrap Langfuse administrator password. Keep it in the secrets manager for the life of the deployment. Langfuse only uses it to create a missing user and never resets an existing user's password. Public sign-up is disabled and no SMTP is configured, so this stored credential is the recovery path. If you change the password in Langfuse, store the new password in the secrets manager immediately. |
 
 Recommended generation commands:
@@ -306,6 +313,18 @@ and it would let anyone who can reach the hostname create an account.
 | `LENS_TMP_SIZE` | `1g`; Docker size | Size of the `noexec` tmpfs at `/tmp`, the only writable path in the read-only Lens container. |
 
 See [LiteLLM Lens](lens.md) for the operating guide.
+
+## Optional Open WebUI profile sizing
+
+| Variable | Default / format | Description and guidance |
+| --- | --- | --- |
+| `OPENWEBUI_ADMIN_NAME` | `Admin`; display name | Display name of the first administrator, used only when that account is created. |
+| `OPENWEBUI_CPU_LIMIT` | `2`; positive decimal CPUs | CPU cap of Open WebUI. Document uploads embed text on the CPU with the bundled model. |
+| `OPENWEBUI_MEMORY_LIMIT` | `4g`; Docker size | Memory cap of Open WebUI, which loads its embedding and speech-to-text models into memory. |
+| `OPENWEBUI_PIDS_LIMIT` | `512`; positive integer | Process and thread limit of Open WebUI. |
+| `OPENWEBUI_TMP_SIZE` | `1g`; Docker size | Size of the `noexec` tmpfs at `/tmp`, used for uploads in progress. |
+
+See [Open WebUI](open-webui.md) for the operating guide.
 
 ## Optional on-host D3-mini profile
 

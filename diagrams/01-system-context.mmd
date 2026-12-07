@@ -13,10 +13,11 @@ flowchart TD
     LL["LiteLLM gateway<br/>prod / dev profile"]:::backend
     GF["Grafana<br/>dashboards · Explore · alerts"]:::frontend
     OPT["Optional UIs<br/>Langfuse · Lens · docs profiles"]:::frontend
+    OW["Open WebUI (optional)<br/>chat UI · forwards signed-in user"]:::frontend
     PR["Presidio<br/>PII analyzer + anonymizer"]:::security
     SX["SearXNG<br/>internal-only search"]:::backend
     XB["Xberg MCP<br/>document extraction sandbox"]:::backend
-    PG[("PostgreSQL<br/>litellm_prod · litellm_dev")]:::database
+    PG[("PostgreSQL<br/>litellm_prod · litellm_dev · openwebui")]:::database
     OBS[("Observability<br/>Prometheus · Alloy · Loki")]:::database
     SQ["Squid egress proxy<br/>HTTPS only · denies private ranges"]:::security
   end
@@ -34,10 +35,13 @@ flowchart TD
   TR ==> LL
   TR --> GF
   TR --> OPT
+  TR -->|"strips X-OpenWebUI-* headers"| OW
+  OW ==>|"internal · virtual key + user headers"| LL
   LL --> PR
   LL --> SX
   LL --> XB
   LL --> PG
+  OW --> PG
   LL -.->|"OTLP"| OBS
   LL -.->|"Lens adapter"| OPT
   GF --> OBS

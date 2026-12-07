@@ -13,7 +13,7 @@ behind each control.
 
 `traefik/dynamic.yml` defines the controls, and the `websecure` entrypoint in
 `docker-compose.yml` attaches the edge middlewares to every route, including
-Grafana and the optional Langfuse and Lens routes.
+Grafana and the optional Langfuse, Lens, and Open WebUI routes.
 Lens trace uploads share the uploading client's budget; agents that batch their exports stay far below it.
 
 | Control | Setting | Effect |
@@ -21,6 +21,7 @@ Lens trace uploads share the uploading client's budget; agents that batch their 
 | TLS policy | `minVersion: VersionTLS12`, AEAD-only TLS 1.2 suites (Mozilla "intermediate") | TLS 1.0/1.1 and CBC/SHA-1 suites are refused; all current corporate clients connect |
 | `sniStrict` | `false` | Monitors and clients that connect by IP address still complete the handshake; they receive Traefik's default certificate and a `404` |
 | `edge-security-headers` | HSTS for one day, `nosniff`, referrer policy | Daily users' browsers refuse to downgrade to HTTP; an expired or replaced private certificate locks browsers out for at most a day |
+| `edge-strip-identity-headers` | Removes every `X-OpenWebUI-*` user, role, auth-type, chat, and message header from incoming requests | A client with a virtual key cannot make the production gateway bill or log a request as another person; only Open WebUI, which calls `litellm-prod` on the internal network, sets these headers. The contracts fail when a gateway trusts an identity header that this middleware does not remove. See [Open WebUI](open-webui.md#why-a-client-cannot-claim-another-person) |
 | `edge-rate-limit` | 500 requests/s per client, burst 2,000 | Runaway scripts receive cheap `429` responses from Traefik instead of reaching LiteLLM |
 | `edge-in-flight` | 1,024 concurrent requests per client | Caps connections held by one runaway client while allowing many long streaming requests |
 

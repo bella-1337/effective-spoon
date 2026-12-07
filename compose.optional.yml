@@ -109,6 +109,9 @@ volumes:
   langfuse-redis-data: {}
   lens-clickhouse-data: {}
   d3-mini-models: {}
+  # Open WebUI uploads, its Chroma vector index, and the embedding and speech
+  # models bundled in the image (copied into the volume on first start).
+  openwebui-data: {}
 
 services:
   # ---------------------------------------------------------------------------
@@ -529,6 +532,173 @@ services:
       - traefik.http.routers.lens.entrypoints=websecure
       - traefik.http.routers.lens.tls=true
       - traefik.http.services.lens.loadbalancer.server.port=4318
+
+  # ---------------------------------------------------------------------------
+  # openwebui profile: Open WebUI chat interface on the production gateway
+  # ---------------------------------------------------------------------------
+
+  # Open WebUI calls litellm-prod on the internal network with its own virtual
+  # key and forwards each signed-in user as X-OpenWebUI-User-* headers, which
+  # config.prod.yaml maps to the LiteLLM user (Id) and customer (Email).
+  # Traefik's edge-strip-identity-headers removes those headers from every
+  # public request, so only a container on the Compose networks can set them.
+  openwebui-preflight:
+    logging: *default-logging
+    profiles: [openwebui]
+    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        fail() { echo "$$1" >&2; exit 64; }
+        require_secret() {
+          length=$$(printf '%s' "$$2" | wc -c)
+          [ "$$length" -ge 32 ] && [ "$$length" -le 512 ] || fail "Set $$1 in .env.optional to 32-512 characters, for example with 'openssl rand -hex 32', to use the openwebui profile"
+        }
+        require_secret OPENWEBUI_SECRET_KEY "$$OPENWEBUI_SECRET_KEY"
+        require_secret OPENWEBUI_DATABASE_PASSWORD "$$OPENWEBUI_DATABASE_PASSWORD"
+        # The password is part of DATABASE_URL, so keep it URL-safe.
+        case "$$OPENWEBUI_DATABASE_PASSWORD" in
+          *[!A-Za-z0-9_-]*) fail "OPENWEBUI_DATABASE_PASSWORD may contain only letters, digits, '_' and '-'" ;;
+        esac
+        [ "$$OPENWEBUI_SECRET_KEY" != "$$OPENWEBUI_DATABASE_PASSWORD" ] || fail "Use different values for OPENWEBUI_SECRET_KEY and OPENWEBUI_DATABASE_PASSWORD"
+        case "$$OPENWEBUI_LITELLM_API_KEY" in
+          sk-?*) ;;
+          *) fail "Set OPENWEBUI_LITELLM_API_KEY in .env.optional to a LiteLLM virtual key (sk-...) created on the production gateway for Open WebUI" ;;
+        esac
+        [ "$$OPENWEBUI_LITELLM_API_KEY" != "$$LITELLM_MASTER_KEY" ] || fail "OPENWEBUI_LITELLM_API_KEY must be a dedicated virtual key, not LITELLM_MASTER_KEY"
+        case "$$OPENWEBUI_ADMIN_EMAIL" in
+          ?*@?*.?*) ;;
+          *) fail "Set OPENWEBUI_ADMIN_EMAIL in .env.optional to the first administrator's email address" ;;
+        esac
+        length=$$(printf '%s' "$$OPENWEBUI_ADMIN_PASSWORD" | wc -c)
+        [ "$$length" -ge 16 ] && [ "$$length" -le 512 ] || fail "Set OPENWEBUI_ADMIN_PASSWORD in .env.optional to 16-512 characters"
+    environment:
+      OPENWEBUI_SECRET_KEY: ${OPENWEBUI_SECRET_KEY:-}
+      OPENWEBUI_DATABASE_PASSWORD: ${OPENWEBUI_DATABASE_PASSWORD:-}
+      OPENWEBUI_LITELLM_API_KEY: ${OPENWEBUI_LITELLM_API_KEY:-}
+      OPENWEBUI_ADMIN_EMAIL: ${OPENWEBUI_ADMIN_EMAIL:-}
+      OPENWEBUI_ADMIN_PASSWORD: ${OPENWEBUI_ADMIN_PASSWORD:-}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  # The openwebui role owns only the openwebui database in the shared
+  # PostgreSQL, so the core backup volume (pg-data) holds Open WebUI's users,
+  # chats, and settings, and the role cannot read the gateway databases.
+  openwebui-db-init:
+    logging: *default-logging
+    profiles: [openwebui]
+    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
+        \getenv openwebui_password OPENWEBUI_DATABASE_PASSWORD
+        SELECT format('CREATE ROLE openwebui LOGIN PASSWORD %L', :'openwebui_password')
+        WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'openwebui') \gexec
+        SELECT format('ALTER ROLE openwebui LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', :'openwebui_password') \gexec
+        SELECT 'CREATE DATABASE openwebui OWNER openwebui'
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'openwebui') \gexec
+        REVOKE ALL ON DATABASE openwebui FROM PUBLIC;
+        GRANT CONNECT, TEMPORARY ON DATABASE openwebui TO openwebui;
+        SQL
+    environment:
+      PGHOST: postgres
+      PGUSER: ${PG_USER:-litellm}
+      PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+      OPENWEBUI_DATABASE_PASSWORD: ${OPENWEBUI_DATABASE_PASSWORD:-}
+    depends_on:
+      openwebui-preflight:
+        condition: service_completed_successfully
+      postgres-init:
+        condition: service_completed_successfully
+    networks: [internal]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  openwebui:
+    logging: *default-logging
+    profiles: [openwebui]
+    image: ghcr.io/open-webui/open-webui:v0.13.5@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22
+    environment:
+      WEBUI_URL: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}
+      CORS_ALLOW_ORIGIN: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}
+      WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET_KEY:-}
+      WEBUI_SESSION_COOKIE_SECURE: "true"
+      WEBUI_AUTH_COOKIE_SECURE: "true"
+      DATABASE_URL: postgresql://openwebui:${OPENWEBUI_DATABASE_PASSWORD:-}@postgres:5432/openwebui
+      # Creates the first administrator on the first start, so nobody can claim
+      # the instance by signing up first. Open WebUI then turns sign-up off;
+      # an administrator turns it back on in the Admin Panel, and new accounts
+      # wait as pending until approved (DEFAULT_USER_ROLE).
+      WEBUI_ADMIN_EMAIL: ${OPENWEBUI_ADMIN_EMAIL:-}
+      WEBUI_ADMIN_PASSWORD: ${OPENWEBUI_ADMIN_PASSWORD:-}
+      WEBUI_ADMIN_NAME: ${OPENWEBUI_ADMIN_NAME:-Admin}
+      DEFAULT_USER_ROLE: pending
+      # Models come only from the region-locked production gateway.
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URL: http://litellm-prod:4000/v1
+      OPENAI_API_KEY: ${OPENWEBUI_LITELLM_API_KEY:-}
+      ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      # No update checks or Hugging Face downloads; the image bundles its
+      # embedding and speech models. No community sharing or telemetry.
+      OFFLINE_MODE: "true"
+      ENABLE_COMMUNITY_SHARING: "false"
+      ANONYMIZED_TELEMETRY: "false"
+      DO_NOT_TRACK: "true"
+      SCARF_NO_ANALYTICS: "true"
+    volumes:
+      - openwebui-data:/app/backend/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=${OPENWEBUI_TMP_SIZE:-1g}
+    depends_on:
+      openwebui-preflight:
+        condition: service_completed_successfully
+      openwebui-db-init:
+        condition: service_completed_successfully
+      # Open WebUI starts without the gateway and lists its models once
+      # litellm-prod is healthy.
+      litellm-prod:
+        condition: service_healthy
+        required: false
+    networks: [edge, internal]
+    # Not read_only: Open WebUI rewrites its static branding files under
+    # /app/backend/open_webui/static at every start. It still runs without
+    # any Linux capability.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "${OPENWEBUI_CPU_LIMIT:-2}"
+          memory: ${OPENWEBUI_MEMORY_LIMIT:-4g}
+          pids: ${OPENWEBUI_PIDS_LIMIT:-512}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.openwebui.rule=Host(`${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}`)
+      - traefik.http.routers.openwebui.entrypoints=websecure
+      - traefik.http.routers.openwebui.tls=true
+      - traefik.http.services.openwebui.loadbalancer.server.port=8080
 
   # ---------------------------------------------------------------------------
   # docs profile: this repository's documentation site at DOCS_HOST

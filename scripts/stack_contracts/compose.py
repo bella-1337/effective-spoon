@@ -25,6 +25,7 @@ COMPOSE_PROFILES = (
     "security",
     "langfuse",
     "lens",
+    "openwebui",
     "d3",
     "docs",
     "semantic-cache",
@@ -38,6 +39,25 @@ LENS_SERVICES = ("lens-preflight", "lens-clickhouse", "lens")
 
 
 LENS_CORE_ENV_KEYS = frozenset({"LITELLM_LENS_SERVICE_TOKEN", "LENS_GATEWAY_SECRET"})
+
+
+# Open WebUI (openwebui profile): its preflight, its database bootstrap in the
+# shared PostgreSQL, and the web application itself.
+OPENWEBUI_SERVICES = ("openwebui-preflight", "openwebui-db-init", "openwebui")
+
+
+# Settings that keep Open WebUI on the region-locked production gateway, with
+# forwarded user identity and no outbound calls of its own.
+OPENWEBUI_REQUIRED_ENVIRONMENT = {
+    "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
+    "ENABLE_OLLAMA_API": "false",
+    "ENABLE_FORWARD_USER_INFO_HEADERS": "true",
+    "OFFLINE_MODE": "true",
+    "ENABLE_COMMUNITY_SHARING": "false",
+    "DEFAULT_USER_ROLE": "pending",
+    "WEBUI_SESSION_COOKIE_SECURE": "true",
+    "WEBUI_AUTH_COOKIE_SECURE": "true",
+}
 
 
 # On-host D3-mini (d3 profile). The gateways keep D3_DECISION_API_BASE and
@@ -205,6 +225,7 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
             failures.append(f"{name} must depend on langfuse-preflight")
 
     failures.extend(lens_compose_failures(services))
+    failures.extend(openwebui_compose_failures(services))
     failures.extend(d3_compose_failures(services))
     failures.extend(docs_compose_failures(services))
 
@@ -417,6 +438,60 @@ def lens_compose_failures(services: Mapping[str, Any]) -> list[str]:
         failures.append(
             "Only Lens and its ClickHouse may join lens-storage: " + ", ".join(outsiders)
         )
+    return failures
+
+
+def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep Open WebUI optional, on the production gateway, and least-privileged."""
+    failures: list[str] = []
+    for name in OPENWEBUI_SERVICES:
+        service = services.get(name)
+        if not isinstance(service, dict):
+            failures.append(f"Optional Open WebUI service is missing: {name}")
+        elif service.get("profiles") != ["openwebui"]:
+            failures.append(
+                f"Optional Open WebUI service must stay in the openwebui profile: {name}"
+            )
+        elif name != "openwebui-preflight" and "openwebui-preflight" not in required_dependency_names(
+            service
+        ):
+            failures.append(f"{name} must depend on openwebui-preflight")
+
+    for name in ("litellm-prod", "litellm-dev"):
+        service = services.get(name)
+        if isinstance(service, dict) and "openwebui" in required_dependency_names(service):
+            failures.append(f"{name} must not depend on Open WebUI")
+
+    preflight = services.get("openwebui-preflight")
+    if isinstance(preflight, dict) and preflight.get("network_mode") != "none":
+        failures.append("openwebui-preflight must run without a network")
+
+    webui = services.get("openwebui")
+    if not isinstance(webui, dict):
+        return failures
+    if webui.get("ports"):
+        failures.append("Open WebUI must not publish host ports; route it through Traefik")
+    if set(webui.get("networks", {}) or {}) != {"edge", "internal"}:
+        failures.append("Open WebUI must join only the edge and internal networks")
+    cap_drop = {str(cap).upper() for cap in webui.get("cap_drop", []) or []}
+    if "ALL" not in cap_drop:
+        failures.append("Open WebUI must drop all Linux capabilities")
+    gateway = webui.get("depends_on", {}).get("litellm-prod") if isinstance(
+        webui.get("depends_on"), dict
+    ) else None
+    if not isinstance(gateway, dict) or gateway.get("required") is not False:
+        failures.append("Open WebUI must treat litellm-prod as an optional dependency")
+    environment = webui.get("environment", {})
+    environment = environment if isinstance(environment, dict) else {}
+    for key, expected in OPENWEBUI_REQUIRED_ENVIRONMENT.items():
+        if str(environment.get(key, "")).lower() != expected.lower():
+            failures.append(f"Open WebUI must set {key}={expected}")
+    if not str(environment.get("WEBUI_URL", "")).startswith("https://"):
+        failures.append("Open WebUI public URL must use HTTPS so its session cookies stay secure")
+    if not str(environment.get("DATABASE_URL", "")).startswith(
+        "postgresql://openwebui:"
+    ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
+        failures.append("Open WebUI must use its own openwebui role and database in postgres")
     return failures
 
 

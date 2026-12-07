@@ -395,6 +395,7 @@ updates:
                 "docker-compose.yml does not require STACK_DOMAIN",
                 "LITELLM_DEV_HOST example must derive from ${STACK_DOMAIN}",
                 "LANGFUSE_S3_HOST must be defined in exactly one environment example",
+                "OPENWEBUI_HOST must be defined in exactly one environment example",
                 "DOCS_HOST must be defined in exactly one environment example",
             ],
         )
@@ -723,6 +724,33 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
 
     REPO = SCRIPTS.parent
 
+    def test_repository_strips_every_trusted_identity_header(self) -> None:
+        traefik = (self.REPO / "traefik" / "dynamic.yml").read_text(encoding="utf-8")
+        configs = {
+            name: (self.REPO / "litellm" / name).read_text(encoding="utf-8")
+            for name in ("config.base.yaml", "config.prod.yaml", "config.dev.yaml")
+        }
+        self.assertIn(
+            "X-OpenWebUI-User-Id",
+            contracts.gateway_identity_headers(configs["config.prod.yaml"]),
+        )
+        self.assertEqual(contracts.identity_header_strip_failures(traefik, configs), [])
+
+    def test_identity_header_without_edge_strip_is_rejected(self) -> None:
+        traefik = (
+            "http:\n  middlewares:\n    edge-strip-identity-headers:\n      headers:\n"
+            "        customRequestHeaders:\n          X-OpenWebUI-User-Id: \"\"\n"
+        )
+        gateway = (
+            "general_settings:\n  user_header_name: X-Legacy-User\n  user_header_mappings:\n"
+            "    - header_name: X-OpenWebUI-User-Id\n      litellm_user_role: internal_user\n"
+            "    - header_name: X-OpenWebUI-User-Email\n      litellm_user_role: customer\n"
+        )
+        failures = contracts.identity_header_strip_failures(traefik, {"prod": gateway})
+        self.assertEqual(len(failures), 2, failures)
+        self.assertTrue(any("X-OpenWebUI-User-Email" in failure for failure in failures))
+        self.assertTrue(any("X-Legacy-User" in failure for failure in failures))
+
     def _copy_policy_files(self, root: Path) -> None:
         for relative in (
             "security/xberg-destinations.toml",
@@ -769,7 +797,8 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             "traefik": {
                 "command": [
                     "--entrypoints.websecure.http.middlewares="
-                    "edge-security-headers@file,edge-rate-limit@file,edge-in-flight@file",
+                    "edge-security-headers@file,edge-strip-identity-headers@file,"
+                    "edge-rate-limit@file,edge-in-flight@file",
                     "--providers.docker.constraints=Label(`com.docker.compose.project`,`litellm-stack`)",
                 ],
                 "cap_drop": ["NET_RAW"],

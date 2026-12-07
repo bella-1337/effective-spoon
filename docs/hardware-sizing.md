@@ -3,7 +3,7 @@
 [← Back to the README](../README.md#documentation).
 
 Rough planning figures for two environments, each running every optional
-profile (`langfuse`, `lens`, `security`). Prometheus, Grafana, Loki, and Alloy
+profile (`langfuse`, `lens`, `security`, and in production `openwebui`). Prometheus, Grafana, Loki, and Alloy
 are part of the default stack. They assume:
 
 - about 100,000 production requests a day with 30–60 in flight at peak;
@@ -40,8 +40,9 @@ Planning peaks, not idle use. The core and prod profile idles at about 7 GiB.
 | LiteLLM prod | 4 workers × (1 vCPU, 4 GB) | 16 GB | 4 |
 | `langfuse` | Web, worker, PostgreSQL, ClickHouse, Redis, MinIO | 11 GB | 4 |
 | `lens` | Lens (2 GB limit), ClickHouse | 6 GB | 3 |
+| `openwebui` | Open WebUI (4 GB limit), in the shared PostgreSQL | 4 GB | 2 |
 | `security` | Image scanner (bursty) | 2.5 GB | 2 |
-| **Total** | | **~55 GB** | **~25** |
+| **Total** | | **~59 GB** | **~27** |
 
 Add about 4 GB for the OS and Docker and at least 25 GB of page cache for
 PostgreSQL and ClickHouse. That makes 84 GB the minimum. At 128 GB, LiteLLM
@@ -52,6 +53,7 @@ can grow to 8 workers.
 | PostgreSQL spend logs | 180 d | 50–100 GB |
 | Langfuse ClickHouse and MinIO | Unbounded by default | 200–400 GB |
 | Lens ClickHouse | `LENS_TRACE_RETENTION_DAYS` (14 d) of agent traces with full content | 20–100 GB, depending on agent trace volume |
+| Open WebUI chats (`openwebui` database) and uploads (`openwebui-data`) | Until users or administrators delete them | 5–50 GB, depending on users and uploaded documents |
 | Prometheus and Loki (container logs and gateway spans) | 10 GB cap, 7 d | 30 GB |
 | Images, build cache, container logs | — | 100 GB |
 | Local backup staging, if `BACKUP_DIR` is on the host | 30 d | 100 GB |
