@@ -3,7 +3,7 @@
 [← Back to the README](../README.md#documentation).
 
 Rough planning figures for two environments, each running every optional
-profile (`langfuse`, `lens`, `security`, and in production `openwebui`). Prometheus, Grafana, Loki, and Alloy
+profile (`lens`, `security`, and in production `openwebui`). Prometheus, Grafana, Loki, and Alloy
 are part of the default stack. They assume:
 
 - about 100,000 production requests a day with 30–60 in flight at peak;
@@ -19,7 +19,7 @@ Validate these figures with a load test before purchasing.
 
 | Host | Runs | CPU | RAM | Disk | GPU |
 | --- | --- | --- | --- | --- | --- |
-| **Prod** | Shared services, `prod`, all optional profiles | 24 cores / 48 threads (16 / 32 minimum) | 128 GB (84 GB minimum) | 2 × 2 TB NVMe, RAID 1 | None |
+| **Prod** | Shared services, `prod`, all optional profiles | 24 cores / 48 threads (16 / 32 minimum) | 128 GB (78 GB minimum) | 2 × 2 TB NVMe, RAID 1 | None |
 | **Dev** | Shared services, `prod` and `dev`, all optional profiles | 12 cores / 24 threads (8 / 16 minimum) | 64 GB (48 GB minimum) | 2 × 1 TB NVMe, RAID 1 | None |
 | **Remote GPU** | [`gpu-host/`](../gpu-host/README.md): D3-mini for both environments, BGE-M3 for dev | 16 cores | 64 GB | 1 TB NVMe | 1 × 48 GB (L40S, RTX 6000 Ada, or A6000) shared by both models |
 
@@ -38,20 +38,18 @@ Planning peaks, not idle use. The core and prod profile idles at about 7 GiB.
 | Metrics and logs | Prometheus, `alloy`, exporters, cAdvisor, blackbox | 4 GB | 2 |
 | Dashboards and log store | Grafana, Loki | 3 GB | 1.5 |
 | LiteLLM prod | 4 workers × (1 vCPU, 4 GB) | 16 GB | 4 |
-| `langfuse` | Web, worker, PostgreSQL, ClickHouse, Redis, MinIO | 11 GB | 4 |
 | `lens` | Lens (2 GB limit), ClickHouse | 6 GB | 3 |
 | `openwebui` | Open WebUI (4 GB limit), in the shared PostgreSQL; `openwebui-xberg` upload extraction (`XBERG_MEMORY_LIMIT`, 1 GB) | 5 GB | 3 |
 | `security` | Image scanner (bursty) | 2.5 GB | 2 |
-| **Total** | | **~60 GB** | **~28** |
+| **Total** | | **~49 GB** | **~24** |
 
 Add about 4 GB for the OS and Docker and at least 25 GB of page cache for
-PostgreSQL and ClickHouse. That makes 84 GB the minimum. At 128 GB, LiteLLM
+PostgreSQL and ClickHouse. That makes 78 GB the minimum. At 128 GB, LiteLLM
 can grow to 8 workers.
 
 | Prod data | Retention | Disk |
 | --- | --- | --- |
 | PostgreSQL spend logs | 180 d | 50–100 GB |
-| Langfuse ClickHouse and MinIO | Unbounded by default | 200–400 GB |
 | Lens ClickHouse | `LENS_TRACE_RETENTION_DAYS` (14 d) of agent traces with full content | 20–100 GB, depending on agent trace volume |
 | Open WebUI chats (`openwebui` database) and uploads (`openwebui-data`) | Until users or administrators delete them | 5–50 GB, depending on users and uploaded documents |
 | Prometheus and Loki (container logs and gateway spans) | 10 GB cap, 7 d | 30 GB |
@@ -106,9 +104,9 @@ the default resource limits.
 | Metrics and logs | 3 GB | 1.5 |
 | LiteLLM prod and dev, 1 worker each | 8 GB | 2 |
 | Qdrant (2 GB limit plus 1 GB `tmpfs`) and litellm-pgvector | 3.5 GB | 1.5 |
-| Grafana and Loki, `langfuse`, `security` | 11.5 GB | 5 |
+| Grafana and Loki, `security` | 5.5 GB | 3.5 |
 | `lens` with the default limits | 4 GB | 2 |
-| **Total** | **~40 GB** | **~17** |
+| **Total** | **~34 GB** | **~16** |
 
 BGE-M3 runs on the remote GPU host, so the dev host needs no GPU. The optional
 local `pii-assist` model runs outside the stack, in your own vLLM server on

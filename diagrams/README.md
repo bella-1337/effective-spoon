@@ -37,7 +37,7 @@ Who calls the stack, what runs inside the Docker host, and which services live o
 
 - Browsers, SDKs, and agents reach the stack only through Traefik over HTTPS
 - API clients authenticate to LiteLLM with a virtual key or the master key
-- Operators use Grafana, plus Langfuse, Lens, or the documentation site when enabled; people chat through Open WebUI when its profile runs
+- Operators use Grafana, plus Lens or the documentation site when enabled; people chat through Open WebUI when its profile runs
 
 **Inside the stack**
 
@@ -119,36 +119,6 @@ Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read t
 ```
 
 Source: [`03-observability-pipeline.mmd`](03-observability-pipeline.mmd)
-
-### Langfuse profile
-
-The optional Langfuse services and the `langfuse_otel` trace path.
-
-Extra LLM trace UI, datasets, and evaluations fed by LiteLLM's langfuse_otel callback.
-
-**Trace path**
-
-- LiteLLM adds langfuse_otel only when the profile runs
-- A trusted hook replaces user and session IDs with HMAC pseudonyms
-- Prompt and response content is never exported
-
-**Datastores**
-
-- PostgreSQL for state, ClickHouse for traces, Redis for queues
-- MinIO stores events and media behind its own Traefik host
-- All Langfuse values live in .env.optional
-
-**Access limits**
-
-- Public sign-up is disabled; one initial administrator
-- trace_user_id is not an authorization boundary
-- Keep the shared project restricted to administrators and operators
-
-```mermaid
---8<-- "diagrams/04-langfuse-profile.mmd"
-```
-
-Source: [`04-langfuse-profile.mmd`](04-langfuse-profile.mmd)
 
 ### LiteLLM Lens profile
 
@@ -414,7 +384,7 @@ Stable production serving with PII controls, isolated state, the region-locked p
 
 - litellm_prod keeps keys, budgets, and spend without prompt content
 - Prometheus scrapes metrics; Loki stores container logs and traces through Alloy
-- Langfuse and Lens are optional profiles, not part of the default path
+- Lens is an optional profile, not part of the default path
 
 **Production limits**
 

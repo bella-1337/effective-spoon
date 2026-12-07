@@ -2,7 +2,7 @@
 
 This document is the operator reference for configuration accepted by the
 LiteLLM stack. Copy `.env.example` to `.env` for the core stack. When enabling
-Langfuse or the image-security monitor, also copy
+LiteLLM Lens, Open WebUI, or the image-security monitor, also copy
 `.env.optional.example` to `.env.optional`. Replace every required placeholder
 and review every default before deployment.
 
@@ -26,7 +26,7 @@ units such as `30s`, `15m`, or `15d`.
 | Variable | Requirement / default | Format | Description and guidance |
 | --- | --- | --- | --- |
 | `COMPOSE_PROJECT_NAME` | Optional: `litellm-stack` | Docker Compose project name | Prefixes containers, networks, and volumes and is used by image-security inventory. Changing it creates a logically separate stack and new named volumes. Use lowercase letters, digits, hyphens, and underscores. |
-| `STACK_TIMEZONE` | Optional: `Europe/Berlin` | IANA timezone | Central European local time with automatic CET/CEST daylight-saving transitions. Used by the image-security scheduler. Keep an IANA region name rather than fixed `CET`, which cannot represent all civil-time transitions safely. Langfuse infrastructure remains on its required UTC default. |
+| `STACK_TIMEZONE` | Optional: `Europe/Berlin` | IANA timezone | Central European local time with automatic CET/CEST daylight-saving transitions. Used by the image-security scheduler. Keep an IANA region name rather than fixed `CET`, which cannot represent all civil-time transitions safely. |
 | `LOG_MAX_SIZE` | Optional: `10m` | Docker size | Maximum size of one container JSON log file before rotation. Lower values reduce disk spikes; higher values retain more local troubleshooting context. |
 | `LOG_MAX_FILE` | Optional: `3` | Positive integer | Number of rotated JSON log files retained per container. Total upper bound is approximately `LOG_MAX_SIZE * LOG_MAX_FILE` per container. |
 | `DOCKER_SOCKET_PROXY_LOG_LEVEL` | Optional: `warning` | `debug`, `info`, `warning`, `error`, or `critical` | Shared log level for the restricted Docker socket proxies. Avoid `debug` in routine production because it increases noise and may reveal operational metadata. |
@@ -36,8 +36,6 @@ units such as `30s`, `15m`, or `15d`.
 | `LITELLM_PROD_HOST` | Required; example: `llm.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the production-profile LiteLLM proxy. It must be covered by the TLS certificate. Do not include a scheme or path. |
 | `LITELLM_DEV_HOST` | Required; example: `llm-dev.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the development-profile LiteLLM proxy. It must be covered by the TLS certificate. |
 | `GRAFANA_HOST` | Required; example: `grafana.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and root URL of Grafana, the default dashboard and alerting UI. It must be covered by the TLS certificate. Changing it can invalidate generated links and browser sessions. |
-| `LANGFUSE_WEB_HOST` | Optional: `langfuse.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `langfuse` profile: public Traefik hostname for Langfuse web/API routing and `NEXTAUTH_URL`. |
-| `LANGFUSE_S3_HOST` | Optional: `langfuse-s3.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `langfuse` profile for signed media upload URLs. It must resolve to this stack and be covered by the TLS certificate. |
 | `DOCS_HOST` | Optional: `gateway-deployment-docs.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `docs` profile: public Traefik hostname of the [documentation site](documentation-site.md#serve-the-site-from-the-stack) built into the `docs` image. It must be covered by the TLS certificate. The site has no sign-in, so anyone who can reach Traefik can read it. Export `STACK_REPOSITORY_REVISION` before building the image so the pages name the deployed commit; see [Documentation site](documentation-site.md#serve-the-site-from-the-stack). |
 | `LENS_HOST` | Optional: `lens.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `lens` profile: public Traefik hostname of LiteLLM Lens (`LENS_PUBLIC_URL`) and the trace upload address the gateways show to agent exporters (`LITELLM_LENS_PUBLIC_URL`). It must be covered by the TLS certificate and reachable by the agents that send traces. Changing it invalidates Lens browser sessions and the address in existing agent configurations. |
 | `OPENWEBUI_HOST` | Optional: `chat.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `openwebui` profile: public Traefik hostname of Open WebUI (`WEBUI_URL` and its CORS origin). It must be covered by the TLS certificate. Changing it signs users out, because Open WebUI's secure cookies belong to the old name. |
@@ -126,15 +124,12 @@ image formats LiteLLM can serve.
 
 ## Credentials and cryptographic material
 
-All secret values in this section are required except the Langfuse, Lens, and
+All secret values in this section are required except the Lens and
 Open WebUI values, which are required only when their optional profiles are
 started. The
 Grafana values are required in `.env`: Grafana is part of the default stack.
-Langfuse infrastructure values live in `.env.optional`. The Langfuse public
-key, secret key, and user-ID salt remain in `.env` because core services
-consume them. Preflight checks refuse to start an optional profile while a
-required value is empty: `langfuse-preflight` exits with code 64 and
-`Set <variable> in .env.optional to use the langfuse profile`.
+Preflight checks refuse to start an optional profile while a required value is
+empty.
 `GRAFANA_DATABASE_USER` has a fixed compatibility default. Recreate every
 consumer after a rotation. For production, inject values from a secrets manager
 rather than persisting them in developer-managed environment files. Write that
@@ -160,18 +155,6 @@ validating placeholder values.
 | `GRAFANA_ADMIN_PASSWORD` | Secret; strong random password; `.env`, required | Initial Grafana administrator password. Grafana persists credentials in its volume, so changing this value does not reset an already initialized administrator; use Grafana's supported reset workflow. |
 | `GRAFANA_SECURITY_SECRET_KEY` | Secret; stable 32+ byte value; `.env`, required | Encrypts Grafana datasource and alerting credentials. Back it up securely. Changing it can make existing encrypted values unreadable. |
 | `SEARXNG_SECRET` | Secret; 32+ random bytes | SearXNG signing secret. Rotation invalidates signed state and existing sessions. |
-| `LANGFUSE_POSTGRES_PASSWORD` | Secret; URL-safe random string; `langfuse` profile only | Password for Langfuse PostgreSQL. Rotate the database role and Langfuse web/worker configuration together. |
-| `LANGFUSE_CLICKHOUSE_PASSWORD` | Secret; URL-safe random string; `langfuse` profile only | Password for Langfuse ClickHouse trace storage. Rotate ClickHouse and both Langfuse application services together. |
-| `LANGFUSE_REDIS_AUTH` | Secret; strong random string; `langfuse` profile only | Password for the Langfuse Redis queue. Rotate Redis and both Langfuse application services together. |
-| `LANGFUSE_MINIO_PASSWORD` | Secret; strong random string; `langfuse` profile only | MinIO root password and Langfuse S3 secret access key. Rotate MinIO and both Langfuse application services together. |
-| `LANGFUSE_NEXTAUTH_SECRET` | Secret; 32+ random bytes; `langfuse` profile only | Protects Langfuse web sessions. Rotation intentionally invalidates active sessions. |
-| `LANGFUSE_SALT` | Secret; stable 32+ byte value; `langfuse` profile only | Salt used by Langfuse credential encryption. Treat it as persistent key material; rotation may require an application-supported migration. |
-| `LANGFUSE_ENCRYPTION_KEY` | Secret; exactly 64 hexadecimal characters; `langfuse` profile only | 32-byte key used by Langfuse encryption. Generate with `openssl rand -hex 32`. Back it up securely; uncoordinated replacement can make encrypted data unreadable. |
-| `LANGFUSE_PUBLIC_KEY` | Sensitive; `pk-lf-...`; `.env`, required for `langfuse` profile | Public identifier for the pre-provisioned Langfuse project. It remains in the core environment because both LiteLLM services consume it. Keep it paired with `LANGFUSE_SECRET_KEY`. |
-| `LANGFUSE_SECRET_KEY` | Secret; `sk-lf-...`; `.env`, required for `langfuse` profile | Secret key for the pre-provisioned Langfuse project and LiteLLM callbacks. It remains in the core environment so ordinary LiteLLM lifecycle commands preserve the integration. Rotate in Langfuse and both LiteLLM profiles together. |
-| `LANGFUSE_USER_ID_SALT` | Secret; 32+ random bytes; `.env`, required for `langfuse` profile | HMAC salt used by core LiteLLM attribution. Keep stable to preserve longitudinal attribution; rotation changes all derived identifiers. |
-| `LANGFUSE_INIT_USER_EMAIL` | Sensitive; email address; `langfuse` profile only | Bootstrap Langfuse administrator email. Used during first initialization; later changes do not rename an existing account. |
-| `LANGFUSE_INIT_USER_NAME` | Sensitive; display name; `langfuse` profile only | Bootstrap Langfuse administrator display name. Used during first initialization. |
 | `LITELLM_LENS_SERVICE_TOKEN` | Secret; 32-512 characters; `.env`, required for `lens` profile | Authenticates the LiteLLM gateways' internal requests and spend export to Lens. Both gateways and Lens read it, so it lives in the core environment. Must differ from `LENS_GATEWAY_SECRET` and `LENS_ADMIN_TOKEN`. Rotate on Lens and both gateways together; until all three are recreated, the gateways cannot reach Lens. |
 | `LENS_GATEWAY_SECRET` | Secret; 32-512 characters; `.env`, required for `lens` profile | HMAC key with which the gateways sign each dashboard user's identity for Lens, and with which Lens signs its own analysis calls to the gateway. Anyone holding it can act as any gateway user in Lens. Rotate on Lens and both gateways together; rotation ends embedded Lens sessions. |
 | `LENS_ADMIN_TOKEN` | Secret; 32-512 characters; `lens` profile only | Administrator sign-in for the standalone Lens UI at `https://$LENS_HOST/ui/` and the Lens API. It grants access to every trace. Rotation signs out standalone sessions; agent tracing keys are unaffected. |
@@ -181,20 +164,12 @@ validating placeholder values.
 | `OPENWEBUI_LITELLM_API_KEY` | Secret; LiteLLM virtual key `sk-...`; `openwebui` profile only | Key Open WebUI uses on the production gateway for every user. Create it for Open WebUI alone, limited to the models it may offer, with a budget and rate limits sized for all its users; the preflight rejects `LITELLM_MASTER_KEY`. Grant it `object_permission.mcp_servers: ["xberg"]` for the extraction tool. Letters, digits, `_`, and `-` only. Open WebUI copies it into its database on the first start; to rotate, generate a new key, enter it in the Admin Panel under **Connections** and **Integrations → Tools**, then delete the old key. See [Open WebUI tools](open-webui.md#tools). |
 | `OPENWEBUI_ADMIN_EMAIL` | Sensitive; email address; `openwebui` profile only | First Open WebUI administrator, created only while the Open WebUI database has no users. Later changes do not rename or add an account. |
 | `OPENWEBUI_ADMIN_PASSWORD` | Secret; 16-512 characters; `openwebui` profile only | Password of the first administrator, used only when that account is created. Change it in Open WebUI after the first sign-in; Open WebUI never resets an existing password from this value. |
-| `LANGFUSE_INIT_USER_PASSWORD` | Secret; strong random password; `langfuse` profile only | Bootstrap Langfuse administrator password. Keep it in the secrets manager for the life of the deployment. Langfuse only uses it to create a missing user and never resets an existing user's password. Public sign-up is disabled and no SMTP is configured, so this stored credential is the recovery path. If you change the password in Langfuse, store the new password in the secrets manager immediately. |
 
 Recommended generation commands:
 
 ```sh
 # URL-safe passwords and generic 256-bit secrets
 openssl rand -hex 32
-
-# Langfuse encryption key: exactly 64 hexadecimal characters
-openssl rand -hex 32
-
-# Pre-provisioned Langfuse project keys
-printf 'pk-lf-%s\n' "$(openssl rand -hex 16)"
-printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 
 # Every empty LiteLLM Lens secret, written into .env and .env.optional
 ./scripts/maintenance.py lens secrets
@@ -208,9 +183,8 @@ printf 'sk-lf-%s\n' "$(openssl rand -hex 16)"
 | `LITELLM_USE_V2_MIGRATION_RESOLVER` | `false`; boolean | Uses LiteLLM's documented legacy migration fallback. LiteLLM 1.108.x cannot verify and baseline this stack's fresh Wolfi-backed PostgreSQL databases with the default v2 resolver. Keep `false` until an upstream image passes both fresh-database startup and upgrade verification with the v2 resolver. |
 | `LITELLM_OTEL_V2` | `true`; boolean | Enables LiteLLM OpenTelemetry v2 behavior. Disable only after validating trace compatibility and accepting reduced observability. |
 | `LITELLM_FORWARDED_ALLOW_IPS` | `*`; comma-separated IPs or networks | Controls which forwarding proxies LiteLLM trusts for `X-Forwarded-For`. With the wildcard default, any container that reaches LiteLLM directly can choose the client address recorded in spend logs and checked by per-key `allowed_ips`; the 2026-11 probe confirmed this from the Xberg sandbox. Traefik itself discards client-supplied forwarding headers. Do not rely on per-key `allowed_ips` while the wildcard is set; set the `edge` network subnet (or a pinned Traefik address) when you need trustworthy client addresses. Never expose LiteLLM directly with wildcard trust. |
-| `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans besides Langfuse. `otlp_grpc` delivers them to the core `alloy`, which writes one log line per span to Loki (`job="traces"`). `console` prints every span as multi-line JSON to stdout and should be used only for short debugging sessions. |
-| `LITELLM_LANGFUSE` | `auto`; `auto`, `on`, or `off` | Langfuse integration switch for both gateways. `auto` enables the Langfuse callbacks while `langfuse-web` resolves when the gateway starts; `on` refuses to start the gateway unless it does and the Langfuse keys are set; `off` never enables them. Recreate the gateways after changing it. |
-| `LITELLM_LENS` | `auto`; `auto`, `on`, or `off` | Lens integration switch, with the same meaning for the `lens` service. With `off` or a stopped profile, the launcher removes the Lens connection variables before LiteLLM starts. |
+| `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans. `otlp_grpc` delivers them to the core `alloy`, which writes one log line per span to Loki (`job="traces"`). `console` prints every span as multi-line JSON to stdout and should be used only for short debugging sessions. |
+| `LITELLM_LENS` | `auto`; `auto`, `on`, or `off` | Lens integration switch for both gateways. `auto` enables Lens while the `lens` service resolves when the gateway starts; `on` refuses to start the gateway unless it does; `off` never enables it. Recreate the gateways after changing it. With `off` or a stopped profile, the launcher removes the Lens connection variables before LiteLLM starts. |
 | `LITELLM_DEV_CAPABILITIES` | empty; comma-separated capability names, or `none` | Narrows the development gateway's capabilities (`x-capabilities` in `litellm/config.dev.yaml`) for a run, for example `embeddings,semantic-cache`. Empty keeps them all. A name the config does not list is refused, so it cannot enable a capability. |
 | `OTEL_GENAI_CAPTURE_MESSAGE_CONTENT` | `no_content`; enum supported by the installed OpenTelemetry instrumentation | Controls whether prompt and response content is captured in telemetry. Keep `no_content` to avoid recording credentials, personal data, or proprietary prompts. |
 | `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` | `.*`; regular expression | Excludes matching FastAPI URLs from automatic tracing. The default excludes all auto-instrumented routes because stack-owned callbacks provide controlled telemetry. Test regex changes to avoid sensitive or high-cardinality trace data. |
@@ -242,63 +216,17 @@ lists the [prod host values](hardware-sizing.md#resource-limits).
 | --- | --- | --- |
 | `RESOURCE_TINY_CPU_LIMIT` | `0.5`; positive decimal CPUs | Socket proxies, PostgreSQL and pgvector exporters, node-exporter, and blackbox. |
 | `RESOURCE_TINY_MEMORY_LIMIT` | `256m`; Docker size | Memory cap for the tiny tier. These services idle below 50 MiB. |
-| `RESOURCE_SMALL_CPU_LIMIT` | `1`; positive decimal CPUs | Traefik, Presidio Anonymizer, SearXNG, the Xberg egress proxy, cAdvisor, `litellm-pgvector`, Grafana, and Langfuse Redis and MinIO. Raise for Traefik when TLS handshakes throttle at peak. |
+| `RESOURCE_SMALL_CPU_LIMIT` | `1`; positive decimal CPUs | Traefik, Presidio Anonymizer, SearXNG, the Xberg egress proxy, cAdvisor, `litellm-pgvector`, and Grafana. Raise for Traefik when TLS handshakes throttle at peak. |
 | `RESOURCE_SMALL_MEMORY_LIMIT` | `1g`; Docker size | Memory cap for the small tier. Raise with `PRESIDIO_ANONYMIZER_WORKERS` (about 80 MiB each). |
-| `RESOURCE_MEDIUM_CPU_LIMIT` | `2`; positive decimal CPUs | Prometheus, Loki, `alloy`, and Langfuse web and worker. |
+| `RESOURCE_MEDIUM_CPU_LIMIT` | `2`; positive decimal CPUs | Prometheus, Loki, and `alloy`. |
 | `RESOURCE_MEDIUM_MEMORY_LIMIT` | `2g`; Docker size | Memory cap for the medium tier. Prometheus memory grows with active series; Alloy idles at about 0.5 GiB. |
-| `RESOURCE_DATABASE_CPU_LIMIT` | `2`; positive decimal CPUs | PostgreSQL, vector-postgres, Langfuse PostgreSQL and ClickHouse, and Lens ClickHouse. |
+| `RESOURCE_DATABASE_CPU_LIMIT` | `2`; positive decimal CPUs | PostgreSQL, vector-postgres, and Lens ClickHouse. |
 | `RESOURCE_DATABASE_MEMORY_LIMIT` | `4g`; Docker size | Memory cap for each database in the tier. ClickHouse sizes its own memory and caches from this cap. Larger values let the databases keep more data in cache. |
 | `LITELLM_CPU_LIMIT` | `2`; positive decimal CPUs | Cap for each LiteLLM proxy (`litellm-prod` and `litellm-dev`). LiteLLM recommends 1 CPU per worker; the proxy runs one worker. |
 | `LITELLM_MEMORY_LIMIT` | `4g`; Docker size | Memory cap for each LiteLLM proxy. LiteLLM recommends at least 4 GiB per worker: the Prisma query engine keeps its largest-ever allocation, and the 2026-11 probe grew the proxy to 2.6 GiB with four large unauthenticated bodies. |
 
 Recreate the affected services after changing a value. Check `docker stats`
 after a change and leave headroom above observed peaks.
-
-## Optional Langfuse profile behavior and bootstrap metadata
-
-| Variable | Default / format | Description and guidance |
-| --- | --- | --- |
-| `LANGFUSE_TELEMETRY_ENABLED` | `false`; boolean | Controls Langfuse product telemetry. Keep disabled unless organizational policy explicitly permits outbound telemetry. |
-| `LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES` | `false`; boolean | Enables experimental Langfuse features. Keep disabled in production because behavior and data models may change. |
-| `LANGFUSE_S3_BATCH_EXPORT_ENABLED` | `false`; boolean | Enables Langfuse S3 batch export. Enabling it can create additional object-storage data and requires a retention and access-control review. |
-| `LANGFUSE_REDIS_TLS_ENABLED` | `false`; boolean | Controls TLS for Langfuse-to-Redis traffic. The bundled Redis endpoint is isolated and plaintext; enabling this requires a TLS-enabled Redis deployment and matching trust configuration. |
-| `LANGFUSE_INIT_ORG_ID` | `litellm-stack`; stable slug | Identifier for the bootstrap organization. Treat as immutable after initialization. |
-| `LANGFUSE_INIT_ORG_NAME` | `LiteLLM Stack`; text | Display name for the bootstrap organization. Primarily used on first initialization. |
-| `LANGFUSE_INIT_PROJECT_ID` | `litellm`; stable slug | Identifier for the bootstrap Langfuse project. Keep aligned with the provisioned public and secret keys. |
-| `LANGFUSE_INIT_PROJECT_NAME` | `LiteLLM`; text | Display name for the bootstrap project. Primarily used on first initialization. |
-| `LANGFUSE_TRUSTED_PROXY_COUNT` | `1`; non-negative integer | Number of reverse proxies trusted when resolving client information. The bundled path has exactly one proxy, Traefik. Incorrectly high values can trust attacker-supplied forwarding headers. |
-| `LANGFUSE_DISABLE_SIGNUP_ONBOARDING` | `true`; boolean | Skips the post-signup newsletter step so the browser makes no request to langfuse.com. It does **not** control registration: Compose pins `AUTH_DISABLE_SIGNUP=true` on `langfuse-web`, so public self-registration is always off. Users come from the headless `LANGFUSE_INIT_USER_*` bootstrap; per Langfuse, this also blocks invited users who do not yet have an account. |
-
-Bootstrap variables are not a general migration mechanism. After Langfuse has
-initialized its database, make supported identity or tenant changes through
-Langfuse and verify whether the bootstrap values should remain unchanged.
-Langfuse web, worker, PostgreSQL, and ClickHouse infrastructure remains on UTC
-because Langfuse does not support overriding its infrastructure timezone.
-
-### Langfuse operator accounts and lockout recovery
-
-Langfuse has public sign-up disabled (`AUTH_DISABLE_SIGNUP=true`), no SMTP, and
-no SSO provider. Self-service sign-up, invitation acceptance for new accounts,
-and "forgot password" therefore do not work. On every `langfuse-web` start,
-Langfuse creates the `LANGFUSE_INIT_USER_EMAIL` user only if it does not exist.
-It then makes that user an `OWNER` of `LANGFUSE_INIT_ORG_ID` and never changes
-an existing password. Use that behavior for both cases below:
-
-1. **Add an operator or recover a locked-out administrator.** In
-   `.env.optional`, set `LANGFUSE_INIT_USER_EMAIL` to an address that has no
-   Langfuse account yet, `LANGFUSE_INIT_USER_NAME` to the person's name, and
-   `LANGFUSE_INIT_USER_PASSWORD` to a new value generated with
-   `openssl rand -hex 32`. Store all three in the secrets manager, then run
-   `docker compose --env-file .env --env-file .env.optional --profile prod --profile langfuse up -d langfuse-web`.
-   The new account signs in as an organization owner and can grant project
-   access to existing accounts or remove a compromised or unrecoverable one.
-2. **Restore the original bootstrap values** afterward if they are still the
-   intended break-glass identity. Every account created this way stays an
-   owner until an owner removes it in **Organization settings → Members**.
-
-Never edit password hashes in `langfuse-postgres` directly. Never set
-`AUTH_DISABLE_SIGNUP=false` to onboard users: the repository contract rejects it,
-and it would let anyone who can reach the hostname create an account.
 
 ## Optional LiteLLM Lens profile behavior and sizing
 

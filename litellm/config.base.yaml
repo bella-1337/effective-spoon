@@ -66,9 +66,6 @@ litellm_settings:
     user_role: internal_user
     max_budget: 50
     budget_duration: 30d
-  callbacks:
-    - modules.langfuse_user_attribution.proxy_handler_instance
-    - langfuse_otel
   success_callback: ["prometheus"]
   failure_callback: ["prometheus"]
 

@@ -43,10 +43,6 @@ class GameDayPreflightTests(unittest.TestCase):
                     "depends_on": {
                         "postgres": {"condition": "service_healthy"},
                         "presidio-analyzer": {"condition": "service_healthy"},
-                        "langfuse-web": {
-                            "condition": "service_healthy",
-                            "required": False,
-                        },
                         "lens": {"condition": "service_healthy", "required": False},
                     },
                     "command": [
@@ -69,36 +65,6 @@ class GameDayPreflightTests(unittest.TestCase):
                 "grafana": {},
                 "loki": {
                     "healthcheck": {"test": ["CMD", "/usr/bin/loki", "-version"]},
-                },
-                "langfuse-preflight": {"profiles": ["langfuse"]},
-                "langfuse-postgres": {
-                    "profiles": ["langfuse"],
-                    "depends_on": {"langfuse-preflight": {}},
-                },
-                "langfuse-clickhouse": {
-                    "profiles": ["langfuse"],
-                    "depends_on": {"langfuse-preflight": {}},
-                },
-                "langfuse-clickhouse-observability-setup": {
-                    "profiles": ["langfuse"],
-                    "depends_on": {"langfuse-preflight": {}},
-                },
-                "langfuse-minio": {
-                    "profiles": ["langfuse"],
-                    "depends_on": {"langfuse-preflight": {}},
-                },
-                "langfuse-redis": {
-                    "profiles": ["langfuse"],
-                    "depends_on": {"langfuse-preflight": {}},
-                },
-                "langfuse-worker": {
-                    "profiles": ["langfuse"],
-                    "depends_on": {"langfuse-preflight": {}},
-                },
-                "langfuse-web": {
-                    "profiles": ["langfuse"],
-                    "depends_on": {"langfuse-preflight": {}},
-                    "environment": {"AUTH_DISABLE_SIGNUP": "true"},
                 },
                 "lens-preflight": {"profiles": ["lens"]},
                 "lens-clickhouse": {
@@ -358,7 +324,7 @@ class GameDayPreflightTests(unittest.TestCase):
         config = self.valid_config()
         config["services"]["litellm-prod"]["depends_on"] = {
             "postgres": {"condition": "service_healthy"},
-            "langfuse-web": {"condition": "service_healthy"},
+            "lens": {"condition": "service_healthy"},
         }
 
         failures = self.module.validate_compose_contracts(config)
@@ -389,7 +355,7 @@ class GameDayPreflightTests(unittest.TestCase):
         config["services"]["data-prepper"] = {}
         config["services"]["grafana"] = {"profiles": ["grafana"]}
         del config["services"]["loki"]
-        config["services"]["langfuse-web"] = {}
+        config["services"]["lens"]["profiles"] = []
 
         failures = self.module.validate_compose_contracts(config)
 
@@ -399,7 +365,7 @@ class GameDayPreflightTests(unittest.TestCase):
         )
         self.assertTrue(any("must not require a profile: grafana" in f for f in failures), failures)
         self.assertTrue(any("service is missing: loki" in f for f in failures), failures)
-        self.assertTrue(any("langfuse profile: langfuse-web" in f for f in failures), failures)
+        self.assertTrue(any("lens profile: lens" in f for f in failures), failures)
 
     def test_searxng_must_not_be_publicly_routed(self) -> None:
         exposures = (
@@ -416,17 +382,6 @@ class GameDayPreflightTests(unittest.TestCase):
                 failures = self.module.validate_compose_contracts(config)
 
                 self.assertTrue(any(message in f for f in failures), failures)
-
-    def test_langfuse_public_signup_must_stay_disabled(self) -> None:
-        for environment in ({}, {"AUTH_DISABLE_SIGNUP": "false"}):
-            config = self.valid_config()
-            config["services"]["langfuse-web"]["environment"] = environment
-
-            failures = self.module.validate_compose_contracts(config)
-
-            self.assertIn(
-                "langfuse-web must disable public self-registration", failures
-            )
 
     def test_lens_services_must_stay_optional_and_profiled(self) -> None:
         config = self.valid_config()

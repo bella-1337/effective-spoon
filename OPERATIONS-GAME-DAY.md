@@ -33,51 +33,46 @@ uv run --no-project --with-requirements scripts/requirements.txt python3 -m unit
 ```
 
 The preflight renders every Compose profile and verifies the contracts required
-by the drills: optional Langfuse and LiteLLM Lens wiring, production
-independence from Langfuse, Lens, and Xberg, required alert definitions, complete-backup freshness metrics,
+by the drills: optional LiteLLM Lens wiring, production
+independence from Lens and Xberg, required alert definitions, complete-backup freshness metrics,
 rename-aside restore safety, and persistent rollback overrides. Stop if either
 command fails.
 
 Also confirm the most recent complete backup is replicated to encrypted,
 access-controlled off-host storage and that its `SHA256SUMS` verifies.
 
-## 3. Langfuse outage isolation
+## 3. LiteLLM Lens outage isolation
 
-This drill applies only when the optional `langfuse` profile is enabled. It
-proves that the production proxy remains available when the secondary tracing
-backend is unavailable; request traces keep flowing through Alloy to Loki.
+This drill applies only when the optional `lens` profile is enabled. It
+proves that the production proxy remains available when Lens is unavailable;
+request traces keep flowing through Alloy to Loki.
 
 1. Send a known, non-sensitive completion through the production proxy and
    record the response status and latency.
-2. Stop only the Langfuse application tier:
+2. Stop only Lens:
 
    ```bash
    docker compose --env-file .env --env-file .env.optional \
-     --profile langfuse stop langfuse-web langfuse-worker
+     --profile lens stop lens
    ```
 
 3. Wait two normal request intervals, then repeat the same production
    completion and query the LiteLLM liveness endpoint through its normal HTTPS
    route.
-4. Confirm the production response succeeds. Confirm tracing failures are
-   visible in logs without request bodies, credentials, or raw PII.
-5. Start Langfuse and wait for health:
+4. Confirm the production response succeeds. Confirm the gateway logs Lens
+   export failures without request bodies, credentials, or raw PII.
+5. Start Lens and wait for health:
 
    ```bash
    docker compose --env-file .env --env-file .env.optional \
-     --profile langfuse up -d --wait langfuse-web langfuse-worker
+     --profile lens up -d --wait lens
    ```
 
-6. Send one more completion and confirm new tracing resumes.
+6. Confirm `./scripts/maintenance.py lens status` reports both gateways
+   connected. A gateway keeps its Lens connection across a Lens restart; it
+   does not need to be recreated.
 
 Record whether production stayed within its availability and latency targets.
-
-When the optional `lens` profile is enabled, repeat the drill for LiteLLM Lens:
-stop `lens` with `--profile lens stop lens`, confirm production completions
-still succeed and that the gateway logs Lens export failures without request
-content, then start it with `--profile lens up -d --wait lens` and confirm
-`./scripts/maintenance.py lens status` reports both gateways connected. A gateway keeps its
-Lens connection across a Lens restart; it does not need to be recreated.
 
 ## 4. Backup and restore recovery
 

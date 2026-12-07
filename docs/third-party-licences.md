@@ -7,7 +7,7 @@ repository itself installs. Generated SBOMs
 (see [Generate SBOMs and licence evidence](image-security.md#generate-sboms-and-licence-evidence)) are
 supporting evidence; they cannot replace this register because scanners do not
 detect the licence of most single-binary applications (for example Grafana,
-Loki, MinIO, Traefik, Qdrant, and ClickHouse).
+Loki, Traefik, Qdrant, and ClickHouse).
 
 `./scripts/maintenance.py doctor` and `scripts/ci/validate.sh` fail when a
 Compose image, Dockerfile base image, auxiliary deployment image, or pinned
@@ -52,13 +52,8 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 | `vllm/vllm-openai:v0.33.0` | `d3-mini`, `d3-mini-download` (d3) | vLLM: Apache-2.0; PyTorch (BSD-3-Clause), Triton (MIT), and other Python packages under their own licences; bundles NVIDIA CUDA 13.0 runtime libraries under the NVIDIA CUDA EULA | Permissive, with proprietary redistributable runtime | Using the bundled CUDA libraries is permitted without a fee. Re-review before redistributing the image. Pinned by digest. Usage statistics are turned off (`VLLM_NO_USAGE_STATS`, `DO_NOT_TRACK`). |
 | `litellm-stack-docs:0.1.0` | `docs` (docs) | Repository documentation and code under MIT; the Zensical toolchain and Mermaid.js listed under [documentation toolchain](#documentation-toolchain); uv (MIT OR Apache-2.0), Python (PSF-2.0), and Debian packages under their own licences | Permissive base, mixed OS packages | Local build of `docs-site/Dockerfile`, which runs `zensical serve`. |
 | `litellm-image-security-monitor:0.1.0` | `image-security-monitor` (security) | Repository code under MIT plus Trivy (Apache-2.0), Docker CLI and buildx (Apache-2.0), uv (MIT OR Apache-2.0) | Permissive | Local build. |
-| `docker.langfuse.com/langfuse/langfuse:4.80.0` | `langfuse-web` (langfuse) | MIT; `ee/` code under the Langfuse Enterprise licence | Permissive, with commercial add-ons | Enterprise features (project-level retention, SCIM, organisation APIs, fine-grained project access) need a licence key and are not used. |
-| `docker.langfuse.com/langfuse/langfuse-worker:4.80.0` | `langfuse-worker` (langfuse) | Same as above | Permissive, with commercial add-ons | Same as above. |
-| `clickhouse/clickhouse-server:26.3.64.3` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) | Apache-2.0 | Permissive | None. |
-| `clickhouse/clickhouse-server:26.9.29.5` | `lens-clickhouse` (lens) | Apache-2.0 | Permissive | The latest patch of the 26.9 series that Lens pins (26.9.6.6) at its release-candidate commit; kept separate from the Langfuse ClickHouse so each upgrades with its own application. |
-| `cgr.dev/chainguard/minio:latest` | `langfuse-minio` (langfuse) | MinIO: AGPL-3.0; image distributed under Chainguard's free-tier terms | Strong copyleft | Unmodified internal use creates no AGPL obligation. Chainguard's free tier offers only the `latest` tag without support; pin by digest (done) and review the terms if a paid Chainguard or MinIO subscription is introduced. |
-| `redis:7.4.12` | `langfuse-redis` (langfuse) | RSALv2 or SSPLv1 (dual) | Source-available | Internal use is permitted. Offering Redis itself as a service to third parties is not. Valkey (BSD-3-Clause) is a drop-in alternative if legal policy rejects source-available licences. |
-| `postgres:17.12` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `d3-mini-preflight` (d3) | PostgreSQL Licence | Permissive | None. |
+| `clickhouse/clickhouse-server:26.9.29.5` | `lens-clickhouse` (lens) | Apache-2.0 | Permissive | The latest patch of the 26.9 series that Lens pins (26.9.6.6) at its release-candidate commit. |
+| `postgres:17.12` | `grafana-db-init` (core); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `d3-mini-preflight` (d3) | PostgreSQL Licence | Permissive | None. |
 | `postgres:16.16-alpine3.24` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) | PostgreSQL Licence | Permissive | None. |
 | `pgvector/pgvector:0.8.7-pg16` | `vector-postgres` (`dev` profile) | PostgreSQL Licence | Permissive | None. |
 | `grafana/grafana:13.3.1` | `grafana` (core) | AGPL-3.0 | Strong copyleft | Unmodified internal use creates no obligation. Do not patch Grafana source and expose it to external users without legal review. |
@@ -192,7 +187,7 @@ required for compliant operation.
 | Search engines queried by SearXNG | Each engine's terms of service | Restrict engines, use contracted APIs, or formally accept the risk. See [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use). |
 | jsDelivr CDN and GitHub (Xberg deny lists) | Each service's terms of use and each list's licence | `xberg-denylist update` downloads the lists listed under [runtime-downloaded data](#runtime-downloaded-data) when an operator or a scheduled job runs it. |
 | Hugging Face Hub | Hugging Face terms of service and each model's licence | Download only the pinned revisions listed under [models](#models). |
-| Docker Hub, GHCR, MCR, Chainguard, Langfuse registry, GitHub (Lens source) | Each registry's terms of service | Anonymous pulls are rate-limited on Docker Hub; authenticate pulls if limits are reached. |
+| Docker Hub, GHCR, MCR, Chainguard, GitHub (Lens source) | Each registry's terms of service | Anonymous pulls are rate-limited on Docker Hub; authenticate pulls if limits are reached. |
 
 ## Review procedure
 
@@ -203,7 +198,7 @@ required for compliant operation.
    `forbidden`, `restricted`, `reciprocal`, or `unknown` findings. The generator
    prints these as `REVIEW:` lines.
 3. Re-review the whole register when the [usage basis](#usage-basis) changes,
-   when a LiteLLM or Langfuse licence key is introduced, and at least yearly.
+   when a LiteLLM licence key is introduced, and at least yearly.
 
 | Date | Reviewer | Scope |
 | --- | --- | --- |

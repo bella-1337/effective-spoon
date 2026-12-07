@@ -32,8 +32,6 @@ name.
 | `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
 | `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
 | `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | Always (core stack) | Operators using Grafana |
-| `LANGFUSE_WEB_HOST` | `langfuse.${STACK_DOMAIN}` | `langfuse` profile | Users of the Langfuse web UI |
-| `LANGFUSE_S3_HOST` | `langfuse-s3.${STACK_DOMAIN}` | `langfuse` profile | Signed media upload URLs that Langfuse hands out (`LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT`) |
 | `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
 | `OPENWEBUI_HOST` | `chat.${STACK_DOMAIN}` | `openwebui` profile | People chatting through Open WebUI |
 | `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
@@ -98,7 +96,7 @@ you do not run:
 eval "$(python3 scripts/maintenance.py stack-env)"
 STACK_IP=10.0.0.10   # the stack host's private IP
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST"; do
+  "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST"; do
   printf '%s. IN A %s\n' "$name" "$STACK_IP"
 done
 ```

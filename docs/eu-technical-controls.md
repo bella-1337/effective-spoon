@@ -65,8 +65,7 @@ allowed locations, and provider-side controls.
 
 - LiteLLM message logging is disabled while non-content spend metadata remains
   available for accountability and operations.
-- Langfuse receives LiteLLM OTel traces with prompt and response content
-  disabled. Custom request metadata can still contain sensitive values and must
+- LiteLLM exports OTel traces with prompt and response content disabled. Custom request metadata can still contain sensitive values and must
   be allowlisted or scrubbed by clients.
 - Prompt and response bodies are explicitly excluded from spend logs.
 - LiteLLM spend metadata is retained for 180 days, then deleted by a daily
@@ -91,22 +90,6 @@ allowed locations, and provider-side controls.
   short debugging sessions; it prints spans to stdout and therefore into the
   container logs.
 - LiteLLM audit logging is enabled for supported administrative changes.
-- Langfuse trace metadata is stored in its dedicated PostgreSQL, ClickHouse,
-  Redis, and MinIO volumes. ClickHouse keeps warning-or-higher server logs
-  continuously, rotates each file channel at 100 MB with three files retained,
-  and retains query, view, part, scheduler, and structured warning logs for 7
-  days plus error logs for 30 days. High-volume query profiler, internal metric,
-  and internal OpenTelemetry tables are disabled; equivalent live capacity and
-  engine counters are scraped by Prometheus and surfaced on **Infrastructure:
-  Host & Containers** with disk-pressure, scrape-failure, and log-storm alerts.
-  This preserves always-on incident evidence without requiring an operator to
-  predict when to enable diagnostics.
-- Langfuse application event retention remains a separate concern. The
-  project-level automatic retention feature is available only in Langfuse
-  Enterprise Edition; OSS self-hosted event data is indefinite by default.
-  Define and operate a supported Langfuse deletion/export policy and a complete
-  backup policy before production use. The database-only backup scripts in this
-  repository do not constitute a complete Langfuse backup.
 - LiteLLM Lens (optional `lens` profile) stores the agent traces that agents
   upload, **with their full inputs, outputs, and tool calls**, in its own
   ClickHouse volume for `LENS_TRACE_RETENTION_DAYS` (default 14). The gateways
@@ -132,10 +115,10 @@ manually review upstream release notes,
 update the matching digest or source commit, and re-run the complete validation
 before deploying an update.
 
-External routes use TLS through Traefik, including Lens trace uploads. The LiteLLM and Langfuse containers
+External routes use TLS through Traefik, including Lens trace uploads. The LiteLLM containers
 trust forwarded headers because they are not published directly and only
 Traefik is expected to reach them on the edge network. Internal Compose traffic,
-including PostgreSQL, ClickHouse, Redis, MinIO, Loki, Presidio, SearXNG, the
+including PostgreSQL, ClickHouse, Loki, Presidio, SearXNG, the
 gateway-to-Lens connection (authenticated by `LITELLM_LENS_SERVICE_TOKEN` and
 signed identities), and the gateway-to-Alloy OTLP span stream, is not encrypted. Treat the isolated Docker networks as a compensating
 control for local use; enable authenticated internal TLS before using an

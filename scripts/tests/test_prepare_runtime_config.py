@@ -61,10 +61,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                 {
                     "include": ["modules/search.yaml"],
                     "litellm_settings": {
-                        "callbacks": [
-                            "modules.langfuse_user_attribution.proxy_handler_instance",
-                            "langfuse_otel",
-                        ],
                         "success_callback": ["prometheus"],
                     }
                 }
@@ -72,72 +68,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             encoding="utf-8",
         )
         return source, destination
-
-    def test_removes_only_langfuse_callbacks_when_service_is_absent(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            source, destination = self.write_config(directory)
-            with (
-                patch.object(self.module, "langfuse_is_available", return_value=False),
-                patch.object(self.module, "lens_is_available", return_value=False),
-            ):
-                enabled, _ = self.module.prepare_config(source, destination)
-
-            self.assertFalse(enabled)
-            config = json.loads(destination.read_text(encoding="utf-8"))
-            self.assertEqual(config["include"], ["modules/search.yaml"])
-            self.assertNotIn("callbacks", config["litellm_settings"])
-            self.assertEqual(
-                config["litellm_settings"]["success_callback"], ["prometheus"]
-            )
-
-    def test_keeps_callbacks_when_service_and_credentials_are_available(self) -> None:
-        environment = {
-            "LANGFUSE_PUBLIC_KEY": "pk-test",
-            "LANGFUSE_SECRET_KEY": "sk-test",
-            "LANGFUSE_USER_ID_SALT": "test-salt",
-        }
-        with tempfile.TemporaryDirectory() as directory:
-            source, destination = self.write_config(directory)
-            with (
-                patch.object(self.module, "langfuse_is_available", return_value=True),
-                patch.object(self.module, "lens_is_available", return_value=False),
-                patch.dict(os.environ, environment, clear=False),
-            ):
-                enabled, _ = self.module.prepare_config(source, destination)
-
-            self.assertTrue(enabled)
-            config = json.loads(destination.read_text(encoding="utf-8"))
-            self.assertEqual(
-                config["litellm_settings"]["callbacks"],
-                [
-                    "modules.langfuse_user_attribution.proxy_handler_instance",
-                    "langfuse_otel",
-                ],
-            )
-
-    def test_fails_closed_when_langfuse_is_available_without_credentials(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            source, destination = self.write_config(directory)
-            with (
-                patch.object(self.module, "langfuse_is_available", return_value=True),
-                patch.object(self.module, "lens_is_available", return_value=False),
-                patch.dict(
-                    os.environ,
-                    {
-                        "LANGFUSE_PUBLIC_KEY": "",
-                        "LANGFUSE_SECRET_KEY": "",
-                        "LANGFUSE_USER_ID_SALT": "",
-                    },
-                    clear=False,
-                ),
-            ):
-                with self.assertRaisesRegex(
-                    ValueError, "LANGFUSE_PUBLIC_KEY"
-                ):
-                    self.module.prepare_config(source, destination)
-
-            self.assertFalse(destination.exists())
-
 
     def test_d3_endpoint_accepts_https_or_the_on_host_service(self) -> None:
         for value in (
@@ -188,42 +118,35 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
 
     def prepare_with_lens(
         self, directory: str, available: bool, environment: dict[str, str]
-    ) -> tuple[tuple[bool, bool], dict[str, Any]]:
+    ) -> tuple[bool, dict[str, Any]]:
         source, destination = self.write_config(directory)
         with (
-            patch.object(self.module, "langfuse_is_available", return_value=False),
             patch.object(self.module, "lens_is_available", return_value=available),
         ):
             result = self.module.prepare_config(source, destination, environment)
         return result, json.loads(destination.read_text(encoding="utf-8"))
 
-    def prepare_with_switches(self, directory: str, running: bool, **switches: str) -> tuple[bool, bool]:
-        environment = self.lens_environment(
-            LANGFUSE_PUBLIC_KEY="pk", LANGFUSE_SECRET_KEY="sk", LANGFUSE_USER_ID_SALT="salt", **switches
-        )
+    def prepare_with_switches(self, directory: str, running: bool, **switches: str) -> bool:
+        environment = self.lens_environment(**switches)
         source, destination = self.write_config(directory)
         with (
-            patch.object(self.module, "langfuse_is_available", return_value=running),
             patch.object(self.module, "lens_is_available", return_value=running),
         ):
             return self.module.prepare_config(source, destination, environment)
 
     def test_integration_switches_override_detection(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(self.prepare_with_switches(directory, True), (True, True))
-            self.assertEqual(
-                self.prepare_with_switches(directory, True, LITELLM_LANGFUSE="off", LITELLM_LENS="OFF"),
-                (False, False),
-            )
-            self.assertEqual(self.prepare_with_switches(directory, True, LITELLM_LENS="on"), (True, True))
-            self.assertEqual(self.prepare_with_switches(directory, False), (False, False))
+            self.assertTrue(self.prepare_with_switches(directory, True))
+            self.assertFalse(self.prepare_with_switches(directory, True, LITELLM_LENS="OFF"))
+            self.assertTrue(self.prepare_with_switches(directory, True, LITELLM_LENS="on"))
+            self.assertFalse(self.prepare_with_switches(directory, False))
 
     def test_a_required_integration_must_be_running(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "LITELLM_LENS=on but Lens is not running; start the lens"):
                 self.prepare_with_switches(directory, False, LITELLM_LENS="on")
-            with self.assertRaisesRegex(ValueError, "LITELLM_LANGFUSE must be one of auto, on, off"):
-                self.prepare_with_switches(directory, True, LITELLM_LANGFUSE="yes")
+            with self.assertRaisesRegex(ValueError, "LITELLM_LENS must be one of auto, on, off"):
+                self.prepare_with_switches(directory, True, LITELLM_LENS="yes")
 
     def write_capability_config(self, directory: str) -> tuple[Path, Path]:
         root = Path(directory)
@@ -246,7 +169,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
     def prepare_capabilities(self, directory: str, **environment: str) -> dict[str, Any]:
         source, destination = self.write_capability_config(directory)
         with (
-            patch.object(self.module, "langfuse_is_available", return_value=False),
             patch.object(self.module, "lens_is_available", return_value=False),
         ):
             self.module.prepare_config(source, destination, self.lens_environment(**environment))
@@ -271,7 +193,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             body["x-capability"]["env"] = ["EMBED_BASE", "EMBED_KEY"]
             path.write_text(json.dumps(body), encoding="utf-8")
             with (
-                patch.object(self.module, "langfuse_is_available", return_value=False),
                 patch.object(self.module, "lens_is_available", return_value=False),
             ):
                 self.module.prepare_config(source, destination, self.lens_environment(**environment))
@@ -299,7 +220,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             ]
             source.write_text(json.dumps(config), encoding="utf-8")
             with (
-                patch.object(self.module, "langfuse_is_available", return_value=False),
                 patch.object(self.module, "lens_is_available", return_value=False),
             ):
                 self.module.prepare_config(source, destination, {"DATA_SOVEREIGNTY_REGION": "eu"})
@@ -357,7 +277,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
     def test_strips_lens_connection_when_service_is_absent(self) -> None:
         environment = self.lens_environment()
         with tempfile.TemporaryDirectory() as directory:
-            (_, lens_enabled), config = self.prepare_with_lens(directory, False, environment)
+            lens_enabled, config = self.prepare_with_lens(directory, False, environment)
 
         self.assertFalse(lens_enabled)
         self.assertNotIn("general_settings", config)
@@ -382,7 +302,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             }
             source.write_text(json.dumps(config), encoding="utf-8")
             with (
-                patch.object(self.module, "langfuse_is_available", return_value=False),
                 patch.object(self.module, "lens_is_available", return_value=False),
             ):
                 self.module.prepare_config(source, destination, environment)
@@ -395,7 +314,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
     def test_enables_lens_store_and_keeps_connection_when_service_runs(self) -> None:
         environment = self.lens_environment()
         with tempfile.TemporaryDirectory() as directory:
-            (_, lens_enabled), config = self.prepare_with_lens(directory, True, environment)
+            lens_enabled, config = self.prepare_with_lens(directory, True, environment)
 
         self.assertTrue(lens_enabled)
         self.assertEqual(config["general_settings"]["tracing"], {"store": {"type": "lens"}})
@@ -414,7 +333,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             with self.subTest(overrides=overrides), tempfile.TemporaryDirectory() as directory:
                 source, destination = self.write_config(directory)
                 with (
-                    patch.object(self.module, "langfuse_is_available", return_value=False),
                     patch.object(self.module, "lens_is_available", return_value=True),
                 ):
                     with self.assertRaisesRegex(ValueError, message):
@@ -424,11 +342,10 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                 self.assertFalse(destination.exists())
 
     def test_launcher_execs_command_without_lens_variables(self) -> None:
-        environment = self.lens_environment(LANGFUSE_PUBLIC_KEY="")
+        environment = self.lens_environment()
         with tempfile.TemporaryDirectory() as directory:
             source, destination = self.write_config(directory)
             with (
-                patch.object(self.module, "langfuse_is_available", return_value=False),
                 patch.object(self.module, "lens_is_available", return_value=False),
                 patch.dict(os.environ, environment, clear=True),
                 patch.object(self.module.os, "execvpe") as execvpe,
@@ -455,7 +372,6 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source, destination = self.write_config(directory)
             with (
-                patch.object(self.module, "langfuse_is_available", return_value=False),
                 patch.object(self.module, "lens_is_available", return_value=True),
                 patch.dict(os.environ, {}, clear=True),
                 patch.object(self.module.os, "execvpe") as execvpe,

@@ -39,7 +39,6 @@ DEV = LITELLM_DIR / "config.dev.yaml"
 SEARCH = MODULES / "search.yaml"
 GUARDRAILS = MODULES / "guardrails" / "presidio.yaml"
 POLICIES = MODULES / "policies" / "eu-data-protection.yaml"
-ATTRIBUTION = MODULES / "langfuse_user_attribution.py"
 PROMETHEUS = LITELLM_DIR / "prometheus.yml"
 IMAGE_PATTERN = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?(/[A-Za-z0-9._-]+)+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$")
 
@@ -282,10 +281,7 @@ def static_checks(report: Reporter) -> None:
         r"^\s*maximum_spend_logs_retention_period:\s*180d\s*$",
         r"^\s*maximum_health_check_retention_period:\s*7d\s*$",
         r"^\s*turn_off_message_logging:\s*true\s*$", r"^\s*store_audit_logs:\s*true\s*$",
-        r"^\s*callbacks:\s*$", r"^\s*-\s*modules\.langfuse_user_attribution\.proxy_handler_instance\s*$",
-        r"^\s*-\s*langfuse_otel\s*$",
     )
-    attribution = ATTRIBUTION.read_text(encoding="utf-8")
     retention_ok = all(
         re.search(pattern, config, re.M) is not None
         for config in (prod_text, dev_text)
@@ -301,15 +297,8 @@ def static_checks(report: Reporter) -> None:
             )
         )
         for environment in (service_environment("litellm-prod"), service_environment("litellm-dev"))
-    ) and all(
-        item in attribution
-        for item in (
-            'metadata.pop("trace_user_id", None)', 'litellm_metadata["trace_user_id"]',
-            "user_api_key_dict.user_id", "LANGFUSE_USER_ID_SALT",
-            'key.lower().startswith("langfuse_")',
-        )
     )
-    (report.pass_ if retention_ok else report.fail_)("Privacy, retention, and authenticated pseudonymous Langfuse attribution settings match both profiles")
+    (report.pass_ if retention_ok else report.fail_)("Privacy, retention, and OTel span privacy settings match both profiles")
     expected_profiles = {
         "litellm-prod": ["prod"],
         "litellm-dev": ["dev"],
@@ -417,11 +406,10 @@ def region_lock_ok(prod_text: str, dev_text: str, compose_text: str) -> bool:
 VALIDATOR_MEMORY_LIMIT = "2g"
 
 
-# The gateways start through prepare_runtime_config.py, which keeps the
-# Langfuse callbacks only while langfuse-web resolves and adds Lens tracing only
-# while lens resolves. Pointing both names at loopback makes the validator load
-# the fullest config a gateway can run; every other start removes settings from
-# it. The hosts are unreachable on the internal network, and the throwaway
+# The gateways start through prepare_runtime_config.py, which adds Lens tracing
+# only while lens resolves. Pointing that name at loopback makes the validator
+# load the fullest config a gateway can run; every other start removes settings
+# from it. The host is unreachable on the internal network, and the throwaway
 # credentials only satisfy the launcher's checks.
 PREPARED_CONFIG = "/tmp/runtime-config.yaml"
 # The validator configures one model per provider, an effort variant, and all
@@ -433,7 +421,7 @@ VALIDATION_MODELS_MARKER = (
     "claude-router, claude-router-high-complexity, claude-router-max-complexity"
 )
 PREPARED_CONFIG_MARKERS = (
-    "Langfuse callbacks are enabled", "LiteLLM Lens tracing is enabled", VALIDATION_MODELS_MARKER,
+    "LiteLLM Lens tracing is enabled", VALIDATION_MODELS_MARKER,
 )
 
 
@@ -470,11 +458,7 @@ def sovereign_validation_environment() -> list[str]:
 
 def optional_integration_environment() -> list[str]:
     return [
-        "--add-host", "langfuse-web:127.0.0.1", "--add-host", "lens:127.0.0.1",
-        "-e", "LANGFUSE_HOST=http://langfuse-web:3000",
-        "-e", "LANGFUSE_PUBLIC_KEY=pk-lf-upgrade-check-placeholder",
-        "-e", "LANGFUSE_SECRET_KEY=sk-lf-upgrade-check-placeholder",
-        "-e", "LANGFUSE_USER_ID_SALT=upgrade-check-placeholder-salt",
+        "--add-host", "lens:127.0.0.1",
         "-e", "LITELLM_LENS_URL=http://lens:4318",
         "-e", "LITELLM_LENS_PUBLIC_URL=https://lens.example.test",
         "-e", f"LITELLM_LENS_SERVICE_TOKEN={secrets.token_urlsafe(32)}",
@@ -646,230 +630,6 @@ def identifier_counts(image: str, identifiers: list[str]) -> dict[str, int]:
     return counts
 
 
-ATTRIBUTION_CHECK = r'''
-import asyncio
-import importlib.util
-from datetime import datetime
-from types import SimpleNamespace
-
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from opentelemetry.util.http import get_excluded_urls
-
-from litellm.integrations.otel.logger import build_otel_v2_logger
-from litellm.integrations.otel.model.config import OpenTelemetryV2Config
-from litellm.litellm_core_utils.litellm_logging import create_dummy_standard_logging_payload
-from litellm.integrations.prometheus import PrometheusLogger
-
-spec = importlib.util.spec_from_file_location(
-    "langfuse_user_attribution",
-    "/upgrade-check/langfuse_user_attribution.py",
-)
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-prometheus_logger = PrometheusLogger()
-exporter = InMemorySpanExporter()
-provider = TracerProvider()
-provider.add_span_processor(SimpleSpanProcessor(exporter))
-otel_logger = build_otel_v2_logger(
-    OpenTelemetryV2Config(
-        exporters=[],
-        mapper_names=["genai", "langfuse"],
-        baggage_promoted_keys=[],
-        baggage_metadata_keys=[],
-        baggage_team_metadata_keys=[],
-        capture_message_content="no_content",
-    ),
-    callback_name="langfuse_otel",
-    tracer_provider=provider,
-)
-auth = SimpleNamespace(
-    user_id="raw-user@example.test",
-    api_key="raw-key-hash",
-    key_alias="raw-key-alias",
-    org_id="raw-org",
-    end_user_id="raw-end-user",
-    team_id="raw-team",
-    team_alias="Raw Team",
-    team_metadata={"owner": "raw-user@example.test"},
-)
-
-async def apply_hook(data, call_type):
-    return await module.proxy_handler_instance.async_pre_call_hook(
-        auth,
-        None,
-        data,
-        call_type,
-    )
-
-def export_v2_span(call_id, result, call_type):
-    request = dict(result)
-    request["litellm_call_id"] = call_id
-    request["model"] = "upgrade-check"
-    otel_logger.seed_request_identity(
-        auth,
-        model="upgrade-check",
-        request_metadata=result.get("litellm_metadata") or result.get("metadata"),
-    )
-    asyncio.run(otel_logger.async_pre_call_hook(auth, None, request, call_type))
-
-    payload = create_dummy_standard_logging_payload()
-    payload["litellm_call_id"] = call_id
-    payload["model"] = "upgrade-check"
-    payload["metadata"].update(
-        {
-            "user_api_key_user_id": "raw-user@example.test",
-            "user_api_key_user_email": "raw-user@example.test",
-            "user_api_key_alias": "raw-key-alias",
-            "user_api_key_hash": "raw-key-hash",
-            "user_api_key_team_id": "raw-team",
-            "user_api_key_team_alias": "Raw Team",
-            "requester_ip_address": "192.0.2.1",
-        }
-    )
-    params = {
-        "metadata": result["metadata"],
-        "proxy_server_request": result["proxy_server_request"],
-    }
-    if "litellm_metadata" in result:
-        params["litellm_metadata"] = result["litellm_metadata"]
-    kwargs = {
-        "litellm_call_id": call_id,
-        "call_type": call_type,
-        "model": "upgrade-check",
-        "api_call_start_time": datetime.now(),
-        "standard_logging_object": payload,
-        "litellm_params": params,
-        "messages": [],
-    }
-    now = datetime.now()
-    asyncio.run(otel_logger.async_log_success_event(kwargs, {}, now, now))
-    asyncio.run(prometheus_logger.async_log_success_event(kwargs, {}, now, now))
-    assert payload["metadata"]["user_api_key_team_id"] == "raw-team"
-
-headers = {
-    "langfuse_trace_user_id": "spoofed-user",
-    "Langfuse_existing_trace_id": "spoofed-trace",
-    "x-request-id": "preserved",
-}
-result = asyncio.run(
-    apply_hook(
-        {
-            "metadata": {
-                "trace_user_id": "caller-metadata",
-                "session_id": "caller-session",
-            },
-            "user": "caller-user",
-            "proxy_server_request": {"headers": headers},
-        },
-        "completion",
-    )
-)
-assert result["metadata"]["trace_user_id"].startswith("litellm-user-")
-assert result["metadata"]["trace_user_id"] not in {"caller-metadata", "spoofed-user"}
-assert result["proxy_server_request"]["headers"] == {"x-request-id": "preserved"}
-assert result["user"].startswith("litellm-user-")
-assert result["metadata"]["session_id"].startswith("litellm-session-")
-assert result["metadata"]["session_id"] != "caller-session"
-export_v2_span("upgrade-check-completion", result, "completion")
-
-result = asyncio.run(
-    apply_hook(
-        {
-            "metadata": {
-                "trace_user_id": "provider-metadata-spoof",
-                "provider-field": "preserved",
-            },
-            "litellm_metadata": {
-                "trace_user_id": "litellm-metadata-spoof",
-                "conversation_id": "agent-conversation",
-                "logging-field": "preserved",
-            },
-            "user": "caller-user",
-            "proxy_server_request": {"headers": headers},
-        },
-        "responses",
-    )
-)
-assert result["litellm_metadata"]["trace_user_id"].startswith("litellm-user-")
-assert result["litellm_metadata"]["trace_user_id"] != "litellm-metadata-spoof"
-assert result["litellm_metadata"]["logging-field"] == "preserved"
-assert result["litellm_metadata"]["session_id"].startswith("litellm-session-")
-assert "conversation_id" not in result["litellm_metadata"]
-assert "trace_user_id" not in result["metadata"]
-assert result["metadata"]["provider-field"] == "preserved"
-assert result["proxy_server_request"]["headers"] == {"x-request-id": "preserved"}
-assert result["user"].startswith("litellm-user-")
-export_v2_span("upgrade-check-responses", result, "responses")
-
-provider.force_flush()
-spans = [
-    dict(span.attributes)
-    for span in exporter.get_finished_spans()
-    if span.attributes.get("langfuse.observation.type") == "generation"
-]
-assert len(spans) == 2
-for attributes in spans:
-    assert attributes["user.id"].startswith("litellm-user-")
-    assert attributes["session.id"].startswith("litellm-session-")
-    assert attributes["user.id"] not in {
-        "raw-user@example.test",
-        "raw-end-user",
-        "caller-user",
-        "spoofed-user",
-    }
-    for forbidden_key in (
-        "litellm.api_key.hash",
-        "litellm.metadata.requester_ip_address",
-        "litellm.metadata.user_api_key_alias",
-        "litellm.metadata.user_api_key_end_user_id",
-        "litellm.metadata.user_api_key_org_id",
-        "litellm.metadata.user_api_key_user_id",
-        "litellm.team.alias",
-        "litellm.team.id",
-    ):
-        assert forbidden_key not in attributes
-    serialized = repr(attributes)
-    assert "raw-user@example.test" not in serialized
-    assert "raw-key-hash" not in serialized
-    assert "raw-key-alias" not in serialized
-    assert "192.0.2.1" not in serialized
-    assert "caller-session" not in serialized
-    assert "agent-conversation" not in serialized
-
-excluded_urls = get_excluded_urls("FASTAPI")
-assert excluded_urls.url_disabled("https://llm.example.test/key/info?key=raw-secret")
-'''
-
-
-def check_langfuse_attribution(image: str) -> bool:
-    """Run the trusted attribution and session exporter contract in a sealed container."""
-    name = f"litellm-upgrade-check-attribution-{os.getpid()}-{time.time_ns()}"
-    try:
-        result = run(
-            [
-                "docker", "run", "--rm", "-i", "--name", name, "--network", "none", "--read-only",
-                "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--pids-limit", "256",
-                "--memory", "512m", "--tmpfs", "/tmp:mode=1777",
-                "--env", "LANGFUSE_USER_ID_SALT=upgrade-check-placeholder",
-                "--env", "LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS=",
-                "--env", "LITELLM_OTEL_BAGGAGE_METADATA_KEYS=",
-                "--env", "LITELLM_OTEL_BAGGAGE_TEAM_METADATA_KEYS=",
-                "--env", "OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=.*",
-                "--volume", f"{ATTRIBUTION}:/upgrade-check/langfuse_user_attribution.py:ro",
-                "--entrypoint", "python", image, "-",
-            ],
-            input_data=ATTRIBUTION_CHECK,
-            capture=True,
-            check=False,
-            timeout=120,
-        )
-        return result.returncode == 0
-    finally:
-        run(["docker", "rm", "-f", name], capture=True, check=False)
-
-
 def main() -> None:
     candidate = ""
     pull = False
@@ -898,7 +658,7 @@ def main() -> None:
         require_docker(daemon=True)
     except ScriptError as error:
         fail(str(error), 2)
-    for path in (COMPOSE_FILE, BASE, PROD, DEV, SEARCH, GUARDRAILS, POLICIES, ATTRIBUTION):
+    for path in (COMPOSE_FILE, BASE, PROD, DEV, SEARCH, GUARDRAILS, POLICIES):
         if not path.is_file() or path.is_symlink():
             fail(f"required repository file is missing: {path}", 2)
     if compose(["--env-file", str(ROOT / ".env.example"), "config", "--quiet"], check=False).returncode:
@@ -1030,7 +790,7 @@ def main() -> None:
                 f"'{policy_name}' and guardrail '{guard_name}' in the validator output for both configs",
             )
         identifiers = ["pg_vector", "presidio", "searxng", "qdrant-semantic", "semantic_cache_scope",
-                       "langfuse_otel", "maximum_spend_logs_retention_period",
+                       "maximum_spend_logs_retention_period",
                        "maximum_health_check_retention_period", "store_prompts_in_spend_logs", "disable_spend_logs",
                        "turn_off_message_logging", "store_audit_logs", "LITELLM_OTEL_V2",
                        "LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS", "LITELLM_OTEL_BAGGAGE_METADATA_KEYS",
@@ -1043,20 +803,12 @@ def main() -> None:
                 identifiers_ok = False
                 report.note(f"candidate image has no reference to '{identifier}' in its installed package")
         if identifiers_ok:
-            report.pass_("Candidate image's installed package recognizes the provider, Langfuse OTel, and privacy/retention identifiers this repository depends on")
+            report.pass_("Candidate image's installed package recognizes the provider, OTel, and privacy/retention identifiers this repository depends on")
         else:
             report.fail_(
-                "Candidate image's installed package recognizes the provider, Langfuse OTel, and privacy/retention identifiers this repository depends on",
+                "Candidate image's installed package recognizes the provider, OTel, and privacy/retention identifiers this repository depends on",
                 "one or more identifiers used by litellm/config.*.yaml and litellm/modules/* were not found "
                 "anywhere in the candidate image's litellm package; it may silently ignore that setting or provider",
-            )
-        if check_langfuse_attribution(candidate):
-            report.pass_("Candidate image preserves trusted pseudonymous Langfuse user and session attribution without exporting raw identifiers")
-        else:
-            report.fail_(
-                "Candidate image preserves trusted pseudonymous Langfuse user and session attribution without exporting raw identifiers",
-                "the attribution hook did not replace caller identity fields, strip langfuse_* headers and raw "
-                "principal/session metadata, or remain compatible with the candidate image's Langfuse OTel exporter",
             )
         isolated = not any(
             item in prod_output
@@ -1074,8 +826,7 @@ def main() -> None:
             "Candidate image loads the prepared litellm/config.prod.yaml runtime config without error",
             "Candidate image loads the prepared litellm/config.dev.yaml runtime config without error",
             "Candidate image's own output confirms it recognizes the modular search tool and the guardrail/policy modules in both profiles",
-            "Candidate image's installed package recognizes the provider, Langfuse OTel, and privacy/retention identifiers this repository depends on",
-            "Candidate image preserves trusted pseudonymous Langfuse user and session attribution without exporting raw identifiers",
+            "Candidate image's installed package recognizes the provider, OTel, and privacy/retention identifiers this repository depends on",
             "Production and development candidate-image validations ran in fully isolated containers without leaking one profile's models into the other",
         ):
             report.fail_(message, "skipped: candidate image is unavailable")

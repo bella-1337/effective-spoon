@@ -24,7 +24,7 @@ Under the hood, this is a Docker Compose stack for running separate LiteLLM
 production and development proxies behind Traefik, with PostgreSQL, Presidio, SearXNG, Xberg MCP,
 development vLLM model servers, and a default observability set of
 Prometheus with host/container exporters, Loki, Grafana Alloy, and Grafana for
-metrics, logs, request traces, dashboards, and alerting. Langfuse, LiteLLM
+metrics, logs, request traces, dashboards, and alerting. LiteLLM
 Lens (AI review of agent traces inside the LiteLLM dashboard), and Open WebUI
 (a chat interface that forwards each signed-in user to the production gateway)
 are available through optional profiles.
@@ -125,7 +125,7 @@ see [Documentation site](docs/documentation-site.md).
 | [Documentation site](docs/documentation-site.md) | Local preview, versions and the dev switch, the optional `docs` profile that serves the deployed revision at `DOCS_HOST`, GitHub Pages and GitLab Pages publishing |
 | [Demo videos](docs/demo-videos.md) | Explainer films of the stack made with Claude Code's `/motion` command in parallel subagents, the series' settings and sources, MP4 export, and stitching the films into one reel with title cards |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
-| [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; optional Langfuse; demonstration data and telemetry stores |
+| [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; demonstration data and telemetry stores |
 | [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
 | [Open WebUI](docs/open-webui.md) | Optional `openwebui` profile: chat interface on the production gateway, user forwarding to LiteLLM spend and customer budgets, accounts and sign-up approval, data protection, backup, and upgrades |
 | [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, development semantic response cache |

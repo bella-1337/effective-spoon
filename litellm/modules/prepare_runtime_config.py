@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a LiteLLM config with region-locked models, Langfuse, and Lens.
+"""Prepare a LiteLLM config with region-locked models and Lens.
 
 Usage: prepare_runtime_config.py SOURCE DESTINATION [-- COMMAND [ARGUMENT...]]
 
@@ -8,7 +8,7 @@ provider variables into model entries locked to DATA_SOVEREIGNTY_REGION and
 appends them to the source config's static model list. With no provider models
 set, the gateway starts with only its static self-hosted models.
 
-The optional integrations (Langfuse, Lens) and the config's capabilities are
+The optional integration (Lens) and the config's capabilities are
 listed in gateway_features.py; see there for their switches. An enabled
 integration fails closed when its credentials are missing, and an enabled
 capability when its environment is. LiteLLM enables its Lens exporter whenever
@@ -38,16 +38,6 @@ from gateway_features import (
 )
 from sovereign_models import sovereign_model_list
 
-LANGFUSE_CALLBACKS = {
-    "langfuse_otel",
-    "modules.langfuse_user_attribution.proxy_handler_instance",
-}
-LANGFUSE_HOST = "langfuse-web"
-REQUIRED_LANGFUSE_ENV = (
-    "LANGFUSE_PUBLIC_KEY",
-    "LANGFUSE_SECRET_KEY",
-    "LANGFUSE_USER_ID_SALT",
-)
 LENS_HOST = "lens"
 LENS_PORT = 4318
 LENS_ENV = (
@@ -83,42 +73,8 @@ def service_resolves(host: str, port: int) -> bool:
     return True
 
 
-def langfuse_is_available(host: str = LANGFUSE_HOST) -> bool:
-    return service_resolves(host, 3000)
-
-
 def lens_is_available(host: str = LENS_HOST) -> bool:
     return service_resolves(host, LENS_PORT)
-
-
-def without_langfuse_callbacks(config: dict[str, Any]) -> dict[str, Any]:
-    settings = config.get("litellm_settings")
-    if not isinstance(settings, dict):
-        raise ValueError("LiteLLM config must contain a litellm_settings mapping")
-
-    callbacks = settings.get("callbacks", [])
-    if not isinstance(callbacks, list) or not all(
-        isinstance(callback, str) for callback in callbacks
-    ):
-        raise ValueError("litellm_settings.callbacks must be a list of strings")
-
-    remaining = [
-        callback for callback in callbacks if callback not in LANGFUSE_CALLBACKS
-    ]
-    if remaining:
-        settings["callbacks"] = remaining
-    else:
-        settings.pop("callbacks", None)
-    return config
-
-
-def validate_langfuse_environment(environ: Mapping[str, str] = os.environ) -> None:
-    missing = [name for name in REQUIRED_LANGFUSE_ENV if not environ.get(name)]
-    if missing:
-        raise ValueError(
-            "Langfuse is running but LiteLLM is missing required environment variables: "
-            + ", ".join(missing)
-        )
 
 
 def general_settings(config: dict[str, Any]) -> dict[str, Any]:
@@ -346,14 +302,6 @@ def with_pii_assist(config: dict[str, Any], environ: Mapping[str, str]) -> str |
     return model
 
 
-def _enable_langfuse(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
-    validate_langfuse_environment(environ)
-
-
-def _disable_langfuse(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
-    without_langfuse_callbacks(config)
-
-
 def _enable_lens(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
     validate_lens_environment(environ)
     with_lens_tracing(config)
@@ -368,8 +316,6 @@ def _disable_lens(config: dict[str, Any], environ: MutableMapping[str, str]) -> 
 # The detect callables look the functions up at call time, so tests can patch
 # them on this module.
 INTEGRATIONS = (
-    Integration("Langfuse", "LITELLM_LANGFUSE", "langfuse", lambda: langfuse_is_available(),
-                _enable_langfuse, _disable_langfuse),
     Integration("Lens", "LITELLM_LENS", "lens", lambda: lens_is_available(),
                 _enable_lens, _disable_lens),
 )
@@ -384,8 +330,8 @@ def prepare_config(
     source: Path,
     destination: Path,
     environ: MutableMapping[str, str] | None = None,
-) -> tuple[bool, bool]:
-    """Write the runtime config and return (Langfuse enabled, Lens enabled).
+) -> bool:
+    """Write the runtime config and return whether Lens is enabled.
 
     When ``environ`` is given, the Lens connection variables are removed from it
     while Lens is off, so a launched gateway cannot start its exporter.
@@ -430,7 +376,7 @@ def prepare_config(
         + ("trusted" if gpu_host_trusted else "not in use")
     )
     print("Integration switches: " + "; ".join(f"{state.name} ({state.reason})" for state in states.values()))
-    return states["Langfuse"].enabled, states["Lens"].enabled
+    return states["Lens"].enabled
 
 
 def parse_arguments(arguments: Sequence[str]) -> tuple[Path, Path, list[str]] | None:
@@ -456,12 +402,11 @@ def main(arguments: Sequence[str] | None = None) -> int:
     source, destination, command = parsed
     environment = dict(os.environ)
     try:
-        langfuse_enabled, lens_enabled = prepare_config(source, destination, environment)
+        lens_enabled = prepare_config(source, destination, environment)
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(f"Could not prepare LiteLLM runtime config: {error}", file=sys.stderr)
         return 1
 
-    print(f"Langfuse callbacks are {'enabled' if langfuse_enabled else 'disabled'}")
     print(f"LiteLLM Lens tracing is {'enabled' if lens_enabled else 'disabled'}")
     if not command:
         return 0

@@ -80,7 +80,7 @@ volumes:
 services:
   # Services are grouped along the request path: edge, LiteLLM, guardrails and
   # tools, data stores, the dev model plane, then observability. Optional
-  # Langfuse, Lens, D3-mini, docs, and image-security services live in
+  # Lens, Open WebUI, D3-mini, docs, and image-security services live in
   # compose.optional.yml.
 
   # ---------------------------------------------------------------------------

@@ -210,10 +210,10 @@ For the Compose files:
 
 - LiteLLM and the locally built `litellm-*` images are ignored. LiteLLM moves
   through the [upgrade and rollback procedure](upgrades-and-rollback.md).
-- Major versions are ignored: a new PostgreSQL, ClickHouse, Redis, or Grafana
+- Major versions are ignored: a new PostgreSQL, ClickHouse, or Grafana
   major needs a planned migration.
-- The two Langfuse images and the two Presidio images each move in one pull
-  request, because each pair must run the same version.
+- The two Presidio images move in one pull request, because the pair must
+  run the same version.
 - A digest-only update passes CI unchanged. A pull request that moves a tag
   fails validation until you update its row in the
   [component versions](component-versions.md) table and the

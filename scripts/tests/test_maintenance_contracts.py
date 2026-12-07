@@ -374,7 +374,6 @@ updates:
             },
             ".env.optional.example": {
                 "GRAFANA_HOST": "grafana.${STACK_DOMAIN}",
-                "LANGFUSE_WEB_HOST": "langfuse.${STACK_DOMAIN}",
                 "LENS_HOST": "lens.${STACK_DOMAIN}",
             },
         }
@@ -394,7 +393,6 @@ updates:
                 "${LITELLM_PROD_HOST:-llm.example.test}",
                 "docker-compose.yml does not require STACK_DOMAIN",
                 "LITELLM_DEV_HOST example must derive from ${STACK_DOMAIN}",
-                "LANGFUSE_S3_HOST must be defined in exactly one environment example",
                 "OPENWEBUI_HOST must be defined in exactly one environment example",
                 "DOCS_HOST must be defined in exactly one environment example",
             ],

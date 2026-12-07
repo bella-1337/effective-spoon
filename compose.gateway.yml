@@ -122,7 +122,6 @@ services:
       SSL_CERT_FILE: /etc/ssl/certs/gpu-host-ca-bundle.pem
       LITELLM_OTEL_V2: "${LITELLM_OTEL_V2:-true}"
       # Request and service spans go to Alloy, which writes them to Loki.
-      # Langfuse keeps its own exporter.
       OTEL_EXPORTER: ${LITELLM_OTEL_TRACE_EXPORTER:-otlp_grpc}
       OTEL_ENDPOINT: http://alloy:4317
       LITELLM_OTEL_BAGGAGE_PROMOTED_KEYS: ""
@@ -130,14 +129,9 @@ services:
       LITELLM_OTEL_BAGGAGE_TEAM_METADATA_KEYS: ""
       OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: ${OTEL_GENAI_CAPTURE_MESSAGE_CONTENT:-no_content}
       OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "${OTEL_PYTHON_FASTAPI_EXCLUDED_URLS:-.*}"
-      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
-      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
-      LANGFUSE_USER_ID_SALT: ${LANGFUSE_USER_ID_SALT:-}
-      LANGFUSE_HOST: http://langfuse-web:3000
       # Integration switches (litellm/modules/gateway_features.py): auto
       # follows whether the profile runs at gateway start, on requires it,
       # off never enables it.
-      LITELLM_LANGFUSE: ${LITELLM_LANGFUSE:-auto}
       LITELLM_LENS: ${LITELLM_LENS:-auto}
       # Optional LiteLLM Lens connection (lens profile). The runtime-config
       # launcher removes these while Lens is off.
@@ -153,9 +147,6 @@ services:
         condition: service_healthy
       presidio-anonymizer:
         condition: service_healthy
-      langfuse-web:
-        condition: service_healthy
-        required: false
       lens:
         condition: service_healthy
         required: false

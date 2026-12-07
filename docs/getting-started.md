@@ -26,7 +26,7 @@ chmod 600 .env
 ```
 
 Optional services live in `compose.optional.yml` and remain gated by Compose
-profiles. Only when enabling Langfuse, LiteLLM Lens, Open WebUI, or the
+profiles. Only when enabling LiteLLM Lens, Open WebUI, or the
 image-security monitor, create their separate environment file:
 
 ```sh
@@ -146,14 +146,12 @@ mkcert \
   -cert-file traefik/certs/litellm-stack.pem \
   -key-file traefik/certs/litellm-stack-key.pem \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$OPENWEBUI_HOST" \
-  "$DOCS_HOST"
+  "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST"
 ```
 
 The names come from `.env` and `.env.optional`, so the certificate always
 matches the configured routes. `GRAFANA_HOST` is part of the default stack.
-The two Langfuse names are needed only for the optional `langfuse` profile,
-`LENS_HOST` only for the `lens` profile, `OPENWEBUI_HOST` only for the
+`LENS_HOST` is needed only for the optional `lens` profile, `OPENWEBUI_HOST` only for the
 `openwebui` profile, and `DOCS_HOST` only for the `docs` profile.
 
 `mkcert` creates a locally trusted CA and a private key. Its certificates are
@@ -172,10 +170,9 @@ configured names and append it:
 
 ```sh
 eval "$(python3 scripts/maintenance.py stack-env)"
-printf '127.0.0.1 %s %s %s %s %s %s %s %s\n' \
+printf '127.0.0.1 %s %s %s %s %s %s\n' \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
-  "$LANGFUSE_WEB_HOST" "$LANGFUSE_S3_HOST" "$LENS_HOST" "$OPENWEBUI_HOST" \
-  "$DOCS_HOST" |
+  "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST" |
   sudo tee -a /etc/hosts
 ```
 
@@ -298,23 +295,6 @@ service creates and updates the least-privilege `grafana_ro` database role.
 Alloy ships container logs to Loki and receives the gateways' OpenTelemetry
 spans, which it writes to Loki as one log line per span.
 
-Langfuse is also optional. Alloy already receives standards-based LiteLLM
-traces, so Langfuse is not needed when it would only duplicate observability.
-Enable it when you specifically want Langfuse's LLM trace UI, datasets, prompt
-management, or evaluations:
-
-```sh
-./scripts/maintenance.py up --profile prod --profile langfuse -d --wait
-```
-
-Set the Langfuse infrastructure values in `.env.optional` first. The three
-core-side integration values (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, and
-`LANGFUSE_USER_ID_SALT`) remain in `.env` because LiteLLM consumes them during
-ordinary core lifecycle commands. The `langfuse-preflight` job rejects missing credentials before any Langfuse
-datastore starts. When the profile is absent, LiteLLM removes the Langfuse
-callback and attribution hook from its generated runtime config; OpenTelemetry
-tracing through Alloy remains enabled.
-
 LiteLLM Lens is optional as well. Enable it when you want AI agents to review
 your own agents' traces, group recurring failures, and turn runs into datasets,
 inside the LiteLLM dashboard. Lens has no published image yet, so the first
@@ -370,8 +350,8 @@ the `demo` profile together with production:
 
 The production and development proxies use separate databases and config files,
 while PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG, Presidio,
-and exporters are shared. Langfuse and Lens are shared only when their optional
-profiles are enabled.
+and exporters are shared. Lens is shared only when its optional profile is
+enabled.
 
 ### Profile combinations
 
@@ -389,11 +369,10 @@ combinations were also rendered with `docker compose config`.
 | `dev` | Works |
 | `prod` + `dev` | Works |
 | `prod` + `demo` | Works |
-| `prod` or `dev` + `langfuse` | Works |
 | `prod` or `dev` + `lens` | Works |
 | `prod` + `semantic-cache` | Works |
 | `prod` + `docs` | Works |
-| `langfuse`, `lens`, `semantic-cache`, `docs`, or `security` alone | Works: starts that profile's services and the shared core, with no gateway |
+| `lens`, `semantic-cache`, `docs`, or `security` alone | Works: starts that profile's services and the shared core, with no gateway |
 | `demo` without `prod` | Not supported: Compose refuses, because the demo-data job seeds `litellm-prod` |
 | `vector-store` without `dev` | Not supported: Compose refuses, because `litellm-pgvector` embeds through `litellm-dev`. Running the vector store beside `prod` alone is part of its production promotion (`D2P-009`) |
 | `d3`, alone or with others | Needs Linux with an NVIDIA GPU, driver 580 or later, and the NVIDIA Container Toolkit; not tested on macOS. Its preflight refuses to start unless `D3_DECISION_API_BASE=http://d3-mini:8000`; see [On-host D3-mini](d3-mini-on-host.md) |
@@ -429,9 +408,6 @@ HTTPS routes using the configured hostnames:
 eval "$(python3 scripts/maintenance.py stack-env)"
 curl --fail --show-error --silent "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail --show-error --silent "https://$GRAFANA_HOST/api/health"
-# Optional langfuse profile only:
-curl --fail --show-error --silent \
-  "https://$LANGFUSE_WEB_HOST/api/public/health?failIfDatabaseUnavailable=true"
 # Optional lens profile only:
 curl --fail --show-error --silent "https://$LENS_HOST/health/ready"
 # Optional openwebui profile only:
@@ -539,5 +515,5 @@ curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
 
 `stop` and `down` act on every profile, whichever ones you started. Use
 `./scripts/maintenance.py down --volumes` only when you intentionally want to
-delete PostgreSQL, Prometheus, Grafana, Loki, Langfuse, and Lens data. That
+delete PostgreSQL, Prometheus, Grafana, Loki, and Lens data. That
 operation is destructive.

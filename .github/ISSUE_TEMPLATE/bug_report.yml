@@ -25,7 +25,6 @@ body:
         - prod
         - dev
         - grafana
-        - langfuse
         - lens
         - security
         - remote GPU host

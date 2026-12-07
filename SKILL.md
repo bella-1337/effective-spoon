@@ -1,6 +1,6 @@
 ---
 name: litellm-stack-maintenance
-description: Maintain, troubleshoot, validate, and safely upgrade this Docker Compose LiteLLM, Prometheus, Grafana, Loki, and Grafana Alloy stack with its optional Langfuse, LiteLLM Lens, and Open WebUI profiles.
+description: Maintain, troubleshoot, validate, and safely upgrade this Docker Compose LiteLLM, Prometheus, Grafana, Loki, and Grafana Alloy stack with its optional LiteLLM Lens and Open WebUI profiles.
 ---
 
 # LiteLLM Stack Maintenance
@@ -165,7 +165,7 @@ Run:
 
 ```sh
 docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile dev --profile langfuse --profile lens \
+  --profile prod --profile dev --profile lens \
   --profile openwebui --profile d3 --profile docs --profile security config --quiet
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json

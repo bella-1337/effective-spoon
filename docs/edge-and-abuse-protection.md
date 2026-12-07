@@ -13,7 +13,7 @@ behind each control.
 
 `traefik/dynamic.yml` defines the controls, and the `websecure` entrypoint in
 `docker-compose.yml` attaches the edge middlewares to every route, including
-Grafana and the optional Langfuse, Lens, and Open WebUI routes.
+Grafana and the optional Lens and Open WebUI routes.
 Lens trace uploads share the uploading client's budget; agents that batch their exports stay far below it.
 
 | Control | Setting | Effect |

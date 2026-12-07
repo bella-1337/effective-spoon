@@ -71,24 +71,6 @@ reason = "gosu is built with Go stdlib 1.24.6. It only drops privileges once at 
 reviewed_by = "pi-dotcom"
 
 [[exceptions]]
-service = "langfuse-postgres"
-vulnerability = "CVE-2025-68121"
-package = "stdlib"
-installed_version = "v1.24.6"
-expires = "2027-02-28"
-reason = "gosu is built with Go stdlib 1.24.6. It only drops privileges once at container start and makes no TLS connections, so the crypto/tls flaw is unreachable. Current upstream postgres 16.16-alpine3.24 and 17.12 rebuilds still ship this gosu."
-reviewed_by = "pi-dotcom"
-
-[[exceptions]]
-service = "langfuse-preflight"
-vulnerability = "CVE-2025-68121"
-package = "stdlib"
-installed_version = "v1.24.6"
-expires = "2027-02-28"
-reason = "gosu is built with Go stdlib 1.24.6. It only drops privileges once at container start and makes no TLS connections, so the crypto/tls flaw is unreachable. Current upstream postgres 16.16-alpine3.24 and 17.12 rebuilds still ship this gosu."
-reviewed_by = "pi-dotcom"
-
-[[exceptions]]
 service = "grafana-db-init"
 vulnerability = "CVE-2025-68121"
 package = "stdlib"

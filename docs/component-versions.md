@@ -42,6 +42,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | --- | --- | --- | --- |
 | PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
 | PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
+| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `d3-mini-preflight` (d3) |
 | LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
 | Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
 
@@ -57,17 +58,6 @@ Profile `core` services run without a profile. Other profiles are described in
 | PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter` (core); `pgvector-exporter` (dev) |
 | Grafana | `13.3.1` | `grafana/grafana` | `grafana` (core) |
 | Loki | `3.7.10` | `grafana/loki` | `loki` (core) |
-
-## Langfuse
-
-| Component | Version | Image | Used by (profile) |
-| --- | --- | --- | --- |
-| Langfuse web | `4.80.0` | `docker.langfuse.com/langfuse/langfuse` | `langfuse-web` (langfuse) |
-| Langfuse worker | `4.80.0` | `docker.langfuse.com/langfuse/langfuse-worker` | `langfuse-worker` (langfuse) |
-| PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `langfuse-postgres`, `langfuse-preflight` (langfuse); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `d3-mini-preflight` (d3) |
-| ClickHouse | `26.3.64.3` | `clickhouse/clickhouse-server` | `langfuse-clickhouse`, `langfuse-clickhouse-observability-setup` (langfuse) |
-| Redis | `7.4.12` | `redis` | `langfuse-redis` (langfuse) |
-| MinIO (Chainguard) | `latest` | `cgr.dev/chainguard/minio` | `langfuse-minio` (langfuse) |
 
 ## LiteLLM Lens
 
@@ -90,7 +80,7 @@ newer `cgr.dev/chainguard/wolfi-base` digest in `compose.optional.yml`. See
 | Open WebUI | `v0.13.5` | `ghcr.io/open-webui/open-webui` | `openwebui` (openwebui) |
 
 `openwebui-preflight` and `openwebui-db-init` use the PostgreSQL 17 image
-listed under [Langfuse](#langfuse). See
+listed under [Data stores](#data-stores). See
 [Open WebUI](open-webui.md#upgrade-open-webui).
 
 ## On-host D3-mini
@@ -101,7 +91,7 @@ listed under [Langfuse](#langfuse). See
 
 The first vLLM release that serves Decision 3.0 models. Its image needs NVIDIA
 driver 580 or newer. `d3-mini-preflight` reuses the `postgres:17.12` image
-listed under Langfuse. See [On-host D3-mini](d3-mini-on-host.md).
+listed under [Data stores](#data-stores). See [On-host D3-mini](d3-mini-on-host.md).
 
 ## Image security
 

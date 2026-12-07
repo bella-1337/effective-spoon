@@ -75,6 +75,39 @@ All notable changes to this stack are recorded here. The format follows
     is not ready** alert moved there too, into `grafana/alerting/openwebui.yml`.
     The folder contract now allows exactly the LiteLLM and Open WebUI folders.
 
+### Removed
+
+- The optional Langfuse integration. Grafana is the stack's observability UI:
+  gateway, D3-mini, and Open WebUI spans reach Loki through Alloy, and metrics
+  reach Prometheus. The BerriAI reference stack has no Langfuse either. Gone
+  are the `langfuse` profile and its services (web, worker, PostgreSQL,
+  ClickHouse and its observability setup, Redis, MinIO, and preflight), the
+  gateways' `langfuse_otel` callback and the `langfuse_user_attribution`
+  pre-call hook, the `LITELLM_LANGFUSE` switch and every `LANGFUSE_*`
+  variable, the `LANGFUSE_WEB_HOST` and `LANGFUSE_S3_HOST` routes, the
+  Prometheus scrape job and three ClickHouse alerts, the `upgrade-check`
+  attribution test, the `upgrade-verify` `langfuse` check, the game-day
+  Langfuse drill (drill 3 now isolates Lens), diagram 04, and the
+  documentation. `upgrade-verify`'s `observability` check now verifies the
+  gateways' span-privacy settings instead. Lens is now the only gateway
+  integration.
+
+  Upgrading leaves the old containers and volumes in place. Back up anything
+  you still need from them first. Then start the stack with your usual
+  profiles plus `--remove-orphans`, which removes the Langfuse containers, and
+  delete the volumes:
+
+  ```sh
+  docker compose --env-file .env --env-file .env.optional \
+    --profile prod --profile dev up -d --remove-orphans
+  docker volume ls --filter name=langfuse
+  docker volume rm <project>_langfuse-postgres-data <project>_langfuse-clickhouse-data \
+    <project>_langfuse-clickhouse-logs <project>_langfuse-minio-data <project>_langfuse-redis-data
+  ```
+
+  Delete the `LANGFUSE_*` and `LITELLM_LANGFUSE` values from `.env` and
+  `.env.optional`, and the two Langfuse DNS records.
+
 ### Security
 
 - Traefik's `websecure` entrypoint now runs `edge-strip-identity-headers`,

@@ -295,7 +295,6 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                     f"Default observability service is in the optional Compose file: {service}"
                 )
         optional_services = (
-            "langfuse-web",
             "lens",
             "lens-clickhouse",
             "openwebui",
@@ -358,16 +357,10 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 },
             )
         )
-        core_langfuse_keys = {
-            "LANGFUSE_PUBLIC_KEY",
-            "LANGFUSE_SECRET_KEY",
-            "LANGFUSE_USER_ID_SALT",
-        }
         misplaced_optional_keys = {
             key
             for key in core_env_keys
-            if key.startswith(("LANGFUSE_", "LENS_", "IMAGE_SECURITY_"))
-            and key not in core_langfuse_keys
+            if key.startswith(("LENS_", "IMAGE_SECURITY_"))
             and key not in LENS_CORE_ENV_KEYS
         } | {
             key for key in core_env_keys if key.startswith("D3_") and key not in D3_CORE_ENV_KEYS
@@ -391,18 +384,6 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 "Core variables are missing from .env.example: "
                 + ", ".join(sorted(missing_core_keys))
             )
-        missing_core_langfuse_keys = core_langfuse_keys - core_env_keys
-        if missing_core_langfuse_keys:
-            failures.append(
-                "Core-consumed Langfuse variables are missing from .env.example: "
-                + ", ".join(sorted(missing_core_langfuse_keys))
-            )
-        duplicated_core_langfuse_keys = core_langfuse_keys & optional_env_keys
-        if duplicated_core_langfuse_keys:
-            failures.append(
-                "Core-consumed Langfuse variables remain in .env.optional.example: "
-                + ", ".join(sorted(duplicated_core_langfuse_keys))
-            )
         missing_core_lens_keys = LENS_CORE_ENV_KEYS - core_env_keys
         if missing_core_lens_keys:
             failures.append(
@@ -422,7 +403,6 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
                 + ", ".join(sorted(duplicated_core_lens_keys))
             )
         required_optional_keys = {
-            "LANGFUSE_POSTGRES_PASSWORD",
             "LENS_ADMIN_TOKEN",
             "LENS_CLICKHOUSE_PASSWORD",
             "IMAGE_SECURITY_UID",

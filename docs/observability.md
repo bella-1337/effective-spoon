@@ -31,76 +31,22 @@ gateways always send their spans to Alloy, which writes them to Loki
 `.env`) selects the exporter; set it to `console` only for debugging, which
 prints spans to stdout instead. Recreate the gateways after changing it.
 
-## Optional Langfuse profile
+## Span privacy
 
-With the optional `langfuse` profile, LiteLLM additionally loads its
-`langfuse_otel` integration. Open `https://$LANGFUSE_WEB_HOST`, sign in with
-the initial administrator account, and select the pre-provisioned **LiteLLM**
-project. Public sign-up is disabled (`AUTH_DISABLE_SIGNUP=true`), so only the
-initial administrator account can sign in. Keep its credentials in the secrets
-manager, and follow the
-[Langfuse operator account runbook](environment-variables.md#langfuse-operator-accounts-and-lockout-recovery)
-to add operators or recover access. Traces include model, provider, token, cost, timing, and error metadata.
-Prompt and response content is deliberately excluded by both
+Gateway spans carry model, provider, token, cost, timing, and error metadata.
+Prompt and response content is excluded by both
 `turn_off_message_logging: true` and
-`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=no_content`. Do not enable
-the legacy `langfuse` callback alongside `langfuse_otel`, because doing so
-duplicates traces.
+`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=no_content`. The OTel v2
+baggage allowlists are empty, so raw user IDs, key identities, and client IP
+metadata are not copied to child spans. FastAPI server spans are excluded
+(`OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=.*`), so request URLs, query strings, user
+agents, and peer IPs never reach Loki. The `observability` check of
+`./scripts/maintenance.py upgrade-verify` confirms these settings on the
+running gateways.
 
-When enabled, the callback is global in both LiteLLM profiles, so requests made
-by every authenticated LiteLLM user or virtual key are traced to the
-administrator project. The trusted pre-call hook replaces any caller-supplied
-`trace_user_id`
-with a stable HMAC pseudonym derived from the authenticated LiteLLM user ID (or
-the authenticated key identity when no user owns the key). It also strips
-caller-supplied `langfuse_*` headers and pseudonymizes a supplied `user` field.
-The same hook maps the common agent identifiers `session_id`, `conversation_id`,
-`thread_id`, and `run_id` from request metadata to Langfuse `session.id`.
-LiteLLM's standard `x-litellm-session-id`, `x-session-id`, and
-`x-<toolkit>-session-id` headers are also supported. Session identifiers are
-validated, removed from exported metadata, and replaced with stable
-principal-scoped HMAC identifiers, preventing two authenticated users or keys
-from merging traces by supplying the same identifier.
-
-For reliable multi-turn grouping, send one stable identifier on every request in
-the logical conversation. The portable OpenAI-compatible form is:
-
-```python
-client.chat.completions.create(
-    model="your-model",
-    messages=[{"role": "user", "content": "Hello"}],
-    extra_body={"metadata": {"session_id": conversation_id}},
-)
-```
-
-When a toolkit supplies no session identifier, the hook uses its propagated OTel
-trace ID. If neither exists, it creates a request-scoped fallback so the trace is
-still visible in Langfuse Sessions. A request-scoped fallback cannot infer or
-merge later turns; clients that need multi-turn sessions must send a stable
-identifier or propagate one OTel trace across those calls.
-The OTel v2 baggage allowlists are empty, so raw user IDs, key identities, and
-client IP metadata are not copied to child spans, and FastAPI server spans are
-excluded to prevent request URLs, query strings, user agents, or peer IPs from
-reaching Langfuse. Team ID and alias remain on administrator-only generation
-traces for team analytics. Rotate
-`LANGFUSE_USER_ID_SALT` only when intentionally breaking historical user
-correlation.
-
-Per-LiteLLM-user Langfuse UI access is **not available in this OSS deployment**.
-Langfuse does not treat `trace_user_id` as an authorization boundary, so a
-project viewer can remove a user filter and see every trace in that project.
-LiteLLM and Langfuse accounts are not synchronized, and project-level membership
-is not available on the installed plan. Supported automated provisioning through
-Langfuse organization/SCIM APIs requires Enterprise. Keep the shared Langfuse
-project restricted to administrators and operators; do not present a saved user
-filter as access isolation.
-
-The production LiteLLM proxy does not require Xberg or an inactive Langfuse
-profile to start. When Langfuse is explicitly enabled, LiteLLM waits for its web
-service before retaining the optional callbacks in the runtime config. Later
-Langfuse outages do not block model requests; their failures remain visible
-through service health, callback logs in Loki, and the Prometheus checks shown
-in Grafana.
+The production LiteLLM proxy does not require Xberg to start, and it does not
+wait for Alloy: spans are dropped while Alloy is unavailable, and model
+requests continue.
 
 ## Optional LiteLLM Lens profile
 
@@ -304,7 +250,6 @@ content or creating competing calculations:
 | --- | --- | --- |
 | Grafana | **LiteLLM Management Summary** in the **LiteLLM** folder | Default operator-only summary with request/session contribution breakdown and direct read-only PostgreSQL queries |
 | LiteLLM Admin UI | Native Usage, Models, Teams, Users, Keys, and Budgets pages | System-of-record operational administration and entity-level drill-down; no separate provisioned dashboard is required |
-| Langfuse | Native project dashboard, usage, latency, score, and trace analytics | Administrator/operator trace-quality and adoption drill-down; it is not an authorization-safe per-user management portal in this OSS deployment |
 | LiteLLM Lens (`lens` profile) | Agent traces, investigations, findings, and datasets in the LiteLLM dashboard | Agent-quality review for the teams that instrument their agents; it sees only the traces agents upload, not every gateway request |
 | Prometheus | Expression browser and source metrics for usage, reliability, and infrastructure | Diagnostic source of truth rather than a curated management dashboard; use Grafana for reviewed summaries |
 | Loki | Explore container logs and span log lines through Grafana | Operational drill-down only; it has no independent management dashboard UI |
@@ -353,7 +298,6 @@ Use each observability store for its intended telemetry:
 - **Loki** contains raw container log lines and one content-free log line per
   span from the gateways and the on-host D3-mini (`job="traces"`), for 168
   hours.
-- **Langfuse** contains content-redacted LiteLLM request traces.
 - **LiteLLM Lens** (optional `lens` profile) contains the agent traces that
   agents upload, with their full content, for `LENS_TRACE_RETENTION_DAYS`.
 - **Prometheus** contains every scraped time series and remains the metrics

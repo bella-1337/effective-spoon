@@ -23,7 +23,6 @@ COMPOSE_PROFILES = (
     "dev",
     "demo",
     "security",
-    "langfuse",
     "lens",
     "openwebui",
     "d3",
@@ -164,7 +163,7 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
     if not isinstance(production, dict):
         failures.append("Compose configuration has no litellm-prod service")
     else:
-        forbidden = required_dependency_names(production) & {"langfuse-web", "lens", "xberg"}
+        forbidden = required_dependency_names(production) & {"lens", "xberg"}
         if forbidden:
             failures.append(
                 "Production LiteLLM still depends on auxiliary services: "
@@ -200,58 +199,6 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
     retired = sorted(name for name in services if "opensearch" in name or name == "data-prepper")
     if retired:
         failures.append("Retired OpenSearch services are defined again: " + ", ".join(retired))
-
-    langfuse_services = (
-        "langfuse-preflight",
-        "langfuse-postgres",
-        "langfuse-clickhouse",
-        "langfuse-clickhouse-observability-setup",
-        "langfuse-minio",
-        "langfuse-redis",
-        "langfuse-worker",
-        "langfuse-web",
-    )
-    for name in langfuse_services:
-        service = services.get(name)
-        if not isinstance(service, dict):
-            failures.append(f"Optional Langfuse service is missing: {name}")
-        elif service.get("profiles") != ["langfuse"]:
-            failures.append(
-                f"Optional Langfuse service must stay in the langfuse profile: {name}"
-            )
-
-    for name in ("litellm-prod", "litellm-dev"):
-        service = services.get(name)
-        if not isinstance(service, dict):
-            continue
-        depends_on = service.get("depends_on", {})
-        langfuse_dependency = (
-            depends_on.get("langfuse-web") if isinstance(depends_on, dict) else None
-        )
-        if not isinstance(langfuse_dependency, dict) or (
-            langfuse_dependency.get("condition") != "service_healthy"
-            or langfuse_dependency.get("required") is not False
-        ):
-            failures.append(
-                f"{name} must treat healthy Langfuse as an optional dependency"
-            )
-
-    langfuse_web = services.get("langfuse-web")
-    if isinstance(langfuse_web, dict):
-        web_environment = langfuse_web.get("environment", {})
-        if (
-            not isinstance(web_environment, dict)
-            or str(web_environment.get("AUTH_DISABLE_SIGNUP", "")).lower() != "true"
-        ):
-            failures.append("langfuse-web must disable public self-registration")
-
-    for name in langfuse_services[1:]:
-        service = services.get(name)
-        if (
-            isinstance(service, dict)
-            and "langfuse-preflight" not in required_dependency_names(service)
-        ):
-            failures.append(f"{name} must depend on langfuse-preflight")
 
     failures.extend(lens_compose_failures(services))
     failures.extend(openwebui_compose_failures(services))

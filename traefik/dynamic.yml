@@ -22,7 +22,7 @@ tls:
 http:
   middlewares:
     # Attached to the websecure entrypoint in docker-compose.yml, so every
-    # route, including optional Grafana, Langfuse, and Open WebUI, inherits
+    # route, including Grafana and the optional Open WebUI, inherits
     # them.
     edge-security-headers:
       headers:

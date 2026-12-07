@@ -31,13 +31,6 @@ scrape_configs:
   - job_name: cadvisor
     static_configs: [{ targets: ["cadvisor:8080"] }]
 
-  - job_name: langfuse-clickhouse
-    dns_sd_configs:
-      - names: ["langfuse-clickhouse"]
-        type: A
-        port: 9363
-        refresh_interval: 30s
-
   # Optional lens profile: the readiness probe exists only while the lens
   # service resolves, so a stack without the profile has no failing target.
   - job_name: lens

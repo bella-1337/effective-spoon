@@ -4,8 +4,8 @@ prepare_runtime_config.py walks these registries instead of hard-coding each
 feature, so adding one means adding an entry here (and its module), not
 editing the launcher.
 
-Integrations connect the gateway to an optional profile's service (Langfuse,
-Lens). Each has a switch variable:
+Integrations connect the gateway to an optional profile's service (Lens).
+Each has a switch variable:
 
 - ``on``: required. The gateway refuses to start when the service does not
   resolve on the Compose network or its credentials are missing.

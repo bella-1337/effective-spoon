@@ -349,7 +349,6 @@ class LauncherWiringTests(unittest.TestCase):
             "litellm_settings": {},
         }), encoding="utf-8")
         with (
-            patch.object(self.launcher, "langfuse_is_available", return_value=False),
             patch.object(self.launcher, "lens_is_available", return_value=False),
             patch("sys.stdout"),
         ):
