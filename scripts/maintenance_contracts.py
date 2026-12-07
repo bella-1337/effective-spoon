@@ -93,6 +93,7 @@ from stack_contracts.observability import (
     alert_rule_uids,
     GRAFANA_FOLDER,
     grafana_folder_failures,
+    alloy_openwebui_failures,
     _contains_url,
     grafana_notification_failures,
 )
@@ -204,6 +205,7 @@ __all__ = [
     "alert_rule_uids",
     "GRAFANA_FOLDER",
     "grafana_folder_failures",
+    "alloy_openwebui_failures",
     "_contains_url",
     "grafana_notification_failures",
     "_mentions",
@@ -441,6 +443,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
             + ", ".join(sorted(missing_alerts))
         )
     failures.extend(grafana_folder_failures(root))
+    failures.extend(alloy_openwebui_failures(root))
     failures.extend(grafana_notification_failures(root))
 
     # The helpers' behaviour is covered by unit tests; the workflow bindings

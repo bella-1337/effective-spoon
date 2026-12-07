@@ -99,6 +99,8 @@ Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read t
 - Alloy ships container logs to Loki and joins multi-line entries
 - The gateways and the optional d3-mini send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
 - Prometheus scrapes the gateways, d3-mini, and the exporters directly
+- Open WebUI pushes OTLP metrics to Alloy, which remote-writes them to Prometheus; only its server spans reach Loki
+- Grafana keeps Open WebUI's dashboard and alert in their own Open WebUI folder
 
 **Stores**
 
@@ -208,6 +210,7 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 - Xberg extraction goes through litellm-prod's /xberg/mcp with the same key and user headers
 - The key needs the xberg MCP grant; every approved user may use both tools
 - Uploaded files are extracted by openwebui-xberg, an Xberg REST API on the xberg-sandbox network that Open WebUI joins
+- Open WebUI's OTLP metrics and request spans go through Alloy to Prometheus and Loki, shown in Grafana's Open WebUI folder
 
 ```mermaid
 --8<-- "diagrams/29-openwebui-profile.mmd"

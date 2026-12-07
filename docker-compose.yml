@@ -815,6 +815,9 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
       - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-10GB}
+      # Alloy writes the optional Open WebUI's OTLP metrics here. Prometheus
+      # publishes no port and sits on internal networks only.
+      - --web.enable-remote-write-receiver
     volumes:
       - ./litellm/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-secrets:/etc/prometheus/secrets:ro
@@ -938,8 +941,9 @@ services:
     logging: *default-logging
     image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     user: "473:473"
-    # Container logs to Loki, and OTLP spans from the gateways and the optional
-    # on-host D3-mini to Loki as one log line per span.
+    # Container logs to Loki; OTLP spans from the gateways, the optional
+    # on-host D3-mini, and the optional Open WebUI to Loki as one log line per
+    # span; Open WebUI's OTLP metrics to Prometheus by remote write.
     command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-litellm-stack}
@@ -1039,6 +1043,7 @@ services:
       - grafana-data:/var/lib/grafana
       - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
       - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/openwebui-dashboards:/etc/grafana/dashboards/openwebui:ro
       - ./grafana/start.sh:/etc/grafana/stack/start.sh:ro
       - ./grafana/alerting:/etc/grafana/stack/alerting:ro
       - ./grafana/notifications:/etc/grafana/stack/notifications:ro

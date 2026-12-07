@@ -146,6 +146,11 @@ class GameDayPreflightTests(unittest.TestCase):
                         "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
                         "CONTENT_EXTRACTION_ENGINE": "external",
                         "EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000",
+                        "ENABLE_OTEL": "true",
+                        "ENABLE_OTEL_TRACES": "true",
+                        "ENABLE_OTEL_METRICS": "true",
+                        "ENABLE_OTEL_LOGS": "false",
+                        "OTEL_EXPORTER_OTLP_ENDPOINT": "http://alloy:4317",
                         "TOOL_SERVER_CONNECTIONS": json.dumps(
                             [
                                 {

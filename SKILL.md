@@ -170,6 +170,7 @@ docker compose --env-file .env --env-file .env.optional \
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json
 jq empty grafana/dashboards/litellm-cost/litellm-cost.json
+jq empty grafana/openwebui-dashboards/openwebui.json
 ```
 
 Validate changed YAML with an installed YAML parser when available. When

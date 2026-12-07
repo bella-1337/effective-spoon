@@ -301,7 +301,10 @@ Prometheus scrapes:
 - with the `lens` profile, a blackbox `/health/ready` probe of Lens (job
   `lens`), discovered through DNS so it disappears with the profile;
 - with the `openwebui` profile, a blackbox `/health` probe of Open WebUI (job
-  `openwebui`), discovered the same way.
+  `openwebui`), discovered the same way. Open WebUI's own OpenTelemetry
+  metrics are not scraped: Alloy receives them over OTLP and remote-writes them
+  to Prometheus (job `open-webui`), and its request spans join the gateways'
+  in Loki. Its dashboard and alert are in Grafana's **Open WebUI** folder.
 
 Grafana's dashboards query Prometheus directly, and every series stays
 queryable in Grafana Explore. Do not remove exporters merely because a panel is

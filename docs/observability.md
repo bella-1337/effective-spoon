@@ -19,6 +19,8 @@ Grafana is the stack's dashboard UI.
 | Container logs | `alloy` → Loki |
 | Gateway spans | `alloy` → Loki (`job="traces"`) |
 | On-host D3-mini spans (`d3` profile) | `alloy` → Loki (`job="traces"`) |
+| Open WebUI request spans (`openwebui` profile) | `alloy` → Loki (`job="traces"`, `svc=open-webui`) |
+| Open WebUI metrics (`openwebui` profile) | OTLP → `alloy` → Prometheus remote write (`job="open-webui"`) |
 | Alert rules (`grafana/alerting/`) | Grafana |
 
 ## Choose where gateway spans go
@@ -112,6 +114,8 @@ service (`{compose_service="lens"}`). Prometheus probes its
 readiness as job `lens`, and the **LiteLLM Lens is not ready** alert fires when
 a running Lens stays unready for five minutes.
 
+## Optional Open WebUI profile
+
 The optional `openwebui` profile adds [Open WebUI](open-webui.md). Its requests
 reach `litellm-prod` like any other client's, so they appear in the gateway
 spans and LiteLLM metrics, with each request's `end_user` set to the signed-in
@@ -119,6 +123,31 @@ user's email. Prometheus probes Open WebUI's `/health` as job `openwebui`, and
 the **Open WebUI is not ready** alert fires when a running Open WebUI stays
 unhealthy for five minutes. Its logs are in Loki under
 `{compose_service="openwebui"}`.
+
+Open WebUI also sends OpenTelemetry to Alloy (`alloy:4317`):
+
+- **Metrics** every 15 seconds: requests and latency by route and status
+  (`http_server_requests_total`, `http_server_duration_milliseconds`),
+  in-flight requests, registered and active users (`webui_users_total`,
+  `webui_users_active`, `webui_users_active_today`), database connections, and
+  process and host resources. Alloy keeps only metrics whose service is
+  `open-webui` and remote-writes them to Prometheus, where they carry
+  `job="open-webui"`. Prometheus runs with `--web.enable-remote-write-receiver`
+  for this; it publishes no port and is on internal networks only, but any
+  container on those networks can now write series into it.
+- **Spans**: Alloy keeps only Open WebUI's inbound server spans, which FastAPI
+  names by route template (`POST /api/chat/completions`), and writes them to
+  Loki like the gateways' spans. It drops Open WebUI's client and database
+  spans, because Open WebUI names outbound HTTP spans by their full URL, query
+  string included, which would put web search queries in Loki. A contract
+  keeps that filter. Health and static-file requests are not traced.
+- **Logs** stay container logs; OTel logs are off so lines are not stored
+  twice.
+
+Grafana shows these in the **Open WebUI** folder: the **Open WebUI** dashboard
+(health, users, request rate, 5xx share, latency, in-flight requests, memory,
+CPU, database connections, request spans, and warnings from `openwebui` and
+`openwebui-xberg`) and the **Open WebUI is not ready** alert.
 
 ## Claude routers and on-host D3-mini
 
@@ -196,7 +225,8 @@ For example, show all span lines, or the spans of one trace:
 These span lines are searchable logs, not a trace store: Grafana shows no trace
 waterfall or service map for them.
 
-Grafana provisions five dashboards in the **LiteLLM** folder:
+Grafana provisions five dashboards in the **LiteLLM** folder, and one in the
+**Open WebUI** folder (see [Optional Open WebUI profile](#optional-open-webui-profile)):
 
 - **LiteLLM Management Summary** for executive usage, cost, reliability,
   governance, and directional ROI. It displays both successful-request and
@@ -211,12 +241,15 @@ Grafana provisions five dashboards in the **LiteLLM** folder:
   attribution, and expensive requests. Select any current team; new teams appear
   automatically.
 
-It is the only folder: the stack's Grafana alert rules, including the
-image-security groups, live there too. `grafana/dashboards/dashboards.yml`
-puts every dashboard into it with `foldersFromFilesStructure: false`, so the
-one-subdirectory-per-dashboard layout under `grafana/dashboards/` does not
-create folders, and the `maintenance.py doctor` contracts reject a second
-folder for dashboards or alert groups.
+The stack's other Grafana alert rules, including the image-security groups,
+live in the **LiteLLM** folder too. `grafana/dashboards/dashboards.yml` has two
+providers, both with `foldersFromFilesStructure: false`: one puts every
+dashboard under `grafana/dashboards/` into **LiteLLM**, so the
+one-subdirectory-per-dashboard layout does not create folders; the other loads
+`grafana/openwebui-dashboards/`, mounted at `/etc/grafana/dashboards/openwebui`
+outside the first provider's path, into **Open WebUI**. Open WebUI's alert
+group is in `grafana/alerting/openwebui.yml`. The `maintenance.py doctor`
+contracts reject any other folder for dashboards or alert groups.
 
 Grafana is the stack's dashboard UI. Grafana sign-up
 (`GRAFANA_ALLOW_SIGN_UP=false`) and anonymous access remain disabled. Grafana

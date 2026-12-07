@@ -897,19 +897,38 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         ):
             self.assertTrue(any(expected in failure for failure in failures), (expected, failures))
 
-    def test_grafana_keeps_dashboards_and_alerts_in_one_folder(self) -> None:
+    def test_alloy_drops_openwebui_url_named_spans(self) -> None:
+        self.assertEqual(contracts.alloy_openwebui_failures(self.REPO), [])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "alloy/config.alloy"
+            target.parent.mkdir(parents=True)
+            target.write_text((self.REPO / "alloy/config.alloy").read_text(encoding="utf-8"), encoding="utf-8")
+            self._replace(target, " and kind != SPAN_KIND_SERVER", " and kind == SPAN_KIND_INTERNAL")
+            failures = contracts.alloy_openwebui_failures(root)
+        self.assertTrue(any("non-server spans" in failure for failure in failures), failures)
+
+    def test_grafana_keeps_litellm_and_openwebui_folders_apart(self) -> None:
         self.assertEqual(contracts.grafana_folder_failures(self.REPO), [])
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for relative in ("grafana/dashboards/dashboards.yml", "grafana/alerting/image-security.yml"):
+            for relative in (
+                "grafana/dashboards/dashboards.yml",
+                "grafana/alerting/image-security.yml",
+                "grafana/alerting/openwebui.yml",
+            ):
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text((self.REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
             self._replace(root / "grafana/dashboards/dashboards.yml", "foldersFromFilesStructure: false", "foldersFromFilesStructure: true")
             self._replace(root / "grafana/alerting/image-security.yml", "folder: LiteLLM", "folder: Security")
+            self._replace(root / "grafana/alerting/openwebui.yml", "folder: Open WebUI", "folder: LiteLLM")
+            self._replace(root / "grafana/dashboards/dashboards.yml", "path: /etc/grafana/dashboards/openwebui", "path: /etc/grafana/provisioning/dashboards/openwebui")
             failures = contracts.grafana_folder_failures(root)
         self.assertTrue(any("folder per dashboard directory" in failure for failure in failures), failures)
         self.assertTrue(any("image-security.yml must use the LiteLLM folder, not Security" in failure for failure in failures), failures)
+        self.assertTrue(any("openwebui.yml must use the Open WebUI folder, not LiteLLM" in failure for failure in failures), failures)
+        self.assertTrue(any("outside the LiteLLM provider's path" in failure for failure in failures), failures)
 
     def test_grafana_teams_channel_stays_env_only_and_critical_only(self) -> None:
         self.assertEqual(contracts.grafana_notification_failures(self.REPO), [])

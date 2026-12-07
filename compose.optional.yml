@@ -752,6 +752,21 @@ services:
         "principal_id": "*", "permission": "read"}]},
         "info": {"id": "xberg", "name": "Xberg extraction",
         "description": "Extract text from documents and web pages through the stack's Xberg server"}}]
+      # OpenTelemetry to Alloy on the internal network: inbound request spans
+      # become Loki log lines like the gateways' spans, and metrics (requests,
+      # latency, users) go to Prometheus. Logs already reach Loki from the
+      # container, so OTel logs stay off. Health and static-file requests are
+      # not traced.
+      ENABLE_OTEL: "true"
+      ENABLE_OTEL_TRACES: "true"
+      ENABLE_OTEL_METRICS: "true"
+      ENABLE_OTEL_LOGS: "false"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_OTLP_SPAN_EXPORTER: grpc
+      OTEL_SERVICE_NAME: open-webui
+      OTEL_METRICS_EXPORT_INTERVAL_MILLIS: "15000"
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "/health,/_app/,/static/,/favicon"
       # No update checks or Hugging Face downloads; the image bundles its
       # embedding and speech models. No community sharing or telemetry.
       OFFLINE_MODE: "true"

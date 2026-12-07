@@ -280,7 +280,7 @@ to `false` in `compose.optional.yml` if your policy forbids it.
 | --- | --- |
 | Health through Traefik | `curl --fail "https://$OPENWEBUI_HOST/health"` |
 | Logs | Grafana Explore on Loki `{compose_service="openwebui"}`; `docker compose logs --tail=100 openwebui` |
-| Monitoring | Prometheus job `openwebui` probes `/health` through blackbox while the profile runs; alert **Open WebUI is not ready** (warning) fires after five minutes of failure |
+| Monitoring | Grafana folder **Open WebUI**: the **Open WebUI** dashboard (OpenTelemetry metrics through Alloy, job `open-webui`, plus request spans and warnings in Loki) and the alert **Open WebUI is not ready** (warning), which fires after five minutes of failed blackbox `/health` probes (job `openwebui`); see [Observability](observability.md#optional-open-webui-profile) |
 | Forwarded users | LiteLLM admin UI usage pages, filtered by customer (email) |
 
 The `openwebui` Prometheus target exists only while the `openwebui` service

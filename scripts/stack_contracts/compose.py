@@ -65,6 +65,12 @@ OPENWEBUI_REQUIRED_ENVIRONMENT = {
     # Uploaded files are extracted by the sandboxed openwebui-xberg.
     "CONTENT_EXTRACTION_ENGINE": "external",
     "EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000",
+    # Traces and metrics to Alloy; logs already reach Loki from the container.
+    "ENABLE_OTEL": "true",
+    "ENABLE_OTEL_TRACES": "true",
+    "ENABLE_OTEL_METRICS": "true",
+    "ENABLE_OTEL_LOGS": "false",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://alloy:4317",
 }
 
 # Open WebUI joins xberg-sandbox only to reach openwebui-xberg.

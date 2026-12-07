@@ -66,6 +66,14 @@ All notable changes to this stack are recorded here. The format follows
     the sandbox network only, read-only, on the sandbox resolver and proxy,
     with the same policy file and image as `xberg`. Sizing for the profile
     rises by 1 GB and 1 CPU.
+  - OpenTelemetry: Open WebUI sends metrics and spans to Alloy. Alloy
+    remote-writes its metrics to Prometheus (`job="open-webui"`; Prometheus
+    now runs with `--web.enable-remote-write-receiver`) and writes only its
+    inbound server spans to Loki, because its client spans are named by
+    full URL, search queries included. Grafana shows them in a new
+    **Open WebUI** folder with an **Open WebUI** dashboard; the **Open WebUI
+    is not ready** alert moved there too, into `grafana/alerting/openwebui.yml`.
+    The folder contract now allows exactly the LiteLLM and Open WebUI folders.
 
 ### Security
 
