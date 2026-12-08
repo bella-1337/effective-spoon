@@ -87,7 +87,10 @@ All notable changes to this stack are recorded here. The format follows
   to Grafana. Under reduced motion it is a still diagram. Hovering or
   focusing a component highlights its links and shows a card with its role,
   profile, and port, linking to its guide; it is inline SVG and CSS only, so
-  the docs site's Content-Security-Policy is unchanged.
+  the docs site's Content-Security-Policy is unchanged. The diagram is drawn
+  at its own size or larger at every width so its text stays sharp: beside
+  the text on wide screens, under it on tablets, and in a sideways scroller
+  on phones.
 - The Claude routers classify with Strands Decider v2 E4B
   (`StrandsAgents/strands-decider-E4B-gemma4-v2-2611`) instead of D3-mini.
   It runs only on the remote GPU host, from an image this repository builds

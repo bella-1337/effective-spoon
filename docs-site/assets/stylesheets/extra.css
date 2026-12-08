@@ -138,8 +138,12 @@ body {
    fading out from the illustration, circuit traces, a dot field, colour
    glows, and a slow scan line) and the animated request-path diagram
    (docs-site/overrides/partials/hero-stack.html, an inline SVG with one info
-   card per component), which is wide, so it gets the larger column; below
-   60em it would be too small to read and stays hidden. */
+   card per component). The diagram is drawn at about its own size or larger
+   so its text stays sharp: beside the text in the larger column from 60em,
+   full width under the text below that, and at its own 560 px in a sideways
+   scroller on phones, where shrinking it would make the labels unreadable.
+   It does not float: a transformed layer is rasterised and moved by
+   fractions of a pixel, which softens the text. */
 
 .docs-hero {
   --hero-edge: #fbbf24;
@@ -302,7 +306,6 @@ body {
 
 .docs-hero__art {
   position: relative;
-  display: none;
 }
 .docs-hero__art::before {
   /* Soft floor shadow under the stack. */
@@ -318,14 +321,38 @@ body {
 }
 .hero-map {
   position: relative;
-  max-width: 30rem;
+  max-width: 42rem;
   margin-inline: auto;
-  animation: docs-float 7s ease-in-out infinite;
 }
 .hero-map__svg {
   display: block;
   width: 100%;
   height: auto;
+  shape-rendering: geometricPrecision;
+  text-rendering: geometricPrecision;
+}
+.md-typeset .docs-hero__hint {
+  display: none;
+  margin: 0.4rem 0 0;
+  color: #64748b;
+  font-size: 0.6rem;
+  text-align: center;
+}
+/* Phones: keep the diagram at its own size and let it scroll sideways inside
+   the hero; the page itself does not scroll sideways. */
+@media screen and (max-width: 39.9375em) {
+  .docs-hero__art {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .hero-map {
+    width: 560px;
+    max-width: none;
+  }
+  .md-typeset .docs-hero__hint {
+    display: block;
+  }
 }
 
 /* Info cards of the hero diagram: hidden until their component is hovered or
@@ -404,25 +431,16 @@ body {
   }
 }
 
-@keyframes docs-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
 @media screen and (min-width: 60em) {
   .docs-hero__inner {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     padding: 3rem 0.8rem 2.6rem;
-  }
-  .docs-hero__art {
-    display: block;
   }
 }
 
 /* Motion is decoration only. */
 @media (prefers-reduced-motion: reduce) {
-  .docs-hero::after,
-  .hero-map {
+  .docs-hero::after {
     animation: none;
   }
 }
