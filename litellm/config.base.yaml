@@ -10,7 +10,6 @@ include:
   - modules/guardrails/pii-assist.yaml
   - modules/guardrails/presidio.yaml
   - modules/guardrails/prompt-injection.yaml
-  - modules/policies/eu-data-protection.yaml
 
 model_list:
   # Cloud provider models are not listed here. prepare_runtime_config.py adds

@@ -7,6 +7,11 @@ do not use an API client or a coding agent. The stack runs it as the optional
 `openwebui` profile. It reaches the region-locked **production** gateway on the
 internal network and shows only the models that its virtual key may use.
 
+The production gateway attaches no PII masking policy (the `pii-policy`
+capability is development-only; see
+[Presidio PII masking and guardrails](presidio-guardrails.md)), so chats, and
+any personal data in them, reach the provider unmasked.
+
 Open WebUI forwards each signed-in person to LiteLLM. LiteLLM's spend logs,
 customer budgets, and gateway spans then name the person, not the shared
 Open WebUI key. LiteLLM documents this

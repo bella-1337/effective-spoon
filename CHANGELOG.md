@@ -77,6 +77,17 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- The `eu-data-protection` PII masking policy and its attachments are
+  development-only: the new `pii-policy` capability
+  (`litellm/modules/capabilities/pii-policy.yaml`, register entry
+  `D2P-023`) includes the policy, and only `config.dev.yaml` lists it.
+  **Production no longer masks personal data:** `litellm-prod`, and so Open
+  WebUI, sends prompts to the providers unmasked unless a request names the
+  guardrails. Both gateways still define `pii-assist`, `presidio-pii`, and
+  `pii-restore`. Promote the capability to mask production again.
+  `upgrade-check` now requires the policy in dev and rejects it in prod, and
+  `upgrade-verify` expects dev to resolve the three guardrails and prod none,
+  comparing them as a set because LiteLLM returns them sorted.
 - Development LiteLLM follows the nightly channel from `v1.111.0-dev.4` to
   `v1.114.0-dev.2`, still pinned by digest. It passes the upgrade
   compatibility check; the Presidio language shim and reversible PII masking

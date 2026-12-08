@@ -634,18 +634,24 @@ WHERE vector_store_id = 'sme-knowledge'
                 bad = True
         headers = self.auth_headers()
         if headers:
+            # The eu-data-protection policy is the dev-only pii-policy capability
+            # (register entry D2P-023): dev attaches it, prod attaches no policy.
+            # /policies/resolve returns the names sorted, so compare them as a
+            # set; the repository contract pins the order in the policy file.
+            expected = {"prod": [], "dev": sorted(["pii-assist", "presidio-pii", "pii-restore"])}
             for profile, running, url in (("prod", self.prod_running, self.prod_url), ("dev", self.dev_running, self.dev_url)):
                 if not running:
                     continue
-                _, resolution = self.request(f"{url}/policies/resolve", "POST",
-                                              {"Authorization": headers["Authorization"], "Content-Type": "application/json"},
-                                              {"model": verification_chat_model() or "strands-decider"})
-                guards = resolution.get("effective_guardrails", []) if isinstance(resolution, dict) else []
-                if guards == ["pii-assist", "presidio-pii", "pii-restore"]:
-                    self.pass_(f"presidio: {profile} policy resolution runs pii-assist, presidio-pii, then pii-restore")
+                status, resolution = self.request(f"{url}/policies/resolve", "POST",
+                                                  {"Authorization": headers["Authorization"], "Content-Type": "application/json"},
+                                                  {"model": verification_chat_model() or "strands-decider"})
+                guards = resolution.get("effective_guardrails") if status == 200 and isinstance(resolution, dict) else None
+                if isinstance(guards, list) and sorted(guards) == expected[profile]:
+                    self.pass_(f"presidio: {profile} policy resolution applies {expected[profile] or 'no guardrails'}")
                 else:
                     self.fail_(
-                        f"presidio: {profile} policy resolution is not pii-assist, presidio-pii, then pii-restore: {guards}"
+                        f"presidio: {profile} policy resolution should apply {expected[profile] or 'no guardrails'}: "
+                        f"HTTP {status}, {guards}"
                     )
                     bad = True
         return int(bad)

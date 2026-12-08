@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 2c9c4ac8b1714ca58d0c64e24cb613f0a341898199172decb0c6b1f5bec86d6a -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 4df7098ad51aa79f8367364875fe19e1ee37b0a185e30215d85ae05af4833822 -->
 
 # Presidio PII masking and guardrails
 
@@ -17,11 +17,22 @@ Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
 to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
-Both LiteLLM profiles use the internal Presidio Analyzer and Anonymizer
-through the `presidio-pii` guardrail:
+Both LiteLLM profiles define the `presidio-pii` guardrail, which uses the
+internal Presidio Analyzer and Anonymizer. Only the development gateway applies
+it to every request.
 
-- The globally attached `eu-data-protection` policy runs it in `pre_call` and
-  `post_call` modes.
+!!! warning "Production does not mask personal data"
+
+    The production gateway attaches no policy. Its prompts, and any personal
+    data in them, reach the region-locked providers unmasked unless a client
+    asks for the guardrail in its request, as shown below. To mask production
+    traffic, promote
+    [`D2P-023`](dev-to-prod-promotion-register.md#d2p-023---pii-masking-policy).
+
+In the development gateway:
+
+- The `eu-data-protection` policy, attached by the dev-only `pii-policy`
+  capability, runs the guardrail in `pre_call` and `post_call` modes.
 - It masks detected PII in English, German, or French before input reaches
   the model provider and before output reaches the user.
 - When a local model is configured, the
@@ -331,12 +342,15 @@ Guardrail behavior is owned by three repository files:
    its execution modes, Presidio endpoints, language, filtering scope, and
    per-entity confidence thresholds.
 2. `litellm/modules/policies/eu-data-protection.yaml` adds that guardrail to a
-   policy and attaches the policy globally.
+   policy and attaches the policy globally in the gateways that load it.
 3. `presidio/analyzer.yaml` controls the analyzer's NLP model and maps model
    labels such as `PER` and `ORG` to Presidio entities.
 
 `litellm/config.base.yaml`, which both profile configurations extend,
-includes the guardrail and policy modules. A name must match exactly across the guardrail
+includes the guardrail modules. Only the `pii-policy` capability
+(`litellm/modules/capabilities/pii-policy.yaml`) includes the policy module.
+`config.dev.yaml` lists that capability in `x-capabilities`;
+`config.prod.yaml` does not. A name must match exactly across the guardrail
 definition, policy, and any request that selects it explicitly.
 
 ### Change the existing Presidio guardrail
@@ -434,6 +448,7 @@ Use the least destructive option that matches the intended change:
 | --- | --- |
 | Stop automatic application but keep it available | Remove its name from `guardrails.add` in `eu-data-protection.yaml`. Callers can still request a guardrail that remains defined. |
 | Disable the entire global policy | Remove its entry from `policy_attachments`. The policy remains defined but is not applied. |
+| Choose which gateway masks | List `pii-policy` in a profile's `x-capabilities` to attach the policy there, or remove it to stop. Today only `config.dev.yaml` lists it; adding it to `config.prod.yaml` promotes register entry `D2P-023`. |
 | Remove the guardrail completely | First remove every policy and request reference, then remove its definition. A dangling policy reference can stop LiteLLM from loading successfully. |
 | Remove Presidio from the stack | Only after removing the guardrail and policy references, remove the Analyzer and Anonymizer services and their Compose dependencies. Do not leave a configured guardrail pointing at absent services. |
 
@@ -459,10 +474,13 @@ docker compose up -d --force-recreate presidio-analyzer
 ```
 
 Check both profiles after shared-module changes. Resolve the live policy and
-send representative positive and negative examples:
+send representative positive and negative examples. The development gateway
+resolves `pii-assist`, `pii-restore`, and `presidio-pii` (LiteLLM sorts the
+names). The production gateway resolves no guardrails while it does not list
+`pii-policy`.
 
 ```sh
-curl --fail --silent "https://$LITELLM_PROD_HOST/policies/resolve" \
+curl --fail --silent "https://$LITELLM_DEV_HOST/policies/resolve" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"<configured model>"}'

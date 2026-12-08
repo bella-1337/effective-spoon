@@ -1,0 +1,14 @@
+# The eu-data-protection policy and its attachments
+# (modules/policies/eu-data-protection.yaml): Presidio masks personal data
+# before and after every model call, except the local pii-assist model's own
+# requests. Development only: production attaches no policy, so production
+# prompts reach the providers unmasked unless a caller names the guardrails in
+# its request. Promote by listing pii-policy in config.prod.yaml's
+# x-capabilities (register entry D2P-023).
+x-capability:
+  register: D2P-023
+  requires: []
+  env: [PRESIDIO_ANALYZER_API_BASE, PRESIDIO_ANONYMIZER_API_BASE]
+
+include:
+  - modules/policies/eu-data-protection.yaml

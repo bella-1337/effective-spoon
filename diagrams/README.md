@@ -372,12 +372,12 @@ Source: [`09-data-layer.mmd`](09-data-layer.mmd)
 
 Everything the `prod` profile runs, with its clients and external providers.
 
-Stable production serving with PII controls, isolated state, the region-locked providers, tools, and default observability.
+Stable production serving with isolated state, the region-locked providers, tools, and default observability.
 
 **Request path**
 
 - Clients reach litellm-prod only through Traefik on the production hostname
-- The eu-data-protection policy applies Presidio before and after every model call
+- No PII policy is attached: prompts reach the providers unmasked unless a request names the presidio-pii guardrail
 - The Claude routers ask the Strands Decider on the remote GPU host for a tier, then call that router's tier model from .env
 
 **State and telemetry**
@@ -407,7 +407,7 @@ litellm-dev owns client policy; the remote GPU host serves Strands Decider tier 
 **Request path**
 
 - Clients and the beta Chat UI use the development hostname
-- litellm-dev authenticates, applies policy, and runs the Auto Router
+- litellm-dev authenticates, applies the eu-data-protection policy (Presidio before and after every model call), and runs the Auto Router
 - The Strands Decider returns a tier; the completion goes to that tier's model from .env, inside DATA_SOVEREIGNTY_REGION
 
 **Dev-only services**

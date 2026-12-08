@@ -7,6 +7,7 @@ x-extends: config.base.yaml
 # (docs/dev-to-prod-promotion-register.md). LITELLM_DEV_CAPABILITIES in .env
 # can narrow this list for a run, for example to "none"; it cannot extend it.
 x-capabilities:
+  - pii-policy
   - embeddings
   - semantic-cache
   - vector-store
