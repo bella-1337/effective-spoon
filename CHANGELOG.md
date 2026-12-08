@@ -163,6 +163,9 @@ All notable changes to this stack are recorded here. The format follows
   `zensical serve` refused its live-reload WebSocket because the browser's
   `Origin` was `DOCS_HOST`; Traefik now rewrites `Origin` to localhost along
   with `Host`, so the handshake succeeds.
+- Setting `CLAUDE_ROUTER_CLASSIFIER` (or another shared router setting)
+  without any `CLAUDE_ROUTER_*DEFAULT_MODEL` still stops the gateway, but the
+  message now says that no Claude router is enabled and how to enable one.
 
 ### Security
 

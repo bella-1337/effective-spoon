@@ -398,7 +398,12 @@ def claude_routers(environ: Mapping[str, str], available: set[str]) -> list[dict
             if environ.get(name, "").strip().lower() not in ("", "false", "0", "no")
         ]
         if stray:
-            raise ValueError(f"{', '.join(stray)} need CLAUDE_ROUTER_DEFAULT_MODEL or another router's DEFAULT_MODEL")
+            raise ValueError(
+                f"{', '.join(stray)} only configure the Claude routers, and no router is enabled: set "
+                "CLAUDE_ROUTER_DEFAULT_MODEL (or CLAUDE_ROUTER_HIGH_COMPLEXITY_DEFAULT_MODEL or "
+                "CLAUDE_ROUTER_MAX_COMPLEXITY_DEFAULT_MODEL) to a provider model from BEDROCK_MODELS, "
+                "AZURE_OPENAI_DEPLOYMENTS, or VERTEX_MODELS, or leave these settings empty"
+            )
         return []
     shared = shared_router_config(environ)
     return [
