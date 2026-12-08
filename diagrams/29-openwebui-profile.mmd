@@ -16,7 +16,7 @@ flowchart TD
     LK[("loki<br/>span lines")]:::database
     GF["grafana<br/>Open WebUI folder"]:::frontend
     SX["searxng<br/>internal-only search"]:::backend
-    XB["xberg<br/>MCP extraction · egress policy"]:::backend
+    XB["xberg and its egress proxy<br/>MCP extraction · egress policy"]:::backend
     subgraph OP["openwebui profile — compose.optional.yml"]
       PF["openwebui-preflight<br/>secret and key checks · no network"]:::security
       DI["openwebui-db-init<br/>openwebui role and database"]:::backend
@@ -36,11 +36,12 @@ flowchart TD
   TR ==> OW
   TR --> LL
   OW ==>|"internal · virtual key<br/>X-OpenWebUI-User-Id · -Email"| LL
-  OW -->|"web search · snippets only<br/>bypasses LiteLLM"| SX
+  OW -->|"web search · bypasses LiteLLM"| SX
   OW -->|"MCP /xberg/mcp · same key + user headers"| LL
   LL -->|"key grant mcp_servers: xberg"| XB
   SX --> SE
   XB --> WEB
+  OW -->|"fetch_url · # · Attach Webpage<br/>through Xberg egress policy · bypasses LiteLLM"| XB
   OW --> PG
   OW -.->|"OTLP metrics and spans"| AL
   AL -.->|"remote write"| PM

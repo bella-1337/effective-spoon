@@ -245,7 +245,7 @@ def request_language(request_data: Any) -> str | None:
 def install_presidio_language_shim() -> bool:
     """Make LiteLLM's Presidio guardrail honour the request's language.
 
-    LiteLLM (checked up to 1.111.0-dev.4) runs chat-request guardrails through
+    LiteLLM (checked up to 1.114.0-dev.2) runs chat-request guardrails through
     `apply_guardrail`, which calls `check_pii(..., presidio_config=None)` and so
     analyses every request in the guardrail's fixed `presidio_language`. This
     wraps `check_pii` to use the language in `metadata.guardrail_config` when

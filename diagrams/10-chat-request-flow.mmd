@@ -19,7 +19,7 @@ sequenceDiagram
     alt key invalid or model not allowed
       LL--xC: 401 / 403 through Traefik
     else authorized
-      Note over LL: resolve the eu-data-protection policy: pii-assist, presidio-pii, pii-restore
+      Note over LL: dev only (pii-policy): resolve eu-data-protection: pii-assist, presidio-pii, pii-restore. Prod attaches no policy and skips the masking steps
       opt PII_ASSIST_API_BASE is set and the text is new (cached otherwise)
         LL->>VLM: pre_call: language and personal data in the input
         VLM-->>LL: language (en, de, fr) and items

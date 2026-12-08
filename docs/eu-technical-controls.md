@@ -23,7 +23,12 @@ Both profile roots use LiteLLM's native `include` support:
 - `litellm/modules/search.yaml` defines the internal SearXNG integration.
 - `litellm/modules/guardrails/presidio.yaml` defines bidirectional PII masking.
 - `litellm/modules/policies/eu-data-protection.yaml` defines and globally
-  attaches the `eu-data-protection` policy.
+  attaches the `eu-data-protection` policy. Only the development gateway
+  loads it, through the `pii-policy` capability: the production gateway
+  attaches no policy, so production prompts reach the providers unmasked
+  until register entry
+  [`D2P-023`](dev-to-prod-promotion-register.md#d2p-023---pii-masking-policy) is
+  promoted.
 - `litellm/config.base.yaml` holds the shared privacy settings and module
   includes; `litellm/config.prod.yaml` and `litellm/config.dev.yaml` extend it
   with only profile-specific models, timeouts, and UI behavior.
@@ -32,17 +37,18 @@ Policy attachments are required: defining a policy without attaching it does not
 apply its guardrails. Check the live configuration with:
 
 ```sh
-curl --fail --silent "https://$LITELLM_PROD_HOST/policies/list" \
+curl --fail --silent "https://$LITELLM_DEV_HOST/policies/list" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY"
 
-curl --fail --silent "https://$LITELLM_PROD_HOST/policies/resolve" \
+curl --fail --silent "https://$LITELLM_DEV_HOST/policies/resolve" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"<configured model>"}'
 ```
 
-The resolved policy must include `presidio-pii`. Repeat the check on the
-development hostname after policy changes.
+The development gateway's resolved policy must include `presidio-pii`. The
+same check on the production hostname resolves no guardrails while
+`pii-policy` is development-only.
 
 ## EU model providers
 

@@ -7,6 +7,11 @@ do not use an API client or a coding agent. The stack runs it as the optional
 `openwebui` profile. It reaches the region-locked **production** gateway on the
 internal network and shows only the models that its virtual key may use.
 
+The production gateway attaches no PII masking policy (the `pii-policy`
+capability is development-only; see
+[Presidio PII masking and guardrails](presidio-guardrails.md)), so chats, and
+any personal data in them, reach the provider unmasked.
+
 Open WebUI forwards each signed-in person to LiteLLM. LiteLLM's spend logs,
 customer budgets, and gateway spans then name the person, not the shared
 Open WebUI key. LiteLLM documents this
@@ -174,11 +179,20 @@ fail when a seeded tool server bypasses `litellm-prod` or its bearer key.
 **Web search.** Open WebUI searches the stack's SearXNG itself. Its search
 client cannot call LiteLLM's `/v1/search` endpoint, so these queries skip the
 gateway: LiteLLM does not log them, attribute them to a user, or apply a key
-permission to them. Open WebUI feeds only the result snippets to the model
-(`BYPASS_WEB_SEARCH_WEB_LOADER=true`) and does not fetch the result pages. A
-user who wants a whole page asks the model to extract it with Xberg. Turn web
-search off for everyone in **Admin Panel → Settings → Web Search**, or for a
-group in **Admin Panel → Users → Groups → Permissions → Features**.
+permission to them. What happens next depends on the chat's **Function
+Calling** mode:
+
+- **Native** (the default): with web search switched on in the message box,
+  the model gets Open WebUI's built-in `search_web` and `fetch_url` tools. It
+  searches, then reads whole result pages with `fetch_url`, and can repeat
+  both before it answers. This is Open WebUI's research loop; there is no
+  separate deep-research mode.
+- **Legacy**: Open WebUI writes the search queries, runs them, and feeds only
+  the result snippets to the model (`BYPASS_WEB_SEARCH_WEB_LOADER=true`). It
+  does not fetch the result pages, so answers rest on snippets alone.
+
+Turn web search off for everyone in **Admin Panel → Settings → Web Search**,
+or for a group in **Admin Panel → Users → Groups → Permissions → Features**.
 
 **Xberg extraction.** Every tool call goes through the production gateway, as
 a chat request does:
@@ -190,6 +204,39 @@ a chat request does:
 - Xberg fetches remote URLs under its
   [egress policy](search-extraction-and-caching.md#xberg-egress-policy).
   Every approved user can make it fetch a page, so keep that policy strict.
+
+**Web pages.** A chat reads a web page in one of two ways:
+
+| Way | Fetched by | Controls |
+| --- | --- | --- |
+| The Xberg tool, for example "Extract https://example.org/ with Xberg" | Xberg, through the production gateway and the Xberg egress proxy | `https://` only; the egress proxy refuses private, link-local, and internal addresses, and the sandbox resolver refuses denied domains; the gateway logs each call against the user |
+| `fetch_url` in Native mode, a URL added with `#`, or **Attach Webpage** | Open WebUI, through the same Xberg egress proxy | The same Squid rules and deny lists as Xberg; LiteLLM does not log the fetch |
+
+With both web search and the Xberg tool on, the model usually picks
+`fetch_url`. Xberg's REST API extracts only uploaded files, so it cannot serve
+as Open WebUI's external web loader.
+
+Open WebUI's page fetches go through Xberg's
+[egress policy](search-extraction-and-caching.md#xberg-egress-policy), set in
+`compose.optional.yml`:
+
+- `HTTP_PROXY` and `HTTPS_PROXY` send them to `xberg-egress-proxy`. Squid
+  allows only HTTPS `CONNECT` tunnels to port 443, so `http://` pages fail. It
+  resolves names through the sandbox resolver, so denied domains and internal
+  service names fail, and it refuses private, loopback, link-local, and IP-address
+  destinations.
+- `ENABLE_LOCAL_WEB_FETCH=true` turns off Open WebUI's own private-address
+  check. That check also refused the proxy, whose address is private, so
+  Squid takes its place.
+- `NO_PROXY` lists the stack services Open WebUI calls directly: `litellm-prod`,
+  `searxng`, `openwebui-xberg`, `alloy`, `postgres`, and loopback.
+  `WEB_FETCH_FILTER_LIST` refuses each of them as a page to fetch. The
+  repository contracts fail when a `NO_PROXY` entry is not blocked.
+- Keep **Trust Proxy Environment** on under
+  **Admin Panel → Settings → Web Search**. Turned off, Open WebUI ignores the
+  proxy and fetches pages directly, with no private-address check. The
+  `openwebui` container keeps a direct route to the internet through `edge`,
+  which Traefik needs.
 
 The model must support tool calling. Open WebUI's **Function Calling** mode is
 **Native** by default, which uses the model's own tool calls; **Legacy** works
@@ -268,6 +315,7 @@ still load, and delete the old key.
 | Uploaded files and their vector index | `openwebui-data` volume | Extracted on the host by `openwebui-xberg` and embedded with the bundled model; nothing is sent to Hugging Face |
 | User ID and email | LiteLLM `LiteLLM_SpendLogs` (`user`, `end_user`) and `LiteLLM_EndUserTable` | Personal data: kept for `maximum_spend_logs_retention_period` (180 days) and in database backups |
 | Web search queries | Sent from Open WebUI to SearXNG, which forwards them to its public search engines | Not logged by LiteLLM; see [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use) |
+| Pages read with `fetch_url`, `#`, or **Attach Webpage** | Fetched by Open WebUI through the Xberg egress proxy | Not logged by LiteLLM; the proxy logs the host name of each request |
 
 Requests from Open WebUI pass the same Presidio guardrails and region lock as
 any other production request. Administrators can read every user's chats in
@@ -385,6 +433,9 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | A user cannot chat after signing up | Their account is `pending`: approve it under **Admin Panel → Users** |
 | **Xberg extraction** is missing or lists no tools | The key lacks the MCP grant: check `object_permission` in `GET /key/info`, then press **Verify Connection** on the connection under **Admin Panel → Settings → Integrations → Tools** |
 | The model never calls a tool | The model does not support tool calling: try **Function Calling** **Legacy** in the chat's advanced parameters, or another model |
+| Every reply is a fixed "mock response", Xberg is never called, and attached files are ignored | The chat uses a mock model, such as a `test-model` with `mock_response` added in the LiteLLM Admin UI. It makes no provider call, so it cannot call tools or read files. Choose a region-locked provider model from `.env`; the Xberg tool and upload extraction need nothing else |
+| The Xberg tool returns `ssrf_policy_violation` or `error sending request` | The URL is `http://`, an internal or private address, or a denied domain, or the egress proxy cannot reach the site: check `docker compose logs xberg-egress-proxy` for `TCP_DENIED` or a `503`, and see [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy) |
+| A web page fails to load with `fetch_url`, `#`, or **Attach Webpage**, or loads as Squid's "The requested URL could not be retrieved" page | The URL is `http://`, an internal or private address, or a denied domain, or the proxy cannot reach the site: check `docker compose logs xberg-egress-proxy` for `TCP_DENIED` or a `503`. If no request reaches the proxy, check that **Trust Proxy Environment** is on under **Admin Panel → Settings → Web Search** |
 | Web search returns nothing | `docker compose logs searxng`; check the SearXNG URL under **Admin Panel → Settings → Web Search** |
 | An upload fails with `Error loading document` | `docker compose logs openwebui-xberg`. A file larger than `XBERG_MAX_REQUEST_BODY_BYTES` is refused; if `openwebui-xberg` is down, start it with the profile |
 | Changed tool or search settings in `compose.optional.yml` have no effect | The database owns them after the first start: see [Settings owned by the database](#settings-owned-by-the-database) |

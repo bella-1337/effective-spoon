@@ -8,7 +8,7 @@ flowchart TD
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>TLS · production hostname"]:::cloud
-    LP["litellm-prod<br/>keys · budgets · policies"]:::backend
+    LP["litellm-prod<br/>keys · budgets · no PII policy"]:::backend
     PR["Presidio<br/>analyzer · anonymizer"]:::security
     SX["SearXNG<br/>internal web search"]:::backend
     XB["Xberg MCP<br/>read-only extraction tools"]:::backend
@@ -24,7 +24,7 @@ flowchart TD
 
   USR ==>|"HTTPS"| TR
   TR ==> LP
-  LP -->|"PII policy"| PR
+  LP -.->|"only when a request<br/>names the guardrail"| PR
   LP -->|"web search"| SX
   LP -->|"MCP tools"| XB
   LP -->|"state and spend"| PG

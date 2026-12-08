@@ -136,7 +136,14 @@ body {
    Home page hero (the hero block in docs-site/overrides/main.html): a
    full-width band with a layered backdrop (base gradient, blueprint grid
    fading out from the illustration, circuit traces, a dot field, colour
-   glows, and a slow scan line) and the isometric stack illustration. */
+   glows, and a slow scan line) and the animated request-path diagram
+   (docs-site/overrides/partials/hero-stack.html, an inline SVG with one info
+   card per component). The diagram is drawn at about its own size or larger
+   so its text stays sharp: beside the text in the larger column from 60em,
+   full width under the text below that, and at its own 560 px in a sideways
+   scroller on phones, where shrinking it would make the labels unreadable.
+   It does not float: a transformed layer is rasterised and moved by
+   fractions of a pixel, which softens the text. */
 
 .docs-hero {
   --hero-edge: #fbbf24;
@@ -299,7 +306,6 @@ body {
 
 .docs-hero__art {
   position: relative;
-  display: none;
 }
 .docs-hero__art::before {
   /* Soft floor shadow under the stack. */
@@ -313,33 +319,128 @@ body {
   background: radial-gradient(closest-side, #22d3ee33, transparent);
   filter: blur(8px);
 }
-.docs-hero__art img {
+.hero-map {
   position: relative;
+  max-width: 42rem;
+  margin-inline: auto;
+}
+.hero-map__svg {
   display: block;
   width: 100%;
   height: auto;
-  animation: docs-float 7s ease-in-out infinite;
+  shape-rendering: geometricPrecision;
+  text-rendering: geometricPrecision;
+}
+.md-typeset .docs-hero__hint {
+  display: none;
+  margin: 0.4rem 0 0;
+  color: #64748b;
+  font-size: 0.6rem;
+  text-align: center;
+}
+/* Phones: keep the diagram at its own size and let it scroll sideways inside
+   the hero; the page itself does not scroll sideways. */
+@media screen and (max-width: 39.9375em) {
+  .docs-hero__art {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .hero-map {
+    width: 560px;
+    max-width: none;
+  }
+  .md-typeset .docs-hero__hint {
+    display: block;
+  }
 }
 
-@keyframes docs-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+/* Info cards of the hero diagram: hidden until their component is hovered or
+   focused (the rules that show them are in the partial, next to the SVG).
+   A card stays open while hovered, and closes 0.4 s after the pointer leaves,
+   so the pointer can cross the gap and click the card's guide link. A hidden
+   card takes no pointer events (visibility: hidden). */
+.md-typeset .hero-card {
+  position: absolute;
+  z-index: 2;
+  width: min(16rem, 62%);
+  padding: 0.55rem 0.7rem 0.5rem;
+  border: 1px solid #22d3ee66;
+  border-radius: 0.5rem;
+  background: #020617f2;
+  box-shadow: 0 0.6rem 1.6rem -0.4rem #000c, 0 0 0 1px #0f172a;
+  color: #cbd5e1;
+  font-size: 0.58rem;
+  line-height: 1.45;
+  visibility: hidden;
+  opacity: 0;
+  transition: visibility 0s linear 0.4s, opacity 0s linear 0.4s;
+}
+.md-typeset .hero-card:is(:hover, :focus-within) {
+  z-index: 3;
+}
+.md-typeset .hero-card p {
+  margin: 0 0 0.35em;
+}
+.md-typeset .hero-card p:last-child {
+  margin-bottom: 0;
+}
+.md-typeset .hero-card__title {
+  color: #f8fafc;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.hero-card__tag {
+  display: inline-block;
+  margin-left: 0.3em;
+  padding: 0 0.5em;
+  border: 1px solid #94a3b866;
+  border-radius: 999px;
+  color: #a5f3fc;
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: 0.1em;
+}
+.md-typeset .hero-card__meta {
+  color: #94a3b8;
+}
+.md-typeset .hero-card__guide {
+  color: #67e8f9;
+  font-weight: 600;
+}
+.md-typeset .hero-card__guide a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.md-typeset .hero-card__guide a:is(:hover, :focus-visible) {
+  color: #f8fafc;
+}
+.md-typeset .hero-card code {
+  padding: 0 0.25em;
+  border-radius: 0.2em;
+  background: #ffffff14;
+  color: #e2e8f0;
+  font-size: 0.92em;
+  word-break: break-word;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .md-typeset .hero-card {
+    transition: visibility 0s linear 0.55s, opacity 0.15s ease 0.4s;
+  }
 }
 
 @media screen and (min-width: 60em) {
   .docs-hero__inner {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     padding: 3rem 0.8rem 2.6rem;
-  }
-  .docs-hero__art {
-    display: block;
   }
 }
 
 /* Motion is decoration only. */
 @media (prefers-reduced-motion: reduce) {
-  .docs-hero::after,
-  .docs-hero__art img {
+  .docs-hero::after {
     animation: none;
   }
 }

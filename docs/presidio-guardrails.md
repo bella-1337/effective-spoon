@@ -10,11 +10,20 @@ Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
 to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
-Both LiteLLM profiles use the internal Presidio Analyzer and Anonymizer through
-the `presidio-pii` guardrail. It runs in `pre_call` and `post_call` modes by
-the globally attached `eu-data-protection` policy, masks detected PII in
-English, German, or French before input reaches the model provider and before
-output reaches the user. When a local model is configured, the
+Both LiteLLM profiles define the `presidio-pii` guardrail, which uses the
+internal Presidio Analyzer and Anonymizer. Only the development gateway applies
+it to every request: there the `eu-data-protection` policy, attached by the
+dev-only `pii-policy` capability, runs it in `pre_call` and `post_call` modes
+and masks detected PII in English, German, or French before input reaches the
+model provider and before output reaches the user.
+
+The production gateway attaches no policy. Its prompts, and any personal data
+in them, reach the region-locked providers unmasked unless a client selects the
+guardrail in its request, as shown below. To mask production traffic, promote
+the capability as described in
+[`D2P-023`](dev-to-prod-promotion-register.md#d2p-023---pii-masking-policy).
+
+When a local model is configured, the
 [`pii-assist` guardrail](#local-model-assist) runs first: it chooses each
 request's language and masks personal data Presidio's recognizers miss. The
 analyzer's NLP configuration maps spaCy's person, place, date, and nationality
@@ -95,7 +104,7 @@ must not match, and checks that crafted 100 KB inputs stay fast.
 
 Other values are ignored. LiteLLM itself drops this setting on chat requests
 (its `apply_guardrail` path passes no per-request config, checked up to
-1.111.0-dev.4); `litellm/modules/pii_assist.py` installs a small compatibility
+1.114.0-dev.2); `litellm/modules/pii_assist.py` installs a small compatibility
 shim that restores it, and also stops the German and French models from
 re-detecting placeholders such as `<LOCATION>`. If a LiteLLM upgrade changes
 the patched method, the shim is not installed, a warning is logged, and
@@ -165,7 +174,7 @@ and they are gone when the request ends. As a result:
   cannot be matched to find the same person across requests.
 
 `litellm/modules/pii_vault.py` implements it. It wraps two methods of
-LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.111.0-dev.4); if an
+LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.114.0-dev.2); if an
 upgrade changes them, the wrapper is not installed, a warning is logged, and
 masking stays one-way. `pii-restore` is defined right after `presidio-pii` in
 `litellm/modules/guardrails/presidio.yaml` and listed after it in the policy,
@@ -281,12 +290,15 @@ Guardrail behavior is owned by three repository files:
    its execution modes, Presidio endpoints, language, filtering scope, and
    per-entity confidence thresholds.
 2. `litellm/modules/policies/eu-data-protection.yaml` adds that guardrail to a
-   policy and attaches the policy globally.
+   policy and attaches the policy globally in the gateways that load it.
 3. `presidio/analyzer.yaml` controls the analyzer's NLP model and maps model
    labels such as `PER` and `ORG` to Presidio entities.
 
 `litellm/config.base.yaml`, which both profile configurations extend,
-includes the guardrail and policy modules. A name must match exactly across the guardrail
+includes the guardrail modules. The policy module is included only by the
+`pii-policy` capability (`litellm/modules/capabilities/pii-policy.yaml`), which
+`config.dev.yaml` lists in `x-capabilities` and `config.prod.yaml` does not.
+A name must match exactly across the guardrail
 definition, policy, and any request that selects it explicitly.
 
 ### Change the existing Presidio guardrail
@@ -377,6 +389,10 @@ Use the least destructive option that matches the intended change:
   guardrail that remains defined.
 - **Disable the entire global policy:** remove its entry from
   `policy_attachments`. The policy remains defined but is not applied.
+- **Choose which gateway masks:** list `pii-policy` in a profile's
+  `x-capabilities` to attach the policy there, or remove it to stop. Today
+  only `config.dev.yaml` lists it; adding it to `config.prod.yaml` promotes
+  register entry `D2P-023`.
 - **Remove the guardrail completely:** first remove every policy and request
   reference, then remove its definition. A dangling policy reference can stop
   LiteLLM from loading successfully.
@@ -405,10 +421,13 @@ docker compose up -d --force-recreate presidio-analyzer
 ```
 
 Check both profiles after shared-module changes. Resolve the live policy and
-send representative positive and negative examples:
+send representative positive and negative examples. The development gateway
+resolves `pii-assist`, `pii-restore`, and `presidio-pii` (LiteLLM sorts the
+names); the production gateway resolves no guardrails while it does not list
+`pii-policy`:
 
 ```sh
-curl --fail --silent "https://$LITELLM_PROD_HOST/policies/resolve" \
+curl --fail --silent "https://$LITELLM_DEV_HOST/policies/resolve" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"<configured model>"}'

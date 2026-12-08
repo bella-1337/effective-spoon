@@ -14,7 +14,9 @@ It provides:
 - locally trusted HTTPS termination;
 - separate production and development LiteLLM profiles;
 - PII masking through Microsoft Presidio in English, German, and French, with
-  optional language and personal-data detection by a local model;
+  optional language and personal-data detection by a local model, applied to
+  every request in the development gateway only (production attaches no
+  masking policy);
 - PostgreSQL-backed LiteLLM state and spend records;
 - Strands Decider-assisted coding routing, Qdrant-backed semantic caching, and
   pgvector-backed shared RAG;
@@ -214,7 +216,10 @@ share exists once:
    `MODEL_EFFORT_VARIANTS` entry, and scores the request locally if the Decider
    fails or times out. Each router exists only when its `DEFAULT_MODEL` is
    set.
-5. The `eu-data-protection` policy runs two guardrails. When
+5. In the development gateway, the `eu-data-protection` policy (the
+   `pii-policy` capability) runs two guardrails. The production gateway
+   attaches no policy, so its prompts skip this step and reach the provider
+   unmasked unless a request names the guardrails. When
    `PII_ASSIST_API_BASE` is set, `pii-assist` first asks the local
    `pii-assist` model (served by your own vLLM server on the Docker host or a
    private network, never a cloud API) for the prompt's language and personal

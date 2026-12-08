@@ -9,11 +9,11 @@ development configuration into production.
 
 | Field | Value |
 | --- | --- |
-| Register tag | `dev-to-prod-register/v1.0.1` |
+| Register tag | `dev-to-prod-register/v1.1.0` |
 | Snapshot date | `2026-11-16` |
 | Repository baseline | `b231bf4` |
 | Production LiteLLM image | `v1.108.9@sha256:d817e8e4d6698aad9f3d40b6ccbcaa1cde6c8256cb59867553f07383da3d6608` |
-| Development LiteLLM image | `v1.111.0-dev.4@sha256:f38bf0888c091db9079396e17fc8f028d6b75cd26c3e8cb45c5fbdd1f3b66f87` (nightly) |
+| Development LiteLLM image | `v1.114.0-dev.2@sha256:5ff80ba4740ce68e56c176fb85498f73a26d7250d859a185df31d01c4ae243de` (nightly) |
 
 Increment the register tag when the inventory, status model, or promotion
 requirements change:
@@ -54,7 +54,7 @@ and the repository regression checks. Release notes alone are not sufficient.
 The gateway side of several entries is a capability module in
 `litellm/modules/capabilities/`: `D2P-005` `mcp-tool-filter`, `D2P-006`
 `semantic-cache`, `D2P-008` `embeddings`, `D2P-009` `vector-store`, and
-`D2P-012` `xberg-index`. Each module names its entry (`register:`), the
+`D2P-012` `xberg-index`, and `D2P-023` `pii-policy`. Each module names its entry (`register:`), the
 capabilities it requires, and the environment it needs. `config.dev.yaml`
 lists them in `x-capabilities`. Promoting one means listing it in
 `config.prod.yaml`'s `x-capabilities` in a reviewed change, providing its
@@ -104,6 +104,7 @@ module without a register entry and a config that lists an unknown module.
 | `D2P-020` | Feature verification scripts | `dev-only` | not version-gated | tooling |
 | `D2P-021` | Upgrade compatibility assertions | `dev-only` | not version-gated | tooling |
 | `D2P-022` | Multi-service rollback coverage | `dev-only` | not version-gated | tooling |
+| `D2P-023` | PII masking policy | `dev-only` | not version-gated | config |
 
 ## Capability plans
 
@@ -478,6 +479,30 @@ Promotion plan:
 3. Define rollback order: disable feature, stop ingestion/workers, restore
    compatible configuration and images, then restore data only if required.
 4. Test image-only and data-restoring rollback paths.
+
+### D2P-023 - PII masking policy
+
+Tags: `register-added:v1.1.0`, `state:dev-only`,
+`stable-support:not-version-gated`, `activation:config`.
+
+The `pii-policy` capability attaches the `eu-data-protection` policy
+(`litellm/modules/policies/eu-data-protection.yaml`) in dev only: Presidio
+masks personal data before and after every model call, with `pii-assist`
+before it and `pii-restore` after it, and the local `pii-assist` model is
+exempt. Prod defines the same guardrails but attaches no policy, so
+production prompts reach the region-locked providers unmasked unless a caller
+names the guardrails in its request.
+
+Promotion plan:
+
+1. Confirm that production needs masking before the provider call, for
+   example from a data protection impact assessment.
+2. Check Presidio capacity and latency for production traffic, including the
+   German and French pipelines.
+3. List `pii-policy` in `config.prod.yaml`'s `x-capabilities` and recreate
+   `litellm-prod`.
+4. Run `./scripts/maintenance.py upgrade-verify --only presidio`, with its
+   expected prod result changed to the three guardrails.
 
 ## Recurring release workflow
 

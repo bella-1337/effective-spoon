@@ -202,17 +202,22 @@ def static_checks(report: Reporter) -> None:
         match.group(1)
         for match in re.finditer(r"^\s*-\s*([A-Za-z0-9_.-]+)\s*$", policy_text, re.M)
     }
+    # The guardrails are defined in both profiles; the policy that applies them
+    # is the dev-only pii-policy capability (register entry D2P-023).
+    def includes(text: str, module: str) -> bool:
+        return re.search(fr"^\s*-\s*modules/{module}\s*$", text, re.M) is not None
+
     guard_ok = all((
         bool(guard_name), bool(policy_name), "guardrails:" in guard_text, "policies:" in policy_text,
         "policy_attachments:" in policy_text, guard_name in policy_entries,
-        *[re.search(fr"^\s*-\s*modules/{module}\s*$", text, re.M) is not None
-          for text in (prod_text, dev_text)
-          for module in ("guardrails/presidio.yaml", "policies/eu-data-protection.yaml")],
+        includes(prod_text, "guardrails/presidio.yaml"), includes(dev_text, "guardrails/presidio.yaml"),
+        includes(dev_text, "policies/eu-data-protection.yaml"),
+        not includes(prod_text, "policies/eu-data-protection.yaml"),
     ))
     if guard_ok:
-        report.pass_(f"Guardrail and policy modules are declared, cross-referenced ('{guard_name}' in policy '{policy_name}'), and included by both profiles")
+        report.pass_(f"Guardrail modules are in both profiles; policy '{policy_name}' (with '{guard_name}') is attached in dev only")
     else:
-        report.fail_("Guardrail and policy modules are declared, cross-referenced, and included by both profiles")
+        report.fail_("Guardrail modules are in both profiles, and the data-protection policy is attached in dev only")
     vector_section = re.search(r"^vector_store_registry:\n(?P<body>(?:^(?!\S).*$\n?)*)", dev_text, re.M)
     vector_ok = (
         vector_section is not None
@@ -326,7 +331,7 @@ def static_checks(report: Reporter) -> None:
         "envoyproxy/envoy" not in compose_text,
     ))
     (report.pass_ if isolation_ok else report.fail_)("Development and production services, databases, hostnames, and model lists remain isolated in the rendered Compose model")
-    (report.pass_ if region_lock_ok(prod_text, dev_text, compose_text) else report.fail_)(
+    (report.pass_ if region_lock_ok(prod_text, dev_text, json.dumps(without_gateway_clients(compose_model()))) else report.fail_)(
         "Cloud models come only from the region-locked environment wiring, and no direct OpenAI credential remains"
     )
 
@@ -334,7 +339,10 @@ def static_checks(report: Reporter) -> None:
 # Model routes allowed in the static configs: self-hosted models only. Every
 # cloud model must come from sovereign_models.py, which locks it to
 # DATA_SOVEREIGNTY_REGION.
-STATIC_MODEL_PREFIXES = ("hosted_vllm/",)
+# Self-hosted models only. strands_decider/ is the GPU host's Decider: the
+# launcher accepts only an https:// base URL for it, so the provider's AWS
+# AgentCore runtime ARNs, which would leave the host, are refused.
+STATIC_MODEL_PREFIXES = ("hosted_vllm/", "strands_decider/")
 
 
 def load_sovereign_models() -> Any:
@@ -366,6 +374,25 @@ def region_policies_stay_in_region(module: Any) -> bool:
         if any(name.startswith(azure_excluded[region]) for name in policy.azure_regions):
             return False
     return True
+
+
+# Clients whose OpenAI-compatible key is a LiteLLM virtual key for this base
+# URL, not a credential for OpenAI itself.
+GATEWAY_CLIENT_BASE_URLS = {"openwebui": "http://litellm-prod:4000/v1"}
+
+
+def without_gateway_clients(model: dict[str, Any]) -> dict[str, Any]:
+    """Drop OPENAI_API_KEY from services that send it only to the gateway."""
+    services = dict(model.get("services") or {})
+    for name, base_url in GATEWAY_CLIENT_BASE_URLS.items():
+        service = services.get(name)
+        environment = service.get("environment") if isinstance(service, dict) else None
+        if isinstance(environment, dict) and environment.get("OPENAI_API_BASE_URL") == base_url:
+            services[name] = {
+                **service,
+                "environment": {key: value for key, value in environment.items() if key != "OPENAI_API_KEY"},
+            }
+    return {**model, "services": services}
 
 
 def region_lock_ok(prod_text: str, dev_text: str, compose_text: str) -> bool:
@@ -776,21 +803,24 @@ def main() -> None:
                            if "guardrail_name:" in line), "")
         policy_name = next((line.strip().rstrip(":") for line in POLICIES.read_text().splitlines()
                             if re.fullmatch(r"  [A-Za-z0-9_-]+:", line)), "")
+        # The policy is the dev-only pii-policy capability (register entry
+        # D2P-023), so only the dev validator output names it.
         evidence = all(
             "Search Tools:" in output
             and (not search_name or contains_exact(output, search_name))
-            and re.search(r"Policy Engine", output, re.I) is not None
-            and (not policy_name or contains_exact(output, policy_name))
-            and (not guard_name or contains_exact(output, guard_name))
             for output in (prod_output, dev_output)
+        ) and (
+            re.search(r"Policy Engine", dev_output, re.I) is not None
+            and (not policy_name or contains_exact(dev_output, policy_name))
+            and (not guard_name or contains_exact(dev_output, guard_name))
         )
         if evidence:
-            report.pass_("Candidate image's own output confirms it recognizes the modular search tool and the guardrail/policy modules in both profiles")
+            report.pass_("Candidate image's own output confirms it recognizes the modular search tool in both profiles and the guardrail policy in dev")
         else:
             report.fail_(
-                "Candidate image's own output confirms it recognizes the modular search tool and the guardrail/policy modules in both profiles",
-                f"expected 'Search Tools:' with '{search_name}' and 'Policy Engine' with policy "
-                f"'{policy_name}' and guardrail '{guard_name}' in the validator output for both configs",
+                "Candidate image's own output confirms it recognizes the modular search tool in both profiles and the guardrail policy in dev",
+                f"expected 'Search Tools:' with '{search_name}' in the validator output for both configs, "
+                f"and 'Policy Engine' with policy '{policy_name}' and guardrail '{guard_name}' for dev",
             )
         identifiers = ["pg_vector", "presidio", "searxng", "qdrant-semantic", "semantic_cache_scope",
                        "maximum_spend_logs_retention_period",
@@ -828,7 +858,7 @@ def main() -> None:
         for message in (
             "Candidate image loads the prepared litellm/config.prod.yaml runtime config without error",
             "Candidate image loads the prepared litellm/config.dev.yaml runtime config without error",
-            "Candidate image's own output confirms it recognizes the modular search tool and the guardrail/policy modules in both profiles",
+            "Candidate image's own output confirms it recognizes the modular search tool in both profiles and the guardrail policy in dev",
             "Candidate image's installed package recognizes the provider, OTel, and privacy/retention identifiers this repository depends on",
             "Production and development candidate-image validations ran in fully isolated containers without leaking one profile's models into the other",
         ):

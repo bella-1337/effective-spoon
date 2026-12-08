@@ -49,9 +49,15 @@ All notable changes to this stack are recorded here. The format follows
     ["xberg"]`. Open WebUI forwards the user on tool calls too. Web search
     calls SearXNG directly, because Open WebUI's search client cannot use
     LiteLLM's `/v1/search`; those queries are not logged or attributed by
-    LiteLLM, and Open WebUI uses the snippets without fetching the pages.
-    The reference stack has no search or MCP tools. Contracts keep the
-    SearXNG URL internal, the page loader off, and every seeded tool server
+    LiteLLM. In Native function calling the model also gets Open WebUI's
+    `fetch_url` and reads whole result pages; those fetches, `#` URLs, and
+    **Attach Webpage** go through Xberg's egress proxy (`HTTPS_PROXY`), so
+    the same Squid rules and deny lists apply. Open WebUI's own
+    private-address check is off (`ENABLE_LOCAL_WEB_FETCH`) because it also
+    refused the proxy, and `WEB_FETCH_FILTER_LIST` refuses every `NO_PROXY`
+    stack service as a page. The reference stack has no search or MCP tools.
+    Contracts keep the SearXNG URL internal, page fetches on the proxy with
+    every `NO_PROXY` host blocked, and every seeded tool server
     behind `litellm-prod` with a bearer key; the preflight limits the key to
     characters safe in the tool-server JSON. Open WebUI keeps these settings
     in its database after the first start, so the guide covers changing and
@@ -77,6 +83,31 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- The `eu-data-protection` PII masking policy and its attachments are
+  development-only: the new `pii-policy` capability
+  (`litellm/modules/capabilities/pii-policy.yaml`, register entry
+  `D2P-023`) includes the policy, and only `config.dev.yaml` lists it.
+  **Production no longer masks personal data:** `litellm-prod`, and so Open
+  WebUI, sends prompts to the providers unmasked unless a request names the
+  guardrails. Both gateways still define `pii-assist`, `presidio-pii`, and
+  `pii-restore`. Promote the capability to mask production again.
+  `upgrade-check` now requires the policy in dev and rejects it in prod, and
+  `upgrade-verify` expects dev to resolve the three guardrails and prod none,
+  comparing them as a set because LiteLLM returns them sorted.
+- Development LiteLLM follows the nightly channel from `v1.111.0-dev.4` to
+  `v1.114.0-dev.2`, still pinned by digest. It passes the upgrade
+  compatibility check; the Presidio language shim and reversible PII masking
+  both install on it, and the Lens adapter is still included.
+- The docs home page hero is an animated diagram of a request's path: API
+  clients or the optional Open WebUI, through Traefik, PII masking, and the
+  Claude router to a region-locked model and back, with telemetry flowing
+  to Grafana. Under reduced motion it is a still diagram. Hovering or
+  focusing a component highlights its links and shows a card with its role,
+  profile, and port, linking to its guide; it is inline SVG and CSS only, so
+  the docs site's Content-Security-Policy is unchanged. The diagram is drawn
+  at its own size or larger at every width so its text stays sharp: beside
+  the text on wide screens, under it on tablets, and in a sideways scroller
+  on phones.
 - The Claude routers classify with Strands Decider v2 E4B
   (`StrandsAgents/strands-decider-E4B-gemma4-v2-2611`) instead of D3-mini.
   It runs only on the remote GPU host, from an image this repository builds
@@ -156,6 +187,19 @@ All notable changes to this stack are recorded here. The format follows
 
   Delete the `LANGFUSE_*` and `LITELLM_LANGFUSE` values from `.env` and
   `.env.optional`, and the two Langfuse DNS records.
+
+### Fixed
+
+- `./scripts/maintenance.py upgrade-check` no longer fails the region-lock
+  check on a correct stack: it accepts the `strands_decider/` models, and it
+  ignores Open WebUI's `OPENAI_API_KEY`, which only reaches the gateway.
+- The `docs` profile's tab title no longer stays "Waiting for connection".
+  `zensical serve` refused its live-reload WebSocket because the browser's
+  `Origin` was `DOCS_HOST`; Traefik now rewrites `Origin` to localhost along
+  with `Host`, so the handshake succeeds.
+- Setting `CLAUDE_ROUTER_CLASSIFIER` (or another shared router setting)
+  without any `CLAUDE_ROUTER_*DEFAULT_MODEL` still stops the gateway, but the
+  message now says that no Claude router is enabled and how to enable one.
 
 ### Security
 

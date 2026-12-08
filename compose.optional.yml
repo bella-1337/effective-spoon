@@ -427,12 +427,27 @@ services:
       # See docs/open-webui.md#tools.
       #
       # Web search: Open WebUI queries the stack's SearXNG directly over the
-      # internal network and uses the result snippets only. It does not fetch
-      # the result pages; a model fetches a page through the Xberg tool below.
+      # internal network. Legacy function calling uses the result snippets
+      # only; Native function calling also gives the model fetch_url.
       ENABLE_WEB_SEARCH: "true"
       WEB_SEARCH_ENGINE: searxng
       SEARXNG_QUERY_URL: http://searxng:8080/search
       BYPASS_WEB_SEARCH_WEB_LOADER: "true"
+      # Web pages (fetch_url, "#" URLs, Attach Webpage) leave through Xberg's
+      # egress proxy, so Squid applies the same HTTPS-only rule, private and
+      # internal address blocks, and deny lists as it does for Xberg. Open
+      # WebUI refuses to connect to a private address, which is what the proxy
+      # has, so its own address check is off (ENABLE_LOCAL_WEB_FETCH) and
+      # Squid takes its place. The stack services Open WebUI calls directly
+      # skip the proxy (NO_PROXY); the filter list refuses each of them, and
+      # loopback, as a page to fetch. The Web Search setting "Trust Proxy
+      # Environment" must stay on: off, pages would be fetched directly with
+      # no address check. See docs/open-webui.md#tools.
+      HTTP_PROXY: http://xberg-egress-proxy:3128
+      HTTPS_PROXY: http://xberg-egress-proxy:3128
+      NO_PROXY: localhost,127.0.0.1,litellm-prod,searxng,openwebui-xberg,alloy,postgres
+      ENABLE_LOCAL_WEB_FETCH: "true"
+      WEB_FETCH_FILTER_LIST: "!localhost,!127.0.0.0/8,!::1,!litellm-prod,!searxng,!openwebui-xberg,!alloy,!postgres,!xberg-egress-proxy"
       # Xberg extraction: through the production gateway's MCP endpoint with
       # Open WebUI's own key, which needs object_permission.mcp_servers
       # ["xberg"]. Open WebUI forwards the signed-in user on each tool call,
@@ -485,8 +500,14 @@ services:
       openwebui-xberg:
         condition: service_healthy
         required: false
-    # xberg-sandbox only to reach openwebui-xberg; it is internal, so it adds
-    # no route out.
+      # Chats work without it; web pages fail to load until it is healthy.
+      xberg-egress-proxy:
+        condition: service_healthy
+        required: false
+    # xberg-sandbox to reach openwebui-xberg and xberg-egress-proxy; it is
+    # internal, so it adds no route out. Traefik needs edge, which is not
+    # internal: anything Open WebUI fetches without the proxy has a direct
+    # route out.
     networks: [edge, internal, xberg-sandbox]
     # Not read_only: Open WebUI rewrites its static branding files under
     # /app/backend/open_webui/static at every start. It still runs without
@@ -573,8 +594,12 @@ services:
       - traefik.http.middlewares.docs-headers.headers.customResponseHeaders.X-Robots-Tag=noindex, nofollow, noarchive
       # `zensical serve` answers only requests for localhost (DNS-rebinding
       # protection) and returns 400 for DOCS_HOST, so Traefik passes the
-      # request on with the Host it accepts.
+      # request on with the Host it accepts. Its live-reload WebSocket also
+      # checks Origin; without this rewrite the handshake fails with 400 and
+      # every tab keeps the title "Waiting for connection". The socket only
+      # announces file changes, which never happen in the read-only image.
       - traefik.http.middlewares.docs-host.headers.customRequestHeaders.Host=localhost:8000
+      - traefik.http.middlewares.docs-host.headers.customRequestHeaders.Origin=http://localhost:8000
 
   # ---------------------------------------------------------------------------
   # bge-m3 profile: BGE-M3 embeddings on this host's NVIDIA GPU, for litellm-dev

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 from pathlib import Path
@@ -46,7 +47,8 @@ OPENWEBUI_SERVICES = ("openwebui-preflight", "openwebui-db-init", "openwebui")
 
 
 # Settings that keep Open WebUI on the region-locked production gateway, with
-# forwarded user identity and no outbound calls of its own.
+# forwarded user identity, and send its own web fetches through Xberg's egress
+# proxy.
 OPENWEBUI_REQUIRED_ENVIRONMENT = {
     "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
     "ENABLE_OLLAMA_API": "false",
@@ -61,6 +63,12 @@ OPENWEBUI_REQUIRED_ENVIRONMENT = {
     "WEB_SEARCH_ENGINE": "searxng",
     "SEARXNG_QUERY_URL": "http://searxng:8080/search",
     "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
+    # Web pages leave through Squid, which takes the place of Open WebUI's own
+    # address check; ENABLE_LOCAL_WEB_FETCH turns that check off so Open WebUI
+    # can reach the proxy's private address.
+    "HTTP_PROXY": "http://xberg-egress-proxy:3128",
+    "HTTPS_PROXY": "http://xberg-egress-proxy:3128",
+    "ENABLE_LOCAL_WEB_FETCH": "true",
     # Uploaded files are extracted by the sandboxed openwebui-xberg.
     "CONTENT_EXTRACTION_ENGINE": "external",
     "EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000",
@@ -72,7 +80,8 @@ OPENWEBUI_REQUIRED_ENVIRONMENT = {
     "OTEL_EXPORTER_OTLP_ENDPOINT": "http://alloy:4317",
 }
 
-# Open WebUI joins xberg-sandbox only to reach openwebui-xberg.
+# Open WebUI joins xberg-sandbox only to reach openwebui-xberg and the egress
+# proxy.
 OPENWEBUI_NETWORKS = {"edge", "internal", "xberg-sandbox"}
 XBERG_PROXY_ENVIRONMENT = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
 
@@ -498,6 +507,7 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
     ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
         failures.append("Open WebUI must use its own openwebui role and database in postgres")
     failures.extend(openwebui_tool_server_failures(environment.get("TOOL_SERVER_CONNECTIONS")))
+    failures.extend(openwebui_web_fetch_failures(environment))
     failures.extend(openwebui_xberg_failures(services))
     return failures
 
@@ -558,6 +568,49 @@ def openwebui_xberg_failures(services: Mapping[str, Any]) -> list[str]:
         }
         if not any(target == "/etc/xberg/xberg.toml" for _, target in sandbox_mounts & extractor_mounts):
             failures.append("openwebui-xberg must mount the same SSRF policy file as xberg")
+    return failures
+
+
+def _filter_entry_blocks(entry: str, blocked: str) -> bool:
+    """Whether a WEB_FETCH_FILTER_LIST block entry covers a NO_PROXY entry."""
+    try:
+        network = ipaddress.ip_network(blocked, strict=False)
+    except ValueError:
+        network = None
+    if network is not None:
+        try:
+            return ipaddress.ip_address(entry) in network
+        except ValueError:
+            return False
+    return entry == blocked or entry.endswith("." + blocked)
+
+
+def openwebui_web_fetch_failures(environment: Mapping[str, Any]) -> list[str]:
+    """Refuse, as a page to fetch, every host Open WebUI reaches without the proxy.
+
+    With ENABLE_LOCAL_WEB_FETCH on, Open WebUI no longer refuses private
+    addresses itself, so a NO_PROXY host would be fetched directly. The filter
+    list must block each one, and loopback.
+    """
+    no_proxy = [
+        item.strip().lower().lstrip(".")
+        for item in str(environment.get("NO_PROXY", "")).split(",")
+        if item.strip()
+    ]
+    blocked = [
+        item.strip().lower()[1:]
+        for item in str(environment.get("WEB_FETCH_FILTER_LIST", "")).split(",")
+        if item.strip().startswith("!")
+    ]
+    failures: list[str] = []
+    if "*" in no_proxy:
+        failures.append("Open WebUI NO_PROXY must not be *: every web fetch would skip the egress proxy")
+    for entry in [*no_proxy, "localhost", "127.0.0.1", "::1"]:
+        if entry != "*" and not any(_filter_entry_blocks(entry, block) for block in blocked):
+            failures.append(
+                f"Open WebUI WEB_FETCH_FILTER_LIST must block {entry}: "
+                "it is fetched without the egress proxy"
+            )
     return failures
 
 

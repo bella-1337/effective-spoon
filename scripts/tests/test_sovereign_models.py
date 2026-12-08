@@ -226,9 +226,18 @@ class SovereignModelListTests(unittest.TestCase):
     def test_claude_router_rejects_unknown_or_orphan_tiers(self) -> None:
         with self.assertRaisesRegex(ValueError, "not a configured provider model"):
             self.module.sovereign_model_list(full_environment(CLAUDE_ROUTER_DEFAULT_MODEL="gpt-4o"))
-        for name in ("CLAUDE_ROUTER_SIMPLE_MODEL", "CLAUDE_ROUTER_REASONING_KEYWORDS", "CLAUDE_ROUTER_ADAPTIVE"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "need CLAUDE_ROUTER_DEFAULT_MODEL"):
-                self.module.sovereign_model_list(full_environment(**{name: "true"}))
+        with self.assertRaisesRegex(ValueError, "CLAUDE_ROUTER_SIMPLE_MODEL need CLAUDE_ROUTER_DEFAULT_MODEL"):
+            self.module.sovereign_model_list(full_environment(CLAUDE_ROUTER_SIMPLE_MODEL="true"))
+        # A shared setting, such as the classifier, with no router enabled.
+        for name, value in (
+            ("CLAUDE_ROUTER_CLASSIFIER", "heuristic"),
+            ("CLAUDE_ROUTER_REASONING_KEYWORDS", "true"),
+            ("CLAUDE_ROUTER_ADAPTIVE", "true"),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                ValueError, f"{name} only configure the Claude routers, and no router is enabled: set CLAUDE_ROUTER_DEFAULT_MODEL"
+            ):
+                self.module.sovereign_model_list(full_environment(**{name: value}))
         self.assertNotIn("claude-router", self.models(full_environment(CLAUDE_ROUTER_ADAPTIVE="false")))
 
     def test_rejects_the_renamed_coding_router_setting(self) -> None:
