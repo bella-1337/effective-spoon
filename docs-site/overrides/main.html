@@ -49,8 +49,9 @@
   <a href="{{ base_url }}/../latest/"><strong>Go to the latest release.</strong></a>
 {% endblock %}
 
-{#- Home page banner, above the README. The illustration and backdrop are
-    described in docs-site/assets/stylesheets/extra.css. -#}
+{#- Home page banner, above the README. The diagram is inline (partials/hero-stack.html)
+    so its components can react to hover and focus; the illustration and backdrop
+    are styled in docs-site/assets/stylesheets/extra.css. -#}
 {% block hero %}
   {%- if page and page.url == "" %}
   <section class="docs-hero" aria-label="Introduction">
@@ -81,7 +82,7 @@
         </ul>
       </div>
       <div class="docs-hero__art">
-        <img src="{{ 'docs-site/assets/hero-stack.svg' | url }}" alt="The stack in three layers: edge, gateway, and data and telemetry" width="600" height="430">
+        {% include "partials/hero-stack.html" %}
       </div>
     </div>
   </section>

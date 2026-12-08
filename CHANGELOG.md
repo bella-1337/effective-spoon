@@ -81,6 +81,13 @@ All notable changes to this stack are recorded here. The format follows
   `v1.114.0-dev.2`, still pinned by digest. It passes the upgrade
   compatibility check; the Presidio language shim and reversible PII masking
   both install on it, and the Lens adapter is still included.
+- The docs home page hero is an animated diagram of a request's path: API
+  clients or the optional Open WebUI, through Traefik, PII masking, and the
+  Claude router to a region-locked model and back, with telemetry flowing
+  to Grafana. Under reduced motion it is a still diagram. Hovering or
+  focusing a component highlights its links and shows a card with its role,
+  profile, and port, linking to its guide; it is inline SVG and CSS only, so
+  the docs site's Content-Security-Policy is unchanged.
 - The Claude routers classify with Strands Decider v2 E4B
   (`StrandsAgents/strands-decider-E4B-gemma4-v2-2611`) instead of D3-mini.
   It runs only on the remote GPU host, from an image this repository builds

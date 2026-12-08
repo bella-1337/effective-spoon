@@ -136,7 +136,10 @@ body {
    Home page hero (the hero block in docs-site/overrides/main.html): a
    full-width band with a layered backdrop (base gradient, blueprint grid
    fading out from the illustration, circuit traces, a dot field, colour
-   glows, and a slow scan line) and the isometric stack illustration. */
+   glows, and a slow scan line) and the animated request-path diagram
+   (docs-site/overrides/partials/hero-stack.html, an inline SVG with one info
+   card per component), which is wide, so it gets the larger column; below
+   60em it would be too small to read and stays hidden. */
 
 .docs-hero {
   --hero-edge: #fbbf24;
@@ -313,12 +316,78 @@ body {
   background: radial-gradient(closest-side, #22d3ee33, transparent);
   filter: blur(8px);
 }
-.docs-hero__art img {
+.hero-map {
   position: relative;
+  max-width: 30rem;
+  margin-inline: auto;
+  animation: docs-float 7s ease-in-out infinite;
+}
+.hero-map__svg {
   display: block;
   width: 100%;
   height: auto;
-  animation: docs-float 7s ease-in-out infinite;
+}
+
+/* Info cards of the hero diagram: hidden until their component is hovered or
+   focused (the rules that show them are in the partial, next to the SVG). */
+.md-typeset .hero-card {
+  position: absolute;
+  z-index: 2;
+  width: min(16rem, 62%);
+  padding: 0.55rem 0.7rem 0.5rem;
+  border: 1px solid #22d3ee66;
+  border-radius: 0.5rem;
+  background: #020617f2;
+  box-shadow: 0 0.6rem 1.6rem -0.4rem #000c, 0 0 0 1px #0f172a;
+  color: #cbd5e1;
+  font-size: 0.58rem;
+  line-height: 1.45;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+.md-typeset .hero-card p {
+  margin: 0 0 0.35em;
+}
+.md-typeset .hero-card p:last-child {
+  margin-bottom: 0;
+}
+.md-typeset .hero-card__title {
+  color: #f8fafc;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.hero-card__tag {
+  display: inline-block;
+  margin-left: 0.3em;
+  padding: 0 0.5em;
+  border: 1px solid #94a3b866;
+  border-radius: 999px;
+  color: #a5f3fc;
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: 0.1em;
+}
+.md-typeset .hero-card__meta {
+  color: #94a3b8;
+}
+.md-typeset .hero-card__guide {
+  color: #67e8f9;
+  font-weight: 600;
+}
+.md-typeset .hero-card code {
+  padding: 0 0.25em;
+  border-radius: 0.2em;
+  background: #ffffff14;
+  color: #e2e8f0;
+  font-size: 0.92em;
+  word-break: break-word;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .md-typeset .hero-card {
+    transition: opacity 0.15s, visibility 0.15s;
+  }
 }
 
 @keyframes docs-float {
@@ -328,7 +397,7 @@ body {
 
 @media screen and (min-width: 60em) {
   .docs-hero__inner {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     padding: 3rem 0.8rem 2.6rem;
   }
   .docs-hero__art {
@@ -339,7 +408,7 @@ body {
 /* Motion is decoration only. */
 @media (prefers-reduced-motion: reduce) {
   .docs-hero::after,
-  .docs-hero__art img {
+  .hero-map {
     animation: none;
   }
 }
