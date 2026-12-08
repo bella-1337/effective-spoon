@@ -31,6 +31,7 @@ flowchart TD
   LL ==>|"MCP tools/call"| XB
   OW["Open WebUI (optional)<br/>joins xberg-sandbox"]:::frontend
   OW -->|"uploaded files · PUT /process"| XBA
+  OW -->|"web pages · HTTPS CONNECT"| SQ
   XBA -->|"same resolver and proxy"| SQ
   XB -->|"DNS lookups"| DNS
   XB ==>|"HTTPS CONNECT via proxy"| SQ

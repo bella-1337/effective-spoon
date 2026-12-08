@@ -176,7 +176,8 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 
 **Tools**
 
-- Web search queries SearXNG directly on the internal network and uses snippets only, bypassing LiteLLM
+- Web search queries SearXNG directly on the internal network, bypassing LiteLLM
+- Pages the model reads with fetch_url, # URLs, and Attach Webpage go through Xberg's egress proxy and deny lists; the stack services Open WebUI calls directly are refused as pages
 - Xberg extraction goes through litellm-prod's /xberg/mcp with the same key and user headers
 - The key needs the xberg MCP grant; every approved user may use both tools
 - Uploaded files are extracted by openwebui-xberg, an Xberg REST API on the xberg-sandbox network that Open WebUI joins
@@ -272,6 +273,7 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 - Default denylist mode: any public HTTPS host except the adult-content and gaming lists and manual deny entries
 - xberg-dns answers NXDOMAIN for denied names; Squid resolves through it and denies private ranges and IP addresses
 - Allowlist mode allows only listed hosts; all files are generated from security/xberg-destinations.toml
+- Open WebUI's own page fetches (fetch_url, # URLs, Attach Webpage) use the same proxy and deny lists
 
 ```mermaid
 --8<-- "diagrams/06-xberg-mcp-sandbox.mmd"

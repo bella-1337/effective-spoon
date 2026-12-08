@@ -49,9 +49,15 @@ All notable changes to this stack are recorded here. The format follows
     ["xberg"]`. Open WebUI forwards the user on tool calls too. Web search
     calls SearXNG directly, because Open WebUI's search client cannot use
     LiteLLM's `/v1/search`; those queries are not logged or attributed by
-    LiteLLM, and Open WebUI uses the snippets without fetching the pages.
-    The reference stack has no search or MCP tools. Contracts keep the
-    SearXNG URL internal, the page loader off, and every seeded tool server
+    LiteLLM. In Native function calling the model also gets Open WebUI's
+    `fetch_url` and reads whole result pages; those fetches, `#` URLs, and
+    **Attach Webpage** go through Xberg's egress proxy (`HTTPS_PROXY`), so
+    the same Squid rules and deny lists apply. Open WebUI's own
+    private-address check is off (`ENABLE_LOCAL_WEB_FETCH`) because it also
+    refused the proxy, and `WEB_FETCH_FILTER_LIST` refuses every `NO_PROXY`
+    stack service as a page. The reference stack has no search or MCP tools.
+    Contracts keep the SearXNG URL internal, page fetches on the proxy with
+    every `NO_PROXY` host blocked, and every seeded tool server
     behind `litellm-prod` with a bearer key; the preflight limits the key to
     characters safe in the tool-server JSON. Open WebUI keeps these settings
     in its database after the first start, so the guide covers changing and

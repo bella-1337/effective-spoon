@@ -139,6 +139,10 @@ routes out. Which public sites Xberg may fetch depends on `mode` in
 | `denylist` (default) | Any public HTTPS host except the names on the downloaded deny lists and the manual `[[deny]]` entries | Users need to extract documents from public sites that cannot be listed in advance |
 | `allowlist` | Only the `[[destination]]` hosts; every other name is denied without a DNS lookup | A document or prompt injected into a model must not be able to make Xberg reach arbitrary sites |
 
+Open WebUI's own page fetches (`fetch_url`, `#` URLs, and **Attach Webpage**)
+use the same proxy, so this policy and its deny lists apply to them too; see
+[Tools](open-webui.md#tools).
+
 Both modes keep the same base controls:
 
 - outbound traffic must be an HTTPS `CONNECT` tunnel to port 443 through the

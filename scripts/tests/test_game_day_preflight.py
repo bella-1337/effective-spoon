@@ -110,6 +110,11 @@ class GameDayPreflightTests(unittest.TestCase):
                         "WEB_SEARCH_ENGINE": "searxng",
                         "SEARXNG_QUERY_URL": "http://searxng:8080/search",
                         "BYPASS_WEB_SEARCH_WEB_LOADER": "true",
+                        "HTTP_PROXY": "http://xberg-egress-proxy:3128",
+                        "HTTPS_PROXY": "http://xberg-egress-proxy:3128",
+                        "NO_PROXY": "localhost,127.0.0.1,litellm-prod,searxng",
+                        "ENABLE_LOCAL_WEB_FETCH": "true",
+                        "WEB_FETCH_FILTER_LIST": "!localhost,!127.0.0.0/8,!::1,!litellm-prod,!searxng",
                         "CONTENT_EXTRACTION_ENGINE": "external",
                         "EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000",
                         "ENABLE_OTEL": "true",
@@ -486,6 +491,29 @@ class GameDayPreflightTests(unittest.TestCase):
         environment["TOOL_SERVER_CONNECTIONS"] = "[{not json"
         self.assertIn(
             "Open WebUI TOOL_SERVER_CONNECTIONS must be valid JSON",
+            self.module.validate_compose_contracts(config),
+        )
+
+    def test_openwebui_web_fetches_go_through_the_egress_proxy(self) -> None:
+        config = self.valid_config()
+        environment = config["services"]["openwebui"]["environment"]
+        self.assertEqual(self.module.validate_compose_contracts(config), [])
+
+        environment["NO_PROXY"] = "localhost,127.0.0.1,litellm-prod,searxng,grafana"
+        environment["WEB_FETCH_FILTER_LIST"] = "!localhost,!litellm-prod,!searxng"
+        del environment["HTTPS_PROXY"]
+        failures = self.module.validate_compose_contracts(config)
+        for expected in (
+            "Open WebUI must set HTTPS_PROXY=http://xberg-egress-proxy:3128",
+            "Open WebUI WEB_FETCH_FILTER_LIST must block grafana: it is fetched without the egress proxy",
+            "Open WebUI WEB_FETCH_FILTER_LIST must block 127.0.0.1: it is fetched without the egress proxy",
+            "Open WebUI WEB_FETCH_FILTER_LIST must block ::1: it is fetched without the egress proxy",
+        ):
+            self.assertIn(expected, failures)
+
+        environment["NO_PROXY"] = "*"
+        self.assertIn(
+            "Open WebUI NO_PROXY must not be *: every web fetch would skip the egress proxy",
             self.module.validate_compose_contracts(config),
         )
 
