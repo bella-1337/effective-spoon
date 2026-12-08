@@ -20,7 +20,7 @@ that a client sends in its request metadata, such as one copied from a log, is
 replaced and never decrypted.
 
 Tokenising wraps two methods of LiteLLM's Presidio guardrail (checked with
-1.108.9 and 1.111.0-dev.4). If an upgrade changes them, the wrapper is not
+1.108.9 and 1.114.0-dev.2). If an upgrade changes them, the wrapper is not
 installed, a warning is logged, and requests are masked irreversibly as before.
 Restoring covers chat completions, streamed or not: message text and tool-call
 arguments.

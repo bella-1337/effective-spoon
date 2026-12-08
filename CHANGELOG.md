@@ -77,6 +77,10 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- Development LiteLLM follows the nightly channel from `v1.111.0-dev.4` to
+  `v1.114.0-dev.2`, still pinned by digest. It passes the upgrade
+  compatibility check; the Presidio language shim and reversible PII masking
+  both install on it, and the Lens adapter is still included.
 - The Claude routers classify with Strands Decider v2 E4B
   (`StrandsAgents/strands-decider-E4B-gemma4-v2-2611`) instead of D3-mini.
   It runs only on the remote GPU host, from an image this repository builds
@@ -159,6 +163,9 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Fixed
 
+- `./scripts/maintenance.py upgrade-check` no longer fails the region-lock
+  check on a correct stack: it accepts the `strands_decider/` models, and it
+  ignores Open WebUI's `OPENAI_API_KEY`, which only reaches the gateway.
 - The `docs` profile's tab title no longer stays "Waiting for connection".
   `zensical serve` refused its live-reload WebSocket because the browser's
   `Origin` was `DOCS_HOST`; Traefik now rewrites `Origin` to localhost along

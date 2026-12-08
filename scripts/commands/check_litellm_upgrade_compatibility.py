@@ -326,7 +326,7 @@ def static_checks(report: Reporter) -> None:
         "envoyproxy/envoy" not in compose_text,
     ))
     (report.pass_ if isolation_ok else report.fail_)("Development and production services, databases, hostnames, and model lists remain isolated in the rendered Compose model")
-    (report.pass_ if region_lock_ok(prod_text, dev_text, compose_text) else report.fail_)(
+    (report.pass_ if region_lock_ok(prod_text, dev_text, json.dumps(without_gateway_clients(compose_model()))) else report.fail_)(
         "Cloud models come only from the region-locked environment wiring, and no direct OpenAI credential remains"
     )
 
@@ -334,7 +334,10 @@ def static_checks(report: Reporter) -> None:
 # Model routes allowed in the static configs: self-hosted models only. Every
 # cloud model must come from sovereign_models.py, which locks it to
 # DATA_SOVEREIGNTY_REGION.
-STATIC_MODEL_PREFIXES = ("hosted_vllm/",)
+# Self-hosted models only. strands_decider/ is the GPU host's Decider: the
+# launcher accepts only an https:// base URL for it, so the provider's AWS
+# AgentCore runtime ARNs, which would leave the host, are refused.
+STATIC_MODEL_PREFIXES = ("hosted_vllm/", "strands_decider/")
 
 
 def load_sovereign_models() -> Any:
@@ -366,6 +369,25 @@ def region_policies_stay_in_region(module: Any) -> bool:
         if any(name.startswith(azure_excluded[region]) for name in policy.azure_regions):
             return False
     return True
+
+
+# Clients whose OpenAI-compatible key is a LiteLLM virtual key for this base
+# URL, not a credential for OpenAI itself.
+GATEWAY_CLIENT_BASE_URLS = {"openwebui": "http://litellm-prod:4000/v1"}
+
+
+def without_gateway_clients(model: dict[str, Any]) -> dict[str, Any]:
+    """Drop OPENAI_API_KEY from services that send it only to the gateway."""
+    services = dict(model.get("services") or {})
+    for name, base_url in GATEWAY_CLIENT_BASE_URLS.items():
+        service = services.get(name)
+        environment = service.get("environment") if isinstance(service, dict) else None
+        if isinstance(environment, dict) and environment.get("OPENAI_API_BASE_URL") == base_url:
+            services[name] = {
+                **service,
+                "environment": {key: value for key, value in environment.items() if key != "OPENAI_API_KEY"},
+            }
+    return {**model, "services": services}
 
 
 def region_lock_ok(prod_text: str, dev_text: str, compose_text: str) -> bool:

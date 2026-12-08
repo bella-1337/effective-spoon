@@ -231,7 +231,7 @@ services:
       service: litellm-gateway
     logging: *default-logging
     profiles: [dev]
-    image: ghcr.io/berriai/litellm:v1.111.0-dev.4@sha256:f38bf0888c091db9079396e17fc8f028d6b75cd26c3e8cb45c5fbdd1f3b66f87
+    image: ghcr.io/berriai/litellm:v1.114.0-dev.2@sha256:5ff80ba4740ce68e56c176fb85498f73a26d7250d859a185df31d01c4ae243de
     volumes:
       - ./litellm/config.dev.yaml:/app/config.yaml:ro
     environment:

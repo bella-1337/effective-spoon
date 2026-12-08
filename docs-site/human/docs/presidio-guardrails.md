@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 22b07cf77cf5b53f18b954558858c779096c014b23ec995502209dd14449ba19 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 2c9c4ac8b1714ca58d0c64e24cb613f0a341898199172decb0c6b1f5bec86d6a -->
 
 # Presidio PII masking and guardrails
 
@@ -103,7 +103,7 @@ A request is analysed in English unless its language is set, either by the
 Other values are ignored.
 
 LiteLLM itself drops this setting on chat requests (its `apply_guardrail`
-path passes no per-request config, checked up to 1.111.0-dev.4).
+path passes no per-request config, checked up to 1.114.0-dev.2).
 `litellm/modules/pii_assist.py` installs a small compatibility shim that:
 
 - restores the setting;
@@ -205,7 +205,7 @@ What that means:
   can't be matched up to spot the same person across requests.
 
 `litellm/modules/pii_vault.py` implements it. It wraps two methods of
-LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.111.0-dev.4). If an
+LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.114.0-dev.2). If an
 upgrade changes them, the wrapper is not installed, a warning is logged, and
 masking stays one-way. `pii-restore` is defined right after `presidio-pii` in
 `litellm/modules/guardrails/presidio.yaml` and listed after it in the policy,

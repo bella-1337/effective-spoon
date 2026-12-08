@@ -95,7 +95,7 @@ must not match, and checks that crafted 100 KB inputs stay fast.
 
 Other values are ignored. LiteLLM itself drops this setting on chat requests
 (its `apply_guardrail` path passes no per-request config, checked up to
-1.111.0-dev.4); `litellm/modules/pii_assist.py` installs a small compatibility
+1.114.0-dev.2); `litellm/modules/pii_assist.py` installs a small compatibility
 shim that restores it, and also stops the German and French models from
 re-detecting placeholders such as `<LOCATION>`. If a LiteLLM upgrade changes
 the patched method, the shim is not installed, a warning is logged, and
@@ -165,7 +165,7 @@ and they are gone when the request ends. As a result:
   cannot be matched to find the same person across requests.
 
 `litellm/modules/pii_vault.py` implements it. It wraps two methods of
-LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.111.0-dev.4); if an
+LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.114.0-dev.2); if an
 upgrade changes them, the wrapper is not installed, a warning is logged, and
 masking stays one-way. `pii-restore` is defined right after `presidio-pii` in
 `litellm/modules/guardrails/presidio.yaml` and listed after it in the policy,
