@@ -329,7 +329,10 @@ body {
 }
 
 /* Info cards of the hero diagram: hidden until their component is hovered or
-   focused (the rules that show them are in the partial, next to the SVG). */
+   focused (the rules that show them are in the partial, next to the SVG).
+   A card stays open while hovered, and closes 0.4 s after the pointer leaves,
+   so the pointer can cross the gap and click the card's guide link. A hidden
+   card takes no pointer events (visibility: hidden). */
 .md-typeset .hero-card {
   position: absolute;
   z-index: 2;
@@ -342,9 +345,12 @@ body {
   color: #cbd5e1;
   font-size: 0.58rem;
   line-height: 1.45;
-  pointer-events: none;
   visibility: hidden;
   opacity: 0;
+  transition: visibility 0s linear 0.4s, opacity 0s linear 0.4s;
+}
+.md-typeset .hero-card:is(:hover, :focus-within) {
+  z-index: 3;
 }
 .md-typeset .hero-card p {
   margin: 0 0 0.35em;
@@ -376,6 +382,14 @@ body {
   color: #67e8f9;
   font-weight: 600;
 }
+.md-typeset .hero-card__guide a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.md-typeset .hero-card__guide a:is(:hover, :focus-visible) {
+  color: #f8fafc;
+}
 .md-typeset .hero-card code {
   padding: 0 0.25em;
   border-radius: 0.2em;
@@ -386,7 +400,7 @@ body {
 }
 @media (prefers-reduced-motion: no-preference) {
   .md-typeset .hero-card {
-    transition: opacity 0.15s, visibility 0.15s;
+    transition: visibility 0s linear 0.55s, opacity 0.15s ease 0.4s;
   }
 }
 

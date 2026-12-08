@@ -40,8 +40,8 @@
     .hero-map__svg .ring { fill: none; stroke: #f8fafc; stroke-width: 2; opacity: 0; }
     .hero-map__svg .hm-c:is(:hover, :focus-visible) .box { stroke-width: 2.2; }
     .hero-map__svg .hm-c:focus-visible .ring { opacity: 1; }
-    .hero-map:has(.hm-c:is(:hover, :focus-visible)) :is(.hm-c, .hm-l, .hm-lbl) { opacity: .22; }
-    .hero-map:has(.hm-c:is(:hover, :focus-visible)) .dot { opacity: .35; }
+    .hero-map:has(.hm-c:is(:hover, :focus-visible), .hero-card:is(:hover, :focus-within)) :is(.hm-c, .hm-l, .hm-lbl) { opacity: .22; }
+    .hero-map:has(.hm-c:is(:hover, :focus-visible), .hero-card:is(:hover, :focus-within)) .dot { opacity: .35; }
     @media (prefers-reduced-motion: no-preference) {
       .hero-map__svg .flow { animation: hm-dash8 .8s linear infinite; }
       .hero-map__svg .opt { animation: hm-dash6 .9s linear infinite; }
@@ -50,44 +50,44 @@
     @keyframes hm-dash8 { to { stroke-dashoffset: -8; } }
     @keyframes hm-dash6 { to { stroke-dashoffset: -12; } }
     @media (prefers-reduced-motion: reduce) { .hero-map__svg .dot { display: none; } }
-    .hero-map:has(#hm-c-api:is(:hover, :focus-visible)) :is(#hm-c-api, .hm-n-api) { opacity: 1; }
-    .hero-map:has(#hm-c-api:is(:hover, :focus-visible)) #hm-card-api { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-web:is(:hover, :focus-visible)) :is(#hm-c-web, .hm-n-web) { opacity: 1; }
-    .hero-map:has(#hm-c-web:is(:hover, :focus-visible)) #hm-card-web { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-traefik:is(:hover, :focus-visible)) :is(#hm-c-traefik, .hm-n-traefik) { opacity: 1; }
-    .hero-map:has(#hm-c-traefik:is(:hover, :focus-visible)) #hm-card-traefik { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-ll:is(:hover, :focus-visible)) :is(#hm-c-ll, .hm-n-ll) { opacity: 1; }
-    .hero-map:has(#hm-c-ll:is(:hover, :focus-visible)) #hm-card-ll { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-mask:is(:hover, :focus-visible)) :is(#hm-c-mask, .hm-n-mask) { opacity: 1; }
-    .hero-map:has(#hm-c-mask:is(:hover, :focus-visible)) #hm-card-mask { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-router:is(:hover, :focus-visible)) :is(#hm-c-router, .hm-n-router) { opacity: 1; }
-    .hero-map:has(#hm-c-router:is(:hover, :focus-visible)) #hm-card-router { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-restore:is(:hover, :focus-visible)) :is(#hm-c-restore, .hm-n-restore) { opacity: 1; }
-    .hero-map:has(#hm-c-restore:is(:hover, :focus-visible)) #hm-card-restore { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-presidio:is(:hover, :focus-visible)) :is(#hm-c-presidio, .hm-n-presidio) { opacity: 1; }
-    .hero-map:has(#hm-c-presidio:is(:hover, :focus-visible)) #hm-card-presidio { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-decider:is(:hover, :focus-visible)) :is(#hm-c-decider, .hm-n-decider) { opacity: 1; }
-    .hero-map:has(#hm-c-decider:is(:hover, :focus-visible)) #hm-card-decider { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-bge:is(:hover, :focus-visible)) :is(#hm-c-bge, .hm-n-bge) { opacity: 1; }
-    .hero-map:has(#hm-c-bge:is(:hover, :focus-visible)) #hm-card-bge { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-owui:is(:hover, :focus-visible)) :is(#hm-c-owui, .hm-n-owui) { opacity: 1; }
-    .hero-map:has(#hm-c-owui:is(:hover, :focus-visible)) #hm-card-owui { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-tools:is(:hover, :focus-visible)) :is(#hm-c-tools, .hm-n-tools) { opacity: 1; }
-    .hero-map:has(#hm-c-tools:is(:hover, :focus-visible)) #hm-card-tools { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-prov:is(:hover, :focus-visible)) :is(#hm-c-prov, .hm-n-prov) { opacity: 1; }
-    .hero-map:has(#hm-c-prov:is(:hover, :focus-visible)) #hm-card-prov { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-web2:is(:hover, :focus-visible)) :is(#hm-c-web2, .hm-n-web2) { opacity: 1; }
-    .hero-map:has(#hm-c-web2:is(:hover, :focus-visible)) #hm-card-web2 { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-pg:is(:hover, :focus-visible)) :is(#hm-c-pg, .hm-n-pg) { opacity: 1; }
-    .hero-map:has(#hm-c-pg:is(:hover, :focus-visible)) #hm-card-pg { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-prom:is(:hover, :focus-visible)) :is(#hm-c-prom, .hm-n-prom) { opacity: 1; }
-    .hero-map:has(#hm-c-prom:is(:hover, :focus-visible)) #hm-card-prom { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-alloy:is(:hover, :focus-visible)) :is(#hm-c-alloy, .hm-n-alloy) { opacity: 1; }
-    .hero-map:has(#hm-c-alloy:is(:hover, :focus-visible)) #hm-card-alloy { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-loki:is(:hover, :focus-visible)) :is(#hm-c-loki, .hm-n-loki) { opacity: 1; }
-    .hero-map:has(#hm-c-loki:is(:hover, :focus-visible)) #hm-card-loki { visibility: visible; opacity: 1; }
-    .hero-map:has(#hm-c-grafana:is(:hover, :focus-visible)) :is(#hm-c-grafana, .hm-n-grafana) { opacity: 1; }
-    .hero-map:has(#hm-c-grafana:is(:hover, :focus-visible)) #hm-card-grafana { visibility: visible; opacity: 1; }
+    .hero-map:has(#hm-c-api:is(:hover, :focus-visible), #hm-card-api:is(:hover, :focus-within)) :is(#hm-c-api, .hm-n-api) { opacity: 1; }
+    .hero-map:has(#hm-c-api:is(:hover, :focus-visible), #hm-card-api:is(:hover, :focus-within)) #hm-card-api { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-web:is(:hover, :focus-visible), #hm-card-web:is(:hover, :focus-within)) :is(#hm-c-web, .hm-n-web) { opacity: 1; }
+    .hero-map:has(#hm-c-web:is(:hover, :focus-visible), #hm-card-web:is(:hover, :focus-within)) #hm-card-web { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-traefik:is(:hover, :focus-visible), #hm-card-traefik:is(:hover, :focus-within)) :is(#hm-c-traefik, .hm-n-traefik) { opacity: 1; }
+    .hero-map:has(#hm-c-traefik:is(:hover, :focus-visible), #hm-card-traefik:is(:hover, :focus-within)) #hm-card-traefik { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-ll:is(:hover, :focus-visible), #hm-card-ll:is(:hover, :focus-within)) :is(#hm-c-ll, .hm-n-ll) { opacity: 1; }
+    .hero-map:has(#hm-c-ll:is(:hover, :focus-visible), #hm-card-ll:is(:hover, :focus-within)) #hm-card-ll { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-mask:is(:hover, :focus-visible), #hm-card-mask:is(:hover, :focus-within)) :is(#hm-c-mask, .hm-n-mask) { opacity: 1; }
+    .hero-map:has(#hm-c-mask:is(:hover, :focus-visible), #hm-card-mask:is(:hover, :focus-within)) #hm-card-mask { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-router:is(:hover, :focus-visible), #hm-card-router:is(:hover, :focus-within)) :is(#hm-c-router, .hm-n-router) { opacity: 1; }
+    .hero-map:has(#hm-c-router:is(:hover, :focus-visible), #hm-card-router:is(:hover, :focus-within)) #hm-card-router { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-restore:is(:hover, :focus-visible), #hm-card-restore:is(:hover, :focus-within)) :is(#hm-c-restore, .hm-n-restore) { opacity: 1; }
+    .hero-map:has(#hm-c-restore:is(:hover, :focus-visible), #hm-card-restore:is(:hover, :focus-within)) #hm-card-restore { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-presidio:is(:hover, :focus-visible), #hm-card-presidio:is(:hover, :focus-within)) :is(#hm-c-presidio, .hm-n-presidio) { opacity: 1; }
+    .hero-map:has(#hm-c-presidio:is(:hover, :focus-visible), #hm-card-presidio:is(:hover, :focus-within)) #hm-card-presidio { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-decider:is(:hover, :focus-visible), #hm-card-decider:is(:hover, :focus-within)) :is(#hm-c-decider, .hm-n-decider) { opacity: 1; }
+    .hero-map:has(#hm-c-decider:is(:hover, :focus-visible), #hm-card-decider:is(:hover, :focus-within)) #hm-card-decider { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-bge:is(:hover, :focus-visible), #hm-card-bge:is(:hover, :focus-within)) :is(#hm-c-bge, .hm-n-bge) { opacity: 1; }
+    .hero-map:has(#hm-c-bge:is(:hover, :focus-visible), #hm-card-bge:is(:hover, :focus-within)) #hm-card-bge { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-owui:is(:hover, :focus-visible), #hm-card-owui:is(:hover, :focus-within)) :is(#hm-c-owui, .hm-n-owui) { opacity: 1; }
+    .hero-map:has(#hm-c-owui:is(:hover, :focus-visible), #hm-card-owui:is(:hover, :focus-within)) #hm-card-owui { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-tools:is(:hover, :focus-visible), #hm-card-tools:is(:hover, :focus-within)) :is(#hm-c-tools, .hm-n-tools) { opacity: 1; }
+    .hero-map:has(#hm-c-tools:is(:hover, :focus-visible), #hm-card-tools:is(:hover, :focus-within)) #hm-card-tools { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-prov:is(:hover, :focus-visible), #hm-card-prov:is(:hover, :focus-within)) :is(#hm-c-prov, .hm-n-prov) { opacity: 1; }
+    .hero-map:has(#hm-c-prov:is(:hover, :focus-visible), #hm-card-prov:is(:hover, :focus-within)) #hm-card-prov { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-web2:is(:hover, :focus-visible), #hm-card-web2:is(:hover, :focus-within)) :is(#hm-c-web2, .hm-n-web2) { opacity: 1; }
+    .hero-map:has(#hm-c-web2:is(:hover, :focus-visible), #hm-card-web2:is(:hover, :focus-within)) #hm-card-web2 { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-pg:is(:hover, :focus-visible), #hm-card-pg:is(:hover, :focus-within)) :is(#hm-c-pg, .hm-n-pg) { opacity: 1; }
+    .hero-map:has(#hm-c-pg:is(:hover, :focus-visible), #hm-card-pg:is(:hover, :focus-within)) #hm-card-pg { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-prom:is(:hover, :focus-visible), #hm-card-prom:is(:hover, :focus-within)) :is(#hm-c-prom, .hm-n-prom) { opacity: 1; }
+    .hero-map:has(#hm-c-prom:is(:hover, :focus-visible), #hm-card-prom:is(:hover, :focus-within)) #hm-card-prom { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-alloy:is(:hover, :focus-visible), #hm-card-alloy:is(:hover, :focus-within)) :is(#hm-c-alloy, .hm-n-alloy) { opacity: 1; }
+    .hero-map:has(#hm-c-alloy:is(:hover, :focus-visible), #hm-card-alloy:is(:hover, :focus-within)) #hm-card-alloy { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-loki:is(:hover, :focus-visible), #hm-card-loki:is(:hover, :focus-within)) :is(#hm-c-loki, .hm-n-loki) { opacity: 1; }
+    .hero-map:has(#hm-c-loki:is(:hover, :focus-visible), #hm-card-loki:is(:hover, :focus-within)) #hm-card-loki { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hm-c-grafana:is(:hover, :focus-visible), #hm-card-grafana:is(:hover, :focus-within)) :is(#hm-c-grafana, .hm-n-grafana) { opacity: 1; }
+    .hero-map:has(#hm-c-grafana:is(:hover, :focus-visible), #hm-card-grafana:is(:hover, :focus-within)) #hm-card-grafana { visibility: visible; opacity: 1; transition-delay: 0s; }
   </style>
   <rect x=".5" y=".5" width="559" height="599" rx="16" fill="#020617" fill-opacity=".6" stroke="#22d3ee" stroke-opacity=".18"/>
   <rect width="560" height="600" rx="16" fill="url(#hm-grid)"/>
@@ -320,114 +320,114 @@
   <p class="hero-card__title">API clients · coding agents <span class="hero-card__tag">outside the stack</span></p>
   <p>OpenAI-compatible SDKs call a LiteLLM gateway with a virtual key; agents also reach the MCP tools through LiteLLM.</p>
   <p class="hero-card__meta">HTTPS through Traefik to <code>LITELLM_PROD_HOST</code> or <code>LITELLM_DEV_HOST</code></p>
-  <p class="hero-card__guide">Guide: Getting started →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/getting-started/' | url }}">Guide: Getting started →</a></p>
 </div>
 <div class="hero-card" id="hm-card-web" style="right:5.0%;top:11.7%">
   <p class="hero-card__title">Browser users <span class="hero-card__tag">outside the stack</span></p>
   <p>People without an API client or coding agent sign in to Open WebUI. Traefik removes any <code>X-OpenWebUI-*</code> header they send.</p>
   <p class="hero-card__meta">HTTPS to <code>OPENWEBUI_HOST</code></p>
-  <p class="hero-card__guide">Guide: Open WebUI →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/open-webui/' | url }}">Guide: Open WebUI →</a></p>
 </div>
 <div class="hero-card" id="hm-card-traefik" style="left:2.9%;top:23.0%">
   <p class="hero-card__title">Traefik <span class="hero-card__tag">always on</span></p>
   <p>The only service that publishes host ports. It ends TLS, sends HSTS, routes each hostname, strips client <code>X-OpenWebUI-*</code> headers, and answers runaway clients with a cheap <code>429</code>.</p>
   <p class="hero-card__meta">Ports 80 and 443 · TLS 1.2+ AEAD suites · 500 requests/s per client</p>
-  <p class="hero-card__guide">Guide: Edge and abuse protection →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/edge-and-abuse-protection/' | url }}">Guide: Edge and abuse protection →</a></p>
 </div>
 <div class="hero-card" id="hm-card-ll" style="right:30.7%;top:60.3%">
   <p class="hero-card__title">LiteLLM gateway <span class="hero-card__tag">profiles prod · dev</span></p>
   <p><code>litellm-prod</code> and <code>litellm-dev</code> check virtual keys, run the <code>eu-data-protection</code> policy, route to region-locked models, and record spend in PostgreSQL.</p>
   <p class="hero-card__meta">Port 4000 behind Traefik · Prometheus <code>/metrics</code> · OTLP spans</p>
-  <p class="hero-card__guide">Guide: Architecture →</p>
+  <p class="hero-card__guide"><a href="{{ 'ARCHITECTURE/' | url }}">Guide: Architecture →</a></p>
 </div>
 <div class="hero-card" id="hm-card-mask" style="left:32.5%;top:41.7%">
   <p class="hero-card__title">Mask PII · presidio-pii <span class="hero-card__tag">both gateways</span></p>
   <p>The <code>eu-data-protection</code> policy runs it before the call and after it: Presidio masks personal data in English, German, or French in the input, and again in the output.</p>
   <p class="hero-card__meta">Optional <code>pii-assist</code> runs first when <code>PII_ASSIST_API_BASE</code> is set</p>
-  <p class="hero-card__guide">Guide: Presidio PII masking and guardrails →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/' | url }}">Guide: Presidio PII masking and guardrails →</a></p>
 </div>
 <div class="hero-card" id="hm-card-router" style="left:32.5%;top:50.0%">
   <p class="hero-card__title">Claude router <span class="hero-card__tag">when its DEFAULT_MODEL is set</span></p>
   <p><code>claude-router</code>, <code>-high-complexity</code>, and <code>-max-complexity</code> classify a request as SIMPLE, MEDIUM, COMPLEX, or REASONING and send it to that tier’s model.</p>
   <p class="hero-card__meta">Strands Decider when configured; LiteLLM’s local heuristic otherwise or after a 3 s timeout</p>
-  <p class="hero-card__guide">Guide: Data sovereignty: Claude routers →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/data-sovereignty/#claude-routers' | url }}">Guide: Data sovereignty: Claude routers →</a></p>
 </div>
 <div class="hero-card" id="hm-card-restore" style="right:32.5%;top:50.0%">
   <p class="hero-card__title">Restore PII · pii-restore <span class="hero-card__tag">opt-in</span></p>
   <p>With <code>PII_REVERSIBLE_MASKING=true</code> the provider sees numbered tokens such as <code>&lt;PERSON_1&gt;</code>, encrypted per request with AES-256-GCM, and the reply gets the user’s values back.</p>
   <p class="hero-card__meta">Off by default: the placeholders stay in the reply</p>
-  <p class="hero-card__guide">Guide: Reversible masking →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/#reversible-masking' | url }}">Guide: Reversible masking →</a></p>
 </div>
 <div class="hero-card" id="hm-card-presidio" style="left:2.9%;top:42.0%">
   <p class="hero-card__title">Presidio <span class="hero-card__tag">always on · internal</span></p>
   <p><code>presidio-analyzer</code> finds personal data and <code>presidio-anonymizer</code> masks it. Organisation names are deliberately not masked. This is pseudonymisation, not anonymisation.</p>
   <p class="hero-card__meta"><code>http://presidio-analyzer:3000</code> · <code>presidio-anonymizer:3000</code></p>
-  <p class="hero-card__guide">Guide: Presidio PII masking and guardrails →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/' | url }}">Guide: Presidio PII masking and guardrails →</a></p>
 </div>
 <div class="hero-card" id="hm-card-decider" style="left:2.9%;top:50.7%">
   <p class="hero-card__title">Strands Decider <span class="hero-card__tag">optional · remote GPU host</span></p>
   <p>Strands Decider v2 E4B classifies requests for the Claude routers. It gets only the classification request. Leave <code>STRANDS_DECIDER_API_BASE</code> empty to use the local heuristic.</p>
   <p class="hero-card__meta">HTTPS on port 8443 behind an Nginx TLS proxy · bearer key</p>
-  <p class="hero-card__guide">Guide: Remote GPU host stack →</p>
+  <p class="hero-card__guide"><a href="{{ 'gpu-host/' | url }}">Guide: Remote GPU host stack →</a></p>
 </div>
 <div class="hero-card" id="hm-card-bge" style="left:2.9%;top:59.7%">
   <p class="hero-card__title">BGE-M3 <span class="hero-card__tag">optional · profile bge-m3</span></p>
   <p>Text Embeddings Inference on this host’s NVIDIA GPU. Only <code>litellm-dev</code> uses it, for the semantic cache, vector store, MCP tool filtering, and Xberg auto-indexing.</p>
   <p class="hero-card__meta"><code>http://bge-m3:8080/v1</code> on the internal <code>bge-m3-local</code> network · bearer key</p>
-  <p class="hero-card__guide">Guide: On-host BGE-M3 →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/bge-m3-on-host/' | url }}">Guide: On-host BGE-M3 →</a></p>
 </div>
 <div class="hero-card" id="hm-card-owui" style="right:5.0%;top:41.7%">
   <p class="hero-card__title">Open WebUI <span class="hero-card__tag">optional · profile openwebui</span></p>
   <p>A chat UI that calls <code>litellm-prod</code> with its own virtual key and forwards the signed-in user’s ID and email, so spend and budgets name the person. Web search goes straight to SearXNG.</p>
   <p class="hero-card__meta">Port 8080 behind Traefik at <code>OPENWEBUI_HOST</code> · OTLP to Alloy</p>
-  <p class="hero-card__guide">Guide: Open WebUI →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/open-webui/' | url }}">Guide: Open WebUI →</a></p>
 </div>
 <div class="hero-card" id="hm-card-tools" style="right:5.0%;top:60.0%">
   <p class="hero-card__title">MCP tools <span class="hero-card__tag">Xberg: profiles prod · dev</span></p>
   <p>Xberg is the <code>xberg</code> MCP server for document extraction, sandboxed on the <code>xberg-sandbox</code> network. SearXNG is the internal <code>searxng-search</code> tool, with no route or host port.</p>
   <p class="hero-card__meta">LiteLLM is the authentication boundary for both</p>
-  <p class="hero-card__guide">Guide: Search, document extraction, and caching →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/search-extraction-and-caching/' | url }}">Guide: Search, document extraction, and caching →</a></p>
 </div>
 <div class="hero-card" id="hm-card-prov" style="right:35.0%;top:72.0%">
   <p class="hero-card__title">Region-locked models <span class="hero-card__tag">outside the stack</span></p>
   <p>Bedrock, Azure OpenAI, and Vertex AI models in <code>DATA_SOVEREIGNTY_REGION</code>. A gateway refuses to start if a provider could process a prompt outside it.</p>
   <p class="hero-card__meta">HTTPS · model lists in <code>.env</code></p>
-  <p class="hero-card__guide">Guide: Data sovereignty and regional models →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/data-sovereignty/' | url }}">Guide: Data sovereignty and regional models →</a></p>
 </div>
 <div class="hero-card" id="hm-card-web2" style="right:5.0%;top:72.0%">
   <p class="hero-card__title">Public web <span class="hero-card__tag">outside the stack</span></p>
   <p>SearXNG queries public search engines. Xberg fetches pages only through its egress proxy: HTTPS only, private ranges denied.</p>
   <p class="hero-card__meta">Policy in <code>security/xberg-destinations.toml</code></p>
-  <p class="hero-card__guide">Guide: Xberg egress policy →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/search-extraction-and-caching/#xberg-egress-policy' | url }}">Guide: Xberg egress policy →</a></p>
 </div>
 <div class="hero-card" id="hm-card-pg" style="left:2.9%;bottom:22.7%">
   <p class="hero-card__title">PostgreSQL <span class="hero-card__tag">always on · internal</span></p>
   <p>Holds <code>litellm_prod</code>, <code>litellm_dev</code>, and, with Open WebUI, <code>openwebui</code>: keys, spend logs, audit, accounts, and chats. Grafana reads LiteLLM’s data with a read-only role.</p>
   <p class="hero-card__meta">Port 5432 on the internal network</p>
-  <p class="hero-card__guide">Guide: Databases and pgvector storage →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/databases-and-pgvector/' | url }}">Guide: Databases and pgvector storage →</a></p>
 </div>
 <div class="hero-card" id="hm-card-prom" style="left:30.7%;bottom:22.7%">
   <p class="hero-card__title">Prometheus <span class="hero-card__tag">always on · internal</span></p>
   <p>Scrapes both gateways, Traefik, the exporters, and health probes, and receives Open WebUI’s metrics from Alloy by remote write.</p>
   <p class="hero-card__meta">No published port · 15 days or 10 GB retention by default</p>
-  <p class="hero-card__guide">Guide: Observability →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
 <div class="hero-card" id="hm-card-alloy" style="right:5.0%;bottom:22.7%">
   <p class="hero-card__title">Alloy <span class="hero-card__tag">always on · internal</span></p>
   <p>Sends every container’s stdout and stderr to Loki, turns each OTLP span into one Loki log line, and remote-writes Open WebUI’s metrics to Prometheus.</p>
   <p class="hero-card__meta">OTLP receiver on <code>alloy:4317</code> · Docker through a read-only proxy</p>
-  <p class="hero-card__guide">Guide: Observability →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
 <div class="hero-card" id="hm-card-loki" style="right:25.0%;bottom:11.7%">
   <p class="hero-card__title">Loki <span class="hero-card__tag">always on · internal</span></p>
   <p>Stores container logs and one line per gateway or Open WebUI span, searchable in Grafana Explore with <code>{job="traces"}</code>.</p>
   <p class="hero-card__meta">Port 3100 on the internal network</p>
-  <p class="hero-card__guide">Guide: Observability →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
 <div class="hero-card" id="hm-card-grafana" style="left:2.9%;bottom:11.7%">
   <p class="hero-card__title">Grafana <span class="hero-card__tag">always on</span></p>
   <p>The stack’s dashboard UI: dashboards in the LiteLLM and Open WebUI folders, Explore, and alert rules, over Prometheus, Loki, and read-only PostgreSQL.</p>
   <p class="hero-card__meta">Port 3000 behind Traefik at <code>GRAFANA_HOST</code></p>
-  <p class="hero-card__guide">Guide: Observability →</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
 </div>
