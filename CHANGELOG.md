@@ -157,6 +157,13 @@ All notable changes to this stack are recorded here. The format follows
   Delete the `LANGFUSE_*` and `LITELLM_LANGFUSE` values from `.env` and
   `.env.optional`, and the two Langfuse DNS records.
 
+### Fixed
+
+- The `docs` profile's tab title no longer stays "Waiting for connection".
+  `zensical serve` refused its live-reload WebSocket because the browser's
+  `Origin` was `DOCS_HOST`; Traefik now rewrites `Origin` to localhost along
+  with `Host`, so the handshake succeeds.
+
 ### Security
 
 - Traefik's `websecure` entrypoint now runs `edge-strip-identity-headers`,

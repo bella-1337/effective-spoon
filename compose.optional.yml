@@ -573,8 +573,12 @@ services:
       - traefik.http.middlewares.docs-headers.headers.customResponseHeaders.X-Robots-Tag=noindex, nofollow, noarchive
       # `zensical serve` answers only requests for localhost (DNS-rebinding
       # protection) and returns 400 for DOCS_HOST, so Traefik passes the
-      # request on with the Host it accepts.
+      # request on with the Host it accepts. Its live-reload WebSocket also
+      # checks Origin; without this rewrite the handshake fails with 400 and
+      # every tab keeps the title "Waiting for connection". The socket only
+      # announces file changes, which never happen in the read-only image.
       - traefik.http.middlewares.docs-host.headers.customRequestHeaders.Host=localhost:8000
+      - traefik.http.middlewares.docs-host.headers.customRequestHeaders.Origin=http://localhost:8000
 
   # ---------------------------------------------------------------------------
   # bge-m3 profile: BGE-M3 embeddings on this host's NVIDIA GPU, for litellm-dev
