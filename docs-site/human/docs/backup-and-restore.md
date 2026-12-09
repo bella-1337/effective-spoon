@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: a426d88e6c1424ee244bb676912eac3932e1d5325a544797416421ba2f2ed69d -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 68a605625f57a006a131681baae3af78f8a5c639da44273cab92f5d48ab5ac64 -->
 
 # Back up and restore the databases
 
@@ -20,7 +20,7 @@ Run the repository-owned backup command while `postgres` is healthy, and
 The script:
 
 1. creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`,
-   and `vector_store`;
+   `vector_store`, and, with the `openwebui` profile, `openwebui`;
 2. validates that `pg_restore` can read each archive;
 3. writes SHA-256 checksums; and
 4. atomically publishes the completed directory under `var/backups/`.
@@ -30,6 +30,16 @@ it, such as a production-only deployment, the script lists `vector_store` under
 `databases_not_deployed` in `metadata.txt`, and the backup still counts as
 complete. If the container exists but is stopped, the backup is partial, as for
 any other unavailable database.
+
+The `openwebui` database lives in the shared `postgres`, which always runs, so
+the script looks at the database itself:
+
+- If it exists, the script dumps it, whether Open WebUI is running or not.
+- If it does not exist and no `openwebui` container was ever created, the
+  script lists `openwebui` under `databases_not_deployed`, and the backup still
+  counts as complete.
+- If it does not exist but an `openwebui` container does, the backup is
+  partial.
 
 Backup directories and files are private to the current operating system user.
 If the run fails, the script removes the partial backup and never publishes it
@@ -41,9 +51,9 @@ as complete.
     - see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM
       Lens guide for the `lens-clickhouse-data` volume;
     - see [Back up and restore](open-webui.md#back-up-and-restore) in the Open
-      WebUI guide for its `openwebui` database and `openwebui-data` volume.
-      The script does not dump that database, even though it lives in the
-      same PostgreSQL.
+      WebUI guide for its `openwebui-data` volume (uploads and the vector
+      index). The script dumps the `openwebui` database but does not copy
+      that volume.
 
 ### When a database is missing or unavailable
 
@@ -128,10 +138,14 @@ designed for them.
 
 1. Copy the complete timestamped backup directory to the target host.
 2. Configure its `.env`.
-3. Start only the database services, then run the restore:
+3. Start only the database services. If the backup has `openwebui` and this
+   host never ran Open WebUI, also run `openwebui-db-init` once to create the
+   `openwebui` role. Then run the restore:
 
 ```bash
 docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
+docker compose --env-file .env --env-file .env.optional --profile openwebui \
+  run --rm openwebui-db-init   # only if the backup has openwebui and the host never ran Open WebUI
 ./scripts/maintenance.py restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
@@ -143,8 +157,8 @@ backup replaces its current target.
 ### Checks before anything changes
 
 The restore script refuses to run while any of these is running:
-`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, or the pgvector
-exporter.
+`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, the pgvector
+exporter, or `openwebui`.
 
 Before it changes a target database, it rejects:
 
@@ -178,6 +192,13 @@ database.
 
 After a successful application-level verification, remove the preserved safety
 database explicitly to reclaim its storage.
+
+The `openwebui` database belongs to the `openwebui` role, not the PostgreSQL
+superuser. The script restores its objects as that role, so Open WebUI can
+still read and migrate them, and lets only that role connect. If the role does
+not exist, the script refuses that database; create the role by running
+`openwebui-db-init` as shown above. Start Open WebUI with the same
+`OPENWEBUI_SECRET_KEY` as the backed-up instance.
 
 !!! warning "Checksums are not signatures"
     `SHA256SUMS` detects accidental corruption but is not a cryptographic

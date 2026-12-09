@@ -35,7 +35,12 @@ DATABASES = (
     ("postgres", "litellm_prod", "litellm_prod.dump"),
     ("postgres", "litellm_dev", "litellm_dev.dump"),
     ("vector-postgres", "vector_store", "vector_store.dump"),
+    ("postgres", "openwebui", "openwebui.dump"),
 )
+# Databases an optional profile creates in a shared service, keyed to the
+# profile's application service. While that service has never been created,
+# a missing database is not deployed rather than a partial backup.
+OPTIONAL_DATABASES = {"openwebui": "openwebui"}
 
 USAGE = """Usage: scripts/maintenance.py backup
 
@@ -43,9 +48,12 @@ Creates logical backups of:
   - litellm_prod
   - litellm_dev
   - vector_store
+  - openwebui (the openwebui profile's accounts, chats, and settings)
 
 Unavailable services and missing databases are recorded and skipped. The
-command fails when no configured database can be backed up.
+openwebui database is recorded as not deployed while the openwebui service
+has never been created. The command fails when no configured database can be
+backed up.
 
 Environment:
   BACKUP_DIR             Destination directory (default: ./var/backups)
@@ -94,7 +102,7 @@ def dump_database(service: str, database: str, destination: Path) -> None:
 
 def safe_backup_directory(path: Path) -> bool:
     entries = list(path.iterdir())
-    expected = {"litellm_prod.dump", "litellm_dev.dump", "vector_store.dump", "metadata.txt", "SHA256SUMS"}
+    expected = {*(filename for _, _, filename in DATABASES), "metadata.txt", "SHA256SUMS"}
     dumps = 0
     for entry in entries:
         if entry.name not in expected or not entry.is_file() or entry.is_symlink():
@@ -175,6 +183,12 @@ def main() -> None:
                 skipped.append(f"{database}:service-unavailable")
                 continue
             status = database_exists(service, database)
+            if status == 1 and database in OPTIONAL_DATABASES and not service_is_created(
+                OPTIONAL_DATABASES[database]
+            ):
+                LOG.info(f"Not backing up {database}: service {OPTIONAL_DATABASES[database]} is not deployed")
+                not_deployed.append(database)
+                continue
             if status == 1:
                 LOG.warning(f"WARNING: skipping {database} because it does not exist in service {service}")
                 skipped.append(f"{database}:database-not-found")

@@ -336,10 +336,18 @@ resolves, so stopping the profile raises no alert.
 
 ### Back up and restore
 
-`./scripts/maintenance.py backup` dumps only the LiteLLM and vector-store
-databases. Open WebUI state is the `openwebui` database, the `openwebui-data`
-volume, and `OPENWEBUI_SECRET_KEY`. Stop the service, dump the database, and
-archive the volume:
+Open WebUI state is the `openwebui` database, the `openwebui-data` volume,
+and `OPENWEBUI_SECRET_KEY`.
+
+`./scripts/maintenance.py backup` dumps the `openwebui` database with the
+LiteLLM databases whenever it exists, and `./scripts/maintenance.py restore`
+restores it as the `openwebui` role; see
+[Back up and restore the databases](backup-and-restore.md). Keep
+`OPENWEBUI_SECRET_KEY` with your other secrets.
+
+The script does not copy the `openwebui-data` volume (uploads and the vector
+index). To keep it consistent with the database, stop the service, then dump
+the database and archive the volume together:
 
 ```sh
 docker compose --env-file .env --env-file .env.optional --profile openwebui stop openwebui
@@ -352,10 +360,11 @@ docker run --rm -v "${COMPOSE_PROJECT_NAME:-litellm-stack}_openwebui-data:/data:
 docker compose --env-file .env --env-file .env.optional --profile prod --profile openwebui up -d --wait openwebui
 ```
 
-To restore, stop `openwebui`, restore the dump with
-`pg_restore --clean --if-exists -U "${PG_USER:-litellm}" -d openwebui`, extract the
-archive into the emptied volume, and start the service with the same
-`OPENWEBUI_SECRET_KEY`.
+To restore, stop `openwebui`, restore the database with
+`./scripts/maintenance.py restore` (or this manual dump with
+`pg_restore --clean --if-exists --no-owner --role openwebui -U "${PG_USER:-litellm}" -d openwebui`),
+extract the archive into the emptied volume, and start the service with the
+same `OPENWEBUI_SECRET_KEY`.
 
 ### Upgrade Open WebUI
 

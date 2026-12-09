@@ -36,11 +36,23 @@ Restores databases present in a backup created by backup-databases.py.
 This operation restores each archive into staging and renames the current target
 aside before promotion.
 Start only postgres and vector-postgres in the target Compose project. LiteLLM,
-Grafana, the pgvector connector, and the pgvector exporter
+Grafana, the pgvector connector, the pgvector exporter, and Open WebUI
 must remain stopped until restoration is complete.
+
+The openwebui database is restored as its own role, which must already exist:
+run the openwebui profile's openwebui-db-init once on a new host first.
 """
-DATABASES = (("postgres", "litellm_prod"), ("postgres", "litellm_dev"), ("vector-postgres", "vector_store"))
-ALLOWED_FILES = {"litellm_prod.dump", "litellm_dev.dump", "vector_store.dump", "metadata.txt", "SHA256SUMS"}
+DATABASES = (
+    ("postgres", "litellm_prod"),
+    ("postgres", "litellm_dev"),
+    ("vector-postgres", "vector_store"),
+    ("postgres", "openwebui"),
+)
+# Databases owned by an application role rather than the PostgreSQL
+# superuser. Their objects are restored as that role, so the application can
+# still read and migrate them, and only that role may connect.
+DATABASE_OWNERS = {"openwebui": "openwebui"}
+ALLOWED_FILES = {*(f"{database}.dump" for _, database in DATABASES), "metadata.txt", "SHA256SUMS"}
 
 
 def usage(stream: object = sys.stdout) -> None:
@@ -125,6 +137,34 @@ def database_exists(service: str, database: str) -> bool:
     return result.strip() == "1"
 
 
+def role_exists(service: str, role: str) -> bool:
+    if not re.fullmatch(r"[a-z0-9_]+", role):
+        fail("refusing to query an unsafe role identifier")
+    username = container_environment(service, "POSTGRES_USER")
+    result = compose_capture(
+        [
+            "exec", "-T", service, "psql",
+            "--username", username, "--dbname", "postgres", "--no-psqlrc",
+            "--quiet", "--tuples-only", "--no-align", "--set", "ON_ERROR_STOP=1",
+            "--command", f"SELECT 1 FROM pg_roles WHERE rolname = '{role}'",
+        ],
+        check=False,
+    )
+    return result.strip() == "1"
+
+
+def restrict_database_to_owner(service: str, database: str, owner: str) -> bool:
+    if not re.fullmatch(r"[a-z0-9_]+", database) or not re.fullmatch(r"[a-z0-9_]+", owner):
+        fail("refusing to change privileges with an unsafe identifier")
+    return postgres_command(
+        service,
+        "psql",
+        "--dbname", "postgres", "--no-psqlrc", "--set", "ON_ERROR_STOP=1",
+        "--command", f'REVOKE ALL ON DATABASE "{database}" FROM PUBLIC',
+        "--command", f'GRANT CONNECT, TEMPORARY ON DATABASE "{database}" TO "{owner}"',
+    )
+
+
 def rename_database(service: str, source: str, destination: str) -> bool:
     if not re.fullmatch(r"[a-z0-9_]+", source) or not re.fullmatch(
         r"[a-z0-9_]+", destination
@@ -191,19 +231,32 @@ def restore_database(service: str, database: str, archive: Path) -> bool:
     ).returncode:
         LOG.error(f"ERROR: archive validation failed for {database}")
         return False
+    owner = DATABASE_OWNERS.get(database)
+    if owner and not role_exists(service, owner):
+        LOG.error(
+            f"ERROR: cannot restore {database} because role {owner} does not exist; "
+            f"run openwebui-db-init once to create it"
+        )
+        return False
+    owner_arguments = ["--owner", owner] if owner else []
+    role_arguments = ["--role", owner] if owner else []
     LOG.info(f"Restoring {database} into staging database {staging}...")
     if not postgres_command(service, "dropdb", "--if-exists", "--force", staging):
         LOG.error(f"ERROR: could not remove an existing staging database for {database}")
         return False
-    if not postgres_command(service, "createdb", staging):
+    if not postgres_command(service, "createdb", *owner_arguments, staging):
         LOG.error(f"ERROR: could not create staging database for {database}")
+        return False
+    if owner and not restrict_database_to_owner(service, staging, owner):
+        LOG.error(f"ERROR: could not restrict staging database for {database} to {owner}")
+        remove_staging_database(service, staging)
         return False
     if compose_from_file(
         [
             "exec", "-T", service, "pg_restore",
             "--username", container_environment(service, "POSTGRES_USER"),
             "--dbname", staging, "--exit-on-error", "--single-transaction",
-            "--no-owner", "--no-privileges",
+            "--no-owner", "--no-privileges", *role_arguments,
         ],
         archive,
         check=False,
