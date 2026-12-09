@@ -8,6 +8,8 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+## [v0.10.0] - 2026-12-09
+
 ### Added
 
 - [Open WebUI](docs/open-webui.md) as the optional `openwebui` profile
@@ -1386,7 +1388,8 @@ Initial release of the self-hosted LiteLLM gateway stack.
   versioned documentation site built with Zensical and published to GitHub
   Pages or GitLab Pages.
 
-[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.10.0...HEAD
+[v0.10.0]: https://github.com/bella-1337/effective-spoon/compare/v0.9.1...v0.10.0
 [v0.9.1]: https://github.com/bella-1337/effective-spoon/compare/v0.9.0...v0.9.1
 [v0.9.0]: https://github.com/bella-1337/effective-spoon/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/bella-1337/effective-spoon/compare/v0.7.1...v0.8.0
