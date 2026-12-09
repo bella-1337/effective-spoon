@@ -8,6 +8,20 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `./scripts/maintenance.py security-scheduler --help` printed the scan's help,
+  then generated SBOMs and waited for the nightly run instead of exiting. The
+  scheduler now parses its own options first, so `--help` and a mistyped
+  option end before any job runs.
+- The scheduled SBOM job ignored the scheduler's `--services` and `--project`
+  options and always covered the default project. Both jobs now get the same
+  scope and project; `--enforce` still applies to the scan only.
+- `--help` (or `-h`) on the built-in commands `doctor`, `up`, `stop`, `down`,
+  `status`, `stack-env`, `pre-upgrade`, `xberg-allowlist`, `xberg-denylist`,
+  and `migrate-layout` failed with a usage error, and `up --help` ran `doctor`
+  first. Each now prints its own help and exits without running anything.
+
 ## [v0.10.0] - 2026-12-09
 
 ### Added

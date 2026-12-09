@@ -138,9 +138,10 @@ Commands:
       Operate the optional LiteLLM Lens profile: generate missing secrets,
       check Lens and the gateway connection, or send and read back one trace.
 
-  security-scheduler [SCAN_OPTIONS]
+  security-scheduler [--all | --services LIST] [--enforce] [--project NAME]
       Run the scan and SBOM jobs on their schedule; the image-security
-      monitor container runs this.
+      monitor container runs this. The scope and --project apply to both
+      jobs, --enforce to the scan only.
 
   gateway-modules [--pull]
       Import litellm/modules and resolve every configured modules.* reference
@@ -181,6 +182,42 @@ SCRIPTS = ("maintenance.py", *LEGACY_SCRIPTS)
 
 def usage(stream: object = sys.stdout) -> None:
     print(USAGE, file=stream, end="")
+
+
+# The commands main() implements itself; the tools in scripts/commands/ parse
+# their own options, --help included.
+BUILTIN_COMMANDS = (
+    "doctor",
+    "up",
+    "stop",
+    "down",
+    "status",
+    "stack-env",
+    "pre-upgrade",
+    "xberg-allowlist",
+    "xberg-denylist",
+    "migrate-layout",
+)
+COMPOSE_PASSTHROUGH = {"up", "stop", "down"}
+
+
+def command_help(command: str) -> str:
+    """The USAGE entry for one built-in command, as that command's help."""
+    for block in USAGE.partition("Commands:\n")[2].split("\n\n"):
+        lines = block.strip("\n").splitlines()
+        if not lines or lines[0].split()[0] != command:
+            continue
+        synopsis = [lines[0].strip()]
+        rest = lines[1:]
+        # A synopsis continues on lines indented past the description.
+        while rest and rest[0].startswith("       "):
+            synopsis.append(rest.pop(0).strip())
+        text = f"Usage: scripts/maintenance.py {' '.join(synopsis)}\n\n"
+        text += "\n".join(line.strip() for line in rest) + "\n"
+        if command in COMPOSE_PASSTHROUGH:
+            text += f"\nRun `docker compose {command} --help` for the Compose options it passes on.\n"
+        return text
+    raise KeyError(command)
 
 
 def usage_error(message: str) -> None:
@@ -542,6 +579,9 @@ def main() -> None:
         if args:
             usage_error("help accepts no additional arguments")
         usage()
+    elif command in BUILTIN_COMMANDS and any(arg in {"-h", "--help"} for arg in args):
+        # Before anything else runs: `up --help` must not run doctor or Compose.
+        sys.stdout.write(command_help(command))
     elif command == "doctor":
         if args:
             usage_error("doctor accepts no additional arguments")

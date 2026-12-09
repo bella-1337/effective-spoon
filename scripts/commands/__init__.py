@@ -37,7 +37,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("security-scan", "monitor_image_vulnerabilities", "Scan running image digests with pinned Trivy and CISA KEV."),
     Command("sbom", "generate_image_sbom", "Generate CycloneDX SBOMs and licence evidence for running images."),
     Command("security-schedule", "install_image_security_schedule", "Install, remove, or show the nightly scan's systemd timer."),
-    Command("security-scheduler", "run_image_security_scheduler", "Run the scan and SBOM jobs on their schedule (the timer's job)."),
+    Command("security-scheduler", "run_image_security_scheduler", "Run the scan and SBOM jobs on their schedule (the monitor container's job)."),
     Command("backup", "backup_databases", "Back up the LiteLLM and vector databases."),
     Command("restore", "restore_databases", "Restore a backup into stopped application services."),
     Command("upgrade-check", "check_litellm_upgrade_compatibility", "Validate a candidate LiteLLM image without touching live services."),

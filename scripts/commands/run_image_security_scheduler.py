@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import signal
 import subprocess
@@ -62,6 +63,47 @@ def next_run(now: datetime, hour: int, minute: int) -> datetime:
     return candidate
 
 
+def parse_args(arguments: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Run the image-security scan and then SBOM generation once a day at "
+            "IMAGE_SECURITY_SCHEDULE_HOUR:IMAGE_SECURITY_SCHEDULE_MINUTE, and once at "
+            "start unless IMAGE_SECURITY_RUN_ON_START is false. The image-security "
+            "monitor container runs this. The scope and --project options apply to "
+            "both jobs; --enforce applies to the scan only."
+        )
+    )
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--all", action="store_true", help="cover every running service in the Compose project")
+    scope.add_argument(
+        "--services",
+        metavar="LIST",
+        help="cover only a comma-separated service list (default: every running service)",
+    )
+    parser.add_argument(
+        "--enforce",
+        action="store_true",
+        help="make the scan exit nonzero on an unexcepted fixable Critical or KEV finding",
+    )
+    parser.add_argument(
+        "--project",
+        help="Compose project label to inventory (default: COMPOSE_PROJECT_NAME, else litellm-stack)",
+    )
+    return parser.parse_args(arguments)
+
+
+def job_arguments(options: argparse.Namespace) -> tuple[list[str], list[str]]:
+    """Return (scan arguments, SBOM arguments) for one scheduled run."""
+    shared: list[str] = []
+    if options.all:
+        shared.append("--all")
+    elif options.services is not None:
+        shared += ["--services", options.services]
+    if options.project is not None:
+        shared += ["--project", options.project]
+    return [*shared, *(["--enforce"] if options.enforce else [])], shared
+
+
 def handle_signal(_signum: int, _frame: object) -> None:
     STOP_EVENT.set()
 
@@ -91,7 +133,10 @@ def run_monitor(scanner: Path, arguments: list[str]) -> int:
 
 
 def run_scheduled_jobs(
-    scanner: Path, scanner_arguments: list[str], sbom_generator: Path | None
+    scanner: Path,
+    scanner_arguments: list[str],
+    sbom_generator: Path | None,
+    sbom_arguments: list[str],
 ) -> None:
     result = run_monitor(scanner, scanner_arguments)
     if result:
@@ -100,7 +145,7 @@ def run_scheduled_jobs(
         )
     if sbom_generator is None or STOP_EVENT.is_set():
         return
-    result = run_monitor(sbom_generator, [])
+    result = run_monitor(sbom_generator, sbom_arguments)
     if result:
         LOG.error(
             f"Image SBOM generation failed with exit code {result}",
@@ -108,6 +153,9 @@ def run_scheduled_jobs(
 
 
 def main() -> None:
+    # Parse first: --help and a mistyped option must end here, before any
+    # job runs, rather than fail every night.
+    scanner_arguments, sbom_arguments = job_arguments(parse_args(sys.argv[1:]))
     hour = bounded_environment_integer("IMAGE_SECURITY_SCHEDULE_HOUR", 2, 23)
     minute = bounded_environment_integer("IMAGE_SECURITY_SCHEDULE_MINUTE", 45, 59)
     run_on_start = environment_boolean("IMAGE_SECURITY_RUN_ON_START", True)
@@ -124,10 +172,9 @@ def main() -> None:
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, handle_signal)
 
-    scanner_arguments = sys.argv[1:]
     timezone = local_timezone()
     if run_on_start:
-        run_scheduled_jobs(scanner, scanner_arguments, sbom_generator)
+        run_scheduled_jobs(scanner, scanner_arguments, sbom_generator, sbom_arguments)
 
     while not STOP_EVENT.is_set():
         now = datetime.now(timezone)
@@ -138,7 +185,7 @@ def main() -> None:
         )
         if STOP_EVENT.wait(delay):
             break
-        run_scheduled_jobs(scanner, scanner_arguments, sbom_generator)
+        run_scheduled_jobs(scanner, scanner_arguments, sbom_generator, sbom_arguments)
 
 
 if __name__ == "__main__":

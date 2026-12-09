@@ -65,6 +65,49 @@ class CommandLayoutTests(unittest.TestCase):
         self.assertEqual(seen["argv"], ["scripts/maintenance.py fake", "--flag", "value"])
 
 
+class BuiltinHelpTests(unittest.TestCase):
+    def setUp(self) -> None:
+        import maintenance
+
+        self.maintenance = maintenance
+        self.enterContext(patch.dict(os.environ, {"MAINTENANCE_FILE_LOGGING": "false"}))
+
+    def test_every_command_main_dispatches_is_a_builtin(self) -> None:
+        import inspect
+        import re
+
+        source = inspect.getsource(self.maintenance.main)
+        dispatched = set(re.findall(r'command == "([a-z-]+)"', source))
+        dispatched |= {"stop", "down"}
+        self.assertEqual(dispatched, set(self.maintenance.BUILTIN_COMMANDS))
+        self.assertFalse(dispatched & set(commands.BY_NAME), "a built-in must not shadow a tool")
+
+    def test_help_shows_the_usage_entry_and_runs_nothing(self) -> None:
+        for command in self.maintenance.BUILTIN_COMMANDS:
+            for flag in ("--help", "-h"):
+                with (
+                    self.subTest(command=command, flag=flag),
+                    patch.object(sys, "argv", ["scripts/maintenance.py", command, "-d", flag]),
+                    patch.object(self.maintenance, "doctor", side_effect=AssertionError("ran doctor")),
+                    patch.object(self.maintenance, "compose", side_effect=AssertionError("ran compose")),
+                    patch.object(self.maintenance, "require_docker", side_effect=AssertionError("ran docker")),
+                    patch("sys.stdout.write") as write,
+                ):
+                    self.maintenance.main()
+                text = write.call_args.args[0]
+                self.assertTrue(text.startswith(f"Usage: scripts/maintenance.py {command}"), text)
+                self.assertIn("\n\n", text)
+
+    def test_a_wrapped_synopsis_stays_on_one_line(self) -> None:
+        first_line = self.maintenance.command_help("pre-upgrade").splitlines()[0]
+        self.assertTrue(first_line.endswith("[--skip-backup] [--services LIST]"), first_line)
+
+    def test_compose_wrappers_point_at_compose_help(self) -> None:
+        for command in ("up", "stop", "down"):
+            with self.subTest(command=command):
+                self.assertIn(f"docker compose {command} --help", self.maintenance.command_help(command))
+
+
 class MigrateLayoutTests(unittest.TestCase):
     def setUp(self) -> None:
         import maintenance
