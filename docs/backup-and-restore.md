@@ -9,8 +9,8 @@ where the `dev` profile is deployed, are healthy:
 ./scripts/maintenance.py backup
 ```
 
-It creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`, and
-`vector_store`, validates that each archive can be read by `pg_restore`, writes
+It creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`,
+`vector_store`, and, with the `openwebui` profile, `openwebui`, validates that each archive can be read by `pg_restore`, writes
 SHA-256 checksums, and atomically publishes the completed directory under
 `var/backups/`. Backup directories and files are private to the current operating
 system user. Partial backups are removed on failure and are never published as
@@ -22,12 +22,19 @@ created, such as a production-only deployment, the script records
 still counts as complete. If the container exists but is stopped, the backup is
 partial, as for any other unavailable database.
 
+The `openwebui` database lives in the shared `postgres`, which always runs, so
+the script decides by the database itself. When it exists, the script dumps it,
+whether Open WebUI is running or not. When it does not exist and no `openwebui`
+container was ever created, the script records `openwebui` under
+`databases_not_deployed` and the backup still counts as complete. When it does
+not exist but an `openwebui` container does, the backup is partial.
+
 The script covers PostgreSQL only. Optional profiles keep their own state:
 see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens
 guide for the `lens-clickhouse-data` volume, and
 [Back up and restore](open-webui.md#back-up-and-restore) in the Open WebUI
-guide for its `openwebui` database, which this script does not dump although
-it lives in the same PostgreSQL, and its `openwebui-data` volume.
+guide for its `openwebui-data` volume (uploads and the vector index), which
+this script does not copy.
 
 If a configured database service is unavailable or a database does not exist,
 the script writes a warning, records the reason in `metadata.txt`, and continues
@@ -79,6 +86,8 @@ to the target host, configure its `.env`, and start only the database services:
 
 ```bash
 docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
+docker compose --env-file .env --env-file .env.optional --profile openwebui \
+  run --rm openwebui-db-init   # only if the backup has openwebui and the host never ran Open WebUI
 ./scripts/maintenance.py restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
@@ -86,8 +95,8 @@ docker compose up -d --wait postgres vector-postgres   # vector-postgres only if
 
 The confirmation flag is mandatory because each database found in the backup
 replaces its current target. The restore script refuses to run while
-`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, or the pgvector
-exporter is running. It rejects symbolic links, unexpected files, unknown
+`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, the pgvector
+exporter, or `openwebui` is running. It rejects symbolic links, unexpected files, unknown
 databases, malformed metadata, unsafe checksum entries, and checksum mismatches
 before changing a target database.
 
@@ -103,6 +112,13 @@ database rather than dropped. The script terminates stale database sessions and
 automatically restores that prior database if promotion or the post-promotion
 connection check fails. After a successful application-level verification,
 remove the preserved safety database explicitly to reclaim its storage.
+
+The `openwebui` database belongs to the `openwebui` role, not the PostgreSQL
+superuser. The script restores its objects as that role, so Open WebUI can
+still read and migrate them, and allows only that role to connect. If the role
+does not exist, the script refuses that database; create it by running
+`openwebui-db-init` as shown above. Start Open WebUI with the same
+`OPENWEBUI_SECRET_KEY` as the backed-up instance.
 
 `SHA256SUMS` detects accidental corruption but is not a cryptographic signature:
 someone able to replace both a dump and its manifest can produce matching new

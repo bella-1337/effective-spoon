@@ -21,8 +21,11 @@ All notable changes to this stack are recorded here. The format follows
   - Accounts, chats, and settings live in a new `openwebui` database and role
     in the shared PostgreSQL, created by the one-shot `openwebui-db-init`;
     uploads and the vector index live in the `openwebui-data` volume.
-    `./scripts/maintenance.py backup` does not dump that database yet; the
-    guide gives the backup commands.
+    `./scripts/maintenance.py backup` dumps that database whenever it exists
+    (recording it as not deployed on hosts that never ran Open WebUI), and
+    `restore` restores it as the `openwebui` role and refuses while
+    `openwebui` runs. The volume is not copied; the guide gives its backup
+    commands. The reference stack has no Open WebUI to back up.
   - `openwebui-preflight` refuses to start without the secrets, a dedicated
     `sk-` virtual key (not the master key), and a first administrator, whom
     Open WebUI creates on its first start so nobody can claim the instance by

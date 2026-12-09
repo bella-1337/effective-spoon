@@ -20,6 +20,7 @@ RESTORE_DATABASE_CLIENTS = (
     "litellm-pgvector",
     "grafana",
     "pgvector-exporter",
+    "openwebui",
 )
 
 

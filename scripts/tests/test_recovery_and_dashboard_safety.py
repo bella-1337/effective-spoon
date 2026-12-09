@@ -29,7 +29,9 @@ class BackupDeploymentTests(unittest.TestCase):
     def setUp(self) -> None:
         self.module = load_script("commands/backup_databases.py")
 
-    def run_backup(self, running: set[str], created: set[str]) -> tuple[str, MagicMock, int]:
+    def run_backup(
+        self, running: set[str], created: set[str], missing: frozenset[str] = frozenset()
+    ) -> tuple[str, MagicMock, int]:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             publish = MagicMock()
@@ -40,7 +42,11 @@ class BackupDeploymentTests(unittest.TestCase):
                 patch.object(self.module, "safe_output_root", return_value=root),
                 patch.object(self.module, "service_is_running", side_effect=lambda name: name in running),
                 patch.object(self.module, "service_is_created", side_effect=lambda name: name in created),
-                patch.object(self.module, "database_exists", return_value=0),
+                patch.object(
+                    self.module,
+                    "database_exists",
+                    side_effect=lambda _service, database: 1 if database in missing else 0,
+                ),
                 patch.object(
                     self.module,
                     "dump_database",
@@ -70,6 +76,37 @@ class BackupDeploymentTests(unittest.TestCase):
         )
         self.assertEqual(code, 3)
         self.assertIn("databases_skipped=vector_store:service-unavailable\n", metadata)
+        publish.assert_not_called()
+
+    def test_an_existing_openwebui_database_is_backed_up(self) -> None:
+        metadata, publish, code = self.run_backup(
+            running={"postgres", "vector-postgres"}, created={"postgres", "vector-postgres"}
+        )
+        self.assertEqual(code, 0)
+        self.assertIn(
+            "databases_backed_up=litellm_prod,litellm_dev,vector_store,openwebui\n", metadata
+        )
+        publish.assert_called_once()
+
+    def test_a_missing_openwebui_database_without_its_service_is_not_deployed(self) -> None:
+        metadata, publish, code = self.run_backup(
+            running={"postgres", "vector-postgres"},
+            created={"postgres", "vector-postgres"},
+            missing=frozenset({"openwebui"}),
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("databases_not_deployed=openwebui\n", metadata)
+        self.assertIn("databases_skipped=\n", metadata)
+        publish.assert_called_once()
+
+    def test_a_missing_openwebui_database_with_its_service_makes_the_backup_partial(self) -> None:
+        metadata, publish, code = self.run_backup(
+            running={"postgres", "vector-postgres"},
+            created={"postgres", "vector-postgres", "openwebui"},
+            missing=frozenset({"openwebui"}),
+        )
+        self.assertEqual(code, 3)
+        self.assertIn("databases_skipped=openwebui:database-not-found\n", metadata)
         publish.assert_not_called()
 
 
@@ -160,6 +197,54 @@ class RestoreSafetyTests(unittest.TestCase):
 
         self.assertEqual(renames[-1][1], "litellm_prod")
         self.assertIn("_pre_restore_", renames[-1][0])
+
+    def test_openwebui_is_restored_as_its_own_role(self) -> None:
+        commands: list[tuple[str, ...]] = []
+        restores: list[list[str]] = []
+
+        def restore(arguments: list[str], _archive: Path, check: bool) -> SimpleNamespace:
+            restores.append(arguments)
+            return SimpleNamespace(returncode=0)
+
+        with (
+            patch.object(self.module, "service_is_running", return_value=True),
+            patch.object(self.module, "compose_from_file", side_effect=restore),
+            patch.object(self.module, "role_exists", return_value=True),
+            patch.object(
+                self.module,
+                "postgres_command",
+                side_effect=lambda _service, *arguments: commands.append(arguments) or True,
+            ),
+            patch.object(self.module, "compose_capture", return_value="3"),
+            patch.object(self.module, "container_environment", return_value="litellm"),
+            patch.object(self.module, "database_exists", side_effect=[True, False]),
+            patch.object(self.module, "rename_database", return_value=True),
+        ):
+            self.assertTrue(
+                self.module.restore_database("postgres", "openwebui", self.archive)
+            )
+
+        createdb = next(command for command in commands if command[0] == "createdb")
+        self.assertEqual(createdb[1:3], ("--owner", "openwebui"))
+        grants = next(command for command in commands if command[0] == "psql")
+        self.assertIn("REVOKE ALL ON DATABASE", " ".join(grants))
+        self.assertIn('TO "openwebui"', " ".join(grants))
+        self.assertIn("--role", restores[-1])
+        self.assertEqual(restores[-1][restores[-1].index("--role") + 1], "openwebui")
+
+    def test_openwebui_restore_stops_without_its_role(self) -> None:
+        with (
+            patch.object(self.module, "service_is_running", return_value=True),
+            patch.object(
+                self.module, "compose_from_file", return_value=SimpleNamespace(returncode=0)
+            ),
+            patch.object(self.module, "role_exists", return_value=False),
+            patch.object(self.module, "postgres_command") as command,
+        ):
+            self.assertFalse(
+                self.module.restore_database("postgres", "openwebui", self.archive)
+            )
+        command.assert_not_called()
 
     def test_rename_terminates_stale_sessions_before_alter(self) -> None:
         calls: list[list[str]] = []
