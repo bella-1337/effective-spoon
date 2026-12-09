@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 4df7098ad51aa79f8367364875fe19e1ee37b0a185e30215d85ae05af4833822 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 73d897edf85d131b3b5f6998fd55d0c3632be291f7b2b75970ef9ef7dd5330d2 -->
 
 # Presidio PII masking and guardrails
 
@@ -14,7 +14,7 @@ Read it before you change a guardrail or policy, or when masking catches more
 or less than you expect.
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 Both LiteLLM profiles define the `presidio-pii` guardrail, which uses the
@@ -41,7 +41,7 @@ In the development gateway:
 - The analyzer's NLP configuration maps spaCy's person, place, date, and
   nationality labels to `PERSON`, `LOCATION`, `DATE_TIME`, and `NRP`.
 - It intentionally does not map organisation names (`ORG`), so the gateway
-  does not mask company or client names. `./scripts/maintenance.py upgrade-verify`
+  does not mask company or client names. `./scripts/maintenance.py upgrade verify`
   checks this.
 
 Clients may also select the guardrail explicitly by including:
@@ -125,7 +125,7 @@ path passes no per-request config, checked up to 1.114.0-dev.2).
 
     If a LiteLLM upgrade changes the patched method, the shim is not
     installed, a warning is logged, and requests are analysed in English.
-    `./scripts/maintenance.py upgrade-verify` checks German and French analysis and
+    `./scripts/maintenance.py upgrade verify` checks German and French analysis and
     the guardrail order.
 
 ### German and French street addresses

@@ -29,17 +29,17 @@ from maintenance_common import (
     write_private_file,
 )
 
-USAGE = """Usage: scripts/maintenance.py upgrade-prepare [--skip-backup] [--services LIST]
+USAGE = """Usage: scripts/maintenance.py upgrade prepare [--skip-backup] [--services LIST]
 
 Captures a deterministic rollback point BEFORE a LiteLLM image upgrade is
-applied, for later use by scripts/maintenance.py rollback.
+applied, for later use by scripts/maintenance.py upgrade rollback.
 
 For each running target service (default: litellm-prod, litellm-dev) this
 records:
   - the exact, digest-pinned image reference currently deployed;
   - checksums of the repository-owned LiteLLM configuration currently in use
     (litellm/config.prod.yaml, litellm/config.dev.yaml, litellm/modules/**);
-  - optionally, a fresh database backup via scripts/maintenance.py backup, so a
+  - optionally, a fresh database backup via scripts/maintenance.py db backup, so a
     schema-incompatible rollback can restore pre-upgrade data.
 
 Nothing in docker-compose.yml, litellm/config.*.yaml, or litellm/modules is
@@ -141,7 +141,7 @@ def main() -> None:
             LOG.warning("WARNING: --skip-backup was used; schema-incompatible rollback will require an explicit --backup argument")
         else:
             LOG.info("Creating pre-upgrade database backup...")
-            result = run_python_script(SCRIPTS_DIR / "maintenance.py", ["backup"], capture_stdout=True)
+            result = run_python_script(SCRIPTS_DIR / "maintenance.py", ["db", "backup"], capture_stdout=True)
             if result.returncode:
                 fail("pre-upgrade backup failed; rerun with --skip-backup only if this is acceptable")
             assert isinstance(result.stdout, str)
@@ -174,8 +174,8 @@ def main() -> None:
     else:
         LOG.info(f"Database backup for schema-incompatible rollback: {backup_dir}")
     LOG.info("\nAfter upgrading, if rollback is needed:")
-    LOG.info("  Image-only rollback:    scripts/maintenance.py rollback --confirm-rollback --mode image-only")
-    LOG.info("  Schema-incompatible:     scripts/maintenance.py rollback --confirm-rollback --mode restore-db")
+    LOG.info("  Image-only rollback:    scripts/maintenance.py upgrade rollback --confirm-rollback --mode image-only")
+    LOG.info("  Schema-incompatible:     scripts/maintenance.py upgrade rollback --confirm-rollback --mode restore-db")
 
 
 if __name__ == "__main__":

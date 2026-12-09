@@ -175,7 +175,7 @@ share exists once:
   differs. `prepare_runtime_config.py` merges them at start with
   `litellm/modules/config_layers.py`: mappings merge, lists extend, and other
   values in the profile replace the base value. The contracts and
-  `./scripts/maintenance.py upgrade-check` build the same effective config.
+  `./scripts/maintenance.py upgrade check` build the same effective config.
 - Each development feature bundle is a capability module in
   `litellm/modules/capabilities/` (`embeddings`, `semantic-cache`,
   `vector-store`, `mcp-tool-filter`, `xberg-index`), one per dev-to-prod
@@ -267,7 +267,7 @@ server has no authentication, so the host's Nginx proxy publishes only
 key; firewall it to the LiteLLM hosts.
 Both LiteLLM containers mount `GPU_HOST_CA_BUNDLE`, the standard public roots plus
 the GPU host's dedicated mkcert CA, as `SSL_CERT_FILE`, so private-PKI trust does
-not break provider TLS. `./scripts/maintenance.py gpu-host-ca-bundle` builds it.
+not break provider TLS. `./scripts/maintenance.py generate gpu-ca-bundle` builds it.
 With `GPU_HOST_CA_BUNDLE` empty, Compose mounts the certificate-free
 `litellm/no-gpu-host-ca-bundle.pem` instead, and the launcher removes
 `SSL_CERT_FILE` so the image's public roots apply; it refuses to start when an
@@ -401,7 +401,7 @@ docker compose --profile prod --profile dev up -d --wait --wait-timeout 150
 Then verify:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"  # hostnames from .env
+eval "$(python3 scripts/maintenance.py env)"  # hostnames from .env
 curl --fail "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail "https://$LITELLM_DEV_HOST/health/liveliness"
 curl --fail "https://$GRAFANA_HOST/api/health"

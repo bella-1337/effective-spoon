@@ -6,7 +6,7 @@ Run the repository-owned backup command while `postgres`, and `vector-postgres`
 where the `dev` profile is deployed, are healthy:
 
 ```bash
-./scripts/maintenance.py backup
+./scripts/maintenance.py db backup
 ```
 
 It creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`,
@@ -58,7 +58,7 @@ retention when needed:
 ```bash
 BACKUP_DIR=/secure/litellm-backups \
 BACKUP_RETENTION_DAYS=30 \
-./scripts/maintenance.py backup
+./scripts/maintenance.py db backup
 ```
 
 Only directories created by the script with the expected name, metadata,
@@ -71,7 +71,7 @@ Find the latter with `command -v uv` in the account that owns the cron job:
 
 ```cron
 CRON_TZ=UTC
-15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py backup >>/var/log/litellm-backup.log 2>&1
+15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py db backup >>/var/log/litellm-backup.log 2>&1
 ```
 
 The script intentionally does not copy `.env`, TLS private keys, or live
@@ -88,7 +88,7 @@ to the target host, configure its `.env`, and start only the database services:
 docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
 docker compose --env-file .env --env-file .env.optional --profile openwebui \
   run --rm openwebui-db-init   # only if the backup has openwebui and the host never ran Open WebUI
-./scripts/maintenance.py restore \
+./scripts/maintenance.py db restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
 ```
@@ -136,5 +136,5 @@ checks the topology, alert, backup, restore, and rollback contracts before any
 live drill begins:
 
 ```bash
-./scripts/maintenance.py game-day-preflight --env-file .env
+./scripts/maintenance.py check game-day --env-file .env
 ```

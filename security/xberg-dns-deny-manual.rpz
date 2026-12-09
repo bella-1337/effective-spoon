@@ -1,6 +1,6 @@
 ; GENERATED from security/xberg-destinations.toml by
-; `python3 scripts/maintenance.py xberg-allowlist render`. Do not edit:
-; change the source file and run `xberg-allowlist apply`.
+; `python3 scripts/maintenance.py xberg policy render`. Do not edit:
+; change the source file and run `xberg policy apply`.
 ;
 ; Response-policy zone for the manual [[deny]] entries (denylist mode): each
 ; name and every name below it answer NXDOMAIN.

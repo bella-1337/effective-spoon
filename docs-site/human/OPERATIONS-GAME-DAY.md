@@ -1,4 +1,4 @@
-<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: c04ee6d41797e1e1e028cc0e9effe8e3259936b0a859300b331d681e2e0969c8 -->
+<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 9795c8fb817c5828a45a78f979996cce62f0d1649d11739745640ef094d7c0ec -->
 
 # LiteLLM Operations Game Day
 
@@ -37,7 +37,7 @@ Before you change anything, record:
 From the repository root:
 
 ```bash
-./scripts/maintenance.py game-day-preflight --env-file .env
+./scripts/maintenance.py check game-day --env-file .env
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests -v
 ```
 
@@ -109,7 +109,7 @@ Record whether production stayed within its availability and latency targets.
 4. Restore the backup:
 
    ```bash
-   ./scripts/maintenance.py restore \
+   ./scripts/maintenance.py db restore \
      --confirm-restore \
      /path/to/isolated-backup
    ```
@@ -172,7 +172,7 @@ Use a planned test upgrade, or an isolated project with representative data.
 3. Invoke image-only rollback:
 
    ```bash
-   ./scripts/maintenance.py rollback \
+   ./scripts/maintenance.py upgrade rollback \
      --confirm-rollback \
      --mode image-only
    ```

@@ -27,9 +27,9 @@ The single maintenance entry point exposes the routine operational workflows:
 ./scripts/maintenance.py doctor
 ./scripts/maintenance.py up --profile prod -d
 ./scripts/maintenance.py status
-./scripts/maintenance.py game-day-preflight
-./scripts/maintenance.py backup
-./scripts/maintenance.py post-upgrade
+./scripts/maintenance.py check game-day
+./scripts/maintenance.py db backup
+./scripts/maintenance.py upgrade verify
 ```
 
 Every maintenance tool is a subcommand of it, with its own validation,
@@ -37,11 +37,11 @@ confirmation flags, and exit codes; `./scripts/maintenance.py help` lists them.
 Restore and rollback remain explicit:
 
 ```bash
-./scripts/maintenance.py restore \
+./scripts/maintenance.py db restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
 
-./scripts/maintenance.py rollback \
+./scripts/maintenance.py upgrade rollback \
   --confirm-rollback \
   --mode image-only
 ```
@@ -53,7 +53,7 @@ only when the candidate is not already present locally:
 ```bash
 CANDIDATE_IMAGE='ghcr.io/berriai/litellm-database:<version>@sha256:<digest>'
 
-./scripts/maintenance.py upgrade-check \
+./scripts/maintenance.py upgrade check \
   --candidate-image "$CANDIDATE_IMAGE" \
   --pull
 ```
@@ -62,7 +62,7 @@ The compatibility check and rollback-point preparation can also run as one
 fail-fast command:
 
 ```bash
-./scripts/maintenance.py pre-upgrade \
+./scripts/maintenance.py upgrade preflight \
   --candidate-image "$CANDIDATE_IMAGE" \
   --pull
 ```
@@ -84,7 +84,7 @@ Immediately before changing the image digest, capture the deployed images,
 configuration checksums, and a fresh database backup:
 
 ```bash
-./scripts/maintenance.py upgrade-prepare
+./scripts/maintenance.py upgrade prepare
 ```
 
 The resulting private state is stored under ignored `var/upgrade-state/`. Do not
@@ -97,14 +97,14 @@ After updating both LiteLLM image references to the tested digest and recreating
 the proxies, run the complete regression suite:
 
 ```bash
-./scripts/maintenance.py upgrade-verify
+./scripts/maintenance.py upgrade verify
 ```
 
 List or select checks when diagnosing a failure:
 
 ```bash
-./scripts/maintenance.py upgrade-verify --list
-./scripts/maintenance.py upgrade-verify --only compose-health,prod-auth,logs
+./scripts/maintenance.py upgrade verify --list
+./scripts/maintenance.py upgrade verify --only compose-health,prod-auth,logs
 ```
 
 The suite checks Compose health and exposure, authentication, prod/dev
@@ -118,7 +118,7 @@ present, a failed assertion makes the command exit nonzero.
 If the prior image can read the current schema, roll back images only:
 
 ```bash
-./scripts/maintenance.py rollback \
+./scripts/maintenance.py upgrade rollback \
   --confirm-rollback \
   --mode image-only
 ```
@@ -127,7 +127,7 @@ If the upgrade migrated the database incompatibly, restore the pre-upgrade
 backup and images together:
 
 ```bash
-./scripts/maintenance.py rollback \
+./scripts/maintenance.py upgrade rollback \
   --confirm-rollback \
   --mode restore-db
 ```

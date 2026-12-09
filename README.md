@@ -55,7 +55,7 @@ available only for a private workstation or trusted development network.
   deployed with the separate [`gpu-host/`](gpu-host/README.md) stack; see
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host). With it,
   `GPU_HOST_CA_BUNDLE` holds the public roots plus that mkcert CA, built with
-  `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`. Without
+  `./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem`. Without
   it, the Claude routers classify locally; see
   [Getting started](docs/getting-started.md#optional-connect-the-remote-gpu-host)
 - Optional: an NVIDIA GPU on the dev host for the `bge-m3` profile, which

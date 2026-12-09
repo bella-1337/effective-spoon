@@ -53,7 +53,7 @@ Options:
   --ca-bundle FILE      PEM bundle to trust for https Decider URLs, mounted
                         read-only with SSL_CERT_FILE pointing at it, as the
                         gateways do. Build it with ./scripts/maintenance.py
-                        gpu-host-ca-bundle --root-ca rootCA.pem. Default:
+                        generate gpu-ca-bundle --root-ca rootCA.pem. Default:
                         GPU_HOST_CA_BUNDLE (environment, else .env); when
                         neither is set, the image's public roots apply.
                         Needs --decider.
@@ -207,7 +207,7 @@ def read_ca_bundle(path: Path, source: str) -> Path:
     if PEM_CERTIFICATE not in text:
         fail(
             f"{source} holds no {PEM_CERTIFICATE}; build it with "
-            f"./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem: {path}"
+            f"./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem: {path}"
         )
     return resolved
 

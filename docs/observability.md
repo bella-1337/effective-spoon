@@ -3,7 +3,7 @@
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 Prometheus, Grafana, Loki, and Grafana Alloy are the default observability
@@ -40,7 +40,7 @@ baggage allowlists are empty, so raw user IDs, key identities, and client IP
 metadata are not copied to child spans. FastAPI server spans are excluded
 (`OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=.*`), so request URLs, query strings, user
 agents, and peer IPs never reach Loki. The `observability` check of
-`./scripts/maintenance.py upgrade-verify` confirms these settings on the
+`./scripts/maintenance.py upgrade verify` confirms these settings on the
 running gateways.
 
 The production LiteLLM proxy does not require Xberg to start, and it does not

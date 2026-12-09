@@ -492,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
     LOG.info("Strands Decider is ready over TLS. On the LiteLLM hosts:")
     LOG.info(f"  1. Copy {STATE / 'mkcert' / 'rootCA.pem'} (the public CA certificate only;")
     LOG.info("     never rootCA-key.pem) and run:")
-    LOG.info("     ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem")
+    LOG.info("     ./scripts/maintenance.py generate gpu-ca-bundle --root-ca /path/to/rootCA.pem")
     LOG.info(f"  2. Set STRANDS_DECIDER_API_BASE=https://{settings['DECIDER_SERVER_NAME']}:{settings['DECIDER_PUBLIC_PORT']}")
     LOG.info("  3. Copy DECIDER_API_KEY to STRANDS_DECIDER_API_KEY unchanged.")
     return 0

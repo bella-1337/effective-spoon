@@ -3,7 +3,7 @@
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 ## Use SearXNG search through LiteLLM
@@ -166,7 +166,7 @@ Denylist mode is the default. Three layers enforce it:
 | Xberg | Accepts only `https://` URLs (`scheme_allowlist = ["https"]`) and no local files. Its own SSRF address check (`deny_private`) is off: behind the proxy, Xberg cannot apply that check to the real destination, and with it on Xberg refused every hostname that was not on an allowlist. Squid and the resolver, which see the real destination, enforce the address rules instead. |
 
 **Fail closed.** The resolver configuration includes
-`security/xberg-denylists/lists.conf`, which only `xberg-denylist update`
+`security/xberg-denylists/lists.conf`, which only `xberg denylist update`
 writes. Without that file `named` refuses to start, so Xberg gets no DNS
 answers and cannot fetch anything: the resolver never runs without the deny
 lists. `python3 scripts/maintenance.py up` with `--profile prod` or
@@ -203,7 +203,7 @@ lists to download. The defaults deny adult content and computer gaming:
 Each `[[deny_list]]` needs every key:
 
 - `name`: lowercase letters, digits, and hyphens;
-- `category`: a description, shown by `xberg-denylist status`;
+- `category`: a description, shown by `xberg denylist status`;
 - `url`: an `https://` URL;
 - `format`: `rpz` (lines such as `name CNAME .` or `*.name CNAME .`) or
   `domains` (one name per line);
@@ -216,8 +216,8 @@ Download the lists before the first start in denylist mode, and refresh them
 regularly afterwards:
 
 ```sh
-python3 scripts/maintenance.py xberg-denylist update
-python3 scripts/maintenance.py xberg-denylist status
+python3 scripts/maintenance.py xberg denylist update
+python3 scripts/maintenance.py xberg denylist status
 ```
 
 `update`:
@@ -244,7 +244,7 @@ regularly, for example from cron on the stack host:
 
 ```sh
 # m h dom mon dow  command
-30 4 * * * cd /path/to/litellm-stack && python3 scripts/maintenance.py xberg-denylist update
+30 4 * * * cd /path/to/litellm-stack && python3 scripts/maintenance.py xberg denylist update
 ```
 
 The downloaded lists are local state. `security/xberg-denylists/` is ignored
@@ -276,7 +276,7 @@ entry already covers, or a name listed twice, is rejected. Manual entries are
 enforced twice: the resolver's `xberg-deny-manual` zone answers `NXDOMAIN` for
 them, and Squid denies them from `security/xberg-egress-denylist.txt`. They are
 committed with the source file and take effect with
-[`xberg-allowlist apply`](#apply-a-policy-change).
+[`xberg policy apply`](#apply-a-policy-change).
 
 ### Allowlist mode
 
@@ -322,10 +322,10 @@ own destination. Keep the list narrow and review every addition.
 To switch modes, change `mode` and apply the change:
 
 ```sh
-python3 scripts/maintenance.py xberg-allowlist apply
+python3 scripts/maintenance.py xberg policy apply
 ```
 
-Before switching back to denylist mode, run `xberg-denylist update` if the
+Before switching back to denylist mode, run `xberg denylist update` if the
 lists have not been downloaded.
 
 ### Apply a policy change
@@ -345,12 +345,12 @@ that is the only file to edit:
 | `security/xberg-egress-allowlist.txt` | Squid (destinations, allowlist mode) |
 | `security/xberg-egress-denylist.txt` | Squid (manual `[[deny]]` entries, denylist mode) |
 
-The same `xberg-allowlist` command serves both modes:
+The same `xberg policy` command serves both modes:
 
 ```sh
-python3 scripts/maintenance.py xberg-allowlist render   # rewrite the generated files
-python3 scripts/maintenance.py xberg-allowlist check    # fail when they differ from the source
-python3 scripts/maintenance.py xberg-allowlist apply    # render, then recreate the sandbox services
+python3 scripts/maintenance.py xberg policy render   # rewrite the generated files
+python3 scripts/maintenance.py xberg policy check    # fail when they differ from the source
+python3 scripts/maintenance.py xberg policy apply    # render, then recreate the sandbox services
 ```
 
 A plain `docker compose up -d` does not restart the sandbox services after a
@@ -423,7 +423,7 @@ its public `rootCA.pem` (never `rootCA-key.pem`) to each LiteLLM host and build
 the combined bundle:
 
 ```sh
-./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
+./scripts/maintenance.py generate gpu-ca-bundle --root-ca /path/to/rootCA.pem
 ```
 
 The script joins the operating system's public roots with that CA in
@@ -533,7 +533,7 @@ match replays the earlier answer without calling the model.
 After the on-host `bge-m3` service is healthy, run the end-to-end verification:
 
 ```sh
-./scripts/maintenance.py verify-semantic-cache
+./scripts/maintenance.py check semantic-cache
 ```
 
 The check authenticates to Qdrant, sends two different but semantically similar

@@ -28,7 +28,7 @@ payloads into game-day evidence.
 From the repository root:
 
 ```bash
-./scripts/maintenance.py game-day-preflight --env-file .env
+./scripts/maintenance.py check game-day --env-file .env
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests -v
 ```
 
@@ -91,7 +91,7 @@ Do not run this drill against production volumes.
 4. Restore the backup:
 
    ```bash
-   ./scripts/maintenance.py restore \
+   ./scripts/maintenance.py db restore \
      --confirm-restore \
      /path/to/isolated-backup
    ```
@@ -150,7 +150,7 @@ Use a planned test upgrade or an isolated project with representative data.
 3. Invoke image-only rollback:
 
    ```bash
-   ./scripts/maintenance.py rollback \
+   ./scripts/maintenance.py upgrade rollback \
      --confirm-rollback \
      --mode image-only
    ```

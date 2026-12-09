@@ -3,7 +3,7 @@
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 The stack includes a repository-owned technical baseline informed by:

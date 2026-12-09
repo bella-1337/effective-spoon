@@ -32,7 +32,7 @@ units such as `30s`, `15m`, or `15d`.
 | `DOCKER_SOCKET_PROXY_LOG_LEVEL` | Optional: `warning` | `debug`, `info`, `warning`, `error`, or `critical` | Shared log level for the restricted Docker socket proxies. Avoid `debug` in routine production because it increases noise and may reveal operational metadata. |
 | `TRAEFIK_TLS_CERT_FILE` | Optional: `./traefik/certs/litellm-stack.pem` | Host file path | Certificate chain delivered to the on-prem host. The file is bind-mounted read-only as `/certs/tls.crt`. Use an absolute path when the certificate delivery agent writes outside the repository. Include intermediates in server-first order when required by the issuing CA. |
 | `TRAEFIK_TLS_KEY_FILE` | Optional: `./traefik/certs/litellm-stack-key.pem` | Host file path; secret | Private key matching the delivered certificate. Restrict host permissions to the deployment account and Docker daemon. Never commit or copy it into images. The file is bind-mounted read-only as `/certs/tls.key`. |
-| `STACK_DOMAIN` | Required; example: `example.test` | DNS domain | Base domain of the deployment. Every public `*_HOST` example value is `<service>.${STACK_DOMAIN}`, so a new environment normally changes only this value. Docker Compose and the maintenance scripts expand the reference identically; Compose refuses to render without it. Use a domain you control and can issue certificates for; `.test` is reserved for local testing. Print every resolved hostname with `python3 scripts/maintenance.py stack-env`. |
+| `STACK_DOMAIN` | Required; example: `example.test` | DNS domain | Base domain of the deployment. Every public `*_HOST` example value is `<service>.${STACK_DOMAIN}`, so a new environment normally changes only this value. Docker Compose and the maintenance scripts expand the reference identically; Compose refuses to render without it. Use a domain you control and can issue certificates for; `.test` is reserved for local testing. Print every resolved hostname with `python3 scripts/maintenance.py env`. |
 | `LITELLM_PROD_HOST` | Required; example: `llm.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the production-profile LiteLLM proxy. It must be covered by the TLS certificate. Do not include a scheme or path. |
 | `LITELLM_DEV_HOST` | Required; example: `llm-dev.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the development-profile LiteLLM proxy. It must be covered by the TLS certificate. |
 | `GRAFANA_HOST` | Required; example: `grafana.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and root URL of Grafana, the default dashboard and alerting UI. It must be covered by the TLS certificate. Changing it can invalidate generated links and browser sessions. |
@@ -45,7 +45,7 @@ Keep the `${STACK_DOMAIN}` reference to follow the naming convention, or replace
 an individual value with a full hostname (no scheme, port, or path) when a
 service needs a name outside that domain. The optional-profile hostnames are
 read from `.env.optional` and default to the `.env.optional.example` values, so
-they also follow `STACK_DOMAIN` unless overridden. `game-day-preflight` fails
+they also follow `STACK_DOMAIN` unless overridden. `check game-day` fails
 when a rendered Traefik `Host()` rule is not a valid DNS hostname, for example
 `llm.` from an empty `STACK_DOMAIN`.
 
@@ -93,7 +93,7 @@ locations, model-name aliases, and provider-side controls are in
 | `CLAUDE_ROUTER_SESSION_AFFINITY` | Optional: `false` | `true` or `false` | Keeps a conversation that sends a `session_id` on one model and deployment, so provider prompt caches are reused. |
 | `CLAUDE_ROUTER_STALL_ESCALATION` | Optional: `false` | `true` or `false` | Moves an agent task up one tier when its recent tool calls repeat or fail. Cannot be combined with `CLAUDE_ROUTER_SESSION_AFFINITY`. |
 | `CODING_ROUTER_DEFAULT_MODEL` | Must be empty | — | Renamed to `CLAUDE_ROUTER_DEFAULT_MODEL`. A value stops both gateways with a message to rename every `CODING_ROUTER_*` setting. |
-| `VERIFY_CHAT_MODEL` | Optional: the first provider model | Configured model name | Model that `./scripts/maintenance.py upgrade-verify` and `./scripts/maintenance.py verify-semantic-cache` send test prompts to. Read by those scripts only, not by the gateways. |
+| `VERIFY_CHAT_MODEL` | Optional: the first provider model | Configured model name | Model that `./scripts/maintenance.py upgrade verify` and `./scripts/maintenance.py check semantic-cache` send test prompts to. Read by those scripts only, not by the gateways. |
 
 ## Corporate branding
 
@@ -118,7 +118,7 @@ Compose passes the Enterprise variables only when they are present in `.env`.
 Delete a line rather than leaving it empty: LiteLLM treats an empty value as
 configured and would, for example, show an empty API docs title. The page title,
 login heading, colours, and fonts have no LiteLLM setting and stay unchanged.
-`game-day-preflight` checks that the logo and favicon values are `https://` URLs
+`check game-day` checks that the logo and favicon values are `https://` URLs
 or files in the read-only `/app/branding` mount, and that the example files are
 image formats LiteLLM can serve.
 
@@ -302,7 +302,7 @@ pinned in `compose.optional.yml` and its sizing is in
 | `QDRANT_MEMORY_LIMIT` | `2g`; Docker size | Memory limit for Qdrant. Keep enough headroom for indexes and query peaks. |
 | `STRANDS_DECIDER_API_BASE` | Optional: empty (no Decider; the Claude routers use the local heuristic); HTTPS base URL without a path; example: `https://decider.${STACK_DOMAIN}:8443` | Strands Decider endpoint on the [remote GPU host](../gpu-host/README.md) for `claude-router`, without `/v1/systemone`. LiteLLM appends the path. Allowlist it in network policy; the certificate is checked against `GPU_HOST_CA_BUNDLE`. The gateways refuse to start with a plain-HTTP, credential-bearing, or path-bearing value. Replaces `D3_DECISION_API_BASE`; a leftover `D3_DECISION_API_BASE` stops the gateways with a message. |
 | `STRANDS_DECIDER_API_KEY` | Required with `STRANDS_DECIDER_API_BASE`; secret, the GPU host's `DECIDER_API_KEY` | Bearer credential shared only by LiteLLM and the GPU host's TLS proxy, which checks it because the Decider server has no authentication. Rotate it on the GPU host and on both LiteLLM hosts together. Replaces `D3_DECISION_API_KEY`. |
-| `GPU_HOST_CA_BUNDLE` | Required whenever `STRANDS_DECIDER_API_BASE` is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
+| `GPU_HOST_CA_BUNDLE` | Required whenever `STRANDS_DECIDER_API_BASE` is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
 
 ### Presidio, Xberg, and pgvector connector
 
@@ -367,7 +367,7 @@ invoking shell or the generated service definition.
 | `IMAGE_SECURITY_TRIVY_EXECUTABLE` | Auto-detected | Optional absolute path to an executable Trivy binary. Do not point it to a user-writable or untrusted binary. |
 | `IMAGE_SECURITY_COMMAND_TIMEOUT_SECONDS` | `900` | Positive integer command timeout. Keep finite so stalled scans fail visibly. |
 | `IMAGE_SECURITY_RETENTION_DAYS` | `30` | Non-negative integer report retention. `0` removes completed reports immediately; ensure this satisfies audit requirements. |
-| `IMAGE_SECURITY_SBOM_LICENCE_SCAN`, `IMAGE_SECURITY_SBOM_RETENTION_DAYS` | As above | Also honoured by `./scripts/maintenance.py sbom`. `IMAGE_SECURITY_SBOM_ENABLED` applies only to scheduled runs; the systemd timer accepts `--no-sbom` instead. |
+| `IMAGE_SECURITY_SBOM_LICENCE_SCAN`, `IMAGE_SECURITY_SBOM_RETENTION_DAYS` | As above | Also honoured by `./scripts/maintenance.py security sbom`. `IMAGE_SECURITY_SBOM_ENABLED` applies only to scheduled runs; the systemd timer accepts `--no-sbom` instead. |
 | `STACK_REPOSITORY_REVISION` | Git `HEAD` for SBOMs; `unknown` for image labels | Repository commit recorded in the stack SBOM when the checkout has no Git metadata, and in the `org.opencontainers.image.revision` label of images this repository builds. Export it, for example `export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"`, before `docker compose build`. |
 | `STACK_REPOSITORY_URL` | Empty | Optional URL of this repository, recorded in the `org.opencontainers.image.source` and `org.opencontainers.image.url` labels of images this repository builds. Export it before `docker compose build`; leave it empty rather than pointing to a URL the organisation does not control. |
 

@@ -118,7 +118,7 @@ Dev uses a prerelease image while prod uses an older stable image.
 Promotion plan:
 
 1. Select a stable tag and digest.
-2. Run `./scripts/maintenance.py upgrade-check` before editing Compose.
+2. Run `./scripts/maintenance.py upgrade check` before editing Compose.
 3. Run dev on that exact stable digest and complete the regression suite.
 4. Prepare a rollback point and database backup.
 5. Deploy the stable image to prod without enabling new capabilities.
@@ -501,7 +501,7 @@ Promotion plan:
    German and French pipelines.
 3. List `pii-policy` in `config.prod.yaml`'s `x-capabilities` and recreate
    `litellm-prod`.
-4. Run `./scripts/maintenance.py upgrade-verify --only presidio`, with its
+4. Run `./scripts/maintenance.py upgrade verify --only presidio`, with its
    expected prod result changed to the three guardrails.
 
 ## Recurring release workflow

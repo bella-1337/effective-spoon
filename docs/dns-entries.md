@@ -15,7 +15,7 @@ resolved values, never the defaults shown below, in the DNS records and the
 certificate SANs:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 env | grep -E '^(STACK_DOMAIN|[A-Z_]+_HOST)=' | sort
 ```
 
@@ -91,7 +91,7 @@ Print zone-file lines for the stack host from the configured names. Replace
 you do not run:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 STACK_IP=10.0.0.10   # the stack host's private IP
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
   "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST"; do
@@ -110,7 +110,7 @@ containers must resolve through DNS.
 From a client machine, every stack name must resolve to the stack host:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST"; do
   getent hosts "$name" 2>/dev/null || dscacheutil -q host -a name "$name"
 done

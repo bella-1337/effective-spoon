@@ -59,8 +59,8 @@ class InstallImageSecurityScheduleTests(unittest.TestCase):
         self.assertIn('ExecStart="/usr/local/bin/uv" "run" "--script"', service)
         exec_lines = [line for line in service.splitlines() if line.startswith("ExecStart=")]
         self.assertEqual(len(exec_lines), 2)
-        self.assertTrue(exec_lines[0].endswith('maintenance.py" "security-scan"'))
-        self.assertTrue(exec_lines[1].endswith('maintenance.py" "sbom"'))
+        self.assertTrue(exec_lines[0].endswith('maintenance.py" "security" "scan"'))
+        self.assertTrue(exec_lines[1].endswith('maintenance.py" "security" "sbom"'))
         self.assertNotIn("WantedBy=multi-user.target", service)
         self.assertIn("OnCalendar=*-*-* 03:30:00", timer)
         self.assertIn("Persistent=true", timer)

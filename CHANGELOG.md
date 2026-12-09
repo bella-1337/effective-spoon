@@ -8,6 +8,36 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `./scripts/maintenance.py` groups its commands by area as `GROUP ACTION`,
+  so `help` lists about 15 entries instead of 32 names. Lifecycle commands
+  (`up`, `stop`, `down`, `status`, `doctor`, `env`) and `lens`, `docs`,
+  `release`, `coding-router-compare`, and `migrate-layout` stay at the top
+  level:
+  - `db backup|restore`;
+  - `upgrade check|prepare|preflight|verify|rollback` (`preflight` was
+    `pre-upgrade`);
+  - `security scan|sbom|schedule|run-scheduler`;
+  - `xberg policy render|check|apply` (was `xberg-allowlist`) and
+    `xberg denylist update|status`;
+  - `check game-day|gateway-modules|pgvector|semantic-cache`;
+  - `generate dashboards|gpu-ca-bundle`;
+  - `env` (was `stack-env`).
+
+  `GROUP --help` and `help GROUP` list a group's actions. Every earlier name
+  (`backup`, `upgrade-check`, `post-upgrade`, `security-scan`, `sbom`,
+  `xberg-allowlist`, `stack-env`, and the rest) still runs the same command
+  with the same options, so installed systemd timers, CI jobs, the old
+  `scripts/<name>.py` paths, and runbooks in released bundles keep working;
+  help no longer lists them. A newly installed image-security timer, the
+  guides, diagrams, CI jobs, and messages use the grouped names; an installed
+  timer needs no reinstall. Why this approach: the BerriAI Inference Stack
+  (v0.4.2, commit `7fe86fc`) has no maintenance CLI to follow, only
+  `install.sh docker|kubernetes`, and keeping the old names as aliases avoids
+  breaking callers outside this repository. See
+  [Maintenance runtime](docs/maintenance-runtime.md).
+
 ### Fixed
 
 - `./scripts/maintenance.py security-scheduler --help` printed the scan's help,

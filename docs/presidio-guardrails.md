@@ -7,7 +7,7 @@
 *Film, 30 seconds: Policy and Guardrails, what a guardrail and a policy are, then the ones this stack runs. [Download the MP4](assets/videos/policy-and-guardrails.mp4).*
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 Both LiteLLM profiles define the `presidio-pii` guardrail, which uses the
@@ -29,7 +29,7 @@ request's language and masks personal data Presidio's recognizers miss. The
 analyzer's NLP configuration maps spaCy's person, place, date, and nationality
 labels to `PERSON`, `LOCATION`, `DATE_TIME`, and `NRP`.
 It intentionally does not map organisation names (`ORG`), so the gateway does
-not mask company or client names; `./scripts/maintenance.py upgrade-verify` checks
+not mask company or client names; `./scripts/maintenance.py upgrade verify` checks
 this.
 
 Clients may also select the guardrail explicitly by including:
@@ -108,7 +108,7 @@ Other values are ignored. LiteLLM itself drops this setting on chat requests
 shim that restores it, and also stops the German and French models from
 re-detecting placeholders such as `<LOCATION>`. If a LiteLLM upgrade changes
 the patched method, the shim is not installed, a warning is logged, and
-requests are analysed in English; `./scripts/maintenance.py upgrade-verify` checks
+requests are analysed in English; `./scripts/maintenance.py upgrade verify` checks
 German and French analysis and the guardrail order.
 
 The German and French pipelines make the analyzer larger: about 2.4 GiB,

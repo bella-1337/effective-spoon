@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 7d8fe227cda8e78ee95272cc9a1ce6a6978011027c7000583240825ff395cc74 -->
+<!-- human-version-of: README.md sha256: 6f8e445ed0d08aa2a117775db5a005d7421917b1cd8b9cd9bf611626b7defc36 -->
 
 # Sovereign LLM Gateway
 
@@ -76,7 +76,7 @@ Have these ready before your first deployment:
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host).
   - With it, `GPU_HOST_CA_BUNDLE` holds the public roots plus that mkcert CA.
     Build it with
-    `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`.
+    `./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem`.
   - Without it, the Claude routers pick a tier locally. See
     [Getting started](docs/getting-started.md#optional-connect-the-remote-gpu-host).
 - Optional: an NVIDIA GPU on the dev host, for the `bge-m3` profile. It serves

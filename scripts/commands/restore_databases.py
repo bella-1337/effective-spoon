@@ -29,7 +29,7 @@ from maintenance_contracts import (
 )
 
 USAGE = """Usage:
-  scripts/maintenance.py restore --confirm-restore BACKUP_DIRECTORY
+  scripts/maintenance.py db restore --confirm-restore BACKUP_DIRECTORY
 
 Restores databases present in a backup created by backup-databases.py.
 

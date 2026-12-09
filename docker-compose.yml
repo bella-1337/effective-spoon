@@ -469,7 +469,7 @@ services:
     # Sandbox resolver, configured by mode in security/xberg-destinations.toml.
     # denylist (default): forwards every name except the denied ones, which
     # response-policy zones answer with NXDOMAIN: the manual entries and the
-    # lists `maintenance.py xberg-denylist update` downloads into
+    # lists `maintenance.py xberg denylist update` downloads into
     # security/xberg-denylists/. Without those lists, named refuses to start.
     # allowlist: an empty authoritative root answers NXDOMAIN locally, and only
     # the allowlisted zones are forwarded upstream.

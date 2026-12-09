@@ -38,7 +38,7 @@ flowchart TD
   SQ -->|"resolves through"| DNS
   DNS -->|"names not denied"| PDNS
   DNS -->|"loads at start"| DL
-  LST -.->|"xberg-denylist update"| DL
+  LST -.->|"xberg denylist update"| DL
   SQ ==> WEB
   SQ ---|"denied"| BLK
 

@@ -111,7 +111,7 @@ class RunImageSecuritySchedulerTests(unittest.TestCase):
         for arguments, code in ((["--help"], 0), (["--no-such-option"], 2), (["--all", "--services", "x"], 2)):
             with (
                 self.subTest(arguments=arguments),
-                patch.object(sys, "argv", ["maintenance.py security-scheduler", *arguments]),
+                patch.object(sys, "argv", ["maintenance.py security run-scheduler", *arguments]),
                 patch.object(scheduler, "run_monitor") as run_monitor,
                 patch("sys.stdout"),
                 patch("sys.stderr"),

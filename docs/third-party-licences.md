@@ -108,7 +108,7 @@ Each model is pinned to an immutable revision.
 ## Runtime-downloaded data
 
 Xberg's default deny lists are downloaded at runtime by
-`python3 scripts/maintenance.py xberg-denylist update` from the URLs in
+`python3 scripts/maintenance.py xberg denylist update` from the URLs in
 `security/xberg-destinations.toml`; see
 [Deny lists](search-extraction-and-caching.md#deny-lists). They are written to
 `security/xberg-denylists/`, which Git ignores, so they are never committed,
@@ -128,7 +128,7 @@ downloaded.
 | --- | --- | --- | --- | --- |
 | `pyyaml` | 6.0.3 | The maintenance scripts that run the repository contracts (host tooling, `scripts/requirements.txt` and `scripts/maintenance.py.lock`) | MIT | None. |
 | `tzdata` | 2026.6 | Windows only; never installed on Linux | Apache-2.0 | Not deployed. |
-| `truststore` | 0.10.5 | `./scripts/maintenance.py upgrade-verify` and `verify-pgvector` (host tooling, `scripts/maintenance.py.lock`) | MIT | Not deployed in any image. |
+| `truststore` | 0.10.5 | `./scripts/maintenance.py upgrade verify` and `check pgvector` (host tooling, `scripts/maintenance.py.lock`) | MIT | Not deployed in any image. |
 
 All other repository scripts use only the Python standard library.
 
@@ -184,7 +184,7 @@ required for compliant operation.
 | Google Vertex AI (only when `VERTEX_MODELS` is set) | Google Cloud Platform Terms of Service, Service Specific Terms, and the Cloud Data Processing Addendum | A Google Cloud billing account under those terms; keep data logging and caching off unless they are documented. |
 | Lens analysis models (optional) | The terms of the provider behind the configured LiteLLM gateway model | Only when `LENS_GATEWAY_API_KEY` is set: investigations send selected trace content to that model. Cover it with the same agreements as gateway traffic. |
 | Search engines queried by SearXNG | Each engine's terms of service | Restrict engines, use contracted APIs, or formally accept the risk. See [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use). |
-| jsDelivr CDN and GitHub (Xberg deny lists) | Each service's terms of use and each list's licence | `xberg-denylist update` downloads the lists listed under [runtime-downloaded data](#runtime-downloaded-data) when an operator or a scheduled job runs it. |
+| jsDelivr CDN and GitHub (Xberg deny lists) | Each service's terms of use and each list's licence | `xberg denylist update` downloads the lists listed under [runtime-downloaded data](#runtime-downloaded-data) when an operator or a scheduled job runs it. |
 | Hugging Face Hub | Hugging Face terms of service and each model's licence | Download only the pinned revisions listed under [models](#models). |
 | Docker Hub, GHCR, MCR, Chainguard, GitHub (Lens source) | Each registry's terms of service | Anonymous pulls are rate-limited on Docker Hub; authenticate pulls if limits are reached. |
 

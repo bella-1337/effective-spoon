@@ -149,10 +149,10 @@ listed destinations. The modes, the lists, and the trade-off are described in
 | `security/xberg-egress-denylist.txt` and `security/xberg-egress-allowlist.txt` | Squid's manual deny entries (denylist mode) and destinations (allowlist mode) |
 | `security/xberg-dns.conf` and `security/xberg-dns-zones.conf` | Resolver options and zones. Denylist: forward every name except denied ones, which two response-policy zones answer with `NXDOMAIN`; `named` refuses to start without the downloaded lists. Allowlist: an empty authoritative root answers `NXDOMAIN` locally, and only delegated, forwarded names are resolved upstream |
 | `security/xberg-dns-deny-manual.rpz` and `security/xberg-dns-deny-root.zone` | The manual deny zone (denylist mode) and the empty root (allowlist mode) |
-| `security/xberg-denylists/` | The downloaded deny lists: local state written by `xberg-denylist update`, ignored by Git |
+| `security/xberg-denylists/` | The downloaded deny lists: local state written by `xberg denylist update`, ignored by Git |
 
 To change the policy, edit only `security/xberg-destinations.toml`, then run
-`python3 scripts/maintenance.py xberg-allowlist apply`. It regenerates the
+`python3 scripts/maintenance.py xberg policy apply`. It regenerates the
 SSRF policy, the resolver files, and the Squid files with matching
 exact-or-subdomain semantics, and recreates the running sandbox services,
 which read their configuration only at startup. In allowlist mode, list
@@ -162,7 +162,7 @@ from the source, or when `XBERG_HEALTHCHECK_DOMAIN` is not one of the listed
 destinations.
 
 In denylist mode, download the deny lists with
-`python3 scripts/maintenance.py xberg-denylist update` before the first start
+`python3 scripts/maintenance.py xberg denylist update` before the first start
 and regularly afterwards; without them the resolver does not start and Xberg
 cannot reach anything.
 

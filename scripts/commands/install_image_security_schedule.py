@@ -75,12 +75,12 @@ def parse_args() -> argparse.Namespace:
 
 def require_linux() -> None:
     if not sys.platform.startswith("linux"):
-        fail("security-schedule is supported only on Linux with systemd")
+        fail("security schedule is supported only on Linux with systemd")
 
 
 def require_root() -> None:
     if os.geteuid() != 0:
-        fail("security-schedule install and uninstall must run as root")
+        fail("security schedule install and uninstall must run as root")
 
 
 def service_account(requested: str | None) -> ServiceAccount:
@@ -210,7 +210,7 @@ def build_units(
     sbom: bool = True,
 ) -> tuple[str, str]:
     # Both jobs run through the maintenance entry point and its locked uv
-    # environment: `maintenance.py security-scan`, then `maintenance.py sbom`.
+    # environment: `maintenance.py security scan`, then `maintenance.py security sbom`.
     maintenance = ROOT / "scripts" / "maintenance.py"
     if not maintenance.is_file() or maintenance.is_symlink():
         fail("scripts/maintenance.py is missing or unsafe")
@@ -251,9 +251,9 @@ def build_units(
     exec_start = "\nExecStart=".join(
         " ".join(
             systemd_quote(str(argument))
-            for argument in (uv, "run", "--script", maintenance, job)
+            for argument in (uv, "run", "--script", maintenance, *job)
         )
-        for job in (("security-scan", "sbom") if sbom else ("security-scan",))
+        for job in ((("security", "scan"), ("security", "sbom")) if sbom else (("security", "scan"),))
     )
     writable_paths = " ".join(
         systemd_quote(str(path))

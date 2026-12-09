@@ -63,7 +63,7 @@ workflow of the same name:
 | `validate.yml` | `validate.yml` | Hermetic validation, linters, secret scan |
 | `supply-chain.yml` | `supply-chain.yml` | Image build and vulnerability gate, dependency scan |
 | `devcontainer.yml` | `devcontainer.yml` | Development container build |
-| `gateway-modules.yml` | `gateway-modules.yml` | Imports `litellm/modules` and resolves every configured `modules.*` reference in both pinned gateway images (`./scripts/maintenance.py gateway-modules`), when the modules, configs, or a gateway pin change |
+| `gateway-modules.yml` | `gateway-modules.yml` | Imports `litellm/modules` and resolves every configured `modules.*` reference in both pinned gateway images (`./scripts/maintenance.py check gateway-modules`), when the modules, configs, or a gateway pin change |
 | `release.yml` | `release.yml` | Release publication |
 | `docs.yml` | `docs.yml` | Documentation site build and Pages publication |
 | `scorecard.yml` | None (GitHub only) | OpenSSF Scorecard |
@@ -91,7 +91,7 @@ The checks:
 | Development container build | `npx @devcontainers/cli build` | Changes to `.devcontainer/`, weekly or nightly, and manual runs |
 | Versioned documentation site build (Zensical strict mode) | `scripts/ci/docs.sh check` | Every pull or merge request, default-branch push, and tag |
 
-The image gate applies the policy of `maintenance.py security-scan --enforce`
+The image gate applies the policy of `maintenance.py security scan --enforce`
 to the images CI has just built: an unexcepted CISA KEV match or fixable
 Critical finding fails. An exception must cover every service that runs the
 image. On pull requests, merge requests, and branch pushes the scan reports

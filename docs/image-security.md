@@ -11,7 +11,7 @@ Vulnerabilities (KEV) catalog, and scans the platform-specific digest actually
 used by each configured gateway and service container:
 
 ```bash
-./scripts/maintenance.py security-scan
+./scripts/maintenance.py security scan
 ```
 
 The default scope is every running service in the Compose project, without
@@ -21,7 +21,7 @@ host's Strands Decider and TLS proxy containers belong to the separate
 scan only when a narrower reviewed scope is required:
 
 ```bash
-./scripts/maintenance.py security-scan \
+./scripts/maintenance.py security scan \
   --services litellm-prod,litellm-dev
 ```
 
@@ -36,7 +36,7 @@ operational failures. Use `--enforce` in a reviewed release gate to also fail on
 an unexcepted CISA KEV match or fixable Critical finding:
 
 ```bash
-./scripts/maintenance.py security-scan --enforce
+./scripts/maintenance.py security scan --enforce
 ```
 
 ### Reports, state, and metrics
@@ -163,7 +163,7 @@ succeeds and the Auto Router response reports the decision classifier rather
 than a silent fallback:
 
 ```bash
-./scripts/maintenance.py upgrade-verify \
+./scripts/maintenance.py upgrade verify \
   --only dev-vllm-embedding,coding-routing,observability
 ```
 
@@ -223,7 +223,7 @@ has access to the Docker daemon:
 
 ```bash
 sudo /usr/local/bin/uv run --script scripts/maintenance.py \
-  security-schedule install \
+  security schedule install \
   --service-user litellm \
   --uv-path /usr/local/bin/uv \
   --project litellm-stack
@@ -233,7 +233,7 @@ Choose another time when needed:
 
 ```bash
 sudo /usr/local/bin/uv run --script scripts/maintenance.py \
-  security-schedule install \
+  security schedule install \
   --service-user litellm \
   --uv-path /usr/local/bin/uv \
   --project litellm-stack \
@@ -268,9 +268,9 @@ journalctl -u litellm-stack-image-security.service
 Inspect or remove the schedule through the maintenance entry point:
 
 ```bash
-./scripts/maintenance.py security-schedule status
+./scripts/maintenance.py security schedule status
 sudo /usr/local/bin/uv run --script scripts/maintenance.py \
-  security-schedule uninstall
+  security schedule uninstall
 ```
 
 The scanner service fails if the selected account cannot access Docker. Verify
@@ -301,8 +301,8 @@ running, not from the Compose files, so profiles, overrides, and the host
 platform are reflected exactly:
 
 ```bash
-./scripts/maintenance.py sbom
-./scripts/maintenance.py sbom --services litellm-prod,litellm-dev
+./scripts/maintenance.py security sbom
+./scripts/maintenance.py security sbom --services litellm-prod,litellm-dev
 ```
 
 - Registry images are resolved to their platform-specific digest and read

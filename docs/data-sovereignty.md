@@ -244,7 +244,7 @@ recent tool calls keep repeating or failing. It needs every turn classified, so
 it cannot be combined with `CLAUDE_ROUTER_SESSION_AFFINITY`.
 
 The router itself is beta in LiteLLM, and its settings can change between
-releases. `./scripts/maintenance.py upgrade-check` starts the candidate image
+releases. `./scripts/maintenance.py upgrade check` starts the candidate image
 with tier pools, keywords, adaptive selection, and session affinity enabled, so
 an upgrade that drops one of them fails the check.
 
@@ -301,7 +301,7 @@ container through its environment, never on the command line. With
 reach the GPU host; `--network` overrides that. To trust the GPU host's mkcert
 certificate, it mounts `GPU_HOST_CA_BUNDLE`, or the file named by
 `--ca-bundle`, read-only and points `SSL_CERT_FILE` at it, as the gateways do;
-build the bundle with `./scripts/maintenance.py gpu-host-ca-bundle`. The
+build the bundle with `./scripts/maintenance.py generate gpu-ca-bundle`. The
 container has no capabilities, a read-only root filesystem, and an
 unprivileged user. Output and the optional `--report` file hold prompt ids and
 tiers only.
@@ -343,7 +343,7 @@ gateway's connection to the Decider.
    or the region lock is bypassed:
 
    ```sh
-   ./scripts/maintenance.py upgrade-check --candidate-image <pinned image>
+   ./scripts/maintenance.py upgrade check --candidate-image <pinned image>
    ```
 
 ## What this does not cover

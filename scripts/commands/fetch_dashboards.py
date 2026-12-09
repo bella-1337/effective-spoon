@@ -40,7 +40,7 @@ DASHBOARDS = (
 )
 MAX_DASHBOARD_BYTES = 10 * 1024 * 1024
 
-USAGE = """Usage: scripts/maintenance.py fetch-dashboards
+USAGE = """Usage: scripts/maintenance.py generate dashboards
 
 Fetches the repository's Traefik, PostgreSQL, Node, and LiteLLM Grafana
 dashboard definitions into grafana/dashboards.
@@ -52,7 +52,7 @@ def main() -> None:
         print(USAGE, end="")
         return
     if len(sys.argv) != 1:
-        fail("fetch-dashboards accepts no command-line arguments", 2)
+        fail("generate dashboards accepts no command-line arguments", 2)
     base = ROOT / "grafana" / "dashboards"
     for _, relative, _ in DASHBOARDS:
         (base / relative).parent.mkdir(parents=True, exist_ok=True)

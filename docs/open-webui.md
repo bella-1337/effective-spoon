@@ -109,7 +109,7 @@ services you do not trust to that network.
    [extraction tool](#tools). Use the LiteLLM admin UI, or run:
 
    ```sh
-   eval "$(python3 scripts/maintenance.py stack-env)"
+   eval "$(python3 scripts/maintenance.py env)"
    curl --fail -sS "https://$LITELLM_PROD_HOST/key/generate" \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
      -d '{"key_alias": "open-webui", "models": ["claude-router"], "max_budget": 200, "budget_duration": "30d",
@@ -339,8 +339,8 @@ resolves, so stopping the profile raises no alert.
 Open WebUI state is the `openwebui` database, the `openwebui-data` volume,
 and `OPENWEBUI_SECRET_KEY`.
 
-`./scripts/maintenance.py backup` dumps the `openwebui` database with the
-LiteLLM databases whenever it exists, and `./scripts/maintenance.py restore`
+`./scripts/maintenance.py db backup` dumps the `openwebui` database with the
+LiteLLM databases whenever it exists, and `./scripts/maintenance.py db restore`
 restores it as the `openwebui` role; see
 [Back up and restore the databases](backup-and-restore.md). Keep
 `OPENWEBUI_SECRET_KEY` with your other secrets.
@@ -361,7 +361,7 @@ docker compose --env-file .env --env-file .env.optional --profile prod --profile
 ```
 
 To restore, stop `openwebui`, restore the database with
-`./scripts/maintenance.py restore` (or this manual dump with
+`./scripts/maintenance.py db restore` (or this manual dump with
 `pg_restore --clean --if-exists --no-owner --role openwebui -U "${PG_USER:-litellm}" -d openwebui`),
 extract the archive into the emptied volume, and start the service with the
 same `OPENWEBUI_SECRET_KEY`.

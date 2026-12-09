@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 68a605625f57a006a131681baae3af78f8a5c639da44273cab92f5d48ab5ac64 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 5f3483f87f4ca24ec7ebb69ae6428285041e38e7f21a5c3def028dabcdff157c -->
 
 # Back up and restore the databases
 
@@ -14,7 +14,7 @@ Run the repository-owned backup command while `postgres` is healthy, and
 `vector-postgres` too where the `dev` profile is deployed:
 
 ```bash
-./scripts/maintenance.py backup
+./scripts/maintenance.py db backup
 ```
 
 The script:
@@ -93,7 +93,7 @@ change it when needed:
 ```bash
 BACKUP_DIR=/secure/litellm-backups \
 BACKUP_RETENTION_DAYS=30 \
-./scripts/maintenance.py backup
+./scripts/maintenance.py db backup
 ```
 
 Retention cleanup deletes only directories that the script created, with:
@@ -114,7 +114,7 @@ cron job:
 
 ```cron
 CRON_TZ=UTC
-15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py backup >>/var/log/litellm-backup.log 2>&1
+15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py db backup >>/var/log/litellm-backup.log 2>&1
 ```
 
 ## What the backup leaves out
@@ -146,7 +146,7 @@ designed for them.
 docker compose up -d --wait postgres vector-postgres   # vector-postgres only if the backup has vector_store
 docker compose --env-file .env --env-file .env.optional --profile openwebui \
   run --rm openwebui-db-init   # only if the backup has openwebui and the host never ran Open WebUI
-./scripts/maintenance.py restore \
+./scripts/maintenance.py db restore \
   --confirm-restore \
   /secure/litellm-backups/<backup>
 ```
@@ -219,5 +219,5 @@ preflight checks the topology, alert, backup, restore, and rollback contracts
 before any live drill begins:
 
 ```bash
-./scripts/maintenance.py game-day-preflight --env-file .env
+./scripts/maintenance.py check game-day --env-file .env
 ```

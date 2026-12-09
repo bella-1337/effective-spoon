@@ -204,7 +204,7 @@ profile.
 Verify public routes and active metrics targets:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"  # hostnames from .env
+eval "$(python3 scripts/maintenance.py env)"  # hostnames from .env
 curl --fail "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail "https://$LITELLM_DEV_HOST/health/liveliness"
 curl --fail "https://$GRAFANA_HOST/api/health"
@@ -217,7 +217,7 @@ docker compose exec -T prometheus wget -qO- \
 Run the observability checks of the regression suite:
 
 ```sh
-./scripts/maintenance.py upgrade-verify --only observability,logs
+./scripts/maintenance.py upgrade verify --only observability,logs
 ```
 
 In Grafana Explore, query Loki for a service's logs and for the gateways'

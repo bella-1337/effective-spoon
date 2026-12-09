@@ -45,7 +45,7 @@ ALL_CHECKS = (
     "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp", "xberg-egress",
     "lens", "observability", "logs",
 )
-USAGE = """Usage: scripts/maintenance.py upgrade-verify [--only CHECK[,CHECK...]] [--skip CHECK[,CHECK...]] [--list]
+USAGE = """Usage: scripts/maintenance.py upgrade verify [--only CHECK[,CHECK...]] [--skip CHECK[,CHECK...]] [--list]
 
 Runs a safe, non-destructive post-upgrade regression suite against the
 already-running Compose stack. Start the desired profile(s) first:
@@ -558,8 +558,8 @@ WHERE vector_store_id = 'sme-knowledge'
     def check_pgvector(self) -> int:
         if not self.dev_running: return self.skip("pgvector: litellm-dev is not running")
         if not service_is_running("litellm-pgvector"): return self.skip("pgvector: litellm-pgvector is not running")
-        if run_python_script(SCRIPTS_DIR / "maintenance.py", ["verify-pgvector"]).returncode == 0: return 0
-        self.fail_("pgvector: maintenance.py verify-pgvector reported a failure")
+        if run_python_script(SCRIPTS_DIR / "maintenance.py", ["check", "pgvector"]).returncode == 0: return 0
+        self.fail_("pgvector: maintenance.py check pgvector reported a failure")
         return 1
 
     def check_presidio(self) -> int:
@@ -869,7 +869,7 @@ WHERE vector_store_id = 'sme-knowledge'
         if policy.mode == "denylist":
             status = xberg_allowlist.list_zone_status(root)
             if status is None:
-                self.fail_("xberg-egress: the deny lists are not downloaded; run `maintenance.py xberg-denylist update`")
+                self.fail_("xberg-egress: the deny lists are not downloaded; run `maintenance.py xberg denylist update`")
                 return 1
             self.pass_(f"xberg-egress: deny lists built {status.get('generated')} hold {status.get('entries')} names")
             if self.xberg_resolves(probe):
