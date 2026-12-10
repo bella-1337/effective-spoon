@@ -1,5 +1,7 @@
 # LiteLLM Lens
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span> <span class="profile profile-lens">lens</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 [LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens) uses AI agents to

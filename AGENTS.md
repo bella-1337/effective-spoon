@@ -1,5 +1,7 @@
 # Agent instructions
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 Follow [SKILL.md](SKILL.md) for every change to this stack.
 
 Before implementing a feature request, compare it with

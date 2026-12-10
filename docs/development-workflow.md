@@ -1,5 +1,7 @@
 # Development and delivery workflow
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 ## Feature requests
@@ -434,7 +436,7 @@ Immutable releases apply only to releases published after the setting is on.
 
 These CI/CD additions are proposed but not yet implemented:
 
-- **Compose smoke test.** Start the `prod` profile on a public GitHub-hosted
+- <span class="profile profile-prod">prod</span> **Compose smoke test.** Start the `prod` profile on a public GitHub-hosted
   runner (4 vCPU, 16 GB; the core and `prod` profile idles at about 7 GiB) with
   `docker compose --profile prod up --wait`, then probe the LiteLLM liveness
   endpoint, the Prometheus targets, and the Grafana health endpoint. Run it on

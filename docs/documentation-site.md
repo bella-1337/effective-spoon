@@ -1,5 +1,7 @@
 # Documentation site
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 The guides in this repository are also published as a searchable, versioned
@@ -82,7 +84,7 @@ file at the release tag for a release.
 | `docs-site/requirements.in`, `requirements.txt` | The toolchain and its hash-locked pins |
 | `scripts/commands/build_docs.py` | Installs the toolchain, stages the pages with their reader versions, previews, builds, and assembles the versioned site |
 | `scripts/ci/docs.sh` | The single build entry point shared by GitHub Actions and GitLab CI |
-| `docs-site/Dockerfile`, `Dockerfile.dockerignore` | The image of the optional [`docs` profile](#serve-the-site-from-the-stack), which runs `zensical serve` |
+| <span class="profile profile-docs">docs</span> `docs-site/Dockerfile`, `Dockerfile.dockerignore` | The image of the optional [`docs` profile](#serve-the-site-from-the-stack), which runs `zensical serve` |
 
 Zensical reads `mkdocs.yml` with the repository root as its `docs_dir`, so
 every page keeps its repository path and the relative links between guides
@@ -169,7 +171,43 @@ Rules for a reader version:
 - Relative links resolve as they do from the guide, because the reader version
   replaces the guide at its path.
 
+## Profile badges
+
+Every page states which Compose profiles it applies to, as a line of badges
+right under its title. A section or a bullet that applies to fewer or other
+profiles than its page gets its own badge: a badge line right under the
+section heading, a badge at the start of the bullet, or, in a table, a badge
+at the start of the row's first cell.
+
+```html
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+```
+
+| Badge | Means |
+| --- | --- |
+| `prod`, `dev` | The production or development gateway profile. Both together: the whole stack, including the core services that run with either |
+| `lens`, `openwebui`, `bge-m3`, `security`, `docs` | The optional profile of that name; with `prod` or `dev`, the gateway it serves |
+
+The development sub-profiles `semantic-cache` and `vector-store` are badged
+`dev`. Pages that do not describe a running profile, such as the changelog or
+this guide, are badged `prod` and `dev`.
+
+- **Never put a badge inside a heading.** It would change the heading's link
+  anchor.
+- **Write each profile once, in the order** `prod`, `dev`, `lens`,
+  `openwebui`, `bge-m3`, `security`, `docs`, with the class matching the
+  label. The site styles the badges in `docs-site/assets/stylesheets/extra.css`;
+  GitHub, GitLab, and **Copy for LLM** show them as plain words.
+- **Reader versions keep the badges** of their page: the same page badges, and
+  the same badge line under each heading.
+
+The unit tests fail on a page without a badge line under its title, on an
+unknown or misordered badge, and on a reader version whose badges differ from
+its page.
+
 ## Serve the site from the stack
+
+<span class="profile profile-docs">docs</span>
 
 The optional `docs` profile serves this documentation from the stack itself,
 at `https://$DOCS_HOST`. `DOCS_HOST` is set in `.env.optional` and defaults to

@@ -1,5 +1,7 @@
 # Databases and pgvector storage
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 ## Verify the LiteLLM database schema
@@ -25,6 +27,8 @@ dashboard before relying on its figures. The script's index and read-only-role
 statements are comments; review and apply them manually only when appropriate.
 
 ## pgvector storage
+
+<span class="profile profile-dev">dev</span>
 
 The stack deploys a separate PostgreSQL 16 database with pgvector 0.8.7. Its
 named `pgvector-data` volume starts with an empty `sme-knowledge` store. In the development profile, Xberg extraction indexing is disabled by default.

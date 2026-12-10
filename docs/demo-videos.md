@@ -1,5 +1,7 @@
 # Demo videos
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Short animated films explain this stack to new users and reviewers. Claude Code
@@ -29,6 +31,8 @@ Each film runs 30 seconds and also opens the guide or section it explains.
 [Download the MP4](assets/videos/xberg-extract-and-auto-index.mp4)
 
 ### Semantic Cache
+
+<span class="profile profile-dev">dev</span>
 
 <video controls preload="metadata" playsinline width="100%" poster="../assets/videos/semantic-cache.png" src="assets/videos/semantic-cache.mp4"></video>
 
@@ -62,7 +66,7 @@ Each film runs 30 seconds and also opens the guide or section it explains.
 | --- | --- | --- | --- |
 | AI Gateway | What the gateway is and what sits around it | [README](../README.md), [ARCHITECTURE.md](../ARCHITECTURE.md) | Blueprint, Cobalt |
 | Xberg Extract and Auto-Index | An extract call through the sandbox, then a page cut into chunks, masked, embedded and stored | [Search, extraction, and caching](search-extraction-and-caching.md), [Databases and pgvector](databases-and-pgvector.md), `diagrams/06-xberg-mcp-sandbox.mmd`, `diagrams/13-xberg-auto-index-flow.mmd`, `diagrams/24-xberg-tool-call-flow.mmd` | Paper cutter, Affinidi |
-| Semantic Cache | An opted-in question matched to a saved answer, a miss going to the model | [Search, extraction, and caching](search-extraction-and-caching.md), `diagrams/12-semantic-cache-flow.mmd` | Paper cutter, Affinidi |
+| <span class="profile profile-dev">dev</span> Semantic Cache | An opted-in question matched to a saved answer, a miss going to the model | [Search, extraction, and caching](search-extraction-and-caching.md), `diagrams/12-semantic-cache-flow.mmd` | Paper cutter, Affinidi |
 | Policy and Guardrails | What a guardrail and a policy are, then the stack's `eu-data-protection` policy and the tool-output screen | `litellm/modules/policies/eu-data-protection.yaml`, `litellm/modules/guardrails/`, [Presidio guardrails](presidio-guardrails.md) | Paper cutter, Cobalt |
 | Using the AI Gateway | A developer's five steps: key, settings, request, tier, answer | [Getting started](getting-started.md), [Edge and abuse protection](edge-and-abuse-protection.md), [Data sovereignty](data-sovereignty.md), [Presidio guardrails](presidio-guardrails.md) | Paper cutter, Affinidi |
 | Data Sovereignty | Setting `DATA_SOVEREIGNTY_REGION`, only in-region Bedrock, Azure OpenAI and Vertex AI locations wired in, and the gateway refusing to start on an out-of-region location | [Data sovereignty](data-sovereignty.md), `litellm/modules/sovereign_models.py`, `diagrams/01-system-context.mmd` | Paper cutter, Affinidi |

@@ -1,5 +1,7 @@
 # Search, document extraction, and caching
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
@@ -135,6 +137,8 @@ and how to apply a change are in [Xberg egress policy](xberg-egress-policy.md).
 
 ### Semantic tool filtering in development
 
+<span class="profile profile-dev">dev</span>
+
 The development gateway uses `BAAI/bge-m3` from the optional on-host `bge-m3`
 profile (see [On-host BGE-M3 embeddings](#on-host-bge-m3-embeddings)) to
 semantically select up to three relevant MCP tools with a minimum similarity
@@ -146,6 +150,8 @@ because the embedding model is intentionally development-only.
 
 ## On-host BGE-M3 embeddings
 
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
+
 The development profile's embeddings (MCP tool filtering, the semantic cache,
 the `sme-knowledge` store, and Xberg auto-indexing) come from `BAAI/bge-m3` in
 the optional `bge-m3` profile, on the stack host's own NVIDIA GPU. Production
@@ -154,6 +160,8 @@ skips these capabilities. [On-host BGE-M3](bge-m3-on-host.md) covers the
 requirements, settings, network and security model, and operation.
 
 ## Development semantic response cache
+
+<span class="profile profile-dev">dev</span>
 
 <video controls preload="metadata" playsinline width="100%" poster="../assets/videos/semantic-cache.png" src="assets/videos/semantic-cache.mp4"></video>
 

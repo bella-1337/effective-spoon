@@ -1,5 +1,7 @@
 # Remote GPU host stack
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 This folder deploys the routing-decision model the LiteLLM stack calls on a
 separate GPU host:
 

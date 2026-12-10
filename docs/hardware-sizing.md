@@ -1,5 +1,7 @@
 # Hardware sizing
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation).
 
 Rough planning figures for two environments, each running every optional
@@ -38,10 +40,10 @@ Planning peaks, not idle use. The core and prod profile idles at about 7 GiB.
 | Presidio | Analyzer (English, German, French; 5 GB limit) and anonymizer, 4 workers each | 5.5 GB | 4 |
 | Metrics and logs | Prometheus, `alloy`, exporters, cAdvisor, blackbox | 4 GB | 2 |
 | Dashboards and log store | Grafana, Loki | 3 GB | 1.5 |
-| LiteLLM prod | 4 workers × (1 vCPU, 4 GB) | 16 GB | 4 |
-| `lens` | Lens (2 GB limit), ClickHouse | 6 GB | 3 |
-| `openwebui` | Open WebUI (4 GB limit), in the shared PostgreSQL; `openwebui-xberg` upload extraction (`XBERG_MEMORY_LIMIT`, 1 GB) | 5 GB | 3 |
-| `security` | Image scanner (bursty) | 2.5 GB | 2 |
+| <span class="profile profile-prod">prod</span> LiteLLM prod | 4 workers × (1 vCPU, 4 GB) | 16 GB | 4 |
+| <span class="profile profile-lens">lens</span> `lens` | Lens (2 GB limit), ClickHouse | 6 GB | 3 |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui` | Open WebUI (4 GB limit), in the shared PostgreSQL; `openwebui-xberg` upload extraction (`XBERG_MEMORY_LIMIT`, 1 GB) | 5 GB | 3 |
+| <span class="profile profile-security">security</span> `security` | Image scanner (bursty) | 2.5 GB | 2 |
 | **Total** | | **~49 GB** | **~24** |
 
 Add about 4 GB for the OS and Docker and at least 25 GB of page cache for
@@ -51,8 +53,8 @@ can grow to 8 workers.
 | Prod data | Retention | Disk |
 | --- | --- | --- |
 | PostgreSQL spend logs | 180 d | 50–100 GB |
-| Lens ClickHouse | `LENS_TRACE_RETENTION_DAYS` (14 d) of agent traces with full content | 20–100 GB, depending on agent trace volume |
-| Open WebUI chats (`openwebui` database) and uploads (`openwebui-data`) | Until users or administrators delete them | 5–50 GB, depending on users and uploaded documents |
+| <span class="profile profile-lens">lens</span> Lens ClickHouse | `LENS_TRACE_RETENTION_DAYS` (14 d) of agent traces with full content | 20–100 GB, depending on agent trace volume |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Open WebUI chats (`openwebui` database) and uploads (`openwebui-data`) | Until users or administrators delete them | 5–50 GB, depending on users and uploaded documents |
 | Prometheus and Loki (container logs and gateway spans) | 10 GB cap, 7 d | 30 GB |
 | Images, build cache, container logs | — | 100 GB |
 | Local backup staging, if `BACKUP_DIR` is on the host | 30 d | 100 GB |
@@ -104,9 +106,9 @@ the default resource limits.
 | Edge, data, and Presidio (2 workers each) | 9.5 GB | 5 |
 | Metrics and logs | 3 GB | 1.5 |
 | LiteLLM prod and dev, 1 worker each | 8 GB | 2 |
-| Qdrant (2 GB limit plus 1 GB `tmpfs`) and litellm-pgvector | 3.5 GB | 1.5 |
+| <span class="profile profile-dev">dev</span> Qdrant (2 GB limit plus 1 GB `tmpfs`) and litellm-pgvector | 3.5 GB | 1.5 |
 | Grafana and Loki, `security` | 5.5 GB | 3.5 |
-| `lens` with the default limits | 4 GB | 2 |
+| <span class="profile profile-lens">lens</span> `lens` with the default limits | 4 GB | 2 |
 | **Total** | **~34 GB** | **~16** |
 
 BGE-M3 runs on the dev host's GPU in the optional `bge-m3` profile (see
@@ -144,6 +146,8 @@ the LiteLLM hosts trust that CA through `GPU_HOST_CA_BUNDLE`.
   Strands' recommendation.
 
 ## On-host BGE-M3 (`bge-m3` profile)
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
 
 The optional [`bge-m3` profile](bge-m3-on-host.md) runs BGE-M3 on one NVIDIA
 GPU in the dev stack host with Hugging Face Text Embeddings Inference. Only

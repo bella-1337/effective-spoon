@@ -1,5 +1,7 @@
 # On-host BGE-M3
 
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 The optional `bge-m3` profile runs BGE-M3 embeddings on an NVIDIA GPU in the

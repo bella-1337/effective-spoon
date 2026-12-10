@@ -1,5 +1,7 @@
 # Presidio PII masking and guardrails
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 <video controls preload="metadata" playsinline width="100%" poster="../assets/videos/policy-and-guardrails.png" src="assets/videos/policy-and-guardrails.mp4"></video>
@@ -272,7 +274,7 @@ Things to know:
   newest first. The rest is masked by Presidio alone.
 - **Fails open to Presidio.** A timeout, error, or invalid answer skips the
   model for that request; Presidio still masks it, in English.
-- **The model's own requests are not masked.** The `eu-data-protection`
+- <span class="profile profile-dev">dev</span> **The model's own requests are not masked.** The `eu-data-protection`
   policy is the default attachment, and the `local-pii-assist` policy exempts
   only the `pii-assist` model, which must see text unmasked. A repository
   contract rejects any other policy attachment, because a default attachment
@@ -384,10 +386,10 @@ policy rather than duplicating them in individual model definitions.
 
 Use the least destructive option that matches the intended change:
 
-- **Stop automatic application but keep it available:** remove its name from
+- <span class="profile profile-dev">dev</span> **Stop automatic application but keep it available:** remove its name from
   `guardrails.add` in `eu-data-protection.yaml`. Callers can still request a
   guardrail that remains defined.
-- **Disable the entire global policy:** remove its entry from
+- <span class="profile profile-dev">dev</span> **Disable the entire global policy:** remove its entry from
   `policy_attachments`. The policy remains defined but is not applied.
 - **Choose which gateway masks:** list `pii-policy` in a profile's
   `x-capabilities` to attach the policy there, or remove it to stop. Today

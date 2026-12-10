@@ -1,6 +1,8 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 73d897edf85d131b3b5f6998fd55d0c3632be291f7b2b75970ef9ef7dd5330d2 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 73af3669df3cabc5b63b070171f2df1817f83d826ebefea36f046f115a7da0c0 -->
 
 # Presidio PII masking and guardrails
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
@@ -31,11 +33,11 @@ it to every request.
 
 In the development gateway:
 
-- The `eu-data-protection` policy, attached by the dev-only `pii-policy`
+- <span class="profile profile-dev">dev</span> The `eu-data-protection` policy, attached by the dev-only `pii-policy`
   capability, runs the guardrail in `pre_call` and `post_call` modes.
-- It masks detected PII in English, German, or French before input reaches
+- <span class="profile profile-dev">dev</span> It masks detected PII in English, German, or French before input reaches
   the model provider and before output reaches the user.
-- When a local model is configured, the
+- <span class="profile profile-dev">dev</span> When a local model is configured, the
   [`pii-assist` guardrail](#local-model-assist) runs first. It chooses each
   request's language and masks personal data Presidio's recognizers miss.
 - The analyzer's NLP configuration maps spaCy's person, place, date, and
@@ -324,7 +326,7 @@ with a thinking mode (such as Qwen3) read and others ignore. It does not send
   newest first. Presidio alone masks the rest.
 - It fails open to Presidio. A timeout, error, or invalid answer skips the
   model for that request; Presidio still masks it, in English.
-- The model's own requests are not masked. The `eu-data-protection` policy is
+- <span class="profile profile-dev">dev</span> The model's own requests are not masked. The `eu-data-protection` policy is
   the default attachment, and the `local-pii-assist` policy exempts only the
   `pii-assist` model, which must see text unmasked. A repository contract
   rejects any other policy attachment, because a default attachment stops
@@ -446,8 +448,8 @@ Use the least destructive option that matches the intended change:
 
 | Goal | What to do |
 | --- | --- |
-| Stop automatic application but keep it available | Remove its name from `guardrails.add` in `eu-data-protection.yaml`. Callers can still request a guardrail that remains defined. |
-| Disable the entire global policy | Remove its entry from `policy_attachments`. The policy remains defined but is not applied. |
+| <span class="profile profile-dev">dev</span> Stop automatic application but keep it available | Remove its name from `guardrails.add` in `eu-data-protection.yaml`. Callers can still request a guardrail that remains defined. |
+| <span class="profile profile-dev">dev</span> Disable the entire global policy | Remove its entry from `policy_attachments`. The policy remains defined but is not applied. |
 | Choose which gateway masks | List `pii-policy` in a profile's `x-capabilities` to attach the policy there, or remove it to stop. Today only `config.dev.yaml` lists it; adding it to `config.prod.yaml` promotes register entry `D2P-023`. |
 | Remove the guardrail completely | First remove every policy and request reference, then remove its definition. A dangling policy reference can stop LiteLLM from loading successfully. |
 | Remove Presidio from the stack | Only after removing the guardrail and policy references, remove the Analyzer and Anonymizer services and their Compose dependencies. Do not leave a configured guardrail pointing at absent services. |

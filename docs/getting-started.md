@@ -1,5 +1,7 @@
 # Getting started
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Follow steps 1–8 in order for a first deployment. Install the

@@ -1,5 +1,7 @@
 # Changelog
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 All notable changes to this stack are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
 [semantic versioning](https://semver.org/spec/v2.0.0.html) tags
@@ -7,6 +9,22 @@ All notable changes to this stack are recorded here. The format follows
 `SHA256SUMS`; see [Development and delivery workflow](docs/development-workflow.md#continuous-delivery).
 
 ## [Unreleased]
+
+### Added
+
+- Profile badges on every documentation page: a line of badges under each
+  title says which Compose profiles the page applies to (`prod`, `dev`, or an
+  optional profile such as `lens`, `openwebui`, or `bge-m3`), and sections,
+  bullets, and table rows that apply to fewer or other profiles carry their
+  own badge. The site shows them as coloured pills; GitHub, GitLab, and
+  **Copy for LLM** show plain words. Badges sit on their own line, never in a
+  heading, so no link anchor changes. Unit tests check that every page has a
+  badge line, that badges use known labels in a fixed order, and that reader
+  versions keep their page's badges. Why this approach: the BerriAI Inference
+  Stack (v0.4.2, commit `7fe86fc`) has no `prod`/`dev` profile split, so it
+  offers none; inline HTML badges need no third-party images, which the site
+  does not load. See
+  [Profile badges](docs/documentation-site.md#profile-badges).
 
 ### Changed
 

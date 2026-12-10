@@ -1,6 +1,8 @@
-<!-- human-version-of: docs/getting-started.md sha256: 35c02f03e6d4274ae5b3d8bd16f50d0d58f96f772c981dab7cbf49601f248b67 -->
+<!-- human-version-of: docs/getting-started.md sha256: 6e9d7911806899235946b1e69615d0242b4ea605e7fe49932a425171c02942ee -->
 
 # Getting started
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
@@ -189,9 +191,9 @@ The names come from `.env` and `.env.optional`, so the certificate always
 matches the configured routes. `GRAFANA_HOST` is part of the default stack.
 Some names are needed only for an optional profile:
 
-- `LENS_HOST` only for the `lens` profile;
-- `OPENWEBUI_HOST` only for the `openwebui` profile;
-- `DOCS_HOST` only for the `docs` profile.
+- <span class="profile profile-lens">lens</span> `LENS_HOST` only for the `lens` profile;
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_HOST` only for the `openwebui` profile;
+- <span class="profile profile-docs">docs</span> `DOCS_HOST` only for the `docs` profile.
 
 `mkcert` creates a locally trusted CA and a private key. Its certificates are
 for local/private use only: browsers on other devices will not trust them
@@ -355,6 +357,8 @@ profile.
 
 ### Optional: LiteLLM Lens
 
+<span class="profile profile-lens">lens</span>
+
 LiteLLM Lens is optional as well. Enable it when you want AI agents to review
 your own agents' traces, group recurring failures, and turn runs into
 datasets, inside the LiteLLM dashboard. Lens has no published image yet, so
@@ -380,6 +384,8 @@ protection, backups, and upgrades.
 
 ### Optional: Open WebUI
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
+
 Open WebUI is a chat interface for people who do not use an API client. It
 runs on the production gateway and tells LiteLLM who each signed-in person is.
 Spend and customer budgets then name the person, not Open WebUI's shared key.
@@ -401,6 +407,8 @@ upgrades.
 
 ### Optional: documentation site
 
+<span class="profile profile-docs">docs</span>
+
 To serve this documentation from the stack at `DOCS_HOST`
 (`gateway-deployment-docs.${STACK_DOMAIN}` by default), start the `docs`
 profile. It runs `zensical serve` on the checked-out revision, built into the
@@ -416,6 +424,8 @@ The site has no sign-in. See
 [Documentation site](documentation-site.md#serve-the-site-from-the-stack).
 
 ### Optional: demonstration data
+
+<span class="profile profile-prod">prod</span>
 
 Synthetic production dashboard data is opt-in. To seed it explicitly, activate
 the `demo` profile together with production:

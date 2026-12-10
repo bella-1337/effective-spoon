@@ -1,5 +1,7 @@
 # Maintenance runtime
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Every maintenance tool runs through one entry point, `./scripts/maintenance.py`,

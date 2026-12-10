@@ -1,5 +1,7 @@
 # Edge and abuse protection
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 This guide describes the controls that protect the stack against denial of
 service, traffic interception, and prompt injection, how to tune them, and the
 risks they do not cover. The values are sized for a company-internal

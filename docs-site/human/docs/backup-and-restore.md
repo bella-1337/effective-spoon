@@ -1,6 +1,8 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: dd95af9dba60f8d112a06d5b5a7b3e5557ad4aeccf78cd9881410b4790e08dc1 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 7d6472b8cfa19cb3aecdbed942e49929fd19a7f9ec6af51143bd3ab7cf58ab51 -->
 
 # Back up and restore the databases
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
@@ -36,11 +38,11 @@ any other unavailable database.
 The `openwebui` database lives in the shared `postgres`, which always runs, so
 the script looks at the database itself:
 
-- If it exists, the script dumps it, whether Open WebUI is running or not.
-- If it does not exist and no `openwebui` container was ever created, the
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> If it exists, the script dumps it, whether Open WebUI is running or not.
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> If it does not exist and no `openwebui` container was ever created, the
   script lists `openwebui` under `databases_not_deployed`, and the backup still
   counts as complete.
-- If it does not exist but an `openwebui` container does, the backup is
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> If it does not exist but an `openwebui` container does, the backup is
   partial.
 
 Backup directories and files are private to the current operating system user.
@@ -50,9 +52,9 @@ as complete.
 !!! note "PostgreSQL only"
     The script covers PostgreSQL only. Optional profiles keep their own state:
 
-    - see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM
+    - <span class="profile profile-lens">lens</span> see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM
       Lens guide for the `lens-clickhouse-data` volume;
-    - see [Back up and restore](open-webui.md#back-up-and-restore) in the Open
+    - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> see [Back up and restore](open-webui.md#back-up-and-restore) in the Open
       WebUI guide for its `openwebui-data` volume (uploads and the vector
       index). The script dumps the `openwebui` database but does not copy
       that volume.
@@ -204,6 +206,8 @@ After a successful application-level verification, remove the preserved safety
 database explicitly to reclaim its storage.
 
 ### Restore the Open WebUI database
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
 
 The `openwebui` database belongs to the `openwebui` role, not the PostgreSQL
 superuser. The script restores its objects as that role, so Open WebUI can

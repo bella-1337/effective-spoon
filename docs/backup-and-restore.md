@@ -1,5 +1,7 @@
 # Back up and restore the databases
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 `./scripts/maintenance.py db backup` and `db restore` back up and restore the
@@ -27,8 +29,8 @@ Partial backups are removed on failure and are never published as complete.
 | Database | Backed up when | Recorded as not deployed when |
 | --- | --- | --- |
 | `litellm_prod`, `litellm_dev` | Always | Never |
-| `vector_store` | `vector-postgres` exists. If the container exists but is stopped, the backup is partial, as for any other unavailable database | `vector-postgres` was never created, such as on a production-only deployment |
-| `openwebui` | The database exists in the shared `postgres`, which always runs, whether Open WebUI is running or not. If it does not exist but an `openwebui` container does, the backup is partial | The database does not exist and no `openwebui` container was ever created |
+| <span class="profile profile-dev">dev</span> `vector_store` | `vector-postgres` exists. If the container exists but is stopped, the backup is partial, as for any other unavailable database | `vector-postgres` was never created, such as on a production-only deployment |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui` | The database exists in the shared `postgres`, which always runs, whether Open WebUI is running or not. If it does not exist but an `openwebui` container does, the backup is partial | The database does not exist and no `openwebui` container was ever created |
 
 A database recorded under `databases_not_deployed` in `metadata.txt` does not
 make the backup partial.
@@ -95,7 +97,7 @@ CRON_TZ=UTC
 
 The script covers PostgreSQL only:
 
-- **Optional profile state.** See
+- <span class="profile profile-lens">lens</span> <span class="profile profile-openwebui">openwebui</span> **Optional profile state.** See
   [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens guide
   for the `lens-clickhouse-data` volume, and
   [Back up and restore](open-webui.md#back-up-and-restore) in the Open WebUI
@@ -149,6 +151,8 @@ connection check fails. After a successful application-level verification,
 remove the preserved safety database explicitly to reclaim its storage.
 
 ### Restore the Open WebUI database
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
 
 The `openwebui` database belongs to the `openwebui` role, not the PostgreSQL
 superuser. The script restores its objects as that role, so Open WebUI can

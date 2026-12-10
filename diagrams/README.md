@@ -1,5 +1,7 @@
 # Diagrams
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation)
 
 Diagrams of the stack's components and flows. Each diagram is one Mermaid
@@ -73,8 +75,8 @@ Each Compose network is a trust zone; only Traefik publishes host ports.
 
 - Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor; the optional bge-m3 shares bge-m3-local only with litellm-dev and Prometheus
 - Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses
-- lens-preflight, openwebui-preflight, and bge-m3-preflight (optional profiles) run with no network at all
-- Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
+- <span class="profile profile-lens">lens</span> <span class="profile profile-openwebui">openwebui</span> <span class="profile profile-bge-m3">bge-m3</span> lens-preflight, openwebui-preflight, and bge-m3-preflight (optional profiles) run with no network at all
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
 
 **Docker socket**
 
@@ -99,8 +101,8 @@ Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read t
 - Alloy ships container logs to Loki and joins multi-line entries
 - The gateways send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
 - Prometheus scrapes the gateways, the optional bge-m3, and the exporters directly
-- Open WebUI pushes OTLP metrics to Alloy, which remote-writes them to Prometheus; only its server spans reach Loki
-- Grafana keeps Open WebUI's dashboard and alert in their own Open WebUI folder
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Open WebUI pushes OTLP metrics to Alloy, which remote-writes them to Prometheus; only its server spans reach Loki
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Grafana keeps Open WebUI's dashboard and alert in their own Open WebUI folder
 
 **Stores**
 
@@ -121,6 +123,8 @@ Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read t
 Source: [`03-observability-pipeline.mmd`](03-observability-pipeline.mmd)
 
 ### LiteLLM Lens profile
+
+<span class="profile profile-lens">lens</span>
 
 The optional Lens service, its private ClickHouse store, agent trace uploads, and the gateway connection.
 
@@ -151,6 +155,8 @@ AI review of agent traces, embedded in the LiteLLM dashboard and built from a pi
 Source: [`26-lens-profile.mmd`](26-lens-profile.mmd)
 
 ### Open WebUI profile
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
 
 The optional Open WebUI chat interface, its database in the shared PostgreSQL, and how it forwards each signed-in user to the production gateway.
 
@@ -191,6 +197,8 @@ Source: [`29-openwebui-profile.mmd`](29-openwebui-profile.mmd)
 
 ### Documentation site profile
 
+<span class="profile profile-docs">docs</span>
+
 The optional `docs` profile: `zensical serve` on the deployed revision behind Traefik at `DOCS_HOST`, and how its image is built.
 
 zensical serve behind Traefik at DOCS_HOST, serving the checked-out revision the stack runs.
@@ -220,6 +228,8 @@ zensical serve behind Traefik at DOCS_HOST, serving the checked-out revision the
 Source: [`28-docs-profile.mmd`](28-docs-profile.mmd)
 
 ### On-host BGE-M3 profile
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
 
 The optional `bge-m3` profile: BGE-M3 on Text Embeddings Inference on the stack host's GPU, its preflight and one-shot download, and the internal `bge-m3-local` network.
 
@@ -265,15 +275,15 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 
 - Xberg has no route to the internal network or the Internet
 - Local paths and file:// URIs are disabled; only uploads and https:// URLs
-- In dev, extraction results can feed opt-in pgvector auto-indexing
-- With the openwebui profile, openwebui-xberg runs the Xberg REST API in the same sandbox for Open WebUI's uploads; it has no authentication, so only services on xberg-sandbox reach it
+- <span class="profile profile-dev">dev</span> In dev, extraction results can feed opt-in pgvector auto-indexing
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> With the openwebui profile, openwebui-xberg runs the Xberg REST API in the same sandbox for Open WebUI's uploads; it has no authentication, so only services on xberg-sandbox reach it
 
 **Egress control**
 
 - Default denylist mode: any public HTTPS host except the adult-content and gaming lists and manual deny entries
 - xberg-dns answers NXDOMAIN for denied names; Squid resolves through it and denies private ranges and IP addresses
 - Allowlist mode allows only listed hosts; all files are generated from security/xberg-destinations.toml
-- Open WebUI's own page fetches (fetch_url, # URLs, Attach Webpage) use the same proxy and deny lists
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Open WebUI's own page fetches (fetch_url, # URLs, Attach Webpage) use the same proxy and deny lists
 
 ```mermaid
 --8<-- "diagrams/06-xberg-mcp-sandbox.mmd"
@@ -282,6 +292,8 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 Source: [`06-xberg-mcp-sandbox.mmd`](06-xberg-mcp-sandbox.mmd)
 
 ### Development model plane
+
+<span class="profile profile-dev">dev</span>
 
 The dev-only Qdrant cache, on-host BGE-M3 embeddings, and pgvector knowledge store.
 
@@ -350,7 +362,7 @@ Which service owns each database, who reads it with which role, and where backup
 **Owners**
 
 - Each LiteLLM profile has its own database on one PostgreSQL
-- pgvector runs in a separate PostgreSQL 16 instance, with the dev profile only
+- <span class="profile profile-dev">dev</span> pgvector runs in a separate PostgreSQL 16 instance, with the dev profile only
 - postgres-init creates litellm_dev on a fresh volume
 
 **Readers**
@@ -371,6 +383,8 @@ Which service owns each database, who reads it with which role, and where backup
 Source: [`09-data-layer.mmd`](09-data-layer.mmd)
 
 ### Production profile
+
+<span class="profile profile-prod">prod</span>
 
 Everything the `prod` profile runs, with its clients and external providers.
 
@@ -401,6 +415,8 @@ Stable production serving with isolated state, the region-locked providers, tool
 Source: [`21-prod-profile.mmd`](21-prod-profile.mmd)
 
 ### Development profile
+
+<span class="profile profile-dev">dev</span>
 
 Everything the `dev` profile adds, including the local model services.
 
@@ -489,6 +505,8 @@ Source: [`11-coding-router-flow.mmd`](11-coding-router-flow.mmd)
 
 ### Semantic cache
 
+<span class="profile profile-dev">dev</span>
+
 The development cache opt-in, similarity threshold, hit, and miss paths.
 
 How litellm-dev decides between replaying a cached answer from Qdrant and calling the model.
@@ -500,6 +518,8 @@ How litellm-dev decides between replaying a cached answer from Qdrant and callin
 Source: [`12-semantic-cache-flow.mmd`](12-semantic-cache-flow.mmd)
 
 ### Xberg auto-indexing
+
+<span class="profile profile-dev">dev</span>
 
 Extraction, the background indexing task, and its fail-closed Presidio step.
 

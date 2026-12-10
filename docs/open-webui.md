@@ -1,5 +1,7 @@
 # Open WebUI
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 [Open WebUI](https://docs.openwebui.com/) is a chat interface for people who

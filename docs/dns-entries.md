@@ -1,5 +1,7 @@
 # DNS entries
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 An on-prem deployment needs internal DNS records for the stack's public
@@ -29,12 +31,12 @@ name.
 
 | Variable | Default name | Needed for | Used by |
 | --- | --- | --- | --- |
-| `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
-| `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
+| <span class="profile profile-prod">prod</span> `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
+| <span class="profile profile-dev">dev</span> `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
 | `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | Always (core stack) | Operators using Grafana |
-| `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
-| `OPENWEBUI_HOST` | `chat.${STACK_DOMAIN}` | `openwebui` profile | People chatting through Open WebUI |
-| `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
+| <span class="profile profile-lens">lens</span> `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_HOST` | `chat.${STACK_DOMAIN}` | `openwebui` profile | People chatting through Open WebUI |
+| <span class="profile profile-docs">docs</span> `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
 
 The `prod`, `dev`, and `GRAFANA_HOST` variables are required in `.env`:
 Compose refuses to render without them. The others are set in `.env.optional`

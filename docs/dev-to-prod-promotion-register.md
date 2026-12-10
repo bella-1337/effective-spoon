@@ -1,5 +1,7 @@
 # Development-to-production capability promotion register
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 This register tracks behavior that exists in the development profile but is not
 enabled in production. It is intended to survive repeated LiteLLM upgrades:
 promote one capability bundle at a time instead of copying the complete
@@ -82,33 +84,35 @@ module without a register entry and a config that lists an unknown module.
 
 | ID | Capability | State | Stable support | Activation |
 | --- | --- | --- | --- | --- |
-| `D2P-001` | LiteLLM candidate image | `dev-only` | `unverified` | image digest |
+| <span class="profile profile-dev">dev</span> `D2P-001` | LiteLLM candidate image | `dev-only` | `unverified` | image digest |
 | `D2P-002` | Development model entries | mixed | `unverified` | config |
-| `D2P-003` | 60-second request timeout | `dev-only` | not version-gated | config |
+| <span class="profile profile-dev">dev</span> `D2P-003` | 60-second request timeout | `dev-only` | not version-gated | config |
 | `D2P-004` | LiteLLM Chat UI | `prod-canary` | `v1.108.2` | config |
-| `D2P-005` | Semantic MCP tool filtering | `dev-only` | `unverified` | config |
-| `D2P-006` | Semantic response cache | `dev-only` | `unverified` | request opt-in |
-| `D2P-007` | Qdrant cache service | `dev-only` | not LiteLLM-only | service |
-| `D2P-008` | BGE-M3 embedding service | `dev-only` | not LiteLLM-only | service |
-| `D2P-009` | Vector-store registry | `dev-only` | `unverified` | config |
-| `D2P-010` | pgvector storage and migration | `dev-only` function | not LiteLLM-only | service |
-| `D2P-011` | LiteLLM pgvector connector | `dev-only` | `unverified` | service |
-| `D2P-012` | Xberg automatic indexing | `dev-only` | `unverified` | callback |
-| `D2P-013` | Feature environment and secrets | `dev-only` | not version-gated | service |
+| <span class="profile profile-dev">dev</span> `D2P-005` | Semantic MCP tool filtering | `dev-only` | `unverified` | config |
+| <span class="profile profile-dev">dev</span> `D2P-006` | Semantic response cache | `dev-only` | `unverified` | request opt-in |
+| <span class="profile profile-dev">dev</span> `D2P-007` | Qdrant cache service | `dev-only` | not LiteLLM-only | service |
+| <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> `D2P-008` | BGE-M3 embedding service | `dev-only` | not LiteLLM-only | service |
+| <span class="profile profile-dev">dev</span> `D2P-009` | Vector-store registry | `dev-only` | `unverified` | config |
+| <span class="profile profile-dev">dev</span> `D2P-010` | pgvector storage and migration | `dev-only` function | not LiteLLM-only | service |
+| <span class="profile profile-dev">dev</span> `D2P-011` | LiteLLM pgvector connector | `dev-only` | `unverified` | service |
+| <span class="profile profile-dev">dev</span> `D2P-012` | Xberg automatic indexing | `dev-only` | `unverified` | callback |
+| <span class="profile profile-dev">dev</span> `D2P-013` | Feature environment and secrets | `dev-only` | not version-gated | service |
 | `D2P-014` | Remote Strands Decider decision model | shared | `unverified` | service |
 | `D2P-015` | LiteLLM coding Auto Router | shared | `unverified` | config |
 | `D2P-016` | Decider DNS, TLS, and network policy | shared | not version-gated | infrastructure |
-| `D2P-017` | Automatic demo-data seeding | `never-promote` | not applicable | profile |
-| `D2P-018` | Dev database, hostname, and route | `never-promote` | not applicable | isolation |
-| `D2P-019` | Feature monitoring and dashboards | `dev-only` | not version-gated | observability |
-| `D2P-020` | Feature verification scripts | `dev-only` | not version-gated | tooling |
+| <span class="profile profile-dev">dev</span> `D2P-017` | Automatic demo-data seeding | `never-promote` | not applicable | profile |
+| <span class="profile profile-dev">dev</span> `D2P-018` | Dev database, hostname, and route | `never-promote` | not applicable | isolation |
+| <span class="profile profile-dev">dev</span> `D2P-019` | Feature monitoring and dashboards | `dev-only` | not version-gated | observability |
+| <span class="profile profile-dev">dev</span> `D2P-020` | Feature verification scripts | `dev-only` | not version-gated | tooling |
 | `D2P-021` | Upgrade compatibility assertions | `dev-only` | not version-gated | tooling |
 | `D2P-022` | Multi-service rollback coverage | `dev-only` | not version-gated | tooling |
-| `D2P-023` | PII masking policy | `dev-only` | not version-gated | config |
+| <span class="profile profile-dev">dev</span> `D2P-023` | PII masking policy | `dev-only` | not version-gated | config |
 
 ## Capability plans
 
 ### D2P-001 - LiteLLM candidate image
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:unverified`, `activation:image-digest`.
@@ -137,14 +141,16 @@ Decisions calls and, when their `DEFAULT_MODEL` settings are set,
 
 Promotion plan:
 
-- `test-model`: tag `state:never-promote`; keep a regression assertion that it is
+- <span class="profile profile-dev">dev</span> `test-model`: tag `state:never-promote`; keep a regression assertion that it is
   absent from production.
 - `strands-decider` and `claude-router`: validate with `D2P-014` and `D2P-015`; assign
   budgets, rate limits, tier models, and fallback behavior before broad access.
-- `bge-m3`: promote with `D2P-008`; do not expose it before production embedding
+- <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> `bge-m3`: promote with `D2P-008`; do not expose it before production embedding
   capacity and access policy are defined.
 
 ### D2P-003 - Request timeout
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:not-version-gated`, `activation:config`.
@@ -180,6 +186,8 @@ Promotion plan:
 
 ### D2P-005 - Semantic MCP tool filtering
 
+<span class="profile profile-dev">dev</span>
+
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:unverified`, `activation:config`.
 
@@ -195,6 +203,8 @@ Promotion plan:
 5. Canary by team or key and monitor selection latency and errors.
 
 ### D2P-006 - Semantic response cache
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:unverified`, `activation:request-opt-in`.
@@ -217,6 +227,8 @@ Promotion plan:
 
 ### D2P-007 - Qdrant cache service
 
+<span class="profile profile-dev">dev</span>
+
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:not-litellm-only`, `activation:service`.
 
@@ -232,6 +244,8 @@ Promotion plan:
 5. Verify restart, corruption recovery, and cache purge procedures.
 
 ### D2P-008 - BGE-M3 embedding service
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:not-litellm-only`, `activation:service`.
@@ -256,6 +270,8 @@ Promotion plan:
 
 ### D2P-009 - Vector-store registry
 
+<span class="profile profile-dev">dev</span>
+
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:unverified`, `activation:config`.
 
@@ -271,6 +287,8 @@ Promotion plan:
 5. Expose the store only after `D2P-010` and `D2P-011` pass production checks.
 
 ### D2P-010 - pgvector storage and migration
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only-function`,
 `stable-support:not-litellm-only`, `activation:service`.
@@ -291,6 +309,8 @@ Promotion plan:
 
 ### D2P-011 - LiteLLM pgvector connector
 
+<span class="profile profile-dev">dev</span>
+
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:unverified`, `activation:service`.
 
@@ -307,6 +327,8 @@ Promotion plan:
    malformed content, health, and restart behavior.
 
 ### D2P-012 - Xberg automatic indexing
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:unverified`, `activation:callback`.
@@ -326,6 +348,8 @@ Promotion plan:
 6. Keep the callback independently disableable.
 
 ### D2P-013 - Feature environment and secrets
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:not-version-gated`, `activation:service`.
@@ -387,6 +411,8 @@ Promotion plan:
 
 ### D2P-017 - Automatic demo-data seeding
 
+<span class="profile profile-dev">dev</span>
+
 Tags: `register-added:v1.0.0`, `state:never-promote`,
 `stable-support:not-applicable`, `activation:profile`.
 
@@ -401,6 +427,8 @@ Permanent plan:
 
 ### D2P-018 - Dev database, hostname, and route
 
+<span class="profile profile-dev">dev</span>
+
 Tags: `register-added:v1.0.0`, `state:never-promote`,
 `stable-support:not-applicable`, `activation:isolation`.
 
@@ -412,6 +440,8 @@ Permanent plan:
   the dev database.
 
 ### D2P-019 - Feature monitoring and dashboards
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:not-version-gated`, `activation:observability`.
@@ -430,6 +460,8 @@ Promotion plan:
 5. Test alerts during the canary.
 
 ### D2P-020 - Feature verification scripts
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.0.0`, `state:dev-only`,
 `stable-support:not-version-gated`, `activation:tooling`.
@@ -481,6 +513,8 @@ Promotion plan:
 4. Test image-only and data-restoring rollback paths.
 
 ### D2P-023 - PII masking policy
+
+<span class="profile profile-dev">dev</span>
 
 Tags: `register-added:v1.1.0`, `state:dev-only`,
 `stable-support:not-version-gated`, `activation:config`.

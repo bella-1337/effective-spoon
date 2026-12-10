@@ -1,5 +1,7 @@
 # Image security and supply-chain evidence
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 ## Monitor deployed image vulnerabilities
@@ -168,6 +170,8 @@ than a silent fallback:
 ```
 
 ### Run the scheduler inside the stack
+
+<span class="profile profile-security">security</span>
 
 The optional `security` Compose profile runs the same scanner and policy inside
 the stack. It executes once when started and then daily at 02:45 in the host's
