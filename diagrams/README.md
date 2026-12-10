@@ -49,7 +49,7 @@ Who calls the stack, what runs inside the Docker host, and which services live o
 
 **Outside the stack**
 
-- Only the models named in .env serve completions, each from a Bedrock, Azure OpenAI, or Vertex AI location inside DATA_SOVEREIGNTY_REGION; a separate GPU host runs the Strands Decider classifier behind a TLS proxy trusted through its mkcert CA; the optional bge-m3 profile runs dev BGE-M3 embeddings on the stack host's own GPU
+- Only the models named in .env serve completions, each from a Bedrock, Azure OpenAI, or Vertex AI location inside DATA_SOVEREIGNTY_REGION; a separate GPU host runs the Strands Decider classifier behind a TLS proxy trusted through its mkcert CA
 - SearXNG scrapes public engines — review their terms of use
 - Xberg reaches public HTTPS sites through the Squid egress proxy, minus the adult-content and gaming deny lists, or only listed sites in allowlist mode
 
@@ -61,7 +61,7 @@ Source: [`01-system-context.mmd`](01-system-context.mmd)
 
 ### Network boundaries
 
-The `edge`, `internal`, `lens-storage`, `bge-m3-local`, `xberg-sandbox`, `egress`, and Docker-monitor networks, and what each one can reach.
+The `edge`, `internal`, `lens-storage`, `xberg-sandbox`, `egress`, and Docker-monitor networks, and what each one can reach.
 
 Each Compose network is a trust zone; only Traefik publishes host ports.
 
@@ -73,9 +73,9 @@ Each Compose network is a trust zone; only Traefik publishes host ports.
 
 **Isolation**
 
-- Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor; the optional bge-m3 shares bge-m3-local only with litellm-dev and Prometheus
+- Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor
 - Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses
-- <span class="profile profile-lens">lens</span> <span class="profile profile-openwebui">openwebui</span> <span class="profile profile-bge-m3">bge-m3</span> lens-preflight, openwebui-preflight, and bge-m3-preflight (optional profiles) run with no network at all
+- <span class="profile profile-lens">lens</span> <span class="profile profile-openwebui">openwebui</span> lens-preflight and openwebui-preflight (optional profiles) run with no network at all
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
 
 **Docker socket**
@@ -99,8 +99,8 @@ Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read t
 **Ingest paths**
 
 - Alloy ships container logs to Loki and joins multi-line entries
-- The gateways send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
-- Prometheus scrapes the gateways, the optional bge-m3, and the exporters directly
+- litellm-prod sends content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
+- Prometheus scrapes litellm-prod and the exporters directly
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Open WebUI pushes OTLP metrics to Alloy, which remote-writes them to Prometheus; only its server spans reach Loki
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Grafana keeps Open WebUI's dashboard and alert in their own Open WebUI folder
 
@@ -133,13 +133,13 @@ AI review of agent traces, embedded in the LiteLLM dashboard and built from a pi
 **Trace path**
 
 - Agents upload OTLP traces to LENS_HOST/v1/traces with a tracing key
-- Gateways export content-free spend records for cost matching
+- The production gateway exports content-free spend records for cost matching
 - Lens keeps traces for LENS_TRACE_RETENTION_DAYS
 
 **Isolation**
 
 - ClickHouse and its Keeper sit alone with Lens on lens-storage
-- Gateways enable Lens only while the lens service resolves
+- The production gateway enables Lens only while the lens service resolves
 - lens-preflight rejects missing or reused secrets
 
 **Access**
@@ -296,13 +296,13 @@ Which service owns each database, who reads it with which role, and where backup
 
 **Owners**
 
-- Each LiteLLM profile has its own database on one PostgreSQL
+- litellm-prod owns litellm_prod on the shared PostgreSQL, which also holds litellm_dev
 - postgres-init creates litellm_dev on a fresh volume
 
 **Readers**
 
 - Grafana reads with the read-only grafana_ro role
-- Exporters expose database health to Prometheus
+- postgres-exporter exposes database health to Prometheus
 
 **Backups**
 
@@ -383,9 +383,9 @@ Source: [`23-coding-request-path.mmd`](23-coding-request-path.mmd)
 
 ### Chat completion request
 
-Authentication, policy, Presidio masking, routing, provider call, and telemetry for one request.
+Authentication, opt-in Presidio masking, routing, provider call, and telemetry for one request.
 
-From the client's HTTPS call to the response, through edge limits, authentication, policy, PII masking, routing, and telemetry.
+From the client's HTTPS call to the response, through edge limits, authentication, PII masking when the request selects the presidio-pii guardrail, routing, and telemetry.
 
 ```mermaid
 --8<-- "diagrams/10-chat-request-flow.mmd"

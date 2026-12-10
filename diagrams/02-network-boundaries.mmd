@@ -9,7 +9,7 @@ flowchart TD
   subgraph HOST["Docker host"]
     subgraph EDGE["edge network — Traefik-routed"]
       TR["Traefik<br/>publishes :80 and :443"]:::cloud
-      LL["LiteLLM prod / dev<br/>also on internal + xberg-sandbox<br/>dev also on bge-m3-local"]:::backend
+      LL["LiteLLM prod<br/>also on internal + xberg-sandbox"]:::backend
       GF["Grafana<br/>also on internal"]:::frontend
       WEBUI["Docs site<br/>optional docs profile"]:::frontend
       LENS["Lens (optional)<br/>also on internal + lens-storage"]:::backend
@@ -18,15 +18,12 @@ flowchart TD
     subgraph INT["internal network — service-to-service"]
       PR["Presidio<br/>analyzer · anonymizer"]:::security
       SX["SearXNG<br/>no Traefik route"]:::backend
-      DB[("PostgreSQL · pgvector (dev)<br/>no host ports")]:::database
+      DB[("PostgreSQL<br/>no host ports")]:::database
       OBS[("Loki · Alloy<br/>logs and OTLP spans")]:::database
       PM["Prometheus · exporters<br/>scrapes every job"]:::backend
     end
     subgraph LSN["lens-storage — internal, Lens only"]
       LCH[("Lens ClickHouse<br/>no route from any other service")]:::database
-    end
-    subgraph BGN["bge-m3-local — internal, bge-m3 profile"]
-      BGE["bge-m3 (optional)<br/>TEI on the host GPU · offline<br/>shared with litellm-dev and Prometheus"]:::backend
     end
     subgraph SBX["xberg-sandbox — internal-only MCP"]
       XB["Xberg MCP<br/>no Internet, no internal route"]:::backend
@@ -64,8 +61,6 @@ flowchart TD
   LL --> SX
   LL --> DB
   GF --> OBS
-  LL -->|"dev: http://bge-m3:8080/v1"| BGE
-  PM -->|"scrape /metrics"| BGE
   LL -->|"MCP"| XB
   XB --> DNS
   OWUI -->|"PUT /process · uploaded files"| XBA

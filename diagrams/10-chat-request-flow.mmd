@@ -4,7 +4,7 @@ title: Chat completion request flow
 sequenceDiagram
   actor C as Client
   participant TR as Traefik<br/>TLS + edge limits
-  participant LL as LiteLLM proxy<br/>auth · policy · routing
+  participant LL as LiteLLM prod<br/>auth · guardrails · routing
   participant VLM as Local model pii-assist<br/>your vLLM server
   participant PR as Presidio<br/>PII masking · en, de, fr
   participant DEC as Strands Decider<br/>remote GPU host
@@ -19,16 +19,18 @@ sequenceDiagram
     alt key invalid or model not allowed
       LL--xC: 401 / 403 through Traefik
     else authorized
-      Note over LL: dev only (pii-policy): resolve eu-data-protection: pii-assist, presidio-pii, pii-restore. Prod attaches no policy and skips the masking steps
-      opt PII_ASSIST_API_BASE is set and the text is new (cached otherwise)
-        LL->>VLM: pre_call: language and personal data in the input
-        VLM-->>LL: language (en, de, fr) and items
-        Note over LL: mask the items (not organisations), set the request language
-      end
-      LL->>PR: pre_call: mask PII in the input, in that language
-      PR-->>LL: masked input
-      opt PII_REVERSIBLE_MASKING is true
-        Note over LL: numbered tokens (PERSON_1) instead of placeholders, originals AES-GCM encrypted in the request
+      Note over LL: no policy attached: guardrails run only when the request selects them
+      opt request selects presidio-pii
+        opt request also selects pii-assist, PII_ASSIST_API_BASE is set, and the text is new (cached otherwise)
+          LL->>VLM: pre_call: language and personal data in the input
+          VLM-->>LL: language (en, de, fr) and items
+          Note over LL: mask the items (not organisations), set the request language
+        end
+        LL->>PR: pre_call: mask PII in the input, in the request language (en unless set)
+        PR-->>LL: masked input
+        opt PII_REVERSIBLE_MASKING is true
+          Note over LL: numbered tokens (PERSON_1) instead of placeholders, originals AES-GCM encrypted in the request
+        end
       end
       opt model is claude-router or its high- or max-complexity version
         LL->>DEC: classify the request (routing sequence)
@@ -36,10 +38,12 @@ sequenceDiagram
       end
       LL->>EUP: call the provider model
       EUP-->>LL: completion
-      LL->>PR: post_call: mask PII in the output
-      PR-->>LL: masked output
-      opt PII_REVERSIBLE_MASKING is true
-        Note over LL: pii-restore decrypts the request's tokens back to its own values
+      opt request selects presidio-pii
+        LL->>PR: post_call: mask PII in the output
+        PR-->>LL: masked output
+        opt request also selects pii-restore and PII_REVERSIBLE_MASKING is true
+          Note over LL: pii-restore decrypts the request's tokens back to its own values
+        end
       end
       LL-)OBS: spend log, metrics, content-free span
       LL-->>TR: response

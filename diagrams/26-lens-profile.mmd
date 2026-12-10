@@ -8,8 +8,8 @@ flowchart TD
     OP["Gateway administrator<br/>LiteLLM dashboard · Lens"]:::frontend
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
-    TR["Traefik<br/>LENS_HOST · LITELLM_*_HOST"]:::cloud
-    LL["LiteLLM prod / dev<br/>Lens adapter · spend export"]:::backend
+    TR["Traefik<br/>LENS_HOST · LITELLM_PROD_HOST"]:::cloud
+    LL["LiteLLM prod<br/>Lens adapter · spend export"]:::backend
     subgraph LP["lens profile — compose.optional.yml"]
       PF["lens-preflight<br/>secret checks · no network"]:::security
       LN["lens<br/>UI · API · OTLP ingest · investigations"]:::backend

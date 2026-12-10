@@ -20,5 +20,5 @@ sequenceDiagram
   OP->>REPO: write the Prometheus metrics key file
   OP->>DC: docker compose config --quiet
   DC-->>OP: configuration valid
-  OP->>DC: start the prod and/or dev profile
+  OP->>DC: start the prod profile
   DC-->>OP: verify health and routes
