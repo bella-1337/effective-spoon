@@ -191,15 +191,14 @@ nav:
       - DNS entries: docs/dns-entries.md
       - Hardware sizing: docs/hardware-sizing.md
       - Remote GPU host: gpu-host/README.md
-      - On-host BGE-M3: docs/bge-m3-on-host.md
       - Data sovereignty and regional models: docs/data-sovereignty.md
       - Environment variables: docs/environment-variables.md
       - Component versions: docs/component-versions.md
   - Architecture:
       - Stack architecture: ARCHITECTURE.md
       - Diagrams: diagrams/README.md
-      - Databases and pgvector: docs/databases-and-pgvector.md
-      - Search, extraction, and caching: docs/search-extraction-and-caching.md
+      - Databases: docs/databases-and-pgvector.md
+      - Search and extraction: docs/search-extraction-and-caching.md
       - Claude routers: docs/claude-routers.md
       - Xberg egress policy: docs/xberg-egress-policy.md
       - Presidio guardrails: docs/presidio-guardrails.md
@@ -218,6 +217,15 @@ nav:
       - EU technical controls: docs/eu-technical-controls.md
       - Image security: docs/image-security.md
       - Third-party licences: docs/third-party-licences.md
+  # The development gateway (dev profile) has its own tab, so the other tabs
+  # describe production only. Guide: docs/documentation-site.md#dev-environment-pages
+  - Dev environment:
+      - Dev environment: docs/dev/README.md
+      - Dev environment variables: docs/dev/environment-variables.md
+      - Retrieval and caching: docs/dev/retrieval-and-caching.md
+      - PII masking policy: docs/dev/pii-policy.md
+      - On-host BGE-M3: docs/dev/bge-m3-on-host.md
+      - Dev diagrams: docs/dev/diagrams.md
       - Dev-to-prod promotion register: docs/dev-to-prod-promotion-register.md
   - Development:
       - Changelog: CHANGELOG.md

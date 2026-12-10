@@ -1,6 +1,6 @@
 # Getting started
 
-<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+<span class="profile profile-prod">prod</span>
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
@@ -14,11 +14,13 @@ it starts anything; `up`, `stop`, and `down` all load `.env` and, when present,
 of an optional profile is left behind.
 
 The stack needs no GPU. Without the remote GPU host, the Claude routers
-classify requests with LiteLLM's local heuristic; without the optional
-`bge-m3` profile, the development features that embed with BGE-M3 are
-skipped. Add the GPU host later, as described in
-[Optional: connect the remote GPU host](#optional-connect-the-remote-gpu-host),
-and BGE-M3 with [On-host BGE-M3](bge-m3-on-host.md).
+classify requests with LiteLLM's local heuristic. Add the GPU host later, as
+described in
+[Optional: connect the remote GPU host](#optional-connect-the-remote-gpu-host).
+
+This guide deploys the production gateway (`prod` profile). The development
+gateway (`dev` profile) and its features are covered separately in
+[Dev environment](dev/README.md).
 
 ## 1. Configure the environment
 
@@ -52,8 +54,8 @@ Fill in `.env`:
 - **Can stay empty.** The cloud model lists, `MODEL_EFFORT_VARIANTS` and the
   `CLAUDE_ROUTER_*` routers, `PII_ASSIST_*`, the three remote GPU host
   settings (`STRANDS_DECIDER_API_BASE`, `STRANDS_DECIDER_API_KEY`,
-  `GPU_HOST_CA_BUNDLE`), and the two on-host BGE-M3 settings
-  (`BGE_M3_API_BASE`, `BGE_M3_API_KEY`).
+  `GPU_HOST_CA_BUNDLE`), and the dev-only settings listed in the
+  [dev environment variables](dev/environment-variables.md).
 
 Review the operational defaults and validate the core result before startup.
 Both files must be regular files:
@@ -79,7 +81,7 @@ and every cloud model must stay inside it. The template configures no cloud
 model: leave the provider lists empty to start with only the self-hosted
 models. Add models later by setting `BEDROCK_MODELS`,
 `AZURE_OPENAI_DEPLOYMENTS`, or `VERTEX_MODELS` and their credentials, then
-recreate `litellm-prod` and `litellm-dev`. The gateway refuses to start when a
+recreate `litellm-prod`. The gateway refuses to start when a
 provider location falls outside the region. See
 [Data sovereignty and regional models](data-sovereignty.md).
 
@@ -156,7 +158,8 @@ mkcert \
 
 The names come from `.env` and `.env.optional`, so the certificate always
 matches the configured routes. `GRAFANA_HOST` is part of the default stack.
-`LENS_HOST` is needed only for the optional `lens` profile, `OPENWEBUI_HOST` only for the
+`LITELLM_DEV_HOST` is needed only for the [`dev` profile](dev/README.md),
+`LENS_HOST` only for the optional `lens` profile, `OPENWEBUI_HOST` only for the
 `openwebui` profile, and `DOCS_HOST` only for the `docs` profile.
 
 `mkcert` creates a locally trusted CA and a private key. Its certificates are
@@ -252,7 +255,7 @@ Both profiles run Xberg, which by default may fetch any public HTTPS site
 except the names on downloaded deny lists (adult content and computer
 gaming). The lists are downloaded, not committed. Download them before the
 first start: without them Xberg's resolver does not start, and
-`maintenance.py up` refuses to start the `prod` or `dev` profile:
+`maintenance.py up` refuses to start a gateway profile:
 
 ```sh
 python3 scripts/maintenance.py xberg denylist update
@@ -265,15 +268,10 @@ example from cron; see
 listed sites instead, see
 [Allowlist mode](xberg-egress-policy.md#allowlist-mode).
 
-Services without a profile are shared. Select the LiteLLM proxy with exactly
-one of:
+Services without a profile are shared. Start the production LiteLLM proxy:
 
 ```sh
-# Production LiteLLM config
 ./scripts/maintenance.py up --profile prod -d
-
-# Development LiteLLM config, including detailed debug logging
-./scripts/maintenance.py up --profile dev -d
 ```
 
 `maintenance.py up` runs `doctor` first: it renders every profile and checks
@@ -283,13 +281,7 @@ It then runs `docker compose --profile ... up` with `.env` and, when present,
 `.env.optional`, passing every other option through, such as `--wait` to
 return only once the services are healthy.
 
-Both proxies can be run together when needed, and every optional profile below
-is added the same way, with another `--profile`:
-
-```sh
-./scripts/maintenance.py up --profile prod --profile dev -d --wait
-```
-
+Every optional profile below is added the same way, with another `--profile`.
 [Profile combinations](#profile-combinations) lists which combinations work.
 
 Prometheus, Grafana, Loki, and Alloy are shared services and start with every
@@ -353,14 +345,15 @@ the `demo` profile together with production:
 ./scripts/maintenance.py up --profile prod --profile demo -d --wait
 ```
 
-The production and development proxies use separate databases and config files,
-while PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG, Presidio,
-and exporters are shared. Lens is shared only when its optional profile is
-enabled.
+The production proxy has its own database and config file, while PostgreSQL,
+Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG, Presidio, and exporters
+are shared services. Lens is shared only when its optional profile is
+enabled. To run the development proxy as well, see
+[Dev environment](dev/README.md#start-the-dev-profile).
 
 ### Profile combinations
 
-`prod` and `dev` are the two gateways; every other profile adds services. The
+`prod` is the production gateway; every other profile adds services. The
 shared core (PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG,
 Presidio, and Xberg) starts with any profile. Tested on Docker Desktop for
 macOS with Compose 2.31: each combination below was started with
@@ -371,19 +364,17 @@ combinations were also rendered with `docker compose config`.
 | Profiles | Result |
 | --- | --- |
 | `prod` | Works |
-| `dev` | Works |
-| `prod` + `dev` | Works |
 | `prod` + `demo` | Works |
-| `prod` or `dev` + `lens` | Works |
-| `prod` + `semantic-cache` | Works |
+| `prod` + `lens` | Works |
 | `prod` + `docs` | Works |
-| `lens`, `semantic-cache`, `docs`, or `security` alone | Works: starts that profile's services and the shared core, with no gateway |
+| `lens`, `docs`, or `security` alone | Works: starts that profile's services and the shared core, with no gateway |
 | `demo` without `prod` | Not supported: Compose refuses, because the demo-data job seeds `litellm-prod` |
-| `vector-store` without `dev` | Not supported: Compose refuses, because `litellm-pgvector` embeds through `litellm-dev`. Running the vector store beside `prod` alone is part of its production promotion (`D2P-009`) |
-| `bge-m3`, with `dev` | Needs Linux with an NVIDIA GPU and the NVIDIA Container Toolkit; not tested, and its image has no arm64 build for macOS. Its preflight refuses to start unless `BGE_M3_API_BASE=http://bge-m3:8080/v1`; see [On-host BGE-M3](bge-m3-on-host.md) |
 | Every profile except `bge-m3` | Renders, but was not started in the test: it needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below) |
 
 Things to know when combining profiles:
+
+The combinations with the `dev` profile and its sub-profiles are listed in
+[Dev environment](dev/README.md#dev-profile-combinations).
 
 - Right after `up --wait` returns, Traefik can answer `404` for a few seconds
   until it has read the new containers' routes.
@@ -406,8 +397,7 @@ Check container state and recent logs:
 docker compose --profile prod logs --tail=100
 ```
 
-Replace `prod` with `dev` when that is the selected profile. Then verify the
-HTTPS routes using the configured hostnames:
+Then verify the HTTPS routes using the configured hostnames:
 
 ```sh
 eval "$(python3 scripts/maintenance.py env)"
@@ -441,10 +431,7 @@ verification. Open `https://$GRAFANA_HOST`, sign in as `admin` with
 
 The remote GPU host runs the Strands Decider v2 E4B, which classifies
 requests for the Claude routers. Deploy it with the
-[GPU host guide](../gpu-host/README.md), then connect this stack. BGE-M3,
-which the development profile's semantic cache, vector store, MCP tool
-filter, and Xberg indexing embed with, runs on this host instead, in the
-[`bge-m3` profile](bge-m3-on-host.md).
+[GPU host guide](../gpu-host/README.md), then connect this stack.
 
 ### Trust the remote GPU host
 
@@ -479,7 +466,7 @@ for the name in `STRANDS_DECIDER_API_BASE` that points at the GPU host's
 private IP. Then recreate the gateways:
 
 ```sh
-./scripts/maintenance.py up --profile prod --profile dev -d --wait --force-recreate litellm-prod litellm-dev
+./scripts/maintenance.py up --profile prod -d --wait --force-recreate litellm-prod
 ```
 
 Each gateway's log reports the result, for example
@@ -488,21 +475,15 @@ Each gateway's log reports the result, for example
 ### Check the remote models
 
 Verify the Strands Decider through LiteLLM rather than calling the GPU host
-directly, and, for the development profile with the `bge-m3` profile running,
-that BGE-M3 returns a 1,024-dimension embedding:
+directly:
 
 ```sh
 eval "$(python3 scripts/maintenance.py env)"
 LITELLM_MASTER_KEY="$(grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-)"
-curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
+curl --fail --silent "https://$LITELLM_PROD_HOST/v1/systemone" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"strands-decider","state":"Fix a local typo.","questions":{"tier":{"type":"choice","instructions":"Choose coding effort.","criteria":{"SIMPLE":"Local change","MEDIUM":"Bounded multi-step change","COMPLEX":"Cross-module change","REASONING":"High-risk reasoning"}}}}'
-curl --fail --silent "https://$LITELLM_DEV_HOST/v1/embeddings" \
-  -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"model":"bge-m3","input":"embedding probe"}' |
-  python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"][0]["embedding"]))'
 ```
 
 ## Stop, restart, and remove

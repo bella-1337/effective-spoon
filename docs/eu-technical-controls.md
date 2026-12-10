@@ -24,33 +24,33 @@ Both profile roots use LiteLLM's native `include` support:
 
 - `litellm/modules/search.yaml` defines the internal SearXNG integration.
 - `litellm/modules/guardrails/presidio.yaml` defines bidirectional PII masking.
-- <span class="profile profile-dev">dev</span> `litellm/modules/policies/eu-data-protection.yaml` defines and globally
-  attaches the `eu-data-protection` policy. Only the development gateway
-  loads it, through the `pii-policy` capability: the production gateway
-  attaches no policy, so production prompts reach the providers unmasked
-  until register entry
-  [`D2P-023`](dev-to-prod-promotion-register.md#d2p-023---pii-masking-policy) is
-  promoted.
 - `litellm/config.base.yaml` holds the shared privacy settings and module
-  includes; `litellm/config.prod.yaml` and `litellm/config.dev.yaml` extend it
-  with only profile-specific models, timeouts, and UI behavior.
+  includes; `litellm/config.prod.yaml` extends it with only profile-specific
+  models, timeouts, and UI behavior.
+
+The production gateway attaches no masking policy, so production prompts reach
+the providers unmasked unless a request selects the guardrail, until register
+entry
+[`D2P-023`](dev-to-prod-promotion-register.md#d2p-023---pii-masking-policy) is
+promoted. The development gateway's policy is described in
+[Dev PII masking policy](dev/pii-policy.md).
 
 Policy attachments are required: defining a policy without attaching it does not
 apply its guardrails. Check the live configuration with:
 
 ```sh
-curl --fail --silent "https://$LITELLM_DEV_HOST/policies/list" \
+curl --fail --silent "https://$LITELLM_PROD_HOST/policies/list" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY"
 
-curl --fail --silent "https://$LITELLM_DEV_HOST/policies/resolve" \
+curl --fail --silent "https://$LITELLM_PROD_HOST/policies/resolve" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"<configured model>"}'
 ```
 
-The development gateway's resolved policy must include `presidio-pii`. The
-same check on the production hostname resolves no guardrails while
-`pii-policy` is development-only.
+The production gateway resolves no guardrails while `pii-policy` is
+development-only. Once it is promoted, the resolved policy must include
+`presidio-pii`.
 
 ## EU model providers
 
@@ -115,7 +115,7 @@ that system to the data-flow and retention review.
 
 ## Integrity and transport
 
-Every registry image is pinned to an immutable digest. The development
+Every registry image is pinned to an immutable digest. The development-only
 `litellm-pgvector` image is built from the official BerriAI repository at a
 full, signed Git commit, and the optional `litellm-lens` image from the BerriAI
 Lens repository at a full commit of its paired release candidate. Renovate or
@@ -138,7 +138,7 @@ certificate from the GPU host's dedicated mkcert CA, which LiteLLM trusts
 through `GPU_HOST_CA_BUNDLE`, plus its own API key; see the
 [GPU host guide](../gpu-host/README.md). The development-only BGE-M3 endpoint
 runs on the stack host in the optional `bge-m3` profile, on an internal network
-with its own API key; see [On-host BGE-M3](bge-m3-on-host.md).
+with its own API key; see [On-host BGE-M3](dev/bge-m3-on-host.md).
 
 ## Required deployment decisions outside this repository
 

@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 7d6472b8cfa19cb3aecdbed942e49929fd19a7f9ec6af51143bd3ab7cf58ab51 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 70163c0588da065de7fb776398b84edd19cf7166621311d7f0c93cee3aa10777 -->
 
 # Back up and restore the databases
 
@@ -12,8 +12,8 @@ scheduled backups, plan for host loss, or need to recover data.
 
 ## Take a backup
 
-Run the repository-owned backup command while `postgres` is healthy, and
-`vector-postgres` too where the `dev` profile is deployed:
+Run the repository-owned backup command while `postgres` is healthy (on a
+[dev host](dev/README.md#back-up-the-dev-databases), `vector-postgres` too):
 
 ```bash
 ./scripts/maintenance.py db backup
@@ -21,19 +21,18 @@ Run the repository-owned backup command while `postgres` is healthy, and
 
 The script:
 
-1. creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`,
-   `vector_store`, and, with the `openwebui` profile, `openwebui`;
+1. creates PostgreSQL custom-format dumps for `litellm_prod` and
+   `litellm_dev`, plus `openwebui` with the `openwebui` profile and
+   `vector_store` on a dev host;
 2. validates that `pg_restore` can read each archive;
 3. writes SHA-256 checksums; and
 4. atomically publishes the completed directory under `var/backups/`.
 
 ### What a backup contains
 
-`vector-postgres` belongs to the `dev` profile. On a host that never created
-it, such as a production-only deployment, the script lists `vector_store` under
-`databases_not_deployed` in `metadata.txt`, and the backup still counts as
-complete. If the container exists but is stopped, the backup is partial, as for
-any other unavailable database.
+`litellm_prod` and `litellm_dev` are always backed up. The dev-only
+`vector_store` is covered in
+[Back up the dev databases](dev/README.md#back-up-the-dev-databases).
 
 The `openwebui` database lives in the shared `postgres`, which always runs, so
 the script looks at the database itself:

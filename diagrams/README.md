@@ -227,38 +227,6 @@ zensical serve behind Traefik at DOCS_HOST, serving the checked-out revision the
 
 Source: [`28-docs-profile.mmd`](28-docs-profile.mmd)
 
-### On-host BGE-M3 profile
-
-<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
-
-The optional `bge-m3` profile: BGE-M3 on Text Embeddings Inference on the stack host's GPU, its preflight and one-shot download, and the internal `bge-m3-local` network.
-
-Development embeddings on the stack host's own NVIDIA GPU, for litellm-dev's semantic cache, vector store, MCP tool filter, and Xberg auto-indexing.
-
-**Embedding path**
-
-- litellm-dev sends inputs to http://bge-m3:8080/v1/embeddings with BGE_M3_API_KEY as a bearer token
-- Inputs over 8,192 tokens are rejected, never truncated
-- Without the profile, the embedding capabilities are skipped; production never calls BGE-M3
-
-**Isolation**
-
-- bge-m3 sits on the internal bge-m3-local network with litellm-dev and Prometheus only
-- It runs offline, without root, with a read-only model volume
-- No host port and no Traefik route
-
-**Start-up**
-
-- bge-m3-preflight rejects bad settings with no network
-- bge-m3-download alone reaches Hugging Face, for the pinned revision, using the pinned prod LiteLLM image
-- bge-m3 serves the directory named after that revision
-
-```mermaid
---8<-- "diagrams/27-bge-m3-profile.mmd"
-```
-
-Source: [`27-bge-m3-profile.mmd`](27-bge-m3-profile.mmd)
-
 ### Xberg MCP sandbox
 
 MCP extraction through LiteLLM, the sandbox network, and filtered egress: deny lists by default, or an allowlist.
@@ -275,7 +243,6 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 
 - Xberg has no route to the internal network or the Internet
 - Local paths and file:// URIs are disabled; only uploads and https:// URLs
-- <span class="profile profile-dev">dev</span> In dev, extraction results can feed opt-in pgvector auto-indexing
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> With the openwebui profile, openwebui-xberg runs the Xberg REST API in the same sandbox for Open WebUI's uploads; it has no authentication, so only services on xberg-sandbox reach it
 
 **Egress control**
@@ -290,38 +257,6 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 ```
 
 Source: [`06-xberg-mcp-sandbox.mmd`](06-xberg-mcp-sandbox.mmd)
-
-### Development model plane
-
-<span class="profile profile-dev">dev</span>
-
-The dev-only Qdrant cache, on-host BGE-M3 embeddings, and pgvector knowledge store.
-
-Dev-only services that give LiteLLM a semantic cache and a pgvector knowledge store, with BGE-M3 embeddings from the optional on-host bge-m3 profile.
-
-**Semantic cache**
-
-- Opt-in per request with cache.use-cache
-- Hit when cosine similarity is at least 0.92, scoped per end user
-- Qdrant runs on tmpfs, so recreating it deletes every entry
-
-**Knowledge store**
-
-- sme-knowledge lives in vector-postgres (1,024-dim HNSW)
-- Search goes through BerriAI's litellm-pgvector connector
-- Opt-in Xberg auto-indexing anonymizes chunks with Presidio first
-
-**Scope**
-
-- Qdrant and the connector run only in the dev profile; only litellm-dev calls BGE-M3, on the internal bge-m3-local network
-- Production lists no vector store and no semantic cache
-- Promote capabilities through the dev-to-prod register
-
-```mermaid
---8<-- "diagrams/07-dev-model-plane.mmd"
-```
-
-Source: [`07-dev-model-plane.mmd`](07-dev-model-plane.mmd)
 
 ### Image-security monitor
 
@@ -362,7 +297,6 @@ Which service owns each database, who reads it with which role, and where backup
 **Owners**
 
 - Each LiteLLM profile has its own database on one PostgreSQL
-- <span class="profile profile-dev">dev</span> pgvector runs in a separate PostgreSQL 16 instance, with the dev profile only
 - postgres-init creates litellm_dev on a fresh volume
 
 **Readers**
@@ -413,38 +347,6 @@ Stable production serving with isolated state, the region-locked providers, tool
 ```
 
 Source: [`21-prod-profile.mmd`](21-prod-profile.mmd)
-
-### Development profile
-
-<span class="profile profile-dev">dev</span>
-
-Everything the `dev` profile adds, including the local model services.
-
-litellm-dev owns client policy; the remote GPU host serves Strands Decider tier decisions over TLS, and the optional bge-m3 profile serves embeddings on this host.
-
-**Request path**
-
-- Clients and the beta Chat UI use the development hostname
-- litellm-dev authenticates, applies the eu-data-protection policy (Presidio before and after every model call), and runs the Auto Router
-- The Strands Decider returns a tier; the completion goes to that tier's model from .env, inside DATA_SOVEREIGNTY_REGION
-
-**Dev-only services**
-
-- On-host BGE-M3 embeds for the semantic cache, tool filter, and pgvector
-- Qdrant holds the opt-in semantic cache on tmpfs
-- litellm-pgvector serves the sme-knowledge store
-
-**Boundaries**
-
-- Embeddings stay on this host; the Decider link uses TLS from the GPU host's mkcert CA
-- Xberg egress is filtered by the sandbox resolver and the Squid proxy
-- Do not expose the dev profile or its debug logs to untrusted users
-
-```mermaid
---8<-- "diagrams/22-dev-profile.mmd"
-```
-
-Source: [`22-dev-profile.mmd`](22-dev-profile.mmd)
 
 ### Coding request path
 
@@ -502,34 +404,6 @@ Keywords or the Strands Decider pick the tier; only the classification request g
 ```
 
 Source: [`11-coding-router-flow.mmd`](11-coding-router-flow.mmd)
-
-### Semantic cache
-
-<span class="profile profile-dev">dev</span>
-
-The development cache opt-in, similarity threshold, hit, and miss paths.
-
-How litellm-dev decides between replaying a cached answer from Qdrant and calling the model.
-
-```mermaid
---8<-- "diagrams/12-semantic-cache-flow.mmd"
-```
-
-Source: [`12-semantic-cache-flow.mmd`](12-semantic-cache-flow.mmd)
-
-### Xberg auto-indexing
-
-<span class="profile profile-dev">dev</span>
-
-Extraction, the background indexing task, and its fail-closed Presidio step.
-
-The caller always gets the extraction; indexing into pgvector runs as a bounded background task in dev.
-
-```mermaid
---8<-- "diagrams/13-xberg-auto-index-flow.mmd"
-```
-
-Source: [`13-xberg-auto-index-flow.mmd`](13-xberg-auto-index-flow.mmd)
 
 ### Prompt that triggers an Xberg tool call
 
@@ -644,8 +518,9 @@ Source: [`20-ci-release-flow.mmd`](20-ci-release-flow.mmd)
 Keep the diagrams in step with the stack. Whenever a change adds, removes,
 renames, or reconnects a service, network, profile, data store, external
 dependency, or flow step, update every affected `.mmd` file in the same change.
-A new diagram also needs a section on this page with a `mermaid` fence that
-includes its source:
+A new diagram also needs a section on this page, or on
+[Dev diagrams](../docs/dev/diagrams.md) when it shows only the development
+profile, with a `mermaid` fence that includes its source:
 
 ````markdown
 ```mermaid

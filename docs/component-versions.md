@@ -100,7 +100,7 @@ listed under [Data stores](#data-stores). See
 The image selects kernels for Turing through Blackwell GPUs at start-up.
 `bge-m3-download` reuses the prod LiteLLM image for its Hugging Face client,
 and `bge-m3-preflight` the `postgres:17.12` image listed under
-[Data stores](#data-stores). See [On-host BGE-M3](bge-m3-on-host.md).
+[Data stores](#data-stores). See [On-host BGE-M3](dev/bge-m3-on-host.md).
 
 ## Image security
 

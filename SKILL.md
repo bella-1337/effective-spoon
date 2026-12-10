@@ -76,6 +76,9 @@ Map the change across these surfaces:
 - <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> the optional on-host BGE-M3 (`bge-m3` profile in `compose.optional.yml`),
   whose TEI image and model revision the licence register must also cover;
 - the Mermaid diagram sources in `diagrams/*.mmd`;
+- the dev-only guides in `docs/dev/` when a change affects only the `dev`
+  profile or its sub-profiles; production guides stay free of dev-only
+  content ([Dev environment pages](docs/documentation-site.md#dev-environment-pages));
 - `mkdocs.yml` `nav:` when a Markdown file is added, moved, or removed, so the
   [documentation site](docs/documentation-site.md) strict build keeps passing;
 - the reader version in `docs-site/human/` of a changed core guide (only the

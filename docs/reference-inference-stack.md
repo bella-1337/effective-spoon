@@ -58,7 +58,6 @@ Update this section when a later release changes a row.
 | Admin interface | LiteLLM admin UI | A FastAPI launcher that searches Hugging Face, estimates GPU memory, deploys and removes models, and tunes llm-d; it controls the Docker socket or the Kubernetes namespace |
 | Secrets | Required values in `.env`; the gateway refuses to start without them | The installer generates `.env` values, and PostgreSQL refuses short or example passwords |
 | Releases | Tagged source bundle with `SHA256SUMS` | `install.sh`, which checks the release checksum before installing |
-| <span class="profile profile-dev">dev</span> Development models without GPUs | Mock `test-model` | llm-d inference simulator with canned responses |
 
 ### Worth considering here
 

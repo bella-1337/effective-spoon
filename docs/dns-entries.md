@@ -32,15 +32,16 @@ name.
 | Variable | Default name | Needed for | Used by |
 | --- | --- | --- | --- |
 | <span class="profile profile-prod">prod</span> `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
-| <span class="profile profile-dev">dev</span> `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
 | `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | Always (core stack) | Operators using Grafana |
 | <span class="profile profile-lens">lens</span> `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
 | <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_HOST` | `chat.${STACK_DOMAIN}` | `openwebui` profile | People chatting through Open WebUI |
 | <span class="profile profile-docs">docs</span> `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
 
-The `prod`, `dev`, and `GRAFANA_HOST` variables are required in `.env`:
-Compose refuses to render without them. The others are set in `.env.optional`
-and matter only when their profile runs; you may still create their records
+`LITELLM_PROD_HOST`, `GRAFANA_HOST`, and the development gateway's
+`LITELLM_DEV_HOST` are required in `.env`: Compose refuses to render without
+them. `LITELLM_DEV_HOST` needs a record only on a host that runs the
+[`dev` profile](dev/README.md#start-the-dev-profile). The others are set in
+`.env.optional` and matter only when their profile runs; you may still create their records
 ahead of time. Publish the records only in the internal DNS
 zone that the stack's clients use. The documentation site has no sign-in, so
 keep `DOCS_HOST` on the private network; see
@@ -63,10 +64,8 @@ issued by its own mkcert CA, covers the same name, and the gateway trusts it
 through `GPU_HOST_CA_BUNDLE`
 ([Trust the remote GPU host](getting-started.md#trust-the-remote-gpu-host)).
 
-BGE-M3 runs on the stack host in the optional `bge-m3` profile:
-`BGE_M3_API_BASE` is `http://bge-m3:8080/v1`, a container name, and needs no
-DNS record; see [On-host BGE-M3](bge-m3-on-host.md). Without the GPU host,
-leave `STRANDS_DECIDER_API_BASE` empty and create no record.
+Without the GPU host, leave `STRANDS_DECIDER_API_BASE` empty and create no
+record.
 
 ## Names that need no record
 

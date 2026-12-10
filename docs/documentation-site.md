@@ -171,6 +171,29 @@ Rules for a reader version:
 - Relative links resolve as they do from the guide, because the reader version
   replaces the guide at its path.
 
+## Dev environment pages
+
+The site describes the production deployment. The development gateway (`dev`
+profile), the profiles that serve only it (`semantic-cache`, `vector-store`,
+`bge-m3`), and the features they run have their own **Dev environment** tab,
+whose entry page is [Dev environment](dev/README.md). Its pages live in
+`docs/dev/`, plus the
+[dev-to-prod promotion register](dev-to-prod-promotion-register.md), which
+stays at its path because the repository contracts read it.
+
+- **Write dev-only content in `docs/dev/`.** A section, bullet, or table row
+  that applies only to `dev` or its sub-profiles belongs on a page there, not
+  in a production guide. A production guide may keep a one-line link to it
+  where a reader would otherwise miss it.
+- **Shared facts stay in the production guides.** Core services that run with
+  either gateway, such as the shared PostgreSQL that also holds
+  `litellm_dev`, are still described where they are.
+- **Registers stay complete.** The [component versions](component-versions.md)
+  and [licence register](third-party-licences.md) list every pin, dev ones
+  included, because the maintenance contracts check them against Compose.
+- **Diagrams of the dev profile** go on [Dev diagrams](dev/diagrams.md), with
+  their sources in `diagrams/` like the others.
+
 ## Profile badges
 
 Every page states which Compose profiles it applies to, as a line of badges

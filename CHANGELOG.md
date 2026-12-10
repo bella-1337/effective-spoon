@@ -28,6 +28,21 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- The documentation now describes the production deployment only. Everything
+  that applies just to the development gateway (`dev` profile) and its
+  sub-profiles moved out of the production guides into a separate
+  **Dev environment** tab, entered from [Dev environment](docs/dev/README.md):
+  dev architecture and capability modules, starting the dev profile and its
+  profile combinations, the dev host budget, dev environment variables,
+  retrieval and caching (BGE-M3 embeddings, semantic tool filtering, the
+  semantic cache, pgvector, and Xberg auto-indexing), the development PII
+  masking policy, the dev diagrams, and the promotion register. The on-host
+  BGE-M3 guide moved to `docs/dev/bge-m3-on-host.md`. The component-version
+  and licence registers still list every pin, because the contracts check
+  them. Why this approach: the BerriAI Inference Stack has no `prod`/`dev`
+  split to follow, and separate pages keep the split the same on GitHub,
+  GitLab, the site, and for agents. See
+  [Dev environment pages](docs/documentation-site.md#dev-environment-pages).
 - The guides are split into modules, each with one job, so a link can point
   at the exact step or fact:
   - [Upgrades and rollback](docs/upgrades-and-rollback.md) has numbered steps
@@ -222,7 +237,7 @@ All notable changes to this stack are recorded here. The format follows
     and Strands publishes no container image, so the stack builds its own
     from Strands' reference server (`strands-decider serve`).
 - BGE-M3 moved from the GPU host to the stack host, as the optional
-  [`bge-m3` profile](docs/bge-m3-on-host.md) for `litellm-dev`. Text
+  [`bge-m3` profile](docs/dev/bge-m3-on-host.md) for `litellm-dev`. Text
   Embeddings Inference (the same pinned `cuda-1.9.4` image) serves
   `BAAI/bge-m3` at revision `5617a9f…` on the internal `bge-m3-local`
   network, shared only with `litellm-dev` and Prometheus, with no route out
