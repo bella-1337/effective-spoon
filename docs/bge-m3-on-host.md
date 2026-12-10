@@ -76,7 +76,9 @@ docker run --rm --gpus all ubuntu:24.04 nvidia-smi
    BGE_M3_API_KEY=<output of: openssl rand -hex 32>
    ```
 
-   The gateway refuses to start with any other non-empty `BGE_M3_API_BASE`.
+   The gateway refuses to start with any other non-empty `BGE_M3_API_BASE`. The
+   gateway reaches TEI through LiteLLM's `hosted_vllm` provider, its generic
+   OpenAI-compatible adapter.
 2. In `.env.optional`, keep the defaults or adjust the [settings](#settings).
 3. Check the configuration, then start the profile together with dev:
 

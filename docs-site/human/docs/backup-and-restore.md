@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 5f3483f87f4ca24ec7ebb69ae6428285041e38e7f21a5c3def028dabcdff157c -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: dd95af9dba60f8d112a06d5b5a7b3e5557ad4aeccf78cd9881410b4790e08dc1 -->
 
 # Back up and restore the databases
 
@@ -24,6 +24,8 @@ The script:
 2. validates that `pg_restore` can read each archive;
 3. writes SHA-256 checksums; and
 4. atomically publishes the completed directory under `var/backups/`.
+
+### What a backup contains
 
 `vector-postgres` belongs to the `dev` profile. On a host that never created
 it, such as a production-only deployment, the script lists `vector_store` under
@@ -84,6 +86,14 @@ Prometheus.
 
 Partial and failed backups do not advance it. That is how the provisioned
 backup-age alert detects a stale recovery point.
+
+### Checksums are not signatures
+
+`SHA256SUMS` detects accidental corruption but is not a cryptographic
+signature: someone able to replace both a dump and its manifest can
+produce matching new checksums. Use access-controlled backup storage, and
+add signed manifests through the organization's backup system when you
+need integrity against a malicious writer.
 
 ## Choose where backups go and how long they stay
 
@@ -193,19 +203,14 @@ database.
 After a successful application-level verification, remove the preserved safety
 database explicitly to reclaim its storage.
 
+### Restore the Open WebUI database
+
 The `openwebui` database belongs to the `openwebui` role, not the PostgreSQL
 superuser. The script restores its objects as that role, so Open WebUI can
 still read and migrate them, and lets only that role connect. If the role does
 not exist, the script refuses that database; create the role by running
 `openwebui-db-init` as shown above. Start Open WebUI with the same
 `OPENWEBUI_SECRET_KEY` as the backed-up instance.
-
-!!! warning "Checksums are not signatures"
-    `SHA256SUMS` detects accidental corruption but is not a cryptographic
-    signature: someone able to replace both a dump and its manifest can
-    produce matching new checksums. Use access-controlled backup storage, and
-    add signed manifests through the organization's backup system when you
-    need integrity against a malicious writer.
 
 ## Test the procedure
 

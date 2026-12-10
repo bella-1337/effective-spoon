@@ -259,9 +259,9 @@ python3 scripts/maintenance.py xberg denylist update
 This needs outbound HTTPS from the host to `cdn.jsdelivr.net` and
 `raw.githubusercontent.com`. Refresh the lists regularly afterwards, for
 example from cron; see
-[Deny lists](search-extraction-and-caching.md#deny-lists). To limit Xberg to
+[Deny lists](xberg-egress-policy.md#deny-lists). To limit Xberg to
 listed sites instead, see
-[Allowlist mode](search-extraction-and-caching.md#allowlist-mode).
+[Allowlist mode](xberg-egress-policy.md#allowlist-mode).
 
 Services without a profile are shared. Select the LiteLLM proxy with exactly
 one of:

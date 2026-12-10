@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: e2c8d474b5fd5ba900d33ed50f3aabd648fcef7cf0366784378c8b30bd74876c -->
+<!-- human-version-of: docs/getting-started.md sha256: 35c02f03e6d4274ae5b3d8bd16f50d0d58f96f772c981dab7cbf49601f248b67 -->
 
 # Getting started
 
@@ -309,9 +309,9 @@ python3 scripts/maintenance.py xberg denylist update
 - The command needs outbound HTTPS from the host to `cdn.jsdelivr.net` and
   `raw.githubusercontent.com`.
 - Refresh the lists regularly afterwards, for example from cron; see
-  [Deny lists](search-extraction-and-caching.md#deny-lists).
+  [Deny lists](xberg-egress-policy.md#deny-lists).
 - To limit Xberg to listed sites instead, see
-  [Allowlist mode](search-extraction-and-caching.md#allowlist-mode).
+  [Allowlist mode](xberg-egress-policy.md#allowlist-mode).
 
 Services without a profile are shared. Select the LiteLLM proxy with exactly
 one of:

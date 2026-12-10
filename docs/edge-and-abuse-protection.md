@@ -138,7 +138,7 @@ Xberg runs in denylist mode by default: it may fetch any public HTTPS host
 except the adult-content and computer-gaming names on the downloaded deny
 lists and the manual `[[deny]]` entries. Allowlist mode limits it to the
 listed destinations. The modes, the lists, and the trade-off are described in
-[Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+[Xberg egress policy](xberg-egress-policy.md).
 
 | File | Control |
 | --- | --- |
@@ -201,4 +201,4 @@ service-to-service traffic. cAdvisor remains privileged by design.
   [2026-11-01 probe](security-probe-2026-11-01.md#m4p3--xberg-egress-and-dns);
   the HTTPS-only rule still holds. Set `mode = "allowlist"` where that
   guarantee is needed; see
-  [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+  [Xberg egress policy](xberg-egress-policy.md).

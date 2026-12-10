@@ -110,7 +110,7 @@ Each model is pinned to an immutable revision.
 Xberg's default deny lists are downloaded at runtime by
 `python3 scripts/maintenance.py xberg denylist update` from the URLs in
 `security/xberg-destinations.toml`; see
-[Deny lists](search-extraction-and-caching.md#deny-lists). They are written to
+[Deny lists](xberg-egress-policy.md#deny-lists). They are written to
 `security/xberg-denylists/`, which Git ignores, so they are never committed,
 are not part of any release bundle or image, and are not redistributed by the
 repository. They are not pinned: each update fetches the current version, and

@@ -10,6 +10,25 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- The guides are split into modules, each with one job, so a link can point
+  at the exact step or fact:
+  - [Upgrades and rollback](docs/upgrades-and-rollback.md) has numbered steps
+    (check the candidate, capture a rollback point, upgrade and verify) and a
+    rollback section, instead of one unbroken page.
+  - [Backup and restore](docs/backup-and-restore.md) has sections for taking,
+    scheduling, and restoring a backup, what a backup contains, and what it
+    leaves out; its reader version has the same headings.
+  - The new [Claude routers](docs/claude-routers.md) guide brings together the
+    router sections from the data sovereignty guide and the Strands Decider
+    sections that sat under Xberg in the search guide.
+  - The new [Xberg egress policy](docs/xberg-egress-policy.md) guide holds the
+    modes, deny lists, and policy commands that were in the search guide.
+  - In the Open WebUI guide, "Settings owned by the database" moved from
+    "Uploaded files" to "Operate Open WebUI".
+  - The search guide's BGE-M3 section and the upgrade guide's list of
+    maintenance commands now link to the guides that own those facts instead
+    of repeating them.
+
 - `./scripts/maintenance.py` groups its commands by area as `GROUP ACTION`,
   so `help` lists about 15 entries instead of 32 names. Lifecycle commands
   (`up`, `stop`, `down`, `status`, `doctor`, `env`) and `lens`, `docs`,
@@ -1060,7 +1079,7 @@ All notable changes to this stack are recorded here. The format follows
   labelled prompts, using LiteLLM's own router code in the pinned prod image.
   It reports accuracy, routing too low or too high, D3 fallbacks, and latency,
   and never prints or stores prompt text. See
-  [Compare classifiers on your prompts](docs/data-sovereignty.md#compare-classifiers-on-your-prompts).
+  [Compare classifiers on your prompts](docs/claude-routers.md#compare-classifiers-on-your-prompts).
 
 ### Changed
 

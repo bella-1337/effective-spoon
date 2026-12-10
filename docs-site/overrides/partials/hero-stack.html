@@ -192,7 +192,7 @@
     <text class="cs" x="190" y="239">presidio-pii · dev</text>
     <rect class="ring" x="179" y="209" width="100" height="40" rx="9"/>
   </a>
-  <a id="hm-c-router" class="hm-c hm-n-decider hm-n-ll hm-n-mask hm-n-owui hm-n-prov" href="{{ 'docs/data-sovereignty/#claude-routers' | url }}" aria-describedby="hm-card-router">
+  <a id="hm-c-router" class="hm-c hm-n-decider hm-n-ll hm-n-mask hm-n-owui hm-n-prov" href="{{ 'docs/claude-routers/' | url }}" aria-describedby="hm-card-router">
     <title>Claude routers: classify each request into a tier</title>
     <rect class="box" x="182" y="262" width="94" height="34" rx="6" fill="#1c1440" stroke="#a78bfa" stroke-width="1.2"/>
     <text class="ct" x="190" y="276">Claude router</text>
@@ -257,7 +257,7 @@
     <text class="s" x="206" y="418.0">Bedrock · Azure · Vertex AI</text>
     <rect class="ring" x="193" y="385" width="174" height="46" rx="11"/>
   </a>
-  <a id="hm-c-web2" class="hm-c hm-n-tools" href="{{ 'docs/search-extraction-and-caching/#xberg-egress-policy' | url }}" aria-describedby="hm-card-web2">
+  <a id="hm-c-web2" class="hm-c hm-n-tools" href="{{ 'docs/xberg-egress-policy/' | url }}" aria-describedby="hm-card-web2">
     <title>Public web: reached only through egress proxies</title>
     <rect class="box" x="404" y="388" width="128" height="40" rx="8" fill="#111a2e" stroke="#94a3b8" stroke-width="1.3"/>
     <text class="t" x="414" y="406.0">Public web</text>
@@ -350,7 +350,7 @@
   <p class="hero-card__title">Claude router <span class="hero-card__tag">when its DEFAULT_MODEL is set</span></p>
   <p><code>claude-router</code>, <code>-high-complexity</code>, and <code>-max-complexity</code> classify a request as SIMPLE, MEDIUM, COMPLEX, or REASONING and send it to that tier’s model.</p>
   <p class="hero-card__meta">Strands Decider when configured; LiteLLM’s local heuristic otherwise or after a 3 s timeout</p>
-  <p class="hero-card__guide"><a href="{{ 'docs/data-sovereignty/#claude-routers' | url }}">Guide: Data sovereignty: Claude routers →</a></p>
+  <p class="hero-card__guide"><a href="{{ 'docs/claude-routers/' | url }}">Guide: Claude routers →</a></p>
 </div>
 <div class="hero-card" id="hm-card-restore" style="right:32.5%;top:50.0%">
   <p class="hero-card__title">Restore PII · pii-restore <span class="hero-card__tag">dev · opt-in</span></p>
@@ -398,7 +398,7 @@
   <p class="hero-card__title">Public web <span class="hero-card__tag">outside the stack</span></p>
   <p>SearXNG queries public search engines. Xberg fetches pages only through its egress proxy: HTTPS only, private ranges denied.</p>
   <p class="hero-card__meta">Policy in <code>security/xberg-destinations.toml</code></p>
-  <p class="hero-card__guide"><a href="{{ 'docs/search-extraction-and-caching/#xberg-egress-policy' | url }}">Guide: Xberg egress policy →</a></p>
+  <p class="hero-card__guide"><a href="{{ 'docs/xberg-egress-policy/' | url }}">Guide: Xberg egress policy →</a></p>
 </div>
 <div class="hero-card" id="hm-card-pg" style="left:2.9%;bottom:22.7%">
   <p class="hero-card__title">PostgreSQL <span class="hero-card__tag">always on · internal</span></p>

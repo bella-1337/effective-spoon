@@ -2,6 +2,12 @@
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
+`./scripts/maintenance.py db backup` and `db restore` back up and restore the
+stack's PostgreSQL databases. Back up on a schedule, keep copies off the host,
+and test a restore regularly.
+
+## Take a backup
+
 Run the repository-owned backup command while `postgres`, and `vector-postgres`
 where the `dev` profile is deployed, are healthy:
 
@@ -10,31 +16,24 @@ where the `dev` profile is deployed, are healthy:
 ```
 
 It creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`,
-`vector_store`, and, with the `openwebui` profile, `openwebui`, validates that each archive can be read by `pg_restore`, writes
-SHA-256 checksums, and atomically publishes the completed directory under
-`var/backups/`. Backup directories and files are private to the current operating
-system user. Partial backups are removed on failure and are never published as
-complete.
+`vector_store`, and, with the `openwebui` profile, `openwebui`, validates that
+each archive can be read by `pg_restore`, writes SHA-256 checksums, and
+atomically publishes the completed directory under `var/backups/`. Backup
+directories and files are private to the current operating system user.
+Partial backups are removed on failure and are never published as complete.
 
-`vector-postgres` belongs to the `dev` profile. On a host where it was never
-created, such as a production-only deployment, the script records
-`vector_store` under `databases_not_deployed` in `metadata.txt` and the backup
-still counts as complete. If the container exists but is stopped, the backup is
-partial, as for any other unavailable database.
+### What a backup contains
 
-The `openwebui` database lives in the shared `postgres`, which always runs, so
-the script decides by the database itself. When it exists, the script dumps it,
-whether Open WebUI is running or not. When it does not exist and no `openwebui`
-container was ever created, the script records `openwebui` under
-`databases_not_deployed` and the backup still counts as complete. When it does
-not exist but an `openwebui` container does, the backup is partial.
+| Database | Backed up when | Recorded as not deployed when |
+| --- | --- | --- |
+| `litellm_prod`, `litellm_dev` | Always | Never |
+| `vector_store` | `vector-postgres` exists. If the container exists but is stopped, the backup is partial, as for any other unavailable database | `vector-postgres` was never created, such as on a production-only deployment |
+| `openwebui` | The database exists in the shared `postgres`, which always runs, whether Open WebUI is running or not. If it does not exist but an `openwebui` container does, the backup is partial | The database does not exist and no `openwebui` container was ever created |
 
-The script covers PostgreSQL only. Optional profiles keep their own state:
-see [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens
-guide for the `lens-clickhouse-data` volume, and
-[Back up and restore](open-webui.md#back-up-and-restore) in the Open WebUI
-guide for its `openwebui-data` volume (uploads and the vector index), which
-this script does not copy.
+A database recorded under `databases_not_deployed` in `metadata.txt` does not
+make the backup partial.
+
+### When a database is missing or unavailable
 
 If a configured database service is unavailable or a database does not exist,
 the script writes a warning, records the reason in `metadata.txt`, and continues
@@ -46,11 +45,23 @@ fails without publishing an empty backup when no configured database is
 available. Errors while dumping or validating an existing database remain fatal
 so a corrupt archive is never reported as successful.
 
+### The backup-age metric
+
 After a complete backup, the script atomically publishes
 `litellm_backup_last_success_timestamp_seconds` in
 `var/security-metrics/litellm_backup.prom`. Node exporter exposes that value to
 Prometheus. Partial and failed backups do not advance it, so the provisioned
 backup-age alert detects a stale recovery point.
+
+### Checksums are not signatures
+
+`SHA256SUMS` detects accidental corruption but is not a cryptographic signature:
+someone able to replace both a dump and its manifest can produce matching new
+checksums. Use access-controlled backup storage and add signed manifests through
+the organization's backup system when integrity against a malicious writer is
+required.
+
+## Choose where backups go and how long they stay
 
 Choose a destination on encrypted storage and change the default 14-day
 retention when needed:
@@ -66,6 +77,12 @@ checksum manifest, and at least one known database dump are eligible for
 retention cleanup. A directory containing an unexpected file, subdirectory, or
 symbolic link is retained and produces a warning.
 
+Replicate completed backups to access-controlled, encrypted off-host storage
+and test restores regularly; a local backup alone does not protect against
+host loss.
+
+### Run it daily with cron
+
 For a daily cron job at 02:15 UTC, use absolute repository and `uv` paths.
 Find the latter with `command -v uv` in the account that owns the cron job:
 
@@ -74,12 +91,22 @@ CRON_TZ=UTC
 15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py db backup >>/var/log/litellm-backup.log 2>&1
 ```
 
-The script intentionally does not copy `.env`, TLS private keys, or live
-Grafana, Loki, and Prometheus volume files. Keep secrets in their existing
-secret-management system. Use storage-level snapshots designed for those
-observability volumes if their historical data must be retained. Replicate
-completed backups to access-controlled, encrypted off-host storage and test
-restores regularly; a local backup alone does not protect against host loss.
+## What the backup leaves out
+
+The script covers PostgreSQL only:
+
+- **Optional profile state.** See
+  [Back up and restore](lens.md#back-up-and-restore) in the LiteLLM Lens guide
+  for the `lens-clickhouse-data` volume, and
+  [Back up and restore](open-webui.md#back-up-and-restore) in the Open WebUI
+  guide for its `openwebui-data` volume (uploads and the vector index).
+- **Secrets.** The script intentionally does not copy `.env` or TLS private
+  keys. Keep secrets in their existing secret-management system.
+- **Observability data.** The script does not copy live Grafana, Loki, and
+  Prometheus volume files. Use storage-level snapshots designed for those
+  volumes if their historical data must be retained.
+
+## Restore into a new instance
 
 To restore into a new instance, copy the complete timestamped backup directory
 to the target host, configure its `.env`, and start only the database services:
@@ -94,11 +121,19 @@ docker compose --env-file .env --env-file .env.optional --profile openwebui \
 ```
 
 The confirmation flag is mandatory because each database found in the backup
-replaces its current target. The restore script refuses to run while
-`litellm-prod`, `litellm-dev`, `litellm-pgvector`, Grafana, the pgvector
-exporter, or `openwebui` is running. It rejects symbolic links, unexpected files, unknown
-databases, malformed metadata, unsafe checksum entries, and checksum mismatches
-before changing a target database.
+replaces its current target. After a successful restore, start the application
+services and rerun the
+[stack verification checks](getting-started.md#8-verify-the-stack).
+
+### Checks before anything changes
+
+The restore script refuses to run while `litellm-prod`, `litellm-dev`,
+`litellm-pgvector`, Grafana, the pgvector exporter, or `openwebui` is running.
+It rejects symbolic links, unexpected files, unknown databases, malformed
+metadata, unsafe checksum entries, and checksum mismatches before changing a
+target database.
+
+### How the restore protects the existing data
 
 Full and fault-tolerant partial backups are supported. A database omitted from
 the backup metadata is skipped. If a required target database service is
@@ -113,27 +148,23 @@ automatically restores that prior database if promotion or the post-promotion
 connection check fails. After a successful application-level verification,
 remove the preserved safety database explicitly to reclaim its storage.
 
+### Restore the Open WebUI database
+
 The `openwebui` database belongs to the `openwebui` role, not the PostgreSQL
 superuser. The script restores its objects as that role, so Open WebUI can
 still read and migrate them, and allows only that role to connect. If the role
 does not exist, the script refuses that database; create it by running
-`openwebui-db-init` as shown above. Start Open WebUI with the same
-`OPENWEBUI_SECRET_KEY` as the backed-up instance.
+`openwebui-db-init` as shown in
+[Restore into a new instance](#restore-into-a-new-instance). Start Open WebUI
+with the same `OPENWEBUI_SECRET_KEY` as the backed-up instance.
 
-`SHA256SUMS` detects accidental corruption but is not a cryptographic signature:
-someone able to replace both a dump and its manifest can produce matching new
-checksums. Use access-controlled backup storage and add signed manifests through
-the organization's backup system when integrity against a malicious writer is
-required.
+## Test the procedure
 
-Test the procedure in a non-production instance regularly. After a successful
-restore, start the application services and rerun the
-[stack verification checks](getting-started.md#8-verify-the-stack).
-
-For the quarterly failure and recovery exercise, follow
-[`OPERATIONS-GAME-DAY.md`](../OPERATIONS-GAME-DAY.md). Its non-disruptive preflight
-checks the topology, alert, backup, restore, and rollback contracts before any
-live drill begins:
+Test the procedure in a non-production instance regularly. For the quarterly
+failure and recovery exercise, follow
+[`OPERATIONS-GAME-DAY.md`](../OPERATIONS-GAME-DAY.md). Its non-disruptive
+preflight checks the topology, alert, backup, restore, and rollback contracts
+before any live drill begins:
 
 ```bash
 ./scripts/maintenance.py check game-day --env-file .env
