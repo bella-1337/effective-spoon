@@ -1,5 +1,7 @@
 # LiteLLM Lens
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span> <span class="profile profile-lens">lens</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 [LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens) uses AI agents to
@@ -211,7 +213,7 @@ profile; see also the [EU technical-control baseline](eu-technical-controls.md).
 | --- | --- |
 | Profile and gateway status | `./scripts/maintenance.py lens status` |
 | End-to-end ingestion check | `./scripts/maintenance.py lens smoke` |
-| Post-upgrade regression check | `./scripts/maintenance.py upgrade-verify --only compose-health,lens,observability` |
+| Post-upgrade regression check | `./scripts/maintenance.py upgrade verify --only compose-health,lens,observability` |
 | Readiness through Traefik | `curl --fail "https://$LENS_HOST/health/ready"` |
 | Gateway connection (API) | `GET /lens/service` on a gateway with an administrator key: expect `connected: true`, `status.storage_ready: true`, `status.credentials_ready: true`, `status.public_contract: 1` |
 | Logs | Grafana Explore on Loki `{compose_service="lens"}` (or `"lens-clickhouse"`); `docker compose logs --tail=100 lens lens-clickhouse` |
@@ -227,7 +229,7 @@ ClickHouse volume; ClickHouse system logs are kept for one day.
 
 ### Back up and restore
 
-`./scripts/maintenance.py backup` does not include Lens. Lens state is the
+`./scripts/maintenance.py db backup` does not include Lens. Lens state is the
 `lens-clickhouse-data` volume (traces, investigations, datasets, sessions, and
 Keeper coordination state) plus `LENS_ADMIN_TOKEN` and
 `LENS_CLICKHOUSE_PASSWORD`. For a consistent copy, stop both services and
@@ -284,7 +286,7 @@ version. To move to a new pin:
    changes), and run `./scripts/maintenance.py lens smoke`. The supply-chain CI job
    (`scripts/ci/images.py build` and `scan`) builds the new image, checks its
    labels, and applies the KEV and fixable-Critical release gate, as for every
-   locally built image; the runtime `security-scan` covers only registry
+   locally built image; the runtime `security scan` covers only registry
    images pinned by digest.
 
 ### Disable or remove Lens

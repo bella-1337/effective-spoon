@@ -1,5 +1,7 @@
 # Agent instructions
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 Follow [SKILL.md](SKILL.md) for every change to this stack.
 
 Before implementing a feature request, compare it with
@@ -34,7 +36,7 @@ stamp it, as described in
 [Reader versions](docs/documentation-site.md#reader-versions-and-copy-for-llm):
 
 ```sh
-./scripts/maintenance.py docs human-stamp docs/<changed-guide>.md
+./scripts/maintenance.py docs human-stamp <path-of-changed-guide>
 ./scripts/maintenance.py docs human-status
 ```
 

@@ -1,6 +1,6 @@
 # GENERATED from security/xberg-destinations.toml by
-# `python3 scripts/maintenance.py xberg-allowlist render`. Do not edit:
-# change the source file and run `xberg-allowlist apply`.
+# `python3 scripts/maintenance.py xberg policy render`. Do not edit:
+# change the source file and run `xberg policy apply`.
 #
 # Squid dstdomain entries for denylist mode: the manual [[deny]] entries, each
 # with its subdomains. The downloaded deny lists are enforced by the sandbox

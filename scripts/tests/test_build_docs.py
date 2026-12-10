@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,52 @@ assert SPEC is not None and SPEC.loader is not None
 build_docs = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = build_docs
 SPEC.loader.exec_module(build_docs)
+
+
+PROFILES = ("prod", "dev", "lens", "openwebui", "bge-m3", "security", "docs")
+BADGE = re.compile(r'<span class="profile profile-([a-z0-9-]+)">([a-z0-9-]+)</span>')
+
+
+def badge_line_problems(line: str) -> list[str]:
+    """Return what is wrong with a line that should hold only profile badges."""
+    badges = BADGE.findall(line)
+    problems = []
+    if not badges or " ".join(f'<span class="profile profile-{c}">{t}</span>' for c, t in badges) != line.strip():
+        problems.append("only badges separated by single spaces")
+    labels = [text for _, text in badges]
+    problems += [f"class {c} does not match label {t}" for c, t in badges if c != t]
+    problems += [f"unknown profile {t}" for t in labels if t not in PROFILES]
+    if labels != sorted(set(labels), key=lambda t: PROFILES.index(t) if t in PROFILES else 99):
+        problems.append("list each profile once, in the order " + ", ".join(PROFILES))
+    return problems
+
+
+def markdown_lines(text: str) -> list[str]:
+    lines, fenced = [], False
+    for line in text.splitlines():
+        if line.startswith(("```", "~~~")):
+            fenced = not fenced
+        lines.append("" if fenced or line.startswith(("```", "~~~")) else line)
+    return lines
+
+
+def page_badge_line(text: str) -> str | None:
+    lines = markdown_lines(text)
+    title = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
+    if title is None:
+        return None
+    following = next((line for line in lines[title + 1 :] if line.strip()), "")
+    return following if following.startswith('<span class="profile') else None
+
+
+def heading_badges(text: str) -> dict[str, str]:
+    lines, found = markdown_lines(text), {}
+    for i, line in enumerate(lines):
+        if line.startswith("##"):
+            following = next((l for l in lines[i + 1 :] if l.strip()), "")
+            if following.startswith('<span class="profile'):
+                found[line.rstrip()] = following
+    return found
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -318,6 +365,42 @@ class RepositoryContractTests(unittest.TestCase):
                 body = build_docs.human_state(ROOT, page)[1]
                 missing = [h for h in headings(original) if h not in headings(body)]
                 self.assertEqual(missing, [], f"docs-site/human/{page} drops headings")
+
+    def test_every_page_states_its_profiles_under_the_title(self) -> None:
+        # Readers must see at once which Compose profile a page applies to;
+        # docs/documentation-site.md#profile-badges sets the convention.
+        for page in build_docs.published_pages(ROOT):
+            with self.subTest(page=page):
+                line = page_badge_line((ROOT / page).read_text(encoding="utf-8"))
+                self.assertIsNotNone(line, f"{page}: put a profile badge line right under the title")
+                self.assertEqual(badge_line_problems(line), [], page)
+
+    def test_profile_badges_are_well_formed(self) -> None:
+        # A typo in a class or label would show an unstyled or wrong badge.
+        pages = [ROOT / page for page in build_docs.published_pages(ROOT)]
+        pages += [ROOT / "docs-site" / "human" / page for page in build_docs.human_pages(ROOT)]
+        for path in pages:
+            text = path.read_text(encoding="utf-8")
+            for match in re.finditer(r'<span class="profile[^"]*">[^<]*</span>', text):
+                with self.subTest(page=path.relative_to(ROOT).as_posix(), badge=match.group(0)):
+                    self.assertEqual(badge_line_problems(match.group(0)), [])
+            self.assertEqual(
+                text.count('class="profile'),
+                len(re.findall(r'<span class="profile[^"]*">[^<]*</span>', text)),
+                f"{path}: malformed profile badge",
+            )
+
+    def test_reader_versions_keep_the_profile_badges_of_their_page(self) -> None:
+        # The site shows the reader version in place of the page, so it must
+        # carry the same page badges and the same badge under each heading.
+        for page in build_docs.human_pages(ROOT):
+            with self.subTest(page=page):
+                original = (ROOT / page).read_text(encoding="utf-8")
+                body = build_docs.human_state(ROOT, page)[1]
+                self.assertEqual(page_badge_line(body), page_badge_line(original))
+                reader = heading_badges(body)
+                for heading, badges in heading_badges(original).items():
+                    self.assertEqual(reader.get(heading), badges, f"{heading} in docs-site/human/{page}")
 
     def test_docs_image_build_context_includes_the_staging_script(self) -> None:
         ignore = (ROOT / "docs-site" / "Dockerfile.dockerignore").read_text(encoding="utf-8")

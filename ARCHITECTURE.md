@@ -1,5 +1,7 @@
 # LiteLLM Stack Architecture
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 ## Purpose
 
 This repository deploys the Sovereign LLM Gateway: a Docker Compose-based
@@ -13,7 +15,7 @@ It provides:
   OpenAI, and Google Vertex AI, with none required;
 - locally trusted HTTPS termination;
 - separate production and development LiteLLM profiles;
-- PII masking through Microsoft Presidio in English, German, and French, with
+- <span class="profile profile-dev">dev</span> PII masking through Microsoft Presidio in English, German, and French, with
   optional language and personal-data detection by a local model, applied to
   every request in the development gateway only (production attaches no
   masking policy);
@@ -25,14 +27,14 @@ It provides:
 - default observability: metrics scraped by Prometheus, container logs and
   request traces collected by Grafana Alloy into Loki, and Grafana for
   dashboards, Explore, and alert rules;
-- optional LiteLLM Lens (`lens` profile), embedded in the LiteLLM dashboard,
+- <span class="profile profile-lens">lens</span> optional LiteLLM Lens (`lens` profile), embedded in the LiteLLM dashboard,
   for AI review of agent traces, backed by its own ClickHouse;
-- optional Open WebUI (`openwebui` profile) at `OPENWEBUI_HOST`, a chat
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> optional Open WebUI (`openwebui` profile) at `OPENWEBUI_HOST`, a chat
   interface on the production gateway that forwards each signed-in user to
   LiteLLM;
-- optional on-host BGE-M3 (`bge-m3` profile) on the stack host's NVIDIA GPU,
+- <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> optional on-host BGE-M3 (`bge-m3` profile) on the stack host's NVIDIA GPU,
   for the development gateway's embeddings;
-- an optional documentation site (`docs` profile) at `DOCS_HOST`
+- <span class="profile profile-docs">docs</span> an optional documentation site (`docs` profile) at `DOCS_HOST`
   (`gateway-deployment-docs.${STACK_DOMAIN}`), served by `zensical serve` from
   the deployed revision.
 
@@ -83,11 +85,11 @@ Docker metadata access, image-security monitoring, and untrusted fetch egress.
 | `edge` | Traefik, Grafana, optional Lens, Open WebUI, and the documentation site, LiteLLM prod/dev | Services reachable through Traefik routes |
 | `internal` | Trusted application, data, and observability services, including SearXNG | Databases, telemetry, Presidio, SearXNG (internal-only, reached through LiteLLM and by the optional Open WebUI's web search), and service-to-service calls |
 | `xberg-sandbox` | Xberg, its DNS and egress proxies, LiteLLM prod/dev; with the `openwebui` profile, Open WebUI and `openwebui-xberg` | Internal-only MCP and upload-extraction traffic; Xberg has no direct route to `internal` or the Internet |
-| `lens-storage` | Optional Lens and its ClickHouse store | Internal-only trace storage; no other service, including Prometheus, can reach Lens ClickHouse |
+| <span class="profile profile-lens">lens</span> `lens-storage` | Optional Lens and its ClickHouse store | Internal-only trace storage; no other service, including Prometheus, can reach Lens ClickHouse |
 | `egress` | Xberg DNS and egress proxies | Internet route available only to the filtering DNS resolver (deny lists by default, or an allowlist) and the HTTPS-only destination-filtering proxy |
 | `traefik-monitor` | Traefik and its Docker socket proxy | Read-only Docker routing metadata |
 | `alloy-monitor` | Alloy and its Docker socket proxy | Read-only Docker discovery and log metadata |
-| `security-monitor` | Image scanner and its Docker socket proxy | Isolated image and container inventory |
+| <span class="profile profile-security">security</span> `security-monitor` | Image scanner and its Docker socket proxy | Isolated image and container inventory |
 
 Only Traefik publishes host ports `80` and `443`. Prometheus, Loki, Alloy,
 PostgreSQL, exporters, socket proxies, and the Xberg egress proxy remain
@@ -126,13 +128,13 @@ commands pass it after `.env`.
 
 | Profile | Proxy | Database | Intended use |
 | --- | --- | --- | --- |
-| `prod` | `litellm-prod` | `litellm_prod` | Normal proxy configuration with Presidio PII guardrail |
-| `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
-| `lens` | `lens`, `lens-clickhouse`, `lens-preflight` | Lens ClickHouse (`lens-clickhouse-data`) | Optional AI review of agent traces, findings, and datasets inside the LiteLLM dashboard; see [LiteLLM Lens](docs/lens.md) |
-| `openwebui` | `openwebui`, `openwebui-xberg`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; offers web search on SearXNG and Xberg extraction through the gateway's MCP endpoint to approved users; extracts uploaded files with `openwebui-xberg`, an Xberg REST API in the Xberg sandbox; see [Open WebUI](docs/open-webui.md) |
-| `bge-m3` | `bge-m3`, `bge-m3-download`, `bge-m3-preflight` | Model weights (`bge-m3-models`) | Optional BGE-M3 on Text Embeddings Inference on this host's NVIDIA GPU, reached only by `litellm-dev` (and scraped by Prometheus) on the internal `bge-m3-local` network; see [On-host BGE-M3](docs/bge-m3-on-host.md) |
-| `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: `zensical serve` on the deployed revision, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
-| `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
+| <span class="profile profile-prod">prod</span> `prod` | `litellm-prod` | `litellm_prod` | Normal proxy configuration with Presidio PII guardrail |
+| <span class="profile profile-dev">dev</span> `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
+| <span class="profile profile-lens">lens</span> `lens` | `lens`, `lens-clickhouse`, `lens-preflight` | Lens ClickHouse (`lens-clickhouse-data`) | Optional AI review of agent traces, findings, and datasets inside the LiteLLM dashboard; see [LiteLLM Lens](docs/lens.md) |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui` | `openwebui`, `openwebui-xberg`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; offers web search on SearXNG and Xberg extraction through the gateway's MCP endpoint to approved users; extracts uploaded files with `openwebui-xberg`, an Xberg REST API in the Xberg sandbox; see [Open WebUI](docs/open-webui.md) |
+| <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> `bge-m3` | `bge-m3`, `bge-m3-download`, `bge-m3-preflight` | Model weights (`bge-m3-models`) | Optional BGE-M3 on Text Embeddings Inference on this host's NVIDIA GPU, reached only by `litellm-dev` (and scraped by Prometheus) on the internal `bge-m3-local` network; see [On-host BGE-M3](docs/bge-m3-on-host.md) |
+| <span class="profile profile-docs">docs</span> `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: `zensical serve` on the deployed revision, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
+| <span class="profile profile-security">security</span> `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
 
 `postgres-init` is a required one-shot service, not redundant: it creates the
 two LiteLLM databases on a fresh PostgreSQL volume. The `grafana-db-init` job
@@ -175,8 +177,8 @@ share exists once:
   differs. `prepare_runtime_config.py` merges them at start with
   `litellm/modules/config_layers.py`: mappings merge, lists extend, and other
   values in the profile replace the base value. The contracts and
-  `./scripts/maintenance.py upgrade-check` build the same effective config.
-- Each development feature bundle is a capability module in
+  `./scripts/maintenance.py upgrade check` build the same effective config.
+- <span class="profile profile-dev">dev</span> Each development feature bundle is a capability module in
   `litellm/modules/capabilities/` (`embeddings`, `semantic-cache`,
   `vector-store`, `mcp-tool-filter`, `xberg-index`), one per dev-to-prod
   register entry. A module names its register entry, the capabilities it
@@ -216,7 +218,7 @@ share exists once:
    `MODEL_EFFORT_VARIANTS` entry, and scores the request locally if the Decider
    fails or times out. Each router exists only when its `DEFAULT_MODEL` is
    set.
-5. In the development gateway, the `eu-data-protection` policy (the
+5. <span class="profile profile-dev">dev</span> In the development gateway, the `eu-data-protection` policy (the
    `pii-policy` capability) runs two guardrails. The production gateway
    attaches no policy, so its prompts skip this step and reach the provider
    unmasked unless a request names the guardrails. When
@@ -247,15 +249,15 @@ blackbox `/health` probes.
 | Volume | Owner | Contents |
 | --- | --- | --- |
 | `pg-data` | PostgreSQL | LiteLLM production/development state and spend logs |
-| `pgvector-data` | PostgreSQL + pgvector | Development shared knowledge chunks and embeddings |
-| Qdrant tmpfs | Qdrant | Ephemeral development semantic-cache entries, capped at 1 GiB |
+| <span class="profile profile-dev">dev</span> `pgvector-data` | PostgreSQL + pgvector | Development shared knowledge chunks and embeddings |
+| <span class="profile profile-dev">dev</span> Qdrant tmpfs | Qdrant | Ephemeral development semantic-cache entries, capped at 1 GiB |
 | `alloy-data` | Alloy | Docker log read positions and queues |
 | `grafana-data` | Grafana | Users, sessions, and provisioned dashboard state |
 | `prometheus-data` | Prometheus | Metrics time series |
 | `prometheus-secrets` | Prometheus | Non-root-readable copy of the LiteLLM metrics credential |
 | `loki-data` | Loki | Project-scoped Docker log history and request spans (`job="traces"`) |
-| `lens-clickhouse-data` | Lens ClickHouse (optional) | Lens agent traces, investigations, findings, datasets, sessions, recorded gateway costs, and Keeper coordination state |
-| `openwebui-data` | Open WebUI (optional) | Uploaded files, their Chroma vector index, and the bundled embedding and speech models; accounts and chats are in the `openwebui` database in `pg-data` |
+| <span class="profile profile-lens">lens</span> `lens-clickhouse-data` | Lens ClickHouse (optional) | Lens agent traces, investigations, findings, datasets, sessions, recorded gateway costs, and Keeper coordination state |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui-data` | Open WebUI (optional) | Uploaded files, their Chroma vector index, and the bundled embedding and speech models; accounts and chats are in the `openwebui` database in `pg-data` |
 
 The Strands Decider model and its cache live on a separate GPU host, deployed by
 the separate [`gpu-host/`](gpu-host/README.md) Compose project, and are not part
@@ -267,7 +269,7 @@ server has no authentication, so the host's Nginx proxy publishes only
 key; firewall it to the LiteLLM hosts.
 Both LiteLLM containers mount `GPU_HOST_CA_BUNDLE`, the standard public roots plus
 the GPU host's dedicated mkcert CA, as `SSL_CERT_FILE`, so private-PKI trust does
-not break provider TLS. `./scripts/maintenance.py gpu-host-ca-bundle` builds it.
+not break provider TLS. `./scripts/maintenance.py generate gpu-ca-bundle` builds it.
 With `GPU_HOST_CA_BUNDLE` empty, Compose mounts the certificate-free
 `litellm/no-gpu-host-ca-bundle.pem` instead, and the launcher removes
 `SSL_CERT_FILE` so the image's public roots apply; it refuses to start when an
@@ -299,9 +301,9 @@ Prometheus scrapes:
 - LiteLLM prod and dev metrics using the master-key credential file;
 - Traefik, PostgreSQL exporter, node exporter, and cAdvisor;
 - Blackbox `/health` probes for Presidio and SearXNG;
-- with the `lens` profile, a blackbox `/health/ready` probe of Lens (job
+- <span class="profile profile-lens">lens</span> with the `lens` profile, a blackbox `/health/ready` probe of Lens (job
   `lens`), discovered through DNS so it disappears with the profile;
-- with the `openwebui` profile, a blackbox `/health` probe of Open WebUI (job
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> with the `openwebui` profile, a blackbox `/health` probe of Open WebUI (job
   `openwebui`), discovered the same way. Open WebUI's own OpenTelemetry
   metrics are not scraped: Alloy receives them over OTLP and remote-writes them
   to Prometheus (job `open-webui`), and its request spans join the gateways'
@@ -401,7 +403,7 @@ docker compose --profile prod --profile dev up -d --wait --wait-timeout 150
 Then verify:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"  # hostnames from .env
+eval "$(python3 scripts/maintenance.py env)"  # hostnames from .env
 curl --fail "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail "https://$LITELLM_DEV_HOST/health/liveliness"
 curl --fail "https://$GRAFANA_HOST/api/health"

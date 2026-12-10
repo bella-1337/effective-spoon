@@ -1,5 +1,7 @@
 # Presidio PII masking and guardrails
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 <video controls preload="metadata" playsinline width="100%" poster="../assets/videos/policy-and-guardrails.png" src="assets/videos/policy-and-guardrails.mp4"></video>
@@ -7,7 +9,7 @@
 *Film, 30 seconds: Policy and Guardrails, what a guardrail and a policy are, then the ones this stack runs. [Download the MP4](assets/videos/policy-and-guardrails.mp4).*
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 Both LiteLLM profiles define the `presidio-pii` guardrail, which uses the
@@ -29,7 +31,7 @@ request's language and masks personal data Presidio's recognizers miss. The
 analyzer's NLP configuration maps spaCy's person, place, date, and nationality
 labels to `PERSON`, `LOCATION`, `DATE_TIME`, and `NRP`.
 It intentionally does not map organisation names (`ORG`), so the gateway does
-not mask company or client names; `./scripts/maintenance.py upgrade-verify` checks
+not mask company or client names; `./scripts/maintenance.py upgrade verify` checks
 this.
 
 Clients may also select the guardrail explicitly by including:
@@ -108,7 +110,7 @@ Other values are ignored. LiteLLM itself drops this setting on chat requests
 shim that restores it, and also stops the German and French models from
 re-detecting placeholders such as `<LOCATION>`. If a LiteLLM upgrade changes
 the patched method, the shim is not installed, a warning is logged, and
-requests are analysed in English; `./scripts/maintenance.py upgrade-verify` checks
+requests are analysed in English; `./scripts/maintenance.py upgrade verify` checks
 German and French analysis and the guardrail order.
 
 The German and French pipelines make the analyzer larger: about 2.4 GiB,
@@ -272,7 +274,7 @@ Things to know:
   newest first. The rest is masked by Presidio alone.
 - **Fails open to Presidio.** A timeout, error, or invalid answer skips the
   model for that request; Presidio still masks it, in English.
-- **The model's own requests are not masked.** The `eu-data-protection`
+- <span class="profile profile-dev">dev</span> **The model's own requests are not masked.** The `eu-data-protection`
   policy is the default attachment, and the `local-pii-assist` policy exempts
   only the `pii-assist` model, which must see text unmasked. A repository
   contract rejects any other policy attachment, because a default attachment
@@ -384,10 +386,10 @@ policy rather than duplicating them in individual model definitions.
 
 Use the least destructive option that matches the intended change:
 
-- **Stop automatic application but keep it available:** remove its name from
+- <span class="profile profile-dev">dev</span> **Stop automatic application but keep it available:** remove its name from
   `guardrails.add` in `eu-data-protection.yaml`. Callers can still request a
   guardrail that remains defined.
-- **Disable the entire global policy:** remove its entry from
+- <span class="profile profile-dev">dev</span> **Disable the entire global policy:** remove its entry from
   `policy_attachments`. The policy remains defined but is not applied.
 - **Choose which gateway masks:** list `pii-policy` in a profile's
   `x-capabilities` to attach the policy there, or remove it to stop. Today

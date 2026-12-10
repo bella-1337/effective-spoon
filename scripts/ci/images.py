@@ -11,7 +11,7 @@ environment files, so no deployment secret is needed:
 and fails when an image label differs from the rendered Compose `build.labels`.
 `scan` scans those images with the pinned Trivy release from the image-security
 monitor and applies the same release-gate policy as
-`maintenance.py security-scan --enforce`: an unexcepted CISA KEV match or
+`maintenance.py security scan --enforce`: an unexcepted CISA KEV match or
 fixable Critical finding fails the job. Exceptions come from
 `security/exceptions.toml` and must cover every service that runs the image.
 With `scan --report-only`, the same findings are warnings instead; CI uses this

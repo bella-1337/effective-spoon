@@ -1,5 +1,7 @@
 # Component versions
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#reference)
 
 Every image the stack runs or builds, every model it loads, and the host
@@ -20,8 +22,8 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| LiteLLM (production, LTS) | `v1.108.9` | `ghcr.io/berriai/litellm` | `litellm-prod` (prod); `bge-m3-download` (bge-m3) |
-| LiteLLM (development, nightly) | `v1.114.0-dev.2` | `ghcr.io/berriai/litellm` | `litellm-dev` (dev) |
+| <span class="profile profile-prod">prod</span> LiteLLM (production, LTS) | `v1.108.9` | `ghcr.io/berriai/litellm` | `litellm-prod` (prod); `bge-m3-download` (bge-m3) |
+| <span class="profile profile-dev">dev</span> LiteLLM (development, nightly) | `v1.114.0-dev.2` | `ghcr.io/berriai/litellm` | `litellm-dev` (dev) |
 | Traefik | `v3.7.19` | `traefik` | `traefik` (core) |
 | Docker socket proxy | `v0.5.0` | `ghcr.io/tecnativa/docker-socket-proxy` | `traefik-docker-proxy`, `alloy-docker-proxy` (core); `image-security-docker-proxy` (security) |
 
@@ -41,10 +43,10 @@ Profile `core` services run without a profile. Other profiles are described in
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
 | PostgreSQL 16 | `16.16-alpine3.24` | `postgres` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) |
-| PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
+| <span class="profile profile-dev">dev</span> PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
 | PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `bge-m3-preflight` (bge-m3) |
-| LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
-| Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
+| <span class="profile profile-dev">dev</span> LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
+| <span class="profile profile-dev">dev</span> Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
 
 ## Observability
 
@@ -61,6 +63,8 @@ Profile `core` services run without a profile. Other profiles are described in
 
 ## LiteLLM Lens
 
+<span class="profile profile-lens">lens</span>
+
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
 | LiteLLM Lens (local build) | `1.108.0-rc.1` | `litellm-lens` | `lens` (lens) |
@@ -75,6 +79,8 @@ newer `cgr.dev/chainguard/wolfi-base` digest in `compose.optional.yml`. See
 
 ## Open WebUI
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
+
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
 | Open WebUI | `v0.13.5` | `ghcr.io/open-webui/open-webui` | `openwebui` (openwebui) |
@@ -84,6 +90,8 @@ listed under [Data stores](#data-stores). See
 [Open WebUI](open-webui.md#upgrade-open-webui).
 
 ## On-host BGE-M3
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
@@ -98,11 +106,13 @@ and `bge-m3-preflight` the `postgres:17.12` image listed under
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Image-security monitor (local build) | `0.1.0` | `litellm-image-security-monitor` | `image-security-monitor` (security) |
+| <span class="profile profile-security">security</span> Image-security monitor (local build) | `0.1.0` | `litellm-image-security-monitor` | `image-security-monitor` (security) |
 | Trivy | `0.76.2` | `aquasec/trivy` | Copied into the monitor image; host-mode scans |
-| Docker CLI and buildx | `29.9.3-cli` | `docker` | Copied into the monitor image |
+| <span class="profile profile-security">security</span> Docker CLI and buildx | `29.9.3-cli` | `docker` | Copied into the monitor image |
 
 ## Documentation site
+
+<span class="profile profile-docs">docs</span>
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
@@ -134,7 +144,7 @@ publishes no image.
 | Model | Revision | Loaded by |
 | --- | --- | --- |
 | `StrandsAgents/strands-decider-E4B-gemma4-v2-2611` | `DECIDER_MODEL_REVISION` in `gpu-host/.env`, a 40-character commit chosen by the operator | `decider` on the remote GPU host |
-| `BAAI/bge-m3` | `5617a9f61b028005a4858fdac845db406aefb181` (`x-bge-m3-model-dir` in `compose.optional.yml`) | `bge-m3` (bge-m3 profile) |
+| <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> `BAAI/bge-m3` | `5617a9f61b028005a4858fdac845db406aefb181` (`x-bge-m3-model-dir` in `compose.optional.yml`) | `bge-m3` (bge-m3 profile) |
 | `spacy/en_core_web_lg` | Bundled in Presidio analyzer `2.2.362` | `presidio-analyzer` |
 | `spacy/de_core_news_lg` | `3.8.0` (`presidio/spacy-models.txt`) | `presidio-analyzer` |
 | `spacy/fr_core_news_lg` | `3.8.0` (`presidio/spacy-models.txt`) | `presidio-analyzer` |

@@ -40,10 +40,10 @@ from maintenance_contracts import (
 )
 
 USAGE = """Usage:
-  scripts/maintenance.py rollback --confirm-rollback --mode MODE [options]
+  scripts/maintenance.py upgrade rollback --confirm-rollback --mode MODE [options]
 
 Rolls back LiteLLM (litellm-prod / litellm-dev) to the image reference
-captured by scripts/maintenance.py upgrade-prepare. Nothing in docker-compose.yml
+captured by scripts/maintenance.py upgrade prepare. Nothing in docker-compose.yml
 is modified; the rollback image is persisted in docker-compose.override.yml so
 ordinary Docker Compose and maintenance commands continue using it.
 """
@@ -86,7 +86,7 @@ def read_state(state_root: Path, argument: str) -> tuple[Path, dict[str, str]]:
         state = require_directory(state_argument, f"state directory does not exist or is a symbolic link: {argument}")
     else:
         latest = state_root / "LATEST"
-        require_regular(latest, "no prepared upgrade state found; run scripts/maintenance.py upgrade-prepare first or pass --state")
+        require_regular(latest, "no prepared upgrade state found; run scripts/maintenance.py upgrade prepare first or pass --state")
         name = latest.read_text(encoding="utf-8").strip()
         if not STATE_NAME_RE.fullmatch(name):
             fail(f"invalid LATEST pointer in {state_root}")
@@ -130,7 +130,7 @@ def detect_drift(state: Path, allow: bool) -> None:
                 drift = True
                 break
     if drift and not allow:
-        fail("configuration drift detected since prepare; re-run scripts/maintenance.py upgrade-prepare or pass --allow-config-drift to proceed knowingly")
+        fail("configuration drift detected since prepare; re-run scripts/maintenance.py upgrade prepare or pass --allow-config-drift to proceed knowingly")
     if drift:
         LOG.warning("WARNING: proceeding despite configuration drift because --allow-config-drift was given")
 
@@ -249,7 +249,7 @@ def main() -> None:
         fail("unsupported service recorded in state.env")
     targets = [normalize_service(item) for item in services_arg.split(",")] if services_arg else captured
     if any(target not in captured for target in targets):
-        fail("no captured rollback image for requested service; rerun scripts/maintenance.py upgrade-prepare")
+        fail("no captured rollback image for requested service; rerun scripts/maintenance.py upgrade prepare")
     images = {service: values.get(f"image.{service}", "") for service in targets}
     for service, image in images.items():
         if not IMAGE_REF_RE.fullmatch(image):
@@ -305,7 +305,7 @@ def main() -> None:
                 LOG.info(f"Restoring database backup: {backup}")
                 restore = run_python_script(
                     SCRIPTS_DIR / "maintenance.py",
-                    ["restore", "--confirm-restore", backup],
+                    ["db", "restore", "--confirm-restore", backup],
                 )
                 database_restore_exit_code = str(restore.returncode)
                 if restore.returncode:

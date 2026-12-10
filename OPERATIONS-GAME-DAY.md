@@ -1,5 +1,7 @@
 # LiteLLM Operations Game Day
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 Use this runbook to verify that the stack fails predictably and can be
 recovered. Run it at least quarterly and after material changes to persistence,
 alerting, observability, or LiteLLM images.
@@ -28,7 +30,7 @@ payloads into game-day evidence.
 From the repository root:
 
 ```bash
-./scripts/maintenance.py game-day-preflight --env-file .env
+./scripts/maintenance.py check game-day --env-file .env
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests -v
 ```
 
@@ -42,6 +44,8 @@ Also confirm the most recent complete backup is replicated to encrypted,
 access-controlled off-host storage and that its `SHA256SUMS` verifies.
 
 ## 3. LiteLLM Lens outage isolation
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-lens">lens</span>
 
 This drill applies only when the optional `lens` profile is enabled. It
 proves that the production proxy remains available when Lens is unavailable;
@@ -91,7 +95,7 @@ Do not run this drill against production volumes.
 4. Restore the backup:
 
    ```bash
-   ./scripts/maintenance.py restore \
+   ./scripts/maintenance.py db restore \
      --confirm-restore \
      /path/to/isolated-backup
    ```
@@ -114,18 +118,18 @@ Coordinate with the notification recipient before triggering alerts.
 
 1. In Grafana (**Alerting → Alert rules**), confirm these provisioned rules
    are healthy:
-   - Production LiteLLM is unavailable
+   - <span class="profile profile-prod">prod</span> Production LiteLLM is unavailable
    - LiteLLM PostgreSQL is unavailable
    - LiteLLM host disk space is low
    - Complete database backup is stale
-2. Stop `litellm-prod`, wait beyond the rule's five-minute `for` duration, and
+2. <span class="profile profile-prod">prod</span> Stop `litellm-prod`, wait beyond the rule's five-minute `for` duration, and
    confirm the production-unavailable notification is delivered:
 
    ```bash
    docker compose stop litellm-prod
    ```
 
-3. Restore production and confirm the alert resolves:
+3. <span class="profile profile-prod">prod</span> Restore production and confirm the alert resolves:
 
    ```bash
    docker compose --profile prod up -d --wait litellm-prod
@@ -150,7 +154,7 @@ Use a planned test upgrade or an isolated project with representative data.
 3. Invoke image-only rollback:
 
    ```bash
-   ./scripts/maintenance.py rollback \
+   ./scripts/maintenance.py upgrade rollback \
      --confirm-rollback \
      --mode image-only
    ```

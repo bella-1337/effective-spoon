@@ -1,5 +1,7 @@
 # Getting started
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Follow steps 1–8 in order for a first deployment. Install the
@@ -95,7 +97,7 @@ Every public `*_HOST` variable in `.env` and `.env.optional` defaults to
 Docker Compose and the maintenance scripts expand that reference identically.
 To use a hostname outside the convention, replace only that variable's value
 with a full hostname. Compose refuses to render when `STACK_DOMAIN` or a
-required hostname is empty, and `game-day-preflight` rejects malformed rendered
+required hostname is empty, and `check game-day` rejects malformed rendered
 hostnames.
 
 The commands below use shell variables instead of literal hostnames. Load the
@@ -103,7 +105,7 @@ resolved values into the current shell first (Python 3.11+, no other
 dependencies):
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 echo "$LITELLM_PROD_HOST"
 ```
 
@@ -144,7 +146,7 @@ run:
 ```sh
 mkcert -install
 mkdir -p traefik/certs
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 mkcert \
   -cert-file traefik/certs/litellm-stack.pem \
   -key-file traefik/certs/litellm-stack-key.pem \
@@ -172,7 +174,7 @@ For a stack running on this machine, generate the `/etc/hosts` line from the
 configured names and append it:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 printf '127.0.0.1 %s %s %s %s %s %s\n' \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
   "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST" |
@@ -201,7 +203,7 @@ dashboards are already in `grafana/dashboards/`. Run it before the first start
 and whenever you intentionally want to refresh those upstream assets:
 
 ```sh
-./scripts/maintenance.py fetch-dashboards
+./scripts/maintenance.py generate dashboards
 ```
 
 The script uses Python's HTTPS client with certificate verification, immutable
@@ -253,15 +255,15 @@ first start: without them Xberg's resolver does not start, and
 `maintenance.py up` refuses to start the `prod` or `dev` profile:
 
 ```sh
-python3 scripts/maintenance.py xberg-denylist update
+python3 scripts/maintenance.py xberg denylist update
 ```
 
 This needs outbound HTTPS from the host to `cdn.jsdelivr.net` and
 `raw.githubusercontent.com`. Refresh the lists regularly afterwards, for
 example from cron; see
-[Deny lists](search-extraction-and-caching.md#deny-lists). To limit Xberg to
+[Deny lists](xberg-egress-policy.md#deny-lists). To limit Xberg to
 listed sites instead, see
-[Allowlist mode](search-extraction-and-caching.md#allowlist-mode).
+[Allowlist mode](xberg-egress-policy.md#allowlist-mode).
 
 Services without a profile are shared. Select the LiteLLM proxy with exactly
 one of:
@@ -408,7 +410,7 @@ Replace `prod` with `dev` when that is the selected profile. Then verify the
 HTTPS routes using the configured hostnames:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 curl --fail --show-error --silent "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail --show-error --silent "https://$GRAFANA_HOST/api/health"
 # Optional lens profile only:
@@ -452,7 +454,7 @@ build the bundle that `GPU_HOST_CA_BUNDLE` mounts into both LiteLLM
 containers:
 
 ```sh
-./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
+./scripts/maintenance.py generate gpu-ca-bundle --root-ca /path/to/rootCA.pem
 ```
 
 Then set the three settings in `.env`, using the values `gpu-host/deploy.py`
@@ -490,7 +492,7 @@ directly, and, for the development profile with the `bge-m3` profile running,
 that BGE-M3 returns a 1,024-dimension embedding:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 LITELLM_MASTER_KEY="$(grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-)"
 curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \

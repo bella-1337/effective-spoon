@@ -1,6 +1,8 @@
-<!-- human-version-of: docs/getting-started.md sha256: e3deb52cffd635ea6f2b5ff23a79a57ee3b71f087a2868aaab5df1d2bcb9c59d -->
+<!-- human-version-of: docs/getting-started.md sha256: 6e9d7911806899235946b1e69615d0242b4ea605e7fe49932a425171c02942ee -->
 
 # Getting started
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
@@ -124,14 +126,14 @@ How the hostnames are built:
 - To use a hostname outside the convention, replace only that variable's value
   with a full hostname.
 - Compose refuses to render when `STACK_DOMAIN` or a required hostname is
-  empty, and `game-day-preflight` rejects malformed rendered hostnames.
+  empty, and `check game-day` rejects malformed rendered hostnames.
 
 The commands below use shell variables instead of literal hostnames. Load the
 resolved values into the current shell first (Python 3.11+, no other
 dependencies):
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 echo "$LITELLM_PROD_HOST"
 ```
 
@@ -177,7 +179,7 @@ run:
 ```sh
 mkcert -install
 mkdir -p traefik/certs
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 mkcert \
   -cert-file traefik/certs/litellm-stack.pem \
   -key-file traefik/certs/litellm-stack-key.pem \
@@ -189,9 +191,9 @@ The names come from `.env` and `.env.optional`, so the certificate always
 matches the configured routes. `GRAFANA_HOST` is part of the default stack.
 Some names are needed only for an optional profile:
 
-- `LENS_HOST` only for the `lens` profile;
-- `OPENWEBUI_HOST` only for the `openwebui` profile;
-- `DOCS_HOST` only for the `docs` profile.
+- <span class="profile profile-lens">lens</span> `LENS_HOST` only for the `lens` profile;
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_HOST` only for the `openwebui` profile;
+- <span class="profile profile-docs">docs</span> `DOCS_HOST` only for the `docs` profile.
 
 `mkcert` creates a locally trusted CA and a private key. Its certificates are
 for local/private use only: browsers on other devices will not trust them
@@ -210,7 +212,7 @@ For a stack running on this machine, generate the `/etc/hosts` line from the
 configured names and append it:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 printf '127.0.0.1 %s %s %s %s %s %s\n' \
   "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
   "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST" |
@@ -244,7 +246,7 @@ Run the script before the first start, and whenever you intentionally want to
 refresh those upstream assets:
 
 ```sh
-./scripts/maintenance.py fetch-dashboards
+./scripts/maintenance.py generate dashboards
 ```
 
 The script uses Python's HTTPS client with certificate verification, immutable
@@ -301,7 +303,7 @@ gaming). The lists are downloaded, not committed.
 Download them before the first start:
 
 ```sh
-python3 scripts/maintenance.py xberg-denylist update
+python3 scripts/maintenance.py xberg denylist update
 ```
 
 - Without the lists, Xberg's resolver does not start, and `maintenance.py up`
@@ -309,9 +311,9 @@ python3 scripts/maintenance.py xberg-denylist update
 - The command needs outbound HTTPS from the host to `cdn.jsdelivr.net` and
   `raw.githubusercontent.com`.
 - Refresh the lists regularly afterwards, for example from cron; see
-  [Deny lists](search-extraction-and-caching.md#deny-lists).
+  [Deny lists](xberg-egress-policy.md#deny-lists).
 - To limit Xberg to listed sites instead, see
-  [Allowlist mode](search-extraction-and-caching.md#allowlist-mode).
+  [Allowlist mode](xberg-egress-policy.md#allowlist-mode).
 
 Services without a profile are shared. Select the LiteLLM proxy with exactly
 one of:
@@ -355,6 +357,8 @@ profile.
 
 ### Optional: LiteLLM Lens
 
+<span class="profile profile-lens">lens</span>
+
 LiteLLM Lens is optional as well. Enable it when you want AI agents to review
 your own agents' traces, group recurring failures, and turn runs into
 datasets, inside the LiteLLM dashboard. Lens has no published image yet, so
@@ -380,6 +384,8 @@ protection, backups, and upgrades.
 
 ### Optional: Open WebUI
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
+
 Open WebUI is a chat interface for people who do not use an API client. It
 runs on the production gateway and tells LiteLLM who each signed-in person is.
 Spend and customer budgets then name the person, not Open WebUI's shared key.
@@ -401,6 +407,8 @@ upgrades.
 
 ### Optional: documentation site
 
+<span class="profile profile-docs">docs</span>
+
 To serve this documentation from the stack at `DOCS_HOST`
 (`gateway-deployment-docs.${STACK_DOMAIN}` by default), start the `docs`
 profile. It runs `zensical serve` on the checked-out revision, built into the
@@ -416,6 +424,8 @@ The site has no sign-in. See
 [Documentation site](documentation-site.md#serve-the-site-from-the-stack).
 
 ### Optional: demonstration data
+
+<span class="profile profile-prod">prod</span>
 
 Synthetic production dashboard data is opt-in. To seed it explicitly, activate
 the `demo` profile together with production:
@@ -488,7 +498,7 @@ Replace `prod` with `dev` when that is the selected profile. Then verify the
 HTTPS routes using the configured hostnames:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 curl --fail --show-error --silent "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail --show-error --silent "https://$GRAFANA_HOST/api/health"
 # Optional lens profile only:
@@ -543,7 +553,7 @@ The GPU host's TLS certificate comes from its own mkcert CA.
    containers:
 
    ```sh
-   ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
+   ./scripts/maintenance.py generate gpu-ca-bundle --root-ca /path/to/rootCA.pem
    ```
 
 3. Set the three settings in `.env`, using the values `gpu-host/deploy.py`
@@ -582,7 +592,7 @@ directly. For the development profile with the `bge-m3` profile running, also
 check that BGE-M3 returns a 1,024-dimension embedding:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 LITELLM_MASTER_KEY="$(grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2-)"
 curl --fail --silent "https://$LITELLM_DEV_HOST/v1/systemone" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \

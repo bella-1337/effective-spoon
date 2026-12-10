@@ -1,5 +1,7 @@
 # Prompt: create a development-to-production release delta
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 Use this prompt whenever a new stable LiteLLM image may support capabilities
 currently enabled only in development. The requested output is a new release
 delta file; do not overwrite the promotion register during discovery.
@@ -41,7 +43,7 @@ Requirements:
 4. Review the candidate release notes, but do not claim stable support from
    release notes alone. Run:
 
-   ./scripts/maintenance.py upgrade-check \
+   ./scripts/maintenance.py upgrade check \
      --candidate-image "<CANDIDATE_IMAGE>" \
      --pull
 

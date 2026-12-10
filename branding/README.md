@@ -1,5 +1,7 @@
 # Corporate branding assets
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 LiteLLM brands its Admin UI, API docs, and notification email only through its
 own environment variables. This stack sets those variables from `.env` and adds
 no UI patches, injected stylesheets, or extra services.

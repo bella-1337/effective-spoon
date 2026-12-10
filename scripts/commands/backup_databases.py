@@ -42,7 +42,7 @@ DATABASES = (
 # a missing database is not deployed rather than a partial backup.
 OPTIONAL_DATABASES = {"openwebui": "openwebui"}
 
-USAGE = """Usage: scripts/maintenance.py backup
+USAGE = """Usage: scripts/maintenance.py db backup
 
 Creates logical backups of:
   - litellm_prod

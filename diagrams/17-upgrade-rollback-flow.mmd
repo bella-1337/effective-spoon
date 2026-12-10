@@ -6,8 +6,8 @@ sequenceDiagram
   participant CHK as Compatibility check<br/>isolated, read-only
   participant STATE as var/upgrade-state/<br/>images · checksums · backup
   participant ST as LiteLLM proxies
-  participant V as maintenance.py upgrade-verify
-  participant RB as maintenance.py rollback
+  participant V as maintenance.py upgrade verify
+  participant RB as maintenance.py upgrade rollback
 
   OP->>CHK: candidate tag@digest
   alt not compatible

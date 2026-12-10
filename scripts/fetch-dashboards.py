@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Moved: run `./scripts/maintenance.py fetch-dashboards`.
+"""Moved: run `./scripts/maintenance.py generate dashboards`.
 
 This path forwards there, so installed timers, runbooks, and CI that still
 call it keep working.

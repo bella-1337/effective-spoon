@@ -43,7 +43,7 @@ PROMETHEUS = LITELLM_DIR / "prometheus.yml"
 IMAGE_PATTERN = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?(/[A-Za-z0-9._-]+)+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$")
 
 USAGE = """Usage:
-  scripts/maintenance.py upgrade-check --candidate-image IMAGE_REF [--pull]
+  scripts/maintenance.py upgrade check --candidate-image IMAGE_REF [--pull]
 
 Assesses a candidate LiteLLM proxy image against this repository's
 docker-compose.yml, litellm/config.prod.yaml, litellm/config.dev.yaml, and
@@ -868,7 +868,7 @@ def main() -> None:
     if report.failed:
         LOG.info("Result: NOT compatible for upgrade. Resolve every FAIL above, then re-run this check before pinning the new digest in docker-compose.yml.")
         raise SystemExit(1)
-    LOG.info("Result: compatible. Still review upstream release notes, back up the databases (scripts/maintenance.py backup), update the pinned digest, and re-run scripts/verify-schema.sql and scripts/maintenance.py verify-pgvector after deploying.")
+    LOG.info("Result: compatible. Still review upstream release notes, back up the databases (scripts/maintenance.py db backup), update the pinned digest, and re-run scripts/verify-schema.sql and scripts/maintenance.py check pgvector after deploying.")
 
 
 if __name__ == "__main__":

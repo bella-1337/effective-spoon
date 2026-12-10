@@ -1,5 +1,7 @@
 # Remote GPU host stack
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 This folder deploys the routing-decision model the LiteLLM stack calls on a
 separate GPU host:
 
@@ -144,7 +146,7 @@ LiteLLM host:
    roots plus that CA:
 
    ```sh
-   ./scripts/maintenance.py gpu-host-ca-bundle --root-ca /path/to/rootCA.pem
+   ./scripts/maintenance.py generate gpu-ca-bundle --root-ca /path/to/rootCA.pem
    ```
 
    It refuses a file that contains a private key or is not a CA certificate, and

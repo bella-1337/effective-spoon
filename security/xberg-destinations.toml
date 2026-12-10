@@ -14,13 +14,13 @@
 # After editing this file, render the files and restart the three sandbox
 # services, which only read their configuration at startup:
 #
-#   python3 scripts/maintenance.py xberg-allowlist apply
+#   python3 scripts/maintenance.py xberg policy apply
 #
 # Both modes keep HTTPS only, no local files, and no private addresses.
 
 # denylist: Xberg may fetch any public HTTPS host except the [[deny]] entries
 #           and the [[deny_list]] lists below. Download the lists with
-#             python3 scripts/maintenance.py xberg-denylist update
+#             python3 scripts/maintenance.py xberg denylist update
 #           before the first start, and refresh them regularly; the resolver
 #           refuses to start without them.
 # allowlist: Xberg may fetch only the [[destination]] hosts; everything else is

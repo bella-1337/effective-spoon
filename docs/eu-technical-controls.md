@@ -1,9 +1,11 @@
 # EU technical-control baseline
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 The stack includes a repository-owned technical baseline informed by:
@@ -22,7 +24,7 @@ Both profile roots use LiteLLM's native `include` support:
 
 - `litellm/modules/search.yaml` defines the internal SearXNG integration.
 - `litellm/modules/guardrails/presidio.yaml` defines bidirectional PII masking.
-- `litellm/modules/policies/eu-data-protection.yaml` defines and globally
+- <span class="profile profile-dev">dev</span> `litellm/modules/policies/eu-data-protection.yaml` defines and globally
   attaches the `eu-data-protection` policy. Only the development gateway
   loads it, through the `pii-policy` capability: the production gateway
   attaches no policy, so production prompts reach the providers unmasked
@@ -96,7 +98,7 @@ allowed locations, and provider-side controls.
   short debugging sessions; it prints spans to stdout and therefore into the
   container logs.
 - LiteLLM audit logging is enabled for supported administrative changes.
-- LiteLLM Lens (optional `lens` profile) stores the agent traces that agents
+- <span class="profile profile-lens">lens</span> LiteLLM Lens (optional `lens` profile) stores the agent traces that agents
   upload, **with their full inputs, outputs, and tool calls**, in its own
   ClickHouse volume for `LENS_TRACE_RETENTION_DAYS` (default 14). The gateways
   export only content-free spend records to it. With `LENS_GATEWAY_API_KEY`

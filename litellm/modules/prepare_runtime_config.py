@@ -207,7 +207,7 @@ def gpu_host_trust(environ: MutableMapping[str, str]) -> bool:
     if environ.get(DECIDER_API_BASE_ENV, "").strip().startswith("https://"):
         raise ValueError(
             f"{DECIDER_API_BASE_ENV} points at the GPU host, but GPU_HOST_CA_BUNDLE is not a certificate "
-            "bundle; build it with ./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem, "
+            "bundle; build it with ./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem, "
             f"or leave {DECIDER_API_BASE_ENV} empty to run without the GPU host"
         )
     return False

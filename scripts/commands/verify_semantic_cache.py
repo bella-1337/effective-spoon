@@ -22,7 +22,7 @@ from maintenance_common import (
 
 TLS_CONTEXT = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 CUSTOMER_ID = "semantic-cache-verification"
-USAGE = """Usage: scripts/maintenance.py verify-semantic-cache
+USAGE = """Usage: scripts/maintenance.py check semantic-cache
 
 Verifies Qdrant authentication and confirms that two non-identical,
 semantically similar prompts reuse one cached LiteLLM response.
@@ -34,7 +34,7 @@ def main() -> None:
         print(USAGE, end="")
         return
     if len(sys.argv) > 1:
-        fail("verify-semantic-cache accepts no command-line arguments", 2)
+        fail("check semantic-cache accepts no command-line arguments", 2)
 
     running = set(
         compose_capture(

@@ -1,5 +1,7 @@
 # DNS entries
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 An on-prem deployment needs internal DNS records for the stack's public
@@ -15,7 +17,7 @@ resolved values, never the defaults shown below, in the DNS records and the
 certificate SANs:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 env | grep -E '^(STACK_DOMAIN|[A-Z_]+_HOST)=' | sort
 ```
 
@@ -29,12 +31,12 @@ name.
 
 | Variable | Default name | Needed for | Used by |
 | --- | --- | --- | --- |
-| `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
-| `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
+| <span class="profile profile-prod">prod</span> `LITELLM_PROD_HOST` | `llm.${STACK_DOMAIN}` | `prod` profile | API clients and the production admin UI; also the image URL in LiteLLM emails (`EMAIL_LOGO_URL`) |
+| <span class="profile profile-dev">dev</span> `LITELLM_DEV_HOST` | `llm-dev.${STACK_DOMAIN}` | `dev` profile | API clients and the development admin UI |
 | `GRAFANA_HOST` | `grafana.${STACK_DOMAIN}` | Always (core stack) | Operators using Grafana |
-| `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
-| `OPENWEBUI_HOST` | `chat.${STACK_DOMAIN}` | `openwebui` profile | People chatting through Open WebUI |
-| `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
+| <span class="profile profile-lens">lens</span> `LENS_HOST` | `lens.${STACK_DOMAIN}` | `lens` profile | Users of LiteLLM Lens |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_HOST` | `chat.${STACK_DOMAIN}` | `openwebui` profile | People chatting through Open WebUI |
+| <span class="profile profile-docs">docs</span> `DOCS_HOST` | `gateway-deployment-docs.${STACK_DOMAIN}` | `docs` profile | Readers of the deployment's documentation site |
 
 The `prod`, `dev`, and `GRAFANA_HOST` variables are required in `.env`:
 Compose refuses to render without them. The others are set in `.env.optional`
@@ -91,7 +93,7 @@ Print zone-file lines for the stack host from the configured names. Replace
 you do not run:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 STACK_IP=10.0.0.10   # the stack host's private IP
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST" \
   "$LENS_HOST" "$OPENWEBUI_HOST" "$DOCS_HOST"; do
@@ -110,7 +112,7 @@ containers must resolve through DNS.
 From a client machine, every stack name must resolve to the stack host:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"
+eval "$(python3 scripts/maintenance.py env)"
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST"; do
   getent hosts "$name" 2>/dev/null || dscacheutil -q host -a name "$name"
 done

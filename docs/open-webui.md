@@ -1,5 +1,7 @@
 # Open WebUI
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 [Open WebUI](https://docs.openwebui.com/) is a chat interface for people who
@@ -109,7 +111,7 @@ services you do not trust to that network.
    [extraction tool](#tools). Use the LiteLLM admin UI, or run:
 
    ```sh
-   eval "$(python3 scripts/maintenance.py stack-env)"
+   eval "$(python3 scripts/maintenance.py env)"
    curl --fail -sS "https://$LITELLM_PROD_HOST/key/generate" \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
      -d '{"key_alias": "open-webui", "models": ["claude-router"], "max_budget": 200, "budget_duration": "30d",
@@ -202,7 +204,7 @@ a chat request does:
 - Open WebUI forwards the signed-in user, so the gateway records each call
   against that person, as in [User forwarding](#user-forwarding).
 - Xberg fetches remote URLs under its
-  [egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+  [egress policy](xberg-egress-policy.md).
   Every approved user can make it fetch a page, so keep that policy strict.
 
 **Web pages.** A chat reads a web page in one of two ways:
@@ -217,7 +219,7 @@ With both web search and the Xberg tool on, the model usually picks
 as Open WebUI's external web loader.
 
 Open WebUI's page fetches go through Xberg's
-[egress policy](search-extraction-and-caching.md#xberg-egress-policy), set in
+[egress policy](xberg-egress-policy.md), set in
 `compose.optional.yml`:
 
 - `HTTP_PROXY` and `HTTPS_PROXY` send them to `xberg-egress-proxy`. Squid
@@ -288,25 +290,6 @@ to **Default** under **Admin Panel → Settings → Documents**. To change the
 engine for new deployments, edit the `CONTENT_EXTRACTION_ENGINE` and
 `EXTERNAL_DOCUMENT_LOADER_*` lines in `compose.optional.yml`.
 
-### Settings owned by the database
-
-Open WebUI reads its tool, web-search, and connection settings from the
-environment only on its **first** start. After that, the database wins, and
-editing `compose.optional.yml` changes nothing on a running instance. Change
-them in the Admin Panel:
-
-| Setting | Admin Panel |
-| --- | --- |
-| Web search engine and SearXNG URL | **Settings → Web Search** |
-| Xberg tool server, its key, and who may use it | **Settings → Integrations → Tools** |
-| Gateway key for models | **Settings → Connections** |
-| Content extraction engine and its URL | **Settings → Documents** |
-
-To rotate `OPENWEBUI_LITELLM_API_KEY`, generate a new key with the same models
-and MCP grant, set it in `.env.optional`, and enter it under both
-**Connections** and **Integrations → Tools**. Then check that models and tools
-still load, and delete the old key.
-
 ## Data protection
 
 | Data | Where | Notes |
@@ -334,13 +317,32 @@ to `false` in `compose.optional.yml` if your policy forbids it.
 The `openwebui` Prometheus target exists only while the `openwebui` service
 resolves, so stopping the profile raises no alert.
 
+### Settings owned by the database
+
+Open WebUI reads its tool, web-search, and connection settings from the
+environment only on its **first** start. After that, the database wins, and
+editing `compose.optional.yml` changes nothing on a running instance. Change
+them in the Admin Panel:
+
+| Setting | Admin Panel |
+| --- | --- |
+| Web search engine and SearXNG URL | **Settings → Web Search** |
+| Xberg tool server, its key, and who may use it | **Settings → Integrations → Tools** |
+| Gateway key for models | **Settings → Connections** |
+| Content extraction engine and its URL | **Settings → Documents** |
+
+To rotate `OPENWEBUI_LITELLM_API_KEY`, generate a new key with the same models
+and MCP grant, set it in `.env.optional`, and enter it under both
+**Connections** and **Integrations → Tools**. Then check that models and tools
+still load, and delete the old key.
+
 ### Back up and restore
 
 Open WebUI state is the `openwebui` database, the `openwebui-data` volume,
 and `OPENWEBUI_SECRET_KEY`.
 
-`./scripts/maintenance.py backup` dumps the `openwebui` database with the
-LiteLLM databases whenever it exists, and `./scripts/maintenance.py restore`
+`./scripts/maintenance.py db backup` dumps the `openwebui` database with the
+LiteLLM databases whenever it exists, and `./scripts/maintenance.py db restore`
 restores it as the `openwebui` role; see
 [Back up and restore the databases](backup-and-restore.md). Keep
 `OPENWEBUI_SECRET_KEY` with your other secrets.
@@ -361,7 +363,7 @@ docker compose --env-file .env --env-file .env.optional --profile prod --profile
 ```
 
 To restore, stop `openwebui`, restore the database with
-`./scripts/maintenance.py restore` (or this manual dump with
+`./scripts/maintenance.py db restore` (or this manual dump with
 `pg_restore --clean --if-exists --no-owner --role openwebui -U "${PG_USER:-litellm}" -d openwebui`),
 extract the archive into the emptied volume, and start the service with the
 same `OPENWEBUI_SECRET_KEY`.
@@ -443,7 +445,7 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | **Xberg extraction** is missing or lists no tools | The key lacks the MCP grant: check `object_permission` in `GET /key/info`, then press **Verify Connection** on the connection under **Admin Panel → Settings → Integrations → Tools** |
 | The model never calls a tool | The model does not support tool calling: try **Function Calling** **Legacy** in the chat's advanced parameters, or another model |
 | Every reply is a fixed "mock response", Xberg is never called, and attached files are ignored | The chat uses a mock model, such as a `test-model` with `mock_response` added in the LiteLLM Admin UI. It makes no provider call, so it cannot call tools or read files. Choose a region-locked provider model from `.env`; the Xberg tool and upload extraction need nothing else |
-| The Xberg tool returns `ssrf_policy_violation` or `error sending request` | The URL is `http://`, an internal or private address, or a denied domain, or the egress proxy cannot reach the site: check `docker compose logs xberg-egress-proxy` for `TCP_DENIED` or a `503`, and see [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy) |
+| The Xberg tool returns `ssrf_policy_violation` or `error sending request` | The URL is `http://`, an internal or private address, or a denied domain, or the egress proxy cannot reach the site: check `docker compose logs xberg-egress-proxy` for `TCP_DENIED` or a `503`, and see [Xberg egress policy](xberg-egress-policy.md) |
 | A web page fails to load with `fetch_url`, `#`, or **Attach Webpage**, or loads as Squid's "The requested URL could not be retrieved" page | The URL is `http://`, an internal or private address, or a denied domain, or the proxy cannot reach the site: check `docker compose logs xberg-egress-proxy` for `TCP_DENIED` or a `503`. If no request reaches the proxy, check that **Trust Proxy Environment** is on under **Admin Panel → Settings → Web Search** |
 | Web search returns nothing | `docker compose logs searxng`; check the SearXNG URL under **Admin Panel → Settings → Web Search** |
 | An upload fails with `Error loading document` | `docker compose logs openwebui-xberg`. A file larger than `XBERG_MAX_REQUEST_BODY_BYTES` is refused; if `openwebui-xberg` is down, start it with the profile |

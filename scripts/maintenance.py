@@ -17,6 +17,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Callable
 
 from maintenance_common import (
     LOG,
@@ -41,152 +42,95 @@ from maintenance_contracts import (
     validate_repository_contracts,
 )
 import xberg_allowlist as xberg_allowlist_module
-from commands import BY_NAME, COMMANDS, LEGACY_SCRIPTS
+from commands import ALIASES, BY_NAME, COMMANDS, GROUP_NAMES, GROUPS, LEGACY_SCRIPTS, Command
 
-USAGE = """Usage: scripts/maintenance.py COMMAND [OPTIONS]
-
-Central maintenance entry point for the LiteLLM stack.
-
-Commands:
-  doctor
-      Validate required scripts, Python syntax, Docker Compose, and both profiles.
-
-  up [--profile NAME]... [UP_OPTIONS]
-      Run doctor, then start the stack with `docker compose up`. Each
-      --profile is passed to Compose; every other option goes to `up`
-      unchanged, for example: up --profile prod -d --wait
-
-  stop [STOP_OPTIONS]
-      Stop every container of the stack, whichever profiles started it,
-      without removing anything. Start again with `up`.
-
-  down [DOWN_OPTIONS]
-      Remove every container and network of the stack, whichever profiles
-      started it. Named data volumes stay unless you pass --volumes, which
-      deletes all of the stack's data.
-
-  status
-      Show all Compose containers and their current state.
-
-  stack-env
-      Print STACK_DOMAIN and every public *_HOST resolved from .env and
-      .env.optional as shell exports, for example:
-      eval "$(./scripts/maintenance.py stack-env)"
-
-  game-day-preflight [--env-file FILE] [--optional-env-file FILE]
-      Validate all Compose profiles and the static safety contracts required
-      before executing the operations game-day drills.
-
-  security-scan [--all | --services LIST] [--enforce] [--project NAME]
-      Scan running image digests with pinned Trivy, correlate CISA KEV, retain
-      private reports, and publish aggregate node-exporter textfile metrics.
-
-  sbom [--all | --services LIST] [--refresh] [--project NAME]
-      Generate private CycloneDX SBOMs and licence evidence for new running
-      image digests (registry and locally built), plus a stack-level SBOM that
-      links them. Existing digests are reused unless --refresh is given.
-
-  security-schedule install|uninstall|status [OPTIONS]
-      Manage the Linux systemd timer for the nightly scan. Installation and
-      removal require root; the scanner itself runs as a non-root account.
-
-  backup
-      Run the logical database backup. Partial backups are published for
-      recovery but exit nonzero and never trigger retention pruning.
-      Configure BACKUP_DIR and BACKUP_RETENTION_DAYS through the environment.
-
-  restore --confirm-restore BACKUP_DIRECTORY
-      Restore a complete or partial backup into stopped application services.
-      The explicit confirmation is enforced by the restore tool itself.
-
-  upgrade-check --candidate-image IMAGE_REF [--pull]
-      Validate an immutable candidate image without touching live services.
-
-  upgrade-prepare [--skip-backup] [--services LIST]
-      Capture current image/config rollback state and, by default, a database
-      backup immediately before changing the pinned LiteLLM image.
-
-  pre-upgrade --candidate-image IMAGE_REF [--pull] [--skip-backup]
-              [--services LIST]
-      Run upgrade-check and then upgrade-prepare as one fail-fast workflow.
-
-  upgrade-verify [--only LIST | --skip LIST | --list]
-      Run the post-upgrade regression suite.
-
-  post-upgrade [--only LIST | --skip LIST]
-      Alias for upgrade-verify, intended for the deployment runbook.
-
-  rollback --confirm-rollback --mode image-only|restore-db [OPTIONS]
-      Run the validated rollback workflow. All confirmation, state, backup,
-      drift, and service-selection options are delegated unchanged.
-
-  xberg-allowlist render|check|apply
-      Manage Xberg's outbound policy (denylist or allowlist mode) from the
-      single source security/xberg-destinations.toml. render rewrites the SSRF
-      policy, resolver, and Squid files from it; check fails when they differ;
-      apply renders, then recreates the running xberg-dns, xberg-egress-proxy,
-      and xberg containers, which read their configuration only at startup.
-
-  xberg-denylist update|status
-      update downloads the [[deny_list]] lists (adult content and computer
-      gaming by default) over HTTPS, validates every entry, writes them to
-      security/xberg-denylists/, and restarts a running xberg-dns. Run it
-      before the first start in denylist mode and regularly afterwards.
-      status shows the lists in use.
-
-  lens secrets|status|smoke [OPTIONS]
-      Operate the optional LiteLLM Lens profile: generate missing secrets,
-      check Lens and the gateway connection, or send and read back one trace.
-
-  security-scheduler [SCAN_OPTIONS]
-      Run the scan and SBOM jobs on their schedule; the image-security
-      monitor container runs this.
-
-  gateway-modules [--pull]
-      Import litellm/modules and resolve every configured modules.* reference
-      in both pinned gateway images.
-
-  verify-pgvector | verify-semantic-cache
-      Check the development vector store or semantic cache end to end.
-
-  coding-router-compare [OPTIONS]
-      Compare claude-router classifiers on a labelled prompt set.
-
-  fetch-dashboards
-      Fetch the pinned upstream Grafana dashboards.
-
-  gpu-host-ca-bundle [OPTIONS]
-      Build the CA bundle the gateways trust for the remote GPU host.
-
-  docs build|serve|site|stage|versions|verify-private|human-status|human-stamp [OPTIONS]
-      Preview, build, and stage the documentation site.
-
-  release prepare|tag|verify-changelog [OPTIONS]
-      Cut a release in a fixed order (docs/development-workflow.md).
-
-  migrate-layout
-      Move runtime state left at the repository root by releases before
-      var/ (logs, backups, upgrade-state, security-*) into var/. Stop
-      node-exporter and image-security-monitor first, and reinstall the
-      security-schedule timer afterwards if one is installed.
-
-  help
-      Show this help text. `COMMAND --help` shows a tool's own options.
-"""
+HELP_FLAGS = {"-h", "--help"}
+PROGRAM = "scripts/maintenance.py"
+# Built-in commands that pass their other options to Compose.
+COMPOSE_PASSTHROUGH = {"up", "stop", "down"}
 
 # The entry point and the old paths, which must stay executable; the command
 # modules only need to compile.
 SCRIPTS = ("maintenance.py", *LEGACY_SCRIPTS)
 
 
+def entry_lines(command: Command) -> list[str]:
+    return [f"  {' '.join(filter(None, (command.name, command.synopsis)))}", f"      {command.summary}"]
+
+
+def main_help() -> str:
+    lines = [
+        f"Usage: {PROGRAM} COMMAND [OPTIONS]",
+        f"       {PROGRAM} GROUP ACTION [OPTIONS]",
+        "",
+        "Central maintenance entry point for the LiteLLM stack.",
+        "",
+        "Commands:",
+    ]
+    for command in COMMANDS:
+        if command.group is None:
+            lines += entry_lines(command)
+    for group in GROUPS:
+        lines += ["", f"{group.name}: {group.summary}"]
+        for command in COMMANDS:
+            if command.group == group.name:
+                lines += entry_lines(command)
+    lines += [
+        "",
+        "`COMMAND --help`, `GROUP --help`, or `help GROUP` shows more. The names",
+        "commands had before they were grouped (backup, upgrade-check, ...) still work.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def group_help(name: str) -> str:
+    group = next(group for group in GROUPS if group.name == name)
+    lines = [f"Usage: {PROGRAM} {name} ACTION [OPTIONS]", "", group.summary, "", "Actions:"]
+    for command in COMMANDS:
+        if command.group == name:
+            lines += entry_lines(command)
+    lines += ["", f"`{name} ACTION --help` shows an action's own options.", ""]
+    return "\n".join(lines)
+
+
+def command_help(command: Command) -> str:
+    """The help of a built-in command; a tool prints its own."""
+    text = f"Usage: {PROGRAM} {' '.join(filter(None, (command.name, command.synopsis)))}\n\n"
+    text += (command.description or command.summary) + "\n"
+    if command.name in COMPOSE_PASSTHROUGH:
+        text += f"\nRun `docker compose {command.name} --help` for the Compose options it passes on.\n"
+    return text
+
+
 def usage(stream: object = sys.stdout) -> None:
-    print(USAGE, file=stream, end="")
+    print(main_help(), file=stream, end="")
 
 
-def usage_error(message: str) -> None:
+def usage_error(message: str, help_text: str | None = None) -> None:
     LOG.error(f"ERROR: {message}\n")
-    usage(sys.stderr)
+    print(help_text or main_help(), file=sys.stderr, end="")
     raise SystemExit(2)
+
+
+def resolve(arguments: list[str]) -> tuple[Command | None, str | None, list[str]]:
+    """Return (command, group, remaining arguments) for a command line.
+
+    The group is set, and the command None, when the arguments name a group
+    but none of its actions. An old command name resolves to the command it
+    now names.
+    """
+    if not arguments:
+        return None, None, []
+    first, rest = arguments[0], arguments[1:]
+    if first in GROUP_NAMES:
+        if rest and f"{first} {rest[0]}" in BY_NAME:
+            return BY_NAME[f"{first} {rest[0]}"], None, rest[1:]
+        return None, first, rest
+    command = BY_NAME.get(ALIASES.get(first, first))
+    if command is None or (command.group is not None and first not in ALIASES):
+        return None, None, arguments
+    return command, None, rest
 
 
 def require_script(name: str) -> Path:
@@ -199,8 +143,8 @@ def require_script(name: str) -> Path:
 
 
 def invoke(command: str, arguments: list[str]) -> None:
-    """Run another subcommand in its own process, as one workflow step."""
-    result = run_python_script(require_script("maintenance.py"), [command, *arguments], cwd=Path.cwd())
+    """Run another command in its own process, as one workflow step."""
+    result = run_python_script(require_script("maintenance.py"), [*command.split(), *arguments], cwd=Path.cwd())
     if result.returncode:
         raise SystemExit(result.returncode)
 
@@ -214,7 +158,8 @@ def doctor() -> None:
         except SyntaxError:
             fail(f"scripts/{script} has invalid Python syntax")
         LOG.info(f"PASS: scripts/{script} is executable and has valid Python syntax")
-    for command in sorted({command.module for command in COMMANDS}):
+    tools = sorted({command.module for command in COMMANDS if command.module})
+    for command in tools:
         path = SCRIPTS_DIR / "commands" / f"{command}.py"
         if not path.is_file() or path.is_symlink():
             fail(f"command module is missing or unsafe: scripts/commands/{command}.py")
@@ -222,7 +167,7 @@ def doctor() -> None:
             compile(path.read_text(encoding="utf-8"), str(path), "exec")
         except SyntaxError:
             fail(f"scripts/commands/{command}.py has invalid Python syntax")
-    LOG.info(f"PASS: all {len(COMMANDS)} subcommands have a valid command module")
+    LOG.info(f"PASS: all {len(tools)} tool commands have a valid command module")
     pending = legacy_runtime_dirs(ROOT)
     if pending:
         fail(
@@ -293,7 +238,7 @@ def migrate_layout(arguments: list[str]) -> None:
     if INSTALLED_SCAN_UNIT.is_file() and f"{ROOT}/security-" in INSTALLED_SCAN_UNIT.read_text(encoding="utf-8"):
         LOG.warning(
             "WARNING: the installed image-security timer still names the old folders; reinstall it: "
-            "sudo ./scripts/maintenance.py security-schedule install"
+            "sudo ./scripts/maintenance.py security schedule install"
         )
     LOG.info("NEXT: docker compose up -d " + " ".join(RUNTIME_MOUNTING_SERVICES) + " (with their profiles) to mount var/")
 
@@ -339,7 +284,7 @@ def require_xberg_denylists() -> None:
     if xberg_allowlist_module.list_zone_status(ROOT) is None:
         fail(
             "Xberg runs in denylist mode but its deny lists are not downloaded; "
-            "run `python3 scripts/maintenance.py xberg-denylist update` first"
+            "run `./scripts/maintenance.py xberg denylist update` first"
         )
 
 
@@ -421,19 +366,19 @@ def pre_upgrade(arguments: list[str]) -> None:
             services = arguments[index + 1]
             index += 2
         else:
-            usage_error(f"unsupported pre-upgrade option: {arg}")
+            usage_error(f"unsupported upgrade preflight option: {arg}")
     if not candidate:
-        usage_error("pre-upgrade requires --candidate-image")
+        usage_error("upgrade preflight requires --candidate-image")
     LOG.info("== Candidate compatibility ==")
-    invoke("upgrade-check", ["--candidate-image", candidate, *(["--pull"] if pull else [])])
+    invoke("upgrade check", ["--candidate-image", candidate, *(["--pull"] if pull else [])])
     LOG.info("\n== Rollback-point preparation ==")
-    invoke("upgrade-prepare",
+    invoke("upgrade prepare",
            [*(["--skip-backup"] if skip_backup else []), *(["--services", services] if services else [])])
 
 
-def xberg_allowlist(arguments: list[str]) -> None:
+def xberg_policy(arguments: list[str]) -> None:
     if len(arguments) != 1 or arguments[0] not in {"render", "check", "apply"}:
-        usage_error("xberg-allowlist requires exactly one of: render, check, apply")
+        usage_error("xberg policy requires exactly one of: render, check, apply")
     action = arguments[0]
     if action == "check":
         failures = xberg_allowlist_module.drift_failures(ROOT)
@@ -467,7 +412,7 @@ def xberg_allowlist(arguments: list[str]) -> None:
 
 def xberg_denylist(arguments: list[str]) -> None:
     if len(arguments) != 1 or arguments[0] not in {"update", "status"}:
-        usage_error("xberg-denylist requires exactly one of: update, status")
+        usage_error("xberg denylist requires exactly one of: update, status")
     try:
         policy = xberg_allowlist_module.load_policy(ROOT)
     except xberg_allowlist_module.DestinationError as error:
@@ -476,7 +421,7 @@ def xberg_denylist(arguments: list[str]) -> None:
         status = xberg_allowlist_module.list_zone_status(ROOT)
         LOG.info(f"Xberg egress mode: {policy.mode}")
         if status is None:
-            LOG.info("WARNING: no deny lists are downloaded; run `xberg-denylist update`")
+            LOG.info("WARNING: no deny lists are downloaded; run `xberg denylist update`")
             return
         LOG.info(f"Deny lists built {status.get('generated')}: {status.get('entries')} names")
         for item in status.get("lists", []):
@@ -535,47 +480,74 @@ def stop_or_down(action: str, arguments: list[str]) -> None:
         raise SystemExit(result.returncode)
 
 
+def no_arguments(name: str, action: Callable[[], None]) -> Callable[[list[str]], None]:
+    def run(arguments: list[str]) -> None:
+        if arguments:
+            usage_error(f"{name} accepts no additional arguments")
+        action()
+
+    return run
+
+
+def status() -> None:
+    require_docker()
+    compose(["ps", "--all"])
+
+
+BUILTINS: dict[str, Callable[[list[str]], None]] = {
+    "up": up,
+    "stop": lambda arguments: stop_or_down("stop", arguments),
+    "down": lambda arguments: stop_or_down("down", arguments),
+    "status": no_arguments("status", status),
+    "doctor": no_arguments("doctor", doctor),
+    "env": no_arguments("env", lambda: sys.stdout.write(stack_env_exports())),
+    "upgrade preflight": pre_upgrade,
+    "xberg policy": xberg_policy,
+    "xberg denylist": xberg_denylist,
+    "migrate-layout": migrate_layout,
+}
+
+
+def show_help(topic: list[str]) -> None:
+    """`help`, `help GROUP`, or `help COMMAND` for a built-in command."""
+    if not topic:
+        usage()
+        return
+    command, group, rest = resolve(topic)
+    if group is not None and not rest:
+        sys.stdout.write(group_help(group))
+    elif command is not None and command.module is None and not rest:
+        sys.stdout.write(command_help(command))
+    else:
+        usage_error(f"no help for: {' '.join(topic)}")
+
+
 def main() -> None:
     args = sys.argv[1:]
-    command = args.pop(0) if args else "help"
-    if command in {"help", "-h", "--help"}:
-        if args:
-            usage_error("help accepts no additional arguments")
-        usage()
-    elif command == "doctor":
-        if args:
-            usage_error("doctor accepts no additional arguments")
-        doctor()
-    elif command == "up":
-        up(args)
-    elif command in {"stop", "down"}:
-        stop_or_down(command, args)
-    elif command == "status":
-        if args:
-            usage_error("status accepts no additional arguments")
-        require_docker()
-        compose(["ps", "--all"])
-    elif command == "stack-env":
-        if args:
-            usage_error("stack-env accepts no additional arguments")
-        sys.stdout.write(stack_env_exports())
-    elif command == "pre-upgrade":
-        pre_upgrade(args)
-    elif command == "xberg-allowlist":
-        xberg_allowlist(args)
-    elif command == "xberg-denylist":
-        xberg_denylist(args)
-    elif command == "migrate-layout":
-        migrate_layout(args)
-    else:
-        usage_error(f"unknown command: {command}")
+    if not args or args[0] == "help" or args[0] in HELP_FLAGS:
+        show_help(args[1:])
+        return
+    command, group, rest = resolve(args)
+    if group is not None:
+        if not rest or rest[0] in HELP_FLAGS:
+            sys.stdout.write(group_help(group))
+            return
+        usage_error(f"unknown {group} action: {rest[0]}", group_help(group))
+    if command is None:
+        usage_error(f"unknown command: {args[0]}")
+    assert command is not None
+    if any(arg in HELP_FLAGS for arg in rest):
+        # Before anything else runs: `up --help` must not run doctor or Compose.
+        sys.stdout.write(command_help(command))
+        return
+    BUILTINS[command.name](rest)
 
 
 def run_command(name: str, arguments: list[str]) -> None:
     """Run one tool from scripts/commands/ in this process.
 
     The tool sees `maintenance.py NAME` as its program name and its own
-    options as sys.argv[1:], and logs to logs/<module>.log.
+    options as sys.argv[1:], and logs to var/logs/<module>.log.
     """
     module = importlib.import_module(f"commands.{BY_NAME[name].module}")
     sys.argv = [f"{sys.argv[0]} {name}", *arguments]
@@ -589,9 +561,16 @@ def run_command(name: str, arguments: list[str]) -> None:
 
 
 def entry() -> None:
-    command = sys.argv[1] if len(sys.argv) > 1 else "help"
-    if command in BY_NAME:
-        run_command(command, sys.argv[2:])
+    args = sys.argv[1:]
+    if len(args) > 1 and args[0] == "help":
+        # `help TOOL` is the tool's own --help.
+        command, _, rest = resolve(args[1:])
+        if command is not None and command.module and not rest:
+            run_command(command.name, ["--help"])
+            return
+    command, _, rest = resolve(args)
+    if command is not None and command.module:
+        run_command(command.name, rest)
     else:
         run_main(main)
 

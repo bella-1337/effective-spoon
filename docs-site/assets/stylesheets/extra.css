@@ -479,3 +479,34 @@ body {
   cursor: progress;
   opacity: 0.6;
 }
+
+/* Profile badges: which Compose profile a page, section, or bullet applies
+   to (docs/documentation-site.md#profile-badges). Plain text on GitHub. */
+:root,
+[data-md-color-scheme="default"] {
+  --profile-prod: #be123c;
+  --profile-dev: #b45309;
+  --profile-optional: #6d28d9;
+}
+[data-md-color-scheme="slate"] {
+  --profile-prod: #fb7185;
+  --profile-dev: #fbbf24;
+  --profile-optional: #a78bfa;
+}
+.md-typeset .profile {
+  --profile-color: var(--profile-optional);
+  display: inline-block;
+  margin-right: 0.25rem;
+  padding: 0 0.45rem;
+  border: 0.05rem solid var(--profile-color);
+  border-radius: 1rem;
+  color: var(--profile-color);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+}
+.md-typeset .profile-prod { --profile-color: var(--profile-prod); }
+.md-typeset .profile-dev { --profile-color: var(--profile-dev); }

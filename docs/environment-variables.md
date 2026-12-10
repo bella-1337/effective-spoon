@@ -1,5 +1,7 @@
 # Environment variable reference
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 This document is the operator reference for configuration accepted by the
 LiteLLM stack. Copy `.env.example` to `.env` for the core stack. When enabling
 LiteLLM Lens, Open WebUI, or the image-security monitor, also copy
@@ -26,26 +28,26 @@ units such as `30s`, `15m`, or `15d`.
 | Variable | Requirement / default | Format | Description and guidance |
 | --- | --- | --- | --- |
 | `COMPOSE_PROJECT_NAME` | Optional: `litellm-stack` | Docker Compose project name | Prefixes containers, networks, and volumes and is used by image-security inventory. Changing it creates a logically separate stack and new named volumes. Use lowercase letters, digits, hyphens, and underscores. |
-| `STACK_TIMEZONE` | Optional: `Europe/Berlin` | IANA timezone | Central European local time with automatic CET/CEST daylight-saving transitions. Used by the image-security scheduler. Keep an IANA region name rather than fixed `CET`, which cannot represent all civil-time transitions safely. |
+| <span class="profile profile-security">security</span> `STACK_TIMEZONE` | Optional: `Europe/Berlin` | IANA timezone | Central European local time with automatic CET/CEST daylight-saving transitions. Used by the image-security scheduler. Keep an IANA region name rather than fixed `CET`, which cannot represent all civil-time transitions safely. |
 | `LOG_MAX_SIZE` | Optional: `10m` | Docker size | Maximum size of one container JSON log file before rotation. Lower values reduce disk spikes; higher values retain more local troubleshooting context. |
 | `LOG_MAX_FILE` | Optional: `3` | Positive integer | Number of rotated JSON log files retained per container. Total upper bound is approximately `LOG_MAX_SIZE * LOG_MAX_FILE` per container. |
 | `DOCKER_SOCKET_PROXY_LOG_LEVEL` | Optional: `warning` | `debug`, `info`, `warning`, `error`, or `critical` | Shared log level for the restricted Docker socket proxies. Avoid `debug` in routine production because it increases noise and may reveal operational metadata. |
 | `TRAEFIK_TLS_CERT_FILE` | Optional: `./traefik/certs/litellm-stack.pem` | Host file path | Certificate chain delivered to the on-prem host. The file is bind-mounted read-only as `/certs/tls.crt`. Use an absolute path when the certificate delivery agent writes outside the repository. Include intermediates in server-first order when required by the issuing CA. |
 | `TRAEFIK_TLS_KEY_FILE` | Optional: `./traefik/certs/litellm-stack-key.pem` | Host file path; secret | Private key matching the delivered certificate. Restrict host permissions to the deployment account and Docker daemon. Never commit or copy it into images. The file is bind-mounted read-only as `/certs/tls.key`. |
-| `STACK_DOMAIN` | Required; example: `example.test` | DNS domain | Base domain of the deployment. Every public `*_HOST` example value is `<service>.${STACK_DOMAIN}`, so a new environment normally changes only this value. Docker Compose and the maintenance scripts expand the reference identically; Compose refuses to render without it. Use a domain you control and can issue certificates for; `.test` is reserved for local testing. Print every resolved hostname with `python3 scripts/maintenance.py stack-env`. |
-| `LITELLM_PROD_HOST` | Required; example: `llm.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the production-profile LiteLLM proxy. It must be covered by the TLS certificate. Do not include a scheme or path. |
-| `LITELLM_DEV_HOST` | Required; example: `llm-dev.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the development-profile LiteLLM proxy. It must be covered by the TLS certificate. |
+| `STACK_DOMAIN` | Required; example: `example.test` | DNS domain | Base domain of the deployment. Every public `*_HOST` example value is `<service>.${STACK_DOMAIN}`, so a new environment normally changes only this value. Docker Compose and the maintenance scripts expand the reference identically; Compose refuses to render without it. Use a domain you control and can issue certificates for; `.test` is reserved for local testing. Print every resolved hostname with `python3 scripts/maintenance.py env`. |
+| <span class="profile profile-prod">prod</span> `LITELLM_PROD_HOST` | Required; example: `llm.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the production-profile LiteLLM proxy. It must be covered by the TLS certificate. Do not include a scheme or path. |
+| <span class="profile profile-dev">dev</span> `LITELLM_DEV_HOST` | Required; example: `llm-dev.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the development-profile LiteLLM proxy. It must be covered by the TLS certificate. |
 | `GRAFANA_HOST` | Required; example: `grafana.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and root URL of Grafana, the default dashboard and alerting UI. It must be covered by the TLS certificate. Changing it can invalidate generated links and browser sessions. |
-| `DOCS_HOST` | Optional: `gateway-deployment-docs.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `docs` profile: public Traefik hostname of the [documentation site](documentation-site.md#serve-the-site-from-the-stack) built into the `docs` image. It must be covered by the TLS certificate. The site has no sign-in, so anyone who can reach Traefik can read it. Export `STACK_REPOSITORY_REVISION` before building the image so the pages name the deployed commit; see [Documentation site](documentation-site.md#serve-the-site-from-the-stack). |
-| `LENS_HOST` | Optional: `lens.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `lens` profile: public Traefik hostname of LiteLLM Lens (`LENS_PUBLIC_URL`) and the trace upload address the gateways show to agent exporters (`LITELLM_LENS_PUBLIC_URL`). It must be covered by the TLS certificate and reachable by the agents that send traces. Changing it invalidates Lens browser sessions and the address in existing agent configurations. |
-| `OPENWEBUI_HOST` | Optional: `chat.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `openwebui` profile: public Traefik hostname of Open WebUI (`WEBUI_URL` and its CORS origin). It must be covered by the TLS certificate. Changing it signs users out, because Open WebUI's secure cookies belong to the old name. |
+| <span class="profile profile-docs">docs</span> `DOCS_HOST` | Optional: `gateway-deployment-docs.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `docs` profile: public Traefik hostname of the [documentation site](documentation-site.md#serve-the-site-from-the-stack) built into the `docs` image. It must be covered by the TLS certificate. The site has no sign-in, so anyone who can reach Traefik can read it. Export `STACK_REPOSITORY_REVISION` before building the image so the pages name the deployed commit; see [Documentation site](documentation-site.md#serve-the-site-from-the-stack). |
+| <span class="profile profile-lens">lens</span> `LENS_HOST` | Optional: `lens.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `lens` profile: public Traefik hostname of LiteLLM Lens (`LENS_PUBLIC_URL`) and the trace upload address the gateways show to agent exporters (`LITELLM_LENS_PUBLIC_URL`). It must be covered by the TLS certificate and reachable by the agents that send traces. Changing it invalidates Lens browser sessions and the address in existing agent configurations. |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_HOST` | Optional: `chat.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `openwebui` profile: public Traefik hostname of Open WebUI (`WEBUI_URL` and its CORS origin). It must be covered by the TLS certificate. Changing it signs users out, because Open WebUI's secure cookies belong to the old name. |
 
 Public hostnames have no hard-coded fallback in the Compose files or scripts.
 Keep the `${STACK_DOMAIN}` reference to follow the naming convention, or replace
 an individual value with a full hostname (no scheme, port, or path) when a
 service needs a name outside that domain. The optional-profile hostnames are
 read from `.env.optional` and default to the `.env.optional.example` values, so
-they also follow `STACK_DOMAIN` unless overridden. `game-day-preflight` fails
+they also follow `STACK_DOMAIN` unless overridden. `check game-day` fails
 when a rendered Traefik `Host()` rule is not a valid DNS hostname, for example
 `llm.` from an empty `STACK_DOMAIN`.
 
@@ -93,7 +95,7 @@ locations, model-name aliases, and provider-side controls are in
 | `CLAUDE_ROUTER_SESSION_AFFINITY` | Optional: `false` | `true` or `false` | Keeps a conversation that sends a `session_id` on one model and deployment, so provider prompt caches are reused. |
 | `CLAUDE_ROUTER_STALL_ESCALATION` | Optional: `false` | `true` or `false` | Moves an agent task up one tier when its recent tool calls repeat or fail. Cannot be combined with `CLAUDE_ROUTER_SESSION_AFFINITY`. |
 | `CODING_ROUTER_DEFAULT_MODEL` | Must be empty | — | Renamed to `CLAUDE_ROUTER_DEFAULT_MODEL`. A value stops both gateways with a message to rename every `CODING_ROUTER_*` setting. |
-| `VERIFY_CHAT_MODEL` | Optional: the first provider model | Configured model name | Model that `./scripts/maintenance.py upgrade-verify` and `./scripts/maintenance.py verify-semantic-cache` send test prompts to. Read by those scripts only, not by the gateways. |
+| `VERIFY_CHAT_MODEL` | Optional: the first provider model | Configured model name | Model that `./scripts/maintenance.py upgrade verify` and `./scripts/maintenance.py check semantic-cache` send test prompts to. Read by those scripts only, not by the gateways. |
 
 ## Corporate branding
 
@@ -118,7 +120,7 @@ Compose passes the Enterprise variables only when they are present in `.env`.
 Delete a line rather than leaving it empty: LiteLLM treats an empty value as
 configured and would, for example, show an empty API docs title. The page title,
 login heading, colours, and fonts have no LiteLLM setting and stay unchanged.
-`game-day-preflight` checks that the logo and favicon values are `https://` URLs
+`check game-day` checks that the logo and favicon values are `https://` URLs
 or files in the read-only `/app/branding` mount, and that the example files are
 image formats LiteLLM can serve.
 
@@ -147,23 +149,23 @@ validating placeholder values.
 | `GRAFANA_DATABASE_USER` | Sensitive; default `grafana_ro`; `.env` | Read-only role consumed by Grafana datasource provisioning. Keep `grafana_ro`; the initialization SQL creates that fixed least-privilege role. |
 | `GRAFANA_DATABASE_PASSWORD` | Secret; URL-safe random string; `.env`, required | Password for Grafana's read-only LiteLLM database role. `grafana-db-init` creates or updates `grafana_ro`. Re-run that job and recreate Grafana when rotating the value. |
 | `PG_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the `litellm_exporter` monitoring role. Rotate through `postgres-init` and recreate `postgres-exporter`. |
-| `PG_VECTOR_PASSWORD` | Secret; URL-safe random string | Password for the isolated pgvector owner. Used by migrations, LiteLLM development, and the pgvector connector. Coordinate database-side and consumer changes. |
-| `PG_VECTOR_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the read-only `vector_exporter` monitoring role. Rotate through `pgvector-access-init` and recreate `pgvector-exporter`. |
-| `PG_VECTOR_API_KEY` | Secret; at least 32 random bytes | Shared authentication key between LiteLLM development and the internal pgvector service. Rotate both services together. |
-| `QDRANT_API_KEY` | Secret; at least 32 random bytes | API key protecting the development Qdrant service. Rotate Qdrant and LiteLLM development together. |
+| <span class="profile profile-dev">dev</span> `PG_VECTOR_PASSWORD` | Secret; URL-safe random string | Password for the isolated pgvector owner. Used by migrations, LiteLLM development, and the pgvector connector. Coordinate database-side and consumer changes. |
+| <span class="profile profile-dev">dev</span> `PG_VECTOR_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the read-only `vector_exporter` monitoring role. Rotate through `pgvector-access-init` and recreate `pgvector-exporter`. |
+| <span class="profile profile-dev">dev</span> `PG_VECTOR_API_KEY` | Secret; at least 32 random bytes | Shared authentication key between LiteLLM development and the internal pgvector service. Rotate both services together. |
+| <span class="profile profile-dev">dev</span> `QDRANT_API_KEY` | Secret; at least 32 random bytes | API key protecting the development Qdrant service. Rotate Qdrant and LiteLLM development together. |
 | `LITELLM_MASTER_KEY` | Secret; `sk-` prefix recommended | Administrative and API authentication key for both LiteLLM profiles. It is also used by the internal pgvector connector. Rotate during a maintenance window and update clients. |
 | `GRAFANA_ADMIN_PASSWORD` | Secret; strong random password; `.env`, required | Initial Grafana administrator password. Grafana persists credentials in its volume, so changing this value does not reset an already initialized administrator; use Grafana's supported reset workflow. |
 | `GRAFANA_SECURITY_SECRET_KEY` | Secret; stable 32+ byte value; `.env`, required | Encrypts Grafana datasource and alerting credentials. Back it up securely. Changing it can make existing encrypted values unreadable. |
 | `SEARXNG_SECRET` | Secret; 32+ random bytes | SearXNG signing secret. Rotation invalidates signed state and existing sessions. |
-| `LITELLM_LENS_SERVICE_TOKEN` | Secret; 32-512 characters; `.env`, required for `lens` profile | Authenticates the LiteLLM gateways' internal requests and spend export to Lens. Both gateways and Lens read it, so it lives in the core environment. Must differ from `LENS_GATEWAY_SECRET` and `LENS_ADMIN_TOKEN`. Rotate on Lens and both gateways together; until all three are recreated, the gateways cannot reach Lens. |
-| `LENS_GATEWAY_SECRET` | Secret; 32-512 characters; `.env`, required for `lens` profile | HMAC key with which the gateways sign each dashboard user's identity for Lens, and with which Lens signs its own analysis calls to the gateway. Anyone holding it can act as any gateway user in Lens. Rotate on Lens and both gateways together; rotation ends embedded Lens sessions. |
-| `LENS_ADMIN_TOKEN` | Secret; 32-512 characters; `lens` profile only | Administrator sign-in for the standalone Lens UI at `https://$LENS_HOST/ui/` and the Lens API. It grants access to every trace. Rotation signs out standalone sessions; agent tracing keys are unaffected. |
-| `LENS_CLICKHOUSE_PASSWORD` | Secret; 32-512 characters; `lens` profile only | Password of the `lens` user in the Lens ClickHouse store. ClickHouse stores it in its volume at first start, so rotate it inside ClickHouse (`ALTER USER lens IDENTIFIED BY ...`) and then recreate `lens-clickhouse` and `lens` with the new value. |
-| `OPENWEBUI_SECRET_KEY` | Secret; 32-512 characters; `openwebui` profile only | Signs Open WebUI sessions (`WEBUI_SECRET_KEY`). Must differ from `OPENWEBUI_DATABASE_PASSWORD`. Rotation signs every user out. |
-| `OPENWEBUI_DATABASE_PASSWORD` | Secret; 32-512 letters, digits, `_`, or `-`; `openwebui` profile only | Password of the `openwebui` PostgreSQL role, which owns only the `openwebui` database. It is part of Open WebUI's `DATABASE_URL`, hence the URL-safe characters. To rotate, change the value and recreate `openwebui-db-init` and `openwebui`: the init job resets the role's password on every run. |
-| `OPENWEBUI_LITELLM_API_KEY` | Secret; LiteLLM virtual key `sk-...`; `openwebui` profile only | Key Open WebUI uses on the production gateway for every user. Create it for Open WebUI alone, limited to the models it may offer, with a budget and rate limits sized for all its users; the preflight rejects `LITELLM_MASTER_KEY`. Grant it `object_permission.mcp_servers: ["xberg"]` for the extraction tool. Letters, digits, `_`, and `-` only. Open WebUI copies it into its database on the first start; to rotate, generate a new key, enter it in the Admin Panel under **Connections** and **Integrations → Tools**, then delete the old key. See [Open WebUI tools](open-webui.md#tools). |
-| `OPENWEBUI_ADMIN_EMAIL` | Sensitive; email address; `openwebui` profile only | First Open WebUI administrator, created only while the Open WebUI database has no users. Later changes do not rename or add an account. |
-| `OPENWEBUI_ADMIN_PASSWORD` | Secret; 16-512 characters; `openwebui` profile only | Password of the first administrator, used only when that account is created. Change it in Open WebUI after the first sign-in; Open WebUI never resets an existing password from this value. |
+| <span class="profile profile-lens">lens</span> `LITELLM_LENS_SERVICE_TOKEN` | Secret; 32-512 characters; `.env`, required for `lens` profile | Authenticates the LiteLLM gateways' internal requests and spend export to Lens. Both gateways and Lens read it, so it lives in the core environment. Must differ from `LENS_GATEWAY_SECRET` and `LENS_ADMIN_TOKEN`. Rotate on Lens and both gateways together; until all three are recreated, the gateways cannot reach Lens. |
+| <span class="profile profile-lens">lens</span> `LENS_GATEWAY_SECRET` | Secret; 32-512 characters; `.env`, required for `lens` profile | HMAC key with which the gateways sign each dashboard user's identity for Lens, and with which Lens signs its own analysis calls to the gateway. Anyone holding it can act as any gateway user in Lens. Rotate on Lens and both gateways together; rotation ends embedded Lens sessions. |
+| <span class="profile profile-lens">lens</span> `LENS_ADMIN_TOKEN` | Secret; 32-512 characters; `lens` profile only | Administrator sign-in for the standalone Lens UI at `https://$LENS_HOST/ui/` and the Lens API. It grants access to every trace. Rotation signs out standalone sessions; agent tracing keys are unaffected. |
+| <span class="profile profile-lens">lens</span> `LENS_CLICKHOUSE_PASSWORD` | Secret; 32-512 characters; `lens` profile only | Password of the `lens` user in the Lens ClickHouse store. ClickHouse stores it in its volume at first start, so rotate it inside ClickHouse (`ALTER USER lens IDENTIFIED BY ...`) and then recreate `lens-clickhouse` and `lens` with the new value. |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_SECRET_KEY` | Secret; 32-512 characters; `openwebui` profile only | Signs Open WebUI sessions (`WEBUI_SECRET_KEY`). Must differ from `OPENWEBUI_DATABASE_PASSWORD`. Rotation signs every user out. |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_DATABASE_PASSWORD` | Secret; 32-512 letters, digits, `_`, or `-`; `openwebui` profile only | Password of the `openwebui` PostgreSQL role, which owns only the `openwebui` database. It is part of Open WebUI's `DATABASE_URL`, hence the URL-safe characters. To rotate, change the value and recreate `openwebui-db-init` and `openwebui`: the init job resets the role's password on every run. |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_LITELLM_API_KEY` | Secret; LiteLLM virtual key `sk-...`; `openwebui` profile only | Key Open WebUI uses on the production gateway for every user. Create it for Open WebUI alone, limited to the models it may offer, with a budget and rate limits sized for all its users; the preflight rejects `LITELLM_MASTER_KEY`. Grant it `object_permission.mcp_servers: ["xberg"]` for the extraction tool. Letters, digits, `_`, and `-` only. Open WebUI copies it into its database on the first start; to rotate, generate a new key, enter it in the Admin Panel under **Connections** and **Integrations → Tools**, then delete the old key. See [Open WebUI tools](open-webui.md#tools). |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_ADMIN_EMAIL` | Sensitive; email address; `openwebui` profile only | First Open WebUI administrator, created only while the Open WebUI database has no users. Later changes do not rename or add an account. |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `OPENWEBUI_ADMIN_PASSWORD` | Secret; 16-512 characters; `openwebui` profile only | Password of the first administrator, used only when that account is created. Change it in Open WebUI after the first sign-in; Open WebUI never resets an existing password from this value. |
 
 Recommended generation commands:
 
@@ -185,7 +187,7 @@ openssl rand -hex 32
 | `LITELLM_FORWARDED_ALLOW_IPS` | `*`; comma-separated IPs or networks | Controls which forwarding proxies LiteLLM trusts for `X-Forwarded-For`. With the wildcard default, any container that reaches LiteLLM directly can choose the client address recorded in spend logs and checked by per-key `allowed_ips`; the 2026-11 probe confirmed this from the Xberg sandbox. Traefik itself discards client-supplied forwarding headers. Do not rely on per-key `allowed_ips` while the wildcard is set; set the `edge` network subnet (or a pinned Traefik address) when you need trustworthy client addresses. Never expose LiteLLM directly with wildcard trust. |
 | `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans. `otlp_grpc` delivers them to the core `alloy`, which writes one log line per span to Loki (`job="traces"`). `console` prints every span as multi-line JSON to stdout and should be used only for short debugging sessions. |
 | `LITELLM_LENS` | `auto`; `auto`, `on`, or `off` | Lens integration switch for both gateways. `auto` enables Lens while the `lens` service resolves when the gateway starts; `on` refuses to start the gateway unless it does; `off` never enables it. Recreate the gateways after changing it. With `off` or a stopped profile, the launcher removes the Lens connection variables before LiteLLM starts. |
-| `LITELLM_DEV_CAPABILITIES` | empty; comma-separated capability names, or `none` | Narrows the development gateway's capabilities (`x-capabilities` in `litellm/config.dev.yaml`) for a run, for example `embeddings,semantic-cache`. Empty keeps them all. A name the config does not list is refused, so it cannot enable a capability. |
+| <span class="profile profile-dev">dev</span> `LITELLM_DEV_CAPABILITIES` | empty; comma-separated capability names, or `none` | Narrows the development gateway's capabilities (`x-capabilities` in `litellm/config.dev.yaml`) for a run, for example `embeddings,semantic-cache`. Empty keeps them all. A name the config does not list is refused, so it cannot enable a capability. |
 | `OTEL_GENAI_CAPTURE_MESSAGE_CONTENT` | `no_content`; enum supported by the installed OpenTelemetry instrumentation | Controls whether prompt and response content is captured in telemetry. Keep `no_content` to avoid recording credentials, personal data, or proprietary prompts. |
 | `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` | `.*`; regular expression | Excludes matching FastAPI URLs from automatic tracing. The default excludes all auto-instrumented routes because stack-owned callbacks provide controlled telemetry. Test regex changes to avoid sensitive or high-cardinality trace data. |
 | `GRAFANA_ALLOW_SIGN_UP` | `false`; boolean | Enables self-service Grafana registration. Keep disabled; provision users through administrator-controlled workflows. |
@@ -230,6 +232,8 @@ after a change and leave headroom above observed peaks.
 
 ## Optional LiteLLM Lens profile behavior and sizing
 
+<span class="profile profile-lens">lens</span>
+
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
 | `LENS_TRACE_RETENTION_DAYS` | `14`; positive integer days | Days Lens keeps agent traces (`AGENT_TRACING_RETENTION_DAYS`). Traces contain the full inputs, outputs, and tool calls that agents send; keep the value no longer than your data-protection policy allows. |
@@ -244,6 +248,8 @@ See [LiteLLM Lens](lens.md) for the operating guide.
 
 ## Optional Open WebUI profile sizing
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
+
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
 | `OPENWEBUI_ADMIN_NAME` | `Admin`; display name | Display name of the first administrator, used only when that account is created. |
@@ -255,6 +261,8 @@ See [LiteLLM Lens](lens.md) for the operating guide.
 See [Open WebUI](open-webui.md) for the operating guide.
 
 ## Optional on-host BGE-M3 profile
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
 
 Used only by the optional `bge-m3` profile, which runs BGE-M3 for
 `litellm-dev` on this host's NVIDIA GPU. Set them in `.env.optional`; the
@@ -283,6 +291,8 @@ expectations.
 
 ### On-host BGE-M3 embeddings
 
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
+
 BGE-M3 runs on this host in the optional `bge-m3` profile. Its revision is
 pinned in `compose.optional.yml` and its sizing is in
 [the profile's settings](#optional-on-host-bge-m3-profile); see
@@ -297,12 +307,12 @@ pinned in `compose.optional.yml` and its sizing is in
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `QDRANT_STORAGE_SIZE` | `1g`; Docker tmpfs size | Volatile Qdrant storage limit. The bundled development cache is intentionally non-persistent; all contents disappear on recreation. |
-| `QDRANT_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Qdrant. |
-| `QDRANT_MEMORY_LIMIT` | `2g`; Docker size | Memory limit for Qdrant. Keep enough headroom for indexes and query peaks. |
+| <span class="profile profile-dev">dev</span> `QDRANT_STORAGE_SIZE` | `1g`; Docker tmpfs size | Volatile Qdrant storage limit. The bundled development cache is intentionally non-persistent; all contents disappear on recreation. |
+| <span class="profile profile-dev">dev</span> `QDRANT_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Qdrant. |
+| <span class="profile profile-dev">dev</span> `QDRANT_MEMORY_LIMIT` | `2g`; Docker size | Memory limit for Qdrant. Keep enough headroom for indexes and query peaks. |
 | `STRANDS_DECIDER_API_BASE` | Optional: empty (no Decider; the Claude routers use the local heuristic); HTTPS base URL without a path; example: `https://decider.${STACK_DOMAIN}:8443` | Strands Decider endpoint on the [remote GPU host](../gpu-host/README.md) for `claude-router`, without `/v1/systemone`. LiteLLM appends the path. Allowlist it in network policy; the certificate is checked against `GPU_HOST_CA_BUNDLE`. The gateways refuse to start with a plain-HTTP, credential-bearing, or path-bearing value. Replaces `D3_DECISION_API_BASE`; a leftover `D3_DECISION_API_BASE` stops the gateways with a message. |
 | `STRANDS_DECIDER_API_KEY` | Required with `STRANDS_DECIDER_API_BASE`; secret, the GPU host's `DECIDER_API_KEY` | Bearer credential shared only by LiteLLM and the GPU host's TLS proxy, which checks it because the Decider server has no authentication. Rotate it on the GPU host and on both LiteLLM hosts together. Replaces `D3_DECISION_API_KEY`. |
-| `GPU_HOST_CA_BUNDLE` | Required whenever `STRANDS_DECIDER_API_BASE` is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
+| `GPU_HOST_CA_BUNDLE` | Required whenever `STRANDS_DECIDER_API_BASE` is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
 
 ### Presidio, Xberg, and pgvector connector
 
@@ -320,19 +330,19 @@ pinned in `compose.optional.yml` and its sizing is in
 | `PII_ASSIST_MAX_CALLS` | `3`; 0-10 | Model calls per request for text not seen before (newest text first). Results are cached per text, so a conversation's history is not analysed again; text beyond the budget is masked by Presidio alone. Measure a call's duration on your vLLM host. |
 | `PII_REVERSIBLE_MASKING` | `false`; boolean | `true`: personal data goes to the provider as numbered tokens such as `<PERSON_1>`, and the gateway restores the original values in the response (chat completions, streamed or not). The originals are kept AES-256-GCM encrypted in the request, with a key that exists only in the gateway process. Personal data the model produces itself is still masked. See [Presidio guardrails](presidio-guardrails.md#reversible-masking). |
 | `PII_ASSIST_TIMEOUT_SECONDS` | `20`; 1-120 | Timeout of one model call. On timeout or error the request continues with Presidio alone. |
-| `XBERG_AUTO_INDEX_ENABLED` | `false`; boolean | Explicit opt-in for automatic development extraction indexing. Enabling it sends eligible content through Xberg, Presidio, the embedding service, and pgvector; complete a data-handling review first. |
-| `XBERG_INDEX_EMBEDDING_MODEL` | `hosted_vllm/bge-m3`; LiteLLM model alias | Embedding model used by automatic indexing. Keep compatible with the configured vector dimensions. |
+| <span class="profile profile-dev">dev</span> `XBERG_AUTO_INDEX_ENABLED` | `false`; boolean | Explicit opt-in for automatic development extraction indexing. Enabling it sends eligible content through Xberg, Presidio, the embedding service, and pgvector; complete a data-handling review first. |
+| <span class="profile profile-dev">dev</span> `XBERG_INDEX_EMBEDDING_MODEL` | `hosted_vllm/bge-m3`; LiteLLM model alias | Embedding model used by automatic indexing. Keep compatible with the configured vector dimensions. |
 | `XBERG_LOG_LEVEL` | `info`; Rust log filter | Xberg logging verbosity. Avoid verbose logging for sensitive document workloads. |
 | `XBERG_MAX_REQUEST_BODY_BYTES` | `10485760`; positive integer bytes | Maximum HTTP request body accepted by Xberg; default is 10 MiB. Keep bounded to reduce denial-of-service risk. Also applies to `openwebui-xberg`, where it is the largest Open WebUI upload that can be extracted. |
 | `XBERG_MAX_MULTIPART_FIELD_BYTES` | `10485760`; positive integer bytes | Maximum multipart field size accepted by Xberg; default is 10 MiB. It should not exceed the request body limit without a documented reason. |
 | `XBERG_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for each Xberg container (`xberg`, and `openwebui-xberg` with the `openwebui` profile). |
 | `XBERG_MEMORY_LIMIT` | `1g`; Docker size | Memory limit for each Xberg container (`xberg`, and `openwebui-xberg` with the `openwebui` profile). Consider request-size limits when tuning it. |
 | `XBERG_SANDBOX_SUBNET` | `172.29.0.0/24`; private IPv4 CIDR | Dedicated internal subnet for Xberg and its restricted egress helpers. Change it if the default overlaps another Docker or host network. |
-| `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver, so it must resolve in the current egress mode and, in denylist mode, must not be denied. While `security/xberg-destinations.toml` lists any `[[destination]]`, `python3 scripts/maintenance.py doctor` rejects a name that is not one of them, so change it when you remove `docs.xberg.io` from that list. See [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy). |
+| `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver, so it must resolve in the current egress mode and, in denylist mode, must not be denied. While `security/xberg-destinations.toml` lists any `[[destination]]`, `python3 scripts/maintenance.py doctor` rejects a name that is not one of them, so change it when you remove `docs.xberg.io` from that list. See [The healthcheck domain](xberg-egress-policy.md#the-healthcheck-domain). |
 | `XBERG_DNS_IP` | `172.29.0.53`; IPv4 address within `XBERG_SANDBOX_SUBNET` | Fixed address of the sandbox resolver, `xberg-dns`, which Xberg and the Squid egress proxy both resolve names through, so neither reaches a name the resolver denies. It applies the egress policy to DNS: in denylist mode it answers `NXDOMAIN` for denied names, in allowlist mode for every name that is not a destination. Xberg gets no direct Internet access. |
 | `XBERG_DNS_MEMORY_LIMIT` | `512m`; Docker size | Memory limit for `xberg-dns`. In denylist mode the downloaded deny lists (about 133,000 names) are held in memory; the resolver used about 262 MB with the default lists. Raise it when you add `[[deny_list]]` lists. |
-| `PGVECTOR_EMBEDDING_MODEL` | `openai/bge-m3`; connector model identifier | Model the pgvector connector requests from LiteLLM development. Keep aligned with LiteLLM model configuration. |
-| `PGVECTOR_EMBEDDING_DIMENSIONS` | `1024`; positive integer | Stored vector width. It must match model output and the database schema. Changing it requires a planned schema migration and re-index. |
+| <span class="profile profile-dev">dev</span> `PGVECTOR_EMBEDDING_MODEL` | `openai/bge-m3`; connector model identifier | Model the pgvector connector requests from LiteLLM development. Keep aligned with LiteLLM model configuration. |
+| <span class="profile profile-dev">dev</span> `PGVECTOR_EMBEDDING_DIMENSIONS` | `1024`; positive integer | Stored vector width. It must match model output and the database schema. Changing it requires a planned schema migration and re-index. |
 
 ## Image-security monitor
 
@@ -340,18 +350,18 @@ The Compose scheduler variables in this table live in `.env.optional`.
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `IMAGE_SECURITY_UID` | `1000`; Linux UID | Runtime UID for the monitor container. It must own or be able to write `var/security-state/`, `var/security-reports/`, and `var/security-metrics/`. |
-| `IMAGE_SECURITY_GID` | `1000`; Linux GID | Runtime GID for the monitor container and writable security directories. |
-| `IMAGE_SECURITY_SCHEDULE_HOUR` | `2`; integer `0-23` | Local-time hour for the daily scan in `STACK_TIMEZONE`. |
-| `IMAGE_SECURITY_SCHEDULE_MINUTE` | `45`; integer `0-59` | Local-time minute for the daily scan. |
-| `IMAGE_SECURITY_RUN_ON_START` | `true`; boolean | Runs one scan when the scheduler starts. Keep enabled to avoid waiting for the first scheduled result. |
-| `IMAGE_SECURITY_SBOM_ENABLED` | `true`; boolean | Generates CycloneDX SBOMs for new running image digests after each scheduled scan. Existing digests are not regenerated. |
-| `IMAGE_SECURITY_SBOM_LICENCE_SCAN` | `true`; boolean | Adds a one-time Trivy full licence scan per new digest as raw licence evidence. Disable only if the scan time for very large images is unacceptable; the curated register in `docs/third-party-licences.md` remains authoritative. |
-| `IMAGE_SECURITY_SBOM_RETENTION_DAYS` | `400`; non-negative integer | Retention for stack SBOM runs and image SBOMs no retained run references. The newest run is always kept; `0` disables pruning. Align with the audit retention period. |
-| `IMAGE_SECURITY_CPU_LIMIT` | `2`; positive decimal CPUs | CPU limit for image scanning. Scans are CPU intensive; reduce only if longer scan times are acceptable. |
-| `IMAGE_SECURITY_MEMORY_LIMIT` | `2500m`; Docker size | Memory limit for image scanning. Too small a value can terminate scans of large images. |
-| `IMAGE_SECURITY_PIDS_LIMIT` | `256`; positive integer | Maximum process count for the monitor container. Keep bounded as a defense-in-depth control. |
-| `IMAGE_SECURITY_RESTART_POLICY` | `on-failure:5`; Compose restart policy | Restarts the monitor after failures, up to five times. Avoid `always` when persistent configuration errors should remain visible. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_UID` | `1000`; Linux UID | Runtime UID for the monitor container. It must own or be able to write `var/security-state/`, `var/security-reports/`, and `var/security-metrics/`. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_GID` | `1000`; Linux GID | Runtime GID for the monitor container and writable security directories. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_SCHEDULE_HOUR` | `2`; integer `0-23` | Local-time hour for the daily scan in `STACK_TIMEZONE`. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_SCHEDULE_MINUTE` | `45`; integer `0-59` | Local-time minute for the daily scan. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_RUN_ON_START` | `true`; boolean | Runs one scan when the scheduler starts. Keep enabled to avoid waiting for the first scheduled result. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_SBOM_ENABLED` | `true`; boolean | Generates CycloneDX SBOMs for new running image digests after each scheduled scan. Existing digests are not regenerated. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_SBOM_LICENCE_SCAN` | `true`; boolean | Adds a one-time Trivy full licence scan per new digest as raw licence evidence. Disable only if the scan time for very large images is unacceptable; the curated register in `docs/third-party-licences.md` remains authoritative. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_SBOM_RETENTION_DAYS` | `400`; non-negative integer | Retention for stack SBOM runs and image SBOMs no retained run references. The newest run is always kept; `0` disables pruning. Align with the audit retention period. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_CPU_LIMIT` | `2`; positive decimal CPUs | CPU limit for image scanning. Scans are CPU intensive; reduce only if longer scan times are acceptable. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_MEMORY_LIMIT` | `2500m`; Docker size | Memory limit for image scanning. Too small a value can terminate scans of large images. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_PIDS_LIMIT` | `256`; positive integer | Maximum process count for the monitor container. Keep bounded as a defense-in-depth control. |
+| <span class="profile profile-security">security</span> `IMAGE_SECURITY_RESTART_POLICY` | `on-failure:5`; Compose restart policy | Restarts the monitor after failures, up to five times. Avoid `always` when persistent configuration errors should remain visible. |
 
 The following variables configure direct host execution of the image-security
 scripts and system service installer. They are not Compose substitutions and are
@@ -367,7 +377,7 @@ invoking shell or the generated service definition.
 | `IMAGE_SECURITY_TRIVY_EXECUTABLE` | Auto-detected | Optional absolute path to an executable Trivy binary. Do not point it to a user-writable or untrusted binary. |
 | `IMAGE_SECURITY_COMMAND_TIMEOUT_SECONDS` | `900` | Positive integer command timeout. Keep finite so stalled scans fail visibly. |
 | `IMAGE_SECURITY_RETENTION_DAYS` | `30` | Non-negative integer report retention. `0` removes completed reports immediately; ensure this satisfies audit requirements. |
-| `IMAGE_SECURITY_SBOM_LICENCE_SCAN`, `IMAGE_SECURITY_SBOM_RETENTION_DAYS` | As above | Also honoured by `./scripts/maintenance.py sbom`. `IMAGE_SECURITY_SBOM_ENABLED` applies only to scheduled runs; the systemd timer accepts `--no-sbom` instead. |
+| `IMAGE_SECURITY_SBOM_LICENCE_SCAN`, `IMAGE_SECURITY_SBOM_RETENTION_DAYS` | As above | Also honoured by `./scripts/maintenance.py security sbom`. `IMAGE_SECURITY_SBOM_ENABLED` applies only to scheduled runs; the systemd timer accepts `--no-sbom` instead. |
 | `STACK_REPOSITORY_REVISION` | Git `HEAD` for SBOMs; `unknown` for image labels | Repository commit recorded in the stack SBOM when the checkout has no Git metadata, and in the `org.opencontainers.image.revision` label of images this repository builds. Export it, for example `export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"`, before `docker compose build`. |
 | `STACK_REPOSITORY_URL` | Empty | Optional URL of this repository, recorded in the `org.opencontainers.image.source` and `org.opencontainers.image.url` labels of images this repository builds. Export it before `docker compose build`; leave it empty rather than pointing to a URL the organisation does not control. |
 

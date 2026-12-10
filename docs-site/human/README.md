@@ -1,6 +1,8 @@
-<!-- human-version-of: README.md sha256: 7d8fe227cda8e78ee95272cc9a1ce6a6978011027c7000583240825ff395cc74 -->
+<!-- human-version-of: README.md sha256: 479d934899414041345ae2575e6f17e16cf5aec10288b8f1daae5d6276ad6100 -->
 
 # Sovereign LLM Gateway
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
 
 <!-- badges:start -->
 [![CI](https://github.com/bella-1337/effective-spoon/actions/workflows/validate.yml/badge.svg)](https://github.com/bella-1337/effective-spoon/actions/workflows/validate.yml)
@@ -76,10 +78,10 @@ Have these ready before your first deployment:
   [Hardware sizing](docs/hardware-sizing.md#remote-gpu-host).
   - With it, `GPU_HOST_CA_BUNDLE` holds the public roots plus that mkcert CA.
     Build it with
-    `./scripts/maintenance.py gpu-host-ca-bundle --root-ca rootCA.pem`.
+    `./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem`.
   - Without it, the Claude routers pick a tier locally. See
     [Getting started](docs/getting-started.md#optional-connect-the-remote-gpu-host).
-- Optional: an NVIDIA GPU on the dev host, for the `bge-m3` profile. It serves
+- <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> Optional: an NVIDIA GPU on the dev host, for the `bge-m3` profile. It serves
   BGE-M3 embeddings to the development profile. Without it, the BGE-M3
   development features are switched off. See
   [On-host BGE-M3](docs/bge-m3-on-host.md).
@@ -101,18 +103,18 @@ only for the optional `bge-m3` profile.
 For about 100,000 production requests a day with every optional profile, plan
 on roughly:
 
-- 128 GB RAM for prod;
-- 64 GB for dev;
+- <span class="profile profile-prod">prod</span> 128 GB RAM for prod;
+- <span class="profile profile-dev">dev</span> 64 GB for dev;
 - one 48 GB GPU for the remote host.
 
 The [hardware sizing guide](docs/hardware-sizing.md) has the details:
 
 - [Host specifications](docs/hardware-sizing.md) and cloud equivalents
-- [Prod host budget](docs/hardware-sizing.md#prod-host-budget) of memory, CPU,
+- <span class="profile profile-prod">prod</span> [Prod host budget](docs/hardware-sizing.md#prod-host-budget) of memory, CPU,
   and disk
-- [Resource limits](docs/hardware-sizing.md#resource-limits) to set on the
+- <span class="profile profile-prod">prod</span> [Resource limits](docs/hardware-sizing.md#resource-limits) to set on the
   prod host
-- [Dev host budget](docs/hardware-sizing.md#dev-host-budget)
+- <span class="profile profile-dev">dev</span> [Dev host budget](docs/hardware-sizing.md#dev-host-budget)
 - [Remote GPU host](docs/hardware-sizing.md#remote-gpu-host) memory budget and
   network placement
 
@@ -149,7 +151,7 @@ See [Documentation site](docs/documentation-site.md).
 
 | Guide | Covers |
 | --- | --- |
-| [Data sovereignty and regional models](docs/data-sovereignty.md) | `DATA_SOVEREIGNTY_REGION`, allowed provider locations per region, wiring Bedrock, Azure OpenAI, and Vertex AI models from `.env`, claude-router, provider-side controls |
+| [Data sovereignty and regional models](docs/data-sovereignty.md) | `DATA_SOVEREIGNTY_REGION`, allowed provider locations per region, wiring Bedrock, Azure OpenAI, and Vertex AI models from `.env`, how the Claude routers stay in the region, provider-side controls |
 | [Getting started](docs/getting-started.md) | Environment files, `STACK_DOMAIN` hostnames, TLS certificates, host resolution, Prometheus authentication, validation, starting and verifying profiles, stopping and removing the stack |
 | [DNS entries](docs/dns-entries.md) | Every internal DNS record of an on-prem deployment: the stack's public hostnames per profile, the remote GPU host's name, names that need no record, and generating and checking the records |
 | [Hardware sizing](docs/hardware-sizing.md) | Prod, dev, and remote GPU host specifications, memory, CPU, and disk budgets, prod resource limits |
@@ -159,9 +161,11 @@ See [Documentation site](docs/documentation-site.md).
 | [Demo videos](docs/demo-videos.md) | Explainer films of the stack made with Claude Code's `/motion` command in parallel subagents, the series' settings and sources, MP4 export, and stitching the films into one reel with title cards |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
 | [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; demonstration data and telemetry stores |
-| [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
-| [Open WebUI](docs/open-webui.md) | Optional `openwebui` profile: chat interface on the production gateway, user forwarding to LiteLLM spend and customer budgets, accounts and sign-up approval, data protection, backup, and upgrades |
-| [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, development semantic response cache |
+| <span class="profile profile-lens">lens</span> [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> [Open WebUI](docs/open-webui.md) | Optional `openwebui` profile: chat interface on the production gateway, user forwarding to LiteLLM spend and customer budgets, accounts and sign-up approval, data protection, backup, and upgrades |
+| [Search, document extraction, and caching](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction, semantic tool filtering, development semantic response cache |
+| [Xberg egress policy](docs/xberg-egress-policy.md) | Which public sites Xberg may fetch: denylist and allowlist modes, the downloaded deny lists, manual deny entries, and applying a policy change |
+| [Claude routers](docs/claude-routers.md) | The three complexity routers, how each request is routed, effort variants, a cost-effective configuration, connecting the Strands Decider, and comparing classifiers on your prompts |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |
 | [Edge and abuse protection](docs/edge-and-abuse-protection.md) | TLS policy, HSTS, per-client rate limits, per-key defaults, Xberg sandbox egress and DNS, prompt-injection screening, and residual risks |
 | [EU technical-control baseline](docs/eu-technical-controls.md) | Modular policy configuration, data minimisation and retention, integrity and transport, deployment decisions outside this repository |
@@ -169,9 +173,9 @@ See [Documentation site](docs/documentation-site.md).
 | [Maintenance runtime](docs/maintenance-runtime.md) | Installing `uv` for the maintenance tools, the `./scripts/maintenance.py` entry point, why they use Python, and the runtime state and logs they keep in `var/` |
 | [Image security and supply-chain evidence](docs/image-security.md) | Trivy and CISA KEV image scanning, exceptions, alerts, scheduling, SBOMs, licence evidence, OCI image labels |
 | [Remote GPU host](gpu-host/README.md) | The Strands Decider v2 E4B for the Claude routers: engine choice, memory budget, deployment, network security |
-| [On-host BGE-M3](docs/bge-m3-on-host.md) | Optional `bge-m3` profile: BGE-M3 embeddings for the dev profile on the stack host's NVIDIA GPU, settings, network and security model, monitoring |
-| [Back up and restore the databases](docs/backup-and-restore.md) | Database backups, restore, and the game-day preflight |
-| [Validate and roll back a LiteLLM image upgrade](docs/upgrades-and-rollback.md) | Maintenance entry point, upgrade compatibility checks, regression suite, rollback |
+| <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> [On-host BGE-M3](docs/bge-m3-on-host.md) | Optional `bge-m3` profile: BGE-M3 embeddings for the dev profile on the stack host's NVIDIA GPU, settings, network and security model, monitoring |
+| [Back up and restore the databases](docs/backup-and-restore.md) | Taking and scheduling database backups, retention, what a backup leaves out, restoring into a new instance, and the game-day preflight |
+| [Validate and roll back a LiteLLM image upgrade](docs/upgrades-and-rollback.md) | Checking a candidate image, capturing a rollback point, the regression suite, image-only and database rollback, and the rollback override |
 
 ### Reference
 
@@ -195,7 +199,7 @@ See [Documentation site](docs/documentation-site.md).
 - Rotate any credential that is accidentally exposed.
 - Restrict host access: the Docker socket mounted by Traefik is
   security-sensitive.
-- Do not expose the `dev` profile or its logs to untrusted users.
+- <span class="profile profile-dev">dev</span> Do not expose the `dev` profile or its logs to untrusted users.
 - Keep image digests immutable in deployed revisions. Review updates rather
   than returning to floating tags.
 
@@ -229,7 +233,7 @@ implied, including the warranties of merchantability, fitness for a particular
 purpose, and non-infringement. Use it at your own risk; the authors are not
 liable for any claim, damage, or other liability arising from its use.
 
-- The stack's own container image (`litellm-image-security-monitor`) is
+- <span class="profile profile-security">security</span> The stack's own container image (`litellm-image-security-monitor`) is
   released under the [MIT License](https://opensource.org/license/mit). The
   packages and tools it bundles keep their own licences.
 - Every third-party tool the stack uses, including each container image,

@@ -1,5 +1,7 @@
 # Edge and abuse protection
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 This guide describes the controls that protect the stack against denial of
 service, traffic interception, and prompt injection, how to tune them, and the
 risks they do not cover. The values are sized for a company-internal
@@ -138,7 +140,7 @@ Xberg runs in denylist mode by default: it may fetch any public HTTPS host
 except the adult-content and computer-gaming names on the downloaded deny
 lists and the manual `[[deny]]` entries. Allowlist mode limits it to the
 listed destinations. The modes, the lists, and the trade-off are described in
-[Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+[Xberg egress policy](xberg-egress-policy.md).
 
 | File | Control |
 | --- | --- |
@@ -149,10 +151,10 @@ listed destinations. The modes, the lists, and the trade-off are described in
 | `security/xberg-egress-denylist.txt` and `security/xberg-egress-allowlist.txt` | Squid's manual deny entries (denylist mode) and destinations (allowlist mode) |
 | `security/xberg-dns.conf` and `security/xberg-dns-zones.conf` | Resolver options and zones. Denylist: forward every name except denied ones, which two response-policy zones answer with `NXDOMAIN`; `named` refuses to start without the downloaded lists. Allowlist: an empty authoritative root answers `NXDOMAIN` locally, and only delegated, forwarded names are resolved upstream |
 | `security/xberg-dns-deny-manual.rpz` and `security/xberg-dns-deny-root.zone` | The manual deny zone (denylist mode) and the empty root (allowlist mode) |
-| `security/xberg-denylists/` | The downloaded deny lists: local state written by `xberg-denylist update`, ignored by Git |
+| `security/xberg-denylists/` | The downloaded deny lists: local state written by `xberg denylist update`, ignored by Git |
 
 To change the policy, edit only `security/xberg-destinations.toml`, then run
-`python3 scripts/maintenance.py xberg-allowlist apply`. It regenerates the
+`python3 scripts/maintenance.py xberg policy apply`. It regenerates the
 SSRF policy, the resolver files, and the Squid files with matching
 exact-or-subdomain semantics, and recreates the running sandbox services,
 which read their configuration only at startup. In allowlist mode, list
@@ -162,7 +164,7 @@ from the source, or when `XBERG_HEALTHCHECK_DOMAIN` is not one of the listed
 destinations.
 
 In denylist mode, download the deny lists with
-`python3 scripts/maintenance.py xberg-denylist update` before the first start
+`python3 scripts/maintenance.py xberg denylist update` before the first start
 and regularly afterwards; without them the resolver does not start and Xberg
 cannot reach anything.
 
@@ -201,4 +203,4 @@ service-to-service traffic. cAdvisor remains privileged by design.
   [2026-11-01 probe](security-probe-2026-11-01.md#m4p3--xberg-egress-and-dns);
   the HTTPS-only rule still holds. Set `mode = "allowlist"` where that
   guarantee is needed; see
-  [Xberg egress policy](search-extraction-and-caching.md#xberg-egress-policy).
+  [Xberg egress policy](xberg-egress-policy.md).

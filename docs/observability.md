@@ -1,9 +1,11 @@
 # Observability
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
-to be loaded first with `eval "$(python3 scripts/maintenance.py stack-env)"`;
+to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
 Prometheus, Grafana, Loki, and Grafana Alloy are the default observability
@@ -18,8 +20,8 @@ Grafana is the stack's dashboard UI.
 | Metrics | Prometheus, shown in Grafana |
 | Container logs | `alloy` → Loki |
 | Gateway spans | `alloy` → Loki (`job="traces"`) |
-| Open WebUI request spans (`openwebui` profile) | `alloy` → Loki (`job="traces"`, `svc=open-webui`) |
-| Open WebUI metrics (`openwebui` profile) | OTLP → `alloy` → Prometheus remote write (`job="open-webui"`) |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Open WebUI request spans (`openwebui` profile) | `alloy` → Loki (`job="traces"`, `svc=open-webui`) |
+| <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Open WebUI metrics (`openwebui` profile) | OTLP → `alloy` → Prometheus remote write (`job="open-webui"`) |
 | Alert rules (`grafana/alerting/`) | Grafana |
 
 ## Choose where gateway spans go
@@ -40,7 +42,7 @@ baggage allowlists are empty, so raw user IDs, key identities, and client IP
 metadata are not copied to child spans. FastAPI server spans are excluded
 (`OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=.*`), so request URLs, query strings, user
 agents, and peer IPs never reach Loki. The `observability` check of
-`./scripts/maintenance.py upgrade-verify` confirms these settings on the
+`./scripts/maintenance.py upgrade verify` confirms these settings on the
 running gateways.
 
 The production LiteLLM proxy does not require Xberg to start, and it does not
@@ -48,6 +50,8 @@ wait for Alloy: spans are dropped while Alloy is unavailable, and model
 requests continue.
 
 ## Optional LiteLLM Lens profile
+
+<span class="profile profile-lens">lens</span>
 
 The optional `lens` profile adds [LiteLLM Lens](lens.md), which reviews the
 traces that your *agents* send it and groups recurring failures into findings.
@@ -60,6 +64,8 @@ readiness as job `lens`, and the **LiteLLM Lens is not ready** alert fires when
 a running Lens stays unready for five minutes.
 
 ## Optional Open WebUI profile
+
+<span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
 
 The optional `openwebui` profile adds [Open WebUI](open-webui.md). Its requests
 reach `litellm-prod` like any other client's, so they appear in the gateway
@@ -253,7 +259,7 @@ content or creating competing calculations:
 | --- | --- | --- |
 | Grafana | **LiteLLM Management Summary** in the **LiteLLM** folder | Default operator-only summary with request/session contribution breakdown and direct read-only PostgreSQL queries |
 | LiteLLM Admin UI | Native Usage, Models, Teams, Users, Keys, and Budgets pages | System-of-record operational administration and entity-level drill-down; no separate provisioned dashboard is required |
-| LiteLLM Lens (`lens` profile) | Agent traces, investigations, findings, and datasets in the LiteLLM dashboard | Agent-quality review for the teams that instrument their agents; it sees only the traces agents upload, not every gateway request |
+| <span class="profile profile-lens">lens</span> LiteLLM Lens (`lens` profile) | Agent traces, investigations, findings, and datasets in the LiteLLM dashboard | Agent-quality review for the teams that instrument their agents; it sees only the traces agents upload, not every gateway request |
 | Prometheus | Expression browser and source metrics for usage, reliability, and infrastructure | Diagnostic source of truth rather than a curated management dashboard; use Grafana for reviewed summaries |
 | Loki | Explore container logs and span log lines through Grafana | Operational drill-down only; it has no independent management dashboard UI |
 
@@ -302,7 +308,7 @@ Use each observability store for its intended telemetry:
 - **Loki** contains raw container log lines and one content-free log line per
   span from the gateways and the optional Open WebUI (`job="traces"`), for 168
   hours.
-- **LiteLLM Lens** (optional `lens` profile) contains the agent traces that
+- <span class="profile profile-lens">lens</span> **LiteLLM Lens** (optional `lens` profile) contains the agent traces that
   agents upload, with their full content, for `LENS_TRACE_RETENTION_DAYS`.
 - **Prometheus** contains every scraped time series and remains the metrics
   source of truth.

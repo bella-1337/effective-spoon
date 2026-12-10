@@ -1,5 +1,7 @@
 # On-host BGE-M3
 
+<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 The optional `bge-m3` profile runs BGE-M3 embeddings on an NVIDIA GPU in the
@@ -76,7 +78,9 @@ docker run --rm --gpus all ubuntu:24.04 nvidia-smi
    BGE_M3_API_KEY=<output of: openssl rand -hex 32>
    ```
 
-   The gateway refuses to start with any other non-empty `BGE_M3_API_BASE`.
+   The gateway refuses to start with any other non-empty `BGE_M3_API_BASE`. The
+   gateway reaches TEI through LiteLLM's `hosted_vllm` provider, its generic
+   OpenAI-compatible adapter.
 2. In `.env.optional`, keep the defaults or adjust the [settings](#settings).
 3. Check the configuration, then start the profile together with dev:
 

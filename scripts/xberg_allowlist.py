@@ -66,7 +66,7 @@ DENYLIST_ZONE = DENYLIST_DIR / "lists.rpz"
 DENYLIST_ZONE_CONF = DENYLIST_DIR / "lists.conf"
 DENYLIST_MANIFEST = DENYLIST_DIR / "manifest.json"
 LIST_ZONE_CONF = (
-    "// Written by `python3 scripts/maintenance.py xberg-denylist update`. Local\n"
+    "// Written by `python3 scripts/maintenance.py xberg denylist update`. Local\n"
     "// state: never edit or commit.\n"
     'zone "xberg-deny-lists" {\n'
     "    type primary;\n"
@@ -97,8 +97,8 @@ _DENY_LIST_KEYS = {"name", "category", "url", "format", "licence", "min_entries"
 
 GENERATED_NOTICE = (
     "GENERATED from security/xberg-destinations.toml by\n"
-    "`python3 scripts/maintenance.py xberg-allowlist render`. Do not edit:\n"
-    "change the source file and run `xberg-allowlist apply`."
+    "`python3 scripts/maintenance.py xberg policy render`. Do not edit:\n"
+    "change the source file and run `xberg policy apply`."
 )
 
 
@@ -506,7 +506,7 @@ def render(policy: Policy | tuple[Destination, ...]) -> dict[Path, str]:
             '    file "/etc/bind/xberg-deny-manual.rpz";\n'
             "};\n"
             "\n"
-            "// The downloaded lists, declared by `maintenance.py xberg-denylist update`.\n"
+            "// The downloaded lists, declared by `maintenance.py xberg denylist update`.\n"
             "// Without that file named refuses to start, so the resolver never runs\n"
             "// without the deny lists.\n"
             'include "/etc/bind/denylists/lists.conf";\n'
@@ -589,7 +589,7 @@ def drift_failures(root: Path) -> list[str]:
     if stale:
         return [
             "Xberg egress files differ from security/xberg-destinations.toml "
-            "(run `python3 scripts/maintenance.py xberg-allowlist render`): "
+            "(run `python3 scripts/maintenance.py xberg policy render`): "
             + ", ".join(stale)
         ]
     return []
@@ -715,7 +715,7 @@ def build_list_zone(policy: Policy, fetch: Fetcher = download) -> tuple[str, dic
     generated = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     header = (
         f"; Downloaded deny lists for the Xberg sandbox resolver, built {generated} by\n"
-        "; `python3 scripts/maintenance.py xberg-denylist update`. Local state: never\n"
+        "; `python3 scripts/maintenance.py xberg denylist update`. Local state: never\n"
         "; edit or commit. Every name below and its subdomains answer NXDOMAIN.\n"
         + "".join(
             f"; {entry['name']} ({entry['category']}, {entry['licence']}): {entry['entries']} entries from {entry['url']}\n"

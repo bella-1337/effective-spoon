@@ -115,7 +115,7 @@ class MaintenanceUpTests(unittest.TestCase):
                 patch.object(xberg, "load_policy", return_value=self.xberg_policy("denylist")), \
                 patch.object(xberg, "list_zone_status", return_value=None), \
                 patch.object(self.module, "compose", side_effect=compose_calls.append), \
-                self.assertRaisesRegex(Exception, "xberg-denylist update"):
+                self.assertRaisesRegex(Exception, "xberg denylist update"):
             self.module.up(["--profile", "dev", "-d"])
         self.assertEqual(compose_calls, [])
 

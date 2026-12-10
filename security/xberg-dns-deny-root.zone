@@ -1,6 +1,6 @@
 ; GENERATED from security/xberg-destinations.toml by
-; `python3 scripts/maintenance.py xberg-allowlist render`. Do not edit:
-; change the source file and run `xberg-allowlist apply`.
+; `python3 scripts/maintenance.py xberg policy render`. Do not edit:
+; change the source file and run `xberg policy apply`.
 ;
 ; Empty authoritative root for the Xberg sandbox resolver in allowlist mode.
 ; Only the delegated names below are resolved, through the forward zones in

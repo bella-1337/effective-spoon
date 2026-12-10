@@ -1,5 +1,7 @@
 # Maintenance runtime
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
 Every maintenance tool runs through one entry point, `./scripts/maintenance.py`,
@@ -13,13 +15,33 @@ uv --version
 ./scripts/maintenance.py help
 ```
 
-Each tool is a subcommand, for example `./scripts/maintenance.py backup` or
-`./scripts/maintenance.py docs build`; `./scripts/maintenance.py COMMAND --help`
-shows a tool's own options. The tools live in `scripts/commands/`, one Python
-module per subcommand, and `COMMANDS` in `scripts/commands/__init__.py` maps
-each subcommand to its module. `doctor`, `up`, `status`, `stack-env`,
-`pre-upgrade`, `xberg-allowlist`, `xberg-denylist`, and `migrate-layout` are
-implemented in `scripts/maintenance.py` itself.
+Each tool is a command. Lifecycle commands sit at the top level, for example
+`./scripts/maintenance.py up` or `./scripts/maintenance.py docs build`; the
+rest are grouped by area as `GROUP ACTION`:
+
+| Group | Actions |
+| --- | --- |
+| `db` | `backup`, `restore` |
+| `upgrade` | `check`, `prepare`, `preflight`, `verify`, `rollback` |
+| `security` | `scan`, `sbom`, `schedule`, `run-scheduler` |
+| `xberg` | `policy`, `denylist` |
+| `check` | `game-day`, `gateway-modules`, `pgvector`, `semantic-cache` |
+| `generate` | `dashboards`, `gpu-ca-bundle` |
+
+`./scripts/maintenance.py GROUP --help` lists a group's actions, and
+`COMMAND --help` or `GROUP ACTION --help` shows a command's own options. The
+tools live in `scripts/commands/`, one Python module per tool, and `COMMANDS`
+in `scripts/commands/__init__.py` lists every command with its module. `up`,
+`stop`, `down`, `status`, `doctor`, `env`, `upgrade preflight`, `xberg policy`,
+`xberg denylist`, and `migrate-layout` are implemented in
+`scripts/maintenance.py` itself.
+
+The names commands had before they were grouped, such as `backup`,
+`upgrade-check`, `post-upgrade`, `security-scan`, `xberg-allowlist`, and
+`stack-env`, still run the same command with the same options, because
+installed timers, CI jobs, and runbooks in released bundles call them. Help
+does not list them; `aliases` in `COMMANDS` records each one. Use the grouped
+names in new runbooks and schedules.
 
 `scripts/maintenance.py` has a `uv run --script` shebang and PEP 723 inline
 metadata, so it needs neither an activated virtual environment nor a separately
@@ -35,10 +57,10 @@ resolution. `uv` enforces the declared Python version and can acquire a
 matching interpreter when one is not installed.
 
 The old per-tool paths, such as `scripts/backup-databases.py`, are shims that
-forward to their subcommand with the same arguments, so installed timers,
+forward to their command with the same arguments, so installed timers,
 cron entries, and runbooks that still call them keep working.
 `LEGACY_SCRIPTS` in `scripts/commands/__init__.py` lists them. Use the
-subcommands in new runbooks and schedules.
+grouped commands in new runbooks and schedules.
 
 ## Runtime state in var/
 
@@ -48,9 +70,9 @@ repository root:
 | Folder | Written by | Override |
 | --- | --- | --- |
 | `var/logs/` | Every maintenance command ([Script logs](#script-logs)) | `MAINTENANCE_LOG_DIR` |
-| `var/backups/` | `backup`, `upgrade-prepare` | `BACKUP_DIR` |
-| `var/upgrade-state/` | `upgrade-prepare`, `rollback` | `UPGRADE_STATE_DIR` |
-| `var/security-state/`, `var/security-reports/`, `var/security-metrics/` | `security-scan`, `sbom`, and the image-security monitor | `IMAGE_SECURITY_STATE_DIR`, `IMAGE_SECURITY_REPORT_DIR`, `IMAGE_SECURITY_METRICS_DIR` |
+| `var/backups/` | `db backup`, `upgrade prepare` | `BACKUP_DIR` |
+| `var/upgrade-state/` | `upgrade prepare`, `upgrade rollback` | `UPGRADE_STATE_DIR` |
+| `var/security-state/`, `var/security-reports/`, `var/security-metrics/` | `security scan`, `security sbom`, and the image-security monitor | `IMAGE_SECURITY_STATE_DIR`, `IMAGE_SECURITY_REPORT_DIR`, `IMAGE_SECURITY_METRICS_DIR` |
 
 Compose bind-mounts `var/security-metrics/` into node-exporter and the three
 `var/security-*` folders into the image-security monitor. The
@@ -91,11 +113,12 @@ after upgrading:
 
 4. If the nightly image-security timer is installed, reinstall it, because its
    unit still names the old folders. Run `sudo ./scripts/maintenance.py
-   security-schedule install` with the same options as the original
+   security schedule install` with the same options as the original
    installation, as in
    [Install the nightly Linux host schedule](image-security.md#install-the-nightly-linux-host-schedule).
    The reinstalled unit runs
-   `uv run --script scripts/maintenance.py security-scan` and then `sbom`.
+   `uv run --script scripts/maintenance.py security scan` and then
+   `security sbom`.
 
 ## Script logs
 
@@ -105,7 +128,7 @@ Every maintenance command writes its output to two streams:
   stdout; `WARNING:`, `ERROR:`, and `FAIL:` lines go to stderr.
 - **File.** The same lines, appended to `var/logs/<module>.log` for later
   review. The file is named after the command module, for example
-  `var/logs/backup_databases.log` for `backup`, and `var/logs/maintenance.log`
+  `var/logs/backup_databases.log` for `db backup`, and `var/logs/maintenance.log`
   for the commands `scripts/maintenance.py` implements itself. Each line starts
   with the local time, the level, and the module name:
 
@@ -133,7 +156,7 @@ them with `grep -h ERROR var/logs/*.log`.
   `WARNING: file logging is disabled for this run` line and continues with
   console output only.
 - **Not logged.** Help text and machine-readable output, such as
-  `maintenance.py stack-env`, stay on stdout only so callers can parse them.
+  `maintenance.py env`, stay on stdout only so callers can parse them.
 
 Set `MAINTENANCE_LOG_DIR` to write the logs elsewhere, or
 `MAINTENANCE_FILE_LOGGING=false` to turn file logging off (see the

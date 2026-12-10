@@ -72,6 +72,6 @@ dist/
 /public/
 .docs-cache/
 
-# Downloaded Xberg deny lists (maintenance.py xberg-denylist update): local state.
+# Downloaded Xberg deny lists (maintenance.py xberg denylist update): local state.
 security/xberg-denylists/*
 !security/xberg-denylists/.gitkeep

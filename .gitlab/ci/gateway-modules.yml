@@ -20,4 +20,4 @@ gateway-modules:
     - apk add --no-cache python3 py3-yaml
     - sh scripts/ci/wait-for-docker.sh
   script:
-    - python3 scripts/maintenance.py gateway-modules --pull
+    - python3 scripts/maintenance.py check gateway-modules --pull

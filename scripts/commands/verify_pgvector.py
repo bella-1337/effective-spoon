@@ -21,7 +21,7 @@ from maintenance_common import (
 
 STORE_ID = "sme-knowledge"
 TLS_CONTEXT = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-USAGE = """Usage: scripts/maintenance.py verify-pgvector
+USAGE = """Usage: scripts/maintenance.py check pgvector
 
 Verifies the managed pgvector store and confirms invalid vector writes are
 rejected without creating records.
@@ -62,7 +62,7 @@ def main() -> None:
         print(USAGE, end="")
         return
     if len(sys.argv) > 1:
-        fail("verify-pgvector accepts no command-line arguments", 2)
+        fail("check pgvector accepts no command-line arguments", 2)
     prod_host = public_host("LITELLM_PROD_HOST")
     dev_host = public_host("LITELLM_DEV_HOST")
     extension = scalar("SELECT extversion FROM pg_extension WHERE extname = 'vector';")

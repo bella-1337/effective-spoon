@@ -7,6 +7,8 @@ profile: prod (live, Docker Desktop on macOS, arm64)
 
 # DDoS, MITM, and prompt-injection probe — 2026-11-01
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 This report records a live probe of the `prod` profile at commit `9c1d045`, the
 findings, the fixes applied in the same change, and the evidence after
 remediation. [Edge and abuse protection](edge-and-abuse-protection.md)

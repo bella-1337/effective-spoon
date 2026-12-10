@@ -9,6 +9,8 @@ current_state_reference: repository source and current validation results
 
 # Historical LiteLLM Stack Review - Pre-remediation Snapshot
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 > **Superseded audit: do not use this document as a description of the current
 > stack.** Every finding and rating below applies only to commit
 > `7f611c88e05a828e7958faebe2f33f91025324d2`, reviewed on 2026-10-26. The
@@ -48,6 +50,8 @@ Evidence: [docker-compose.yml:378](https://github.com/bella-1337/effective-spoon
 **Correction:** use a Docker secret, or a shared group with `0640` plus `group_add`. Add a doctor check that executes `test -r` inside the Prometheus container.
 
 ### 2. Critical: production proxy recovery depends on non-critical tracing and extraction services
+
+<span class="profile profile-prod">prod</span>
 
 `litellm-prod` cannot start or be recreated unless Xberg and Langfuse are healthy. Langfuse itself requires PostgreSQL, ClickHouse, Redis, and MinIO. A tracing or extraction outage can therefore prevent recovery of the core LLM gateway. Xberg's healthcheck only runs `xberg --version`, which does not verify its HTTP server.
 
@@ -117,8 +121,8 @@ Evidence: [docker-compose.yml:53](https://github.com/bella-1337/effective-spoon/
 
 ## Important but secondary improvements
 
-- The shared development RAG store intentionally shares data, so I do **not** classify it as an accidental tenant breach. However, every successful extraction is ingested without opt-in, principal metadata, PII processing, or source approval, and the callback writes directly to PostgreSQL. Improve [xberg_auto_index.py](https://github.com/bella-1337/effective-spoon/blob/7f611c88e05a828e7958faebe2f33f91025324d2/litellm/modules/xberg_auto_index.py) before using it with non-public content.
-- Change `usage_bytes` from `integer` to `bigint` in [init.sql:8](https://github.com/bella-1337/effective-spoon/blob/7f611c88e05a828e7958faebe2f33f91025324d2/pgvector/init.sql#L8).
+- <span class="profile profile-dev">dev</span> The shared development RAG store intentionally shares data, so I do **not** classify it as an accidental tenant breach. However, every successful extraction is ingested without opt-in, principal metadata, PII processing, or source approval, and the callback writes directly to PostgreSQL. Improve [xberg_auto_index.py](https://github.com/bella-1337/effective-spoon/blob/7f611c88e05a828e7958faebe2f33f91025324d2/litellm/modules/xberg_auto_index.py) before using it with non-public content.
+- <span class="profile profile-dev">dev</span> Change `usage_bytes` from `integer` to `bigint` in [init.sql:8](https://github.com/bella-1337/effective-spoon/blob/7f611c88e05a828e7958faebe2f33f91025324d2/pgvector/init.sql#L8).
 - Pin downloaded dashboards to immutable revisions/commits and verify checksums in [fetch-dashboards.py](https://github.com/bella-1337/effective-spoon/blob/7f611c88e05a828e7958faebe2f33f91025324d2/scripts/fetch-dashboards.py).
 - Add CI. Existing tests cover image-security tooling but not backup, restore, rollback, callbacks, Compose behavior, or dashboard/alert validity.
 - Split the GPU-backed embedding service into an optional profile or align documentation with its 15-minute health start period. The current documented 150-second wait cannot cover it.
@@ -128,7 +132,7 @@ Evidence: [docker-compose.yml:53](https://github.com/bella-1337/effective-spoon/
 ## Claims rejected or deliberately down-ranked
 
 - The SearXNG secret is **not inert**; the pinned image applies `SEARXNG_SECRET` after merging settings.
-- Automatic dev demo-data seeding is documented and intentional, not a correctness bug.
+- <span class="profile profile-dev">dev</span> Automatic dev demo-data seeding is documented and intentional, not a correctness bug.
 - Lack of HA, managed PostgreSQL, and multiple replicas is not a defect for the explicitly declared private single-host scope.
 - The restore flow has a short cutover/recovery window, but it does not silently discard the successfully restored staging database.
 
@@ -145,7 +149,7 @@ Evidence: [docker-compose.yml:53](https://github.com/bella-1337/effective-spoon/
 
 1. Fix Prometheus secret readability and Grafana's encryption key.
 2. Stop pruning after partial backups; make rollback persistent.
-3. Remove Xberg/Langfuse health gates from `litellm-prod`.
+3. <span class="profile profile-prod">prod</span> Remove Xberg/Langfuse health gates from `litellm-prod`.
 4. Add log rotation, disk monitoring, backup-age monitoring, and production alerts.
 5. Replace Grafana/exporter superuser access with read-only roles.
 6. Isolate and constrain Xberg egress; proxy Docker socket access.

@@ -5,6 +5,8 @@ description: Maintain, troubleshoot, validate, and safely upgrade this Docker Co
 
 # LiteLLM Stack Maintenance
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 Use this skill for any change to the stack's Compose services, LiteLLM
 configuration, observability, TLS, runtime profiles, or dependency images.
 
@@ -22,11 +24,11 @@ configuration, observability, TLS, runtime profiles, or dependency images.
    observability set, with the gateways' OTLP spans going through `alloy` to
    Loki. Grafana is the dashboard UI, and `grafana/alerting/` holds the only
    alert rules.
-6. Keep Open WebUI inside the optional `openwebui` profile on `litellm-prod`.
+6. <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Keep Open WebUI inside the optional `openwebui` profile on `litellm-prod`.
    Every header a gateway config trusts for identity
    (`user_header_mappings`, `user_header_name`) must be removed from public
    requests by Traefik's `edge-strip-identity-headers` middleware.
-7. Keep LiteLLM Lens inside the optional `lens` profile, its ClickHouse alone on
+7. <span class="profile profile-lens">lens</span> Keep LiteLLM Lens inside the optional `lens` profile, its ClickHouse alone on
    the internal `lens-storage` network, and both gateways starting through
    `prepare_runtime_config.py`, which enables the Lens connection only while
    Lens runs. Never give a gateway a hard dependency on Lens.
@@ -71,7 +73,7 @@ Map the change across these surfaces:
   `deploy.py`, the `decider/` image build and its locked requirements, and its
   Nginx configuration), whose image, package, and model pins the licence
   register must also cover;
-- the optional on-host BGE-M3 (`bge-m3` profile in `compose.optional.yml`),
+- <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> the optional on-host BGE-M3 (`bge-m3` profile in `compose.optional.yml`),
   whose TEI image and model revision the licence register must also cover;
 - the Mermaid diagram sources in `diagrams/*.mmd`;
 - `mkdocs.yml` `nav:` when a Markdown file is added, moved, or removed, so the
@@ -81,7 +83,7 @@ Map the change across these surfaces:
   with `./scripts/maintenance.py docs human-stamp`,
   as described in
   [Reader versions](docs/documentation-site.md#reader-versions-and-copy-for-llm);
-- the optional `docs` profile (`docs-site/Dockerfile` and its
+- <span class="profile profile-docs">docs</span> the optional `docs` profile (`docs-site/Dockerfile` and its
   `Dockerfile.dockerignore` allowlist), when the documentation build starts
   reading a new script or file type.
 
@@ -204,7 +206,7 @@ profile.
 Verify public routes and active metrics targets:
 
 ```sh
-eval "$(python3 scripts/maintenance.py stack-env)"  # hostnames from .env
+eval "$(python3 scripts/maintenance.py env)"  # hostnames from .env
 curl --fail "https://$LITELLM_PROD_HOST/health/liveliness"
 curl --fail "https://$LITELLM_DEV_HOST/health/liveliness"
 curl --fail "https://$GRAFANA_HOST/api/health"
@@ -217,7 +219,7 @@ docker compose exec -T prometheus wget -qO- \
 Run the observability checks of the regression suite:
 
 ```sh
-./scripts/maintenance.py upgrade-verify --only observability,logs
+./scripts/maintenance.py upgrade verify --only observability,logs
 ```
 
 In Grafana Explore, query Loki for a service's logs and for the gateways'

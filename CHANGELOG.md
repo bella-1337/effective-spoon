@@ -1,5 +1,7 @@
 # Changelog
 
+<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+
 All notable changes to this stack are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
 [semantic versioning](https://semver.org/spec/v2.0.0.html) tags
@@ -7,6 +9,85 @@ All notable changes to this stack are recorded here. The format follows
 `SHA256SUMS`; see [Development and delivery workflow](docs/development-workflow.md#continuous-delivery).
 
 ## [Unreleased]
+
+### Added
+
+- Profile badges on every documentation page: a line of badges under each
+  title says which Compose profiles the page applies to (`prod`, `dev`, or an
+  optional profile such as `lens`, `openwebui`, or `bge-m3`), and sections,
+  bullets, and table rows that apply to fewer or other profiles carry their
+  own badge. The site shows them as coloured pills; GitHub, GitLab, and
+  **Copy for LLM** show plain words. Badges sit on their own line, never in a
+  heading, so no link anchor changes. Unit tests check that every page has a
+  badge line, that badges use known labels in a fixed order, and that reader
+  versions keep their page's badges. Why this approach: the BerriAI Inference
+  Stack (v0.4.2, commit `7fe86fc`) has no `prod`/`dev` profile split, so it
+  offers none; inline HTML badges need no third-party images, which the site
+  does not load. See
+  [Profile badges](docs/documentation-site.md#profile-badges).
+
+### Changed
+
+- The guides are split into modules, each with one job, so a link can point
+  at the exact step or fact:
+  - [Upgrades and rollback](docs/upgrades-and-rollback.md) has numbered steps
+    (check the candidate, capture a rollback point, upgrade and verify) and a
+    rollback section, instead of one unbroken page.
+  - [Backup and restore](docs/backup-and-restore.md) has sections for taking,
+    scheduling, and restoring a backup, what a backup contains, and what it
+    leaves out; its reader version has the same headings.
+  - The new [Claude routers](docs/claude-routers.md) guide brings together the
+    router sections from the data sovereignty guide and the Strands Decider
+    sections that sat under Xberg in the search guide.
+  - The new [Xberg egress policy](docs/xberg-egress-policy.md) guide holds the
+    modes, deny lists, and policy commands that were in the search guide.
+  - In the Open WebUI guide, "Settings owned by the database" moved from
+    "Uploaded files" to "Operate Open WebUI".
+  - The search guide's BGE-M3 section and the upgrade guide's list of
+    maintenance commands now link to the guides that own those facts instead
+    of repeating them.
+
+- `./scripts/maintenance.py` groups its commands by area as `GROUP ACTION`,
+  so `help` lists about 15 entries instead of 32 names. Lifecycle commands
+  (`up`, `stop`, `down`, `status`, `doctor`, `env`) and `lens`, `docs`,
+  `release`, `coding-router-compare`, and `migrate-layout` stay at the top
+  level:
+  - `db backup|restore`;
+  - `upgrade check|prepare|preflight|verify|rollback` (`preflight` was
+    `pre-upgrade`);
+  - `security scan|sbom|schedule|run-scheduler`;
+  - `xberg policy render|check|apply` (was `xberg-allowlist`) and
+    `xberg denylist update|status`;
+  - `check game-day|gateway-modules|pgvector|semantic-cache`;
+  - `generate dashboards|gpu-ca-bundle`;
+  - `env` (was `stack-env`).
+
+  `GROUP --help` and `help GROUP` list a group's actions. Every earlier name
+  (`backup`, `upgrade-check`, `post-upgrade`, `security-scan`, `sbom`,
+  `xberg-allowlist`, `stack-env`, and the rest) still runs the same command
+  with the same options, so installed systemd timers, CI jobs, the old
+  `scripts/<name>.py` paths, and runbooks in released bundles keep working;
+  help no longer lists them. A newly installed image-security timer, the
+  guides, diagrams, CI jobs, and messages use the grouped names; an installed
+  timer needs no reinstall. Why this approach: the BerriAI Inference Stack
+  (v0.4.2, commit `7fe86fc`) has no maintenance CLI to follow, only
+  `install.sh docker|kubernetes`, and keeping the old names as aliases avoids
+  breaking callers outside this repository. See
+  [Maintenance runtime](docs/maintenance-runtime.md).
+
+### Fixed
+
+- `./scripts/maintenance.py security-scheduler --help` printed the scan's help,
+  then generated SBOMs and waited for the nightly run instead of exiting. The
+  scheduler now parses its own options first, so `--help` and a mistyped
+  option end before any job runs.
+- The scheduled SBOM job ignored the scheduler's `--services` and `--project`
+  options and always covered the default project. Both jobs now get the same
+  scope and project; `--enforce` still applies to the scan only.
+- `--help` (or `-h`) on the built-in commands `doctor`, `up`, `stop`, `down`,
+  `status`, `stack-env`, `pre-upgrade`, `xberg-allowlist`, `xberg-denylist`,
+  and `migrate-layout` failed with a usage error, and `up --help` ran `doctor`
+  first. Each now prints its own help and exits without running anything.
 
 ## [v0.10.0] - 2026-12-09
 
@@ -1016,7 +1097,7 @@ All notable changes to this stack are recorded here. The format follows
   labelled prompts, using LiteLLM's own router code in the pinned prod image.
   It reports accuracy, routing too low or too high, D3 fallbacks, and latency,
   and never prints or stores prompt text. See
-  [Compare classifiers on your prompts](docs/data-sovereignty.md#compare-classifiers-on-your-prompts).
+  [Compare classifiers on your prompts](docs/claude-routers.md#compare-classifiers-on-your-prompts).
 
 ### Changed
 

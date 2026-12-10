@@ -50,4 +50,4 @@ jobs:
       - name: Import the gateway modules in both pinned images
         env:
           MAINTENANCE_FILE_LOGGING: "false"
-        run: python3 scripts/maintenance.py gateway-modules --pull
+        run: python3 scripts/maintenance.py check gateway-modules --pull

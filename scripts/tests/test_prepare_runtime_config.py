@@ -282,7 +282,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                         environment = {"SSL_CERT_FILE": str(bundle), **local}
                         self.assertFalse(self.module.gpu_host_trust(environment))
                         self.assertNotIn("SSL_CERT_FILE", environment)
-                with self.assertRaisesRegex(ValueError, "gpu-host-ca-bundle"):
+                with self.assertRaisesRegex(ValueError, "generate gpu-ca-bundle"):
                     self.module.gpu_host_trust({"SSL_CERT_FILE": str(bundle), **remote})
 
                 # Docker creates a directory when the configured file is missing.
