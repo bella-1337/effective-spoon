@@ -24,6 +24,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PYTHON_PREFERENCE=only-system \
     MAINTENANCE_FILE_LOGGING=false
 
+# Debian removes superseded package versions from its mirrors, so exact pins
+# would break rebuilds. Git and Graphviz run only in this build stage and never
+# reach the final image.
+# hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends git graphviz \
     && rm -rf /var/lib/apt/lists/*
