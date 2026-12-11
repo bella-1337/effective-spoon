@@ -12,6 +12,17 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- A **Spend per person** row on Grafana's **Open WebUI** dashboard: total
+  spend, people, requests, and average spend for requests that name a person,
+  the top ten people's spend over time, and a table of each person's spend,
+  requests, tokens, and last request. It reads `end_user` (the signed-in
+  user's email) from `LiteLLM_SpendLogs` on the existing **LiteLLM PG (prod)**
+  data source, so Open WebUI users need no LiteLLM account. The BerriAI
+  Inference Stack (v0.4.2) forwards no end user and has no such view. The
+  spend logs were chosen over LiteLLM's Prometheus `end_user` label, which
+  needs a gateway change, adds a series per person and model, and would keep
+  emails in Prometheus. See [Open WebUI](docs/open-webui.md#user-forwarding).
+
 - `./scripts/maintenance.py docs serve --all-versions` previews the whole
   versioned site locally, as CI builds it: every published release plus the
   working tree as `dev`, with a working version selector. Edits rebuild

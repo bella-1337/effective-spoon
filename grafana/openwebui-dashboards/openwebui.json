@@ -19,7 +19,7 @@
   "annotations": {
     "list": []
   },
-  "description": "Open WebUI health, users, requests, latency, and resources from its OpenTelemetry metrics (via Alloy), plus its request spans and logs in Loki.",
+  "description": "Open WebUI health, users, requests, latency, and resources from its OpenTelemetry metrics (via Alloy), its request spans and logs in Loki, and each person's gateway spend from LiteLLM's spend logs.",
   "panels": [
     {
       "id": 1,
@@ -682,6 +682,317 @@
         "showTime": true,
         "wrapLogMessage": true,
         "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "Spend per person",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Spend by people",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 39
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "litellm-pg"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT COALESCE(SUM(spend), 0)::float AS \"Spend\" FROM \"LiteLLM_SpendLogs\" WHERE $__timeFilter(\"startTime\") AND COALESCE(end_user, '') <> ''",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "litellm-pg"
+          }
+        }
+      ],
+      "description": "Gateway spend on requests that name a person (LiteLLM customer). Open WebUI names each signed-in user by email.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "\u2013"
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "People with spend",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 39
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "litellm-pg"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(DISTINCT end_user)::float AS \"People\" FROM \"LiteLLM_SpendLogs\" WHERE $__timeFilter(\"startTime\") AND COALESCE(end_user, '') <> ''",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "litellm-pg"
+          }
+        }
+      ],
+      "description": "Distinct people (LiteLLM customers) with at least one request in the selected window.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "\u2013"
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Requests by people",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 39
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "litellm-pg"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*)::float AS \"Requests\" FROM \"LiteLLM_SpendLogs\" WHERE $__timeFilter(\"startTime\") AND COALESCE(end_user, '') <> ''",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "litellm-pg"
+          }
+        }
+      ],
+      "description": "Gateway requests that name a person, including failed ones.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "\u2013"
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Average spend per person",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 39
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "litellm-pg"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT COALESCE(SUM(spend) / NULLIF(COUNT(DISTINCT end_user), 0), 0)::float AS \"Average\" FROM \"LiteLLM_SpendLogs\" WHERE $__timeFilter(\"startTime\") AND COALESCE(end_user, '') <> ''",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "litellm-pg"
+          }
+        }
+      ],
+      "description": "Spend by people divided by people with spend, in the selected window.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "\u2013"
+        }
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Spend per person over time (top 10)",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "litellm-pg"
+      },
+      "interval": "1h",
+      "targets": [
+        {
+          "rawSql": "WITH top AS (SELECT end_user FROM \"LiteLLM_SpendLogs\" WHERE $__timeFilter(\"startTime\") AND COALESCE(end_user, '') <> '' GROUP BY end_user ORDER BY SUM(spend) DESC LIMIT 10) SELECT $__timeGroupAlias(logs.\"startTime\", $__interval), logs.end_user AS metric, SUM(logs.spend)::float AS value FROM \"LiteLLM_SpendLogs\" logs JOIN top ON top.end_user = logs.end_user WHERE $__timeFilter(logs.\"startTime\") GROUP BY 1, 2 ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "litellm-pg"
+          }
+        }
+      ],
+      "description": "Spend of the ten people who spent most in the selected window, in buckets of at least one hour.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Spend per person",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "litellm-pg"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT end_user AS \"Person\", SUM(spend)::float AS \"Spend\", COUNT(*) AS \"Requests\", SUM(total_tokens) AS \"Tokens\", MAX(\"startTime\") AS \"Last request\" FROM \"LiteLLM_SpendLogs\" WHERE $__timeFilter(\"startTime\") AND COALESCE(end_user, '') <> '' GROUP BY end_user ORDER BY 2 DESC LIMIT 100",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "litellm-pg"
+          }
+        }
+      ],
+      "description": "Each person's spend, requests, and tokens in the selected window, most spend first (top 100). People are LiteLLM customers: Open WebUI sets each signed-in user's email. Emails are personal data.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Spend"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last request"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Spend",
+            "desc": true
+          }
+        ]
       }
     }
   ]

@@ -167,6 +167,7 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 - Open WebUI calls litellm-prod on the internal network with its own virtual key
 - It adds X-OpenWebUI-User-Id and X-OpenWebUI-User-Email to every model request
 - litellm-prod records the Id as the request's user and the Email as its customer
+- Grafana's Open WebUI dashboard reads spend per person from litellm_prod
 
 **Trust boundary**
 
