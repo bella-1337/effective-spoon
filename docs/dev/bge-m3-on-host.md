@@ -60,7 +60,7 @@ services and their networks.
 - A few GB of free disk for the model weights in the `bge-m3-models` volume,
   plus the TEI image.
 - Host memory for the container's limit (`BGE_M3_MEMORY_LIMIT`, 8 GB by
-  default) on top of the [dev host's own needs](README.md#dev-host-budget).
+  default) on top of the [dev host's own needs](host-budget.md).
 
 Check the driver and the toolkit before you start:
 

@@ -181,6 +181,25 @@ whose entry page is [Dev environment](dev/README.md). Its pages live in
 [dev-to-prod promotion register](dev-to-prod-promotion-register.md), which
 stays at its path because the repository contracts read it.
 
+The tab opens on the overview, which says what the `dev` profile adds and
+lists the other pages under **Where to go next**. `nav:` in `mkdocs.yml`
+groups those pages in three sections:
+
+| Section | Pages | Holds |
+| --- | --- | --- |
+| **Set up** | [Start the dev profile](dev/start.md), [Dev environment variables](dev/environment-variables.md), [Dev host budget](dev/host-budget.md), [Back up the dev databases](dev/backups.md) | What an operator does to run and keep a development host |
+| **Capabilities** | [Dev architecture](dev/architecture.md), [Dev PII masking policy](dev/pii-policy.md), [Dev retrieval and caching](dev/retrieval-and-caching.md), [On-host BGE-M3](dev/bge-m3-on-host.md) | How the development gateway and its features work |
+| **Reference** | [Dev diagrams](dev/diagrams.md), [Dev-to-prod promotion register](dev-to-prod-promotion-register.md) | Material to look up while working on the dev profile |
+
+- **Put a new dev page in one group.** Add it to that section of `nav:` and
+  to the overview's **Where to go next** list, and start it with a link back
+  to the overview, `[← Back to the Dev environment](README.md)`.
+- **Use content tabs only for alternatives.** A `=== "Label"` block
+  (`pymdownx.tabbed`) suits a choice where the reader follows one option,
+  such as starting the dev gateway alone or beside production. Never tab
+  sequential steps, and keep a list's content indented by four spaces so a
+  tab block can sit inside a step. GitHub and GitLab show a tab as its label
+  followed by an indented block.
 - **Write dev-only content in `docs/dev/`.** A section, bullet, or table row
   that applies only to `dev` or its sub-profiles belongs on a page there, not
   in a production guide. A production guide may keep a one-line link to it

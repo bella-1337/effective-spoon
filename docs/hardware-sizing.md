@@ -17,7 +17,7 @@ are part of the default stack. They assume:
   host, so the prod host needs no GPU.
 
 The development host, which runs the `dev` profile beside a one-worker `prod`,
-is sized in [Dev environment](dev/README.md#dev-host-budget).
+is sized in [Dev host budget](dev/host-budget.md).
 
 Validate these figures with a load test before purchasing.
 

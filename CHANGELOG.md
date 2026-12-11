@@ -12,6 +12,14 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- A hero banner on the [Dev environment](docs/dev/README.md) overview, like
+  the home page's, that pictures the development gateway: the
+  `eu-data-protection` masking policy on every request, the Claude router and
+  optional Strands Decider, the mock `test-model`, the capability modules, and
+  the Qdrant, pgvector, and optional BGE-M3 services. Each component links to
+  its guide. The home page hero now shows production only: no PII masking
+  path, Presidio, Strands Decider, or BGE-M3.
+
 - Profile badges on every documentation page: a line of badges under each
   title says which Compose profiles the page applies to (`prod`, `dev`, or an
   optional profile such as `lens`, `openwebui`, or `bge-m3`), and sections,
@@ -27,6 +35,15 @@ All notable changes to this stack are recorded here. The format follows
   [Profile badges](docs/documentation-site.md#profile-badges).
 
 ### Changed
+
+- The **Dev environment** tab is grouped into an Overview and three sections:
+  Set up ([Start the dev profile](docs/dev/start.md), dev environment
+  variables, [Dev host budget](docs/dev/host-budget.md),
+  [Back up the dev databases](docs/dev/backups.md)), Capabilities
+  ([Dev architecture](docs/dev/architecture.md), the PII masking policy,
+  retrieval and caching, on-host BGE-M3), and Reference (dev diagrams, the
+  promotion register). The long overview page was split into those pages, and
+  the start page uses content tabs for its either/or choices.
 
 - The documentation now describes the production deployment only. Everything
   that applies just to the development gateway (`dev` profile) and its

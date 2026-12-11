@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 62e536deac211f05d9e3c0fce9e451bc456b8f56d374c5f254c1b7bdf516bde5 -->
+<!-- human-version-of: README.md sha256: 8612f36b10578832c86928602e39bf882f387c3fbbc203aaa353e687ab25900a -->
 
 # Sovereign LLM Gateway
 
@@ -192,10 +192,14 @@ there. You don't need them to run production.
 
 | Guide | Covers |
 | --- | --- |
-| [Dev environment](docs/dev/README.md) | What the `dev` profile adds, its architecture and capability modules, starting it, profile combinations, dev host budget, and backups |
+| [Dev environment](docs/dev/README.md) | Overview: what the `dev` profile adds, and where each dev page is |
+| [Start the dev profile](docs/dev/start.md) | Adding `LITELLM_DEV_HOST`, starting and checking the development gateway, verifying its database, and the tested dev profile combinations |
 | [Dev environment variables](docs/dev/environment-variables.md) | `LITELLM_DEV_HOST`, pgvector and Qdrant secrets, capability selection, BGE-M3, Qdrant, and indexing settings |
-| [Dev retrieval and caching](docs/dev/retrieval-and-caching.md) | BGE-M3 embeddings, semantic MCP tool filtering, the semantic response cache, pgvector storage, and opt-in Xberg auto-indexing |
+| [Dev host budget](docs/dev/host-budget.md) | CPU, memory, disk, and GPU for the development host |
+| [Back up the dev databases](docs/dev/backups.md) | The pgvector `vector_store` in backups and restores |
+| [Dev architecture](docs/dev/architecture.md) | The `dev` and `bge-m3` profiles, the development volumes, and the capability modules |
 | [Dev PII masking policy](docs/dev/pii-policy.md) | The `eu-data-protection` policy that masks every development request, turning it off, and verifying it |
+| [Dev retrieval and caching](docs/dev/retrieval-and-caching.md) | BGE-M3 embeddings, semantic MCP tool filtering, the semantic response cache, pgvector storage, and opt-in Xberg auto-indexing |
 | <span class="profile profile-bge-m3">bge-m3</span> [On-host BGE-M3](docs/dev/bge-m3-on-host.md) | Optional `bge-m3` profile: BGE-M3 embeddings for the dev profile on the stack host's NVIDIA GPU, GPU sizing, settings, network and security model, monitoring |
 | [Dev diagrams](docs/dev/diagrams.md) | The development profile, its model plane, BGE-M3, the semantic cache, and Xberg auto-indexing |
 | [Development-to-production promotion register](docs/dev-to-prod-promotion-register.md) | Development-only capabilities and their production promotion status |

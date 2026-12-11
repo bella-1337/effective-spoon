@@ -22,5 +22,5 @@ statements are comments; review and apply them manually only when appropriate.
 
 The development database and the pgvector knowledge store, which only the
 `dev` profile runs, are covered in
-[Dev environment](dev/README.md#start-the-dev-profile) and
+[Start the dev profile](dev/start.md) and
 [pgvector storage](dev/retrieval-and-caching.md#pgvector-storage).

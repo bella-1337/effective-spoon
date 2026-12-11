@@ -220,13 +220,20 @@ nav:
   # The development gateway (dev profile) has its own tab, so the other tabs
   # describe production only. Guide: docs/documentation-site.md#dev-environment-pages
   - Dev environment:
-      - Dev environment: docs/dev/README.md
-      - Dev environment variables: docs/dev/environment-variables.md
-      - Retrieval and caching: docs/dev/retrieval-and-caching.md
-      - PII masking policy: docs/dev/pii-policy.md
-      - On-host BGE-M3: docs/dev/bge-m3-on-host.md
-      - Dev diagrams: docs/dev/diagrams.md
-      - Dev-to-prod promotion register: docs/dev-to-prod-promotion-register.md
+      - Overview: docs/dev/README.md
+      - Set up:
+          - Start the dev profile: docs/dev/start.md
+          - Dev environment variables: docs/dev/environment-variables.md
+          - Dev host budget: docs/dev/host-budget.md
+          - Back up the dev databases: docs/dev/backups.md
+      - Capabilities:
+          - Dev architecture: docs/dev/architecture.md
+          - PII masking policy: docs/dev/pii-policy.md
+          - Retrieval and caching: docs/dev/retrieval-and-caching.md
+          - On-host BGE-M3: docs/dev/bge-m3-on-host.md
+      - Reference:
+          - Dev diagrams: docs/dev/diagrams.md
+          - Dev-to-prod promotion register: docs/dev-to-prod-promotion-register.md
   - Development:
       - Changelog: CHANGELOG.md
       - Development workflow: docs/development-workflow.md

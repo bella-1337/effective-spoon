@@ -11,7 +11,7 @@ and test a restore regularly.
 ## Take a backup
 
 Run the repository-owned backup command while `postgres` is healthy (on a
-[dev host](dev/README.md#back-up-the-dev-databases), `vector-postgres` too):
+[dev host](dev/backups.md), `vector-postgres` too):
 
 ```bash
 ./scripts/maintenance.py db backup
@@ -35,7 +35,7 @@ A database recorded under `databases_not_deployed` in `metadata.txt` does not
 make the backup partial.
 
 The dev-only `vector_store` is covered in
-[Back up the dev databases](dev/README.md#back-up-the-dev-databases).
+[Back up the dev databases](dev/backups.md).
 
 ### When a database is missing or unavailable
 

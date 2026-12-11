@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: 1b8e0fe17a5cb4fae9435ed8862a5c958af5aed049f3176c3fe3ab5184065e83 -->
+<!-- human-version-of: docs/getting-started.md sha256: f8d6e4d6ae7cc679a815885a9213c01c4ada725aa33571a8a099579bcd777570 -->
 
 # Getting started
 
@@ -432,7 +432,7 @@ The production proxy has its own database and config file. PostgreSQL,
 Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG, Presidio, and exporters
 are shared. Lens is shared only when its optional profile is enabled. To run
 the development proxy as well, see
-[Dev environment](dev/README.md#start-the-dev-profile).
+[Start the dev profile](dev/start.md).
 
 ### Profile combinations
 
@@ -458,7 +458,7 @@ How this was tested, on Docker Desktop for macOS with Compose 2.31:
 | Every profile except `bge-m3` | ⚠️ Renders, but was not started in the test. It needs up to nine Docker networks, and the test host's Docker had run out of network address pools (see below). |
 
 The combinations with the `dev` profile and its sub-profiles are in
-[Dev environment](dev/README.md#dev-profile-combinations).
+[Dev profile combinations](dev/start.md#dev-profile-combinations).
 
 Things to know when you combine profiles:
 

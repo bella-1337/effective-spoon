@@ -40,7 +40,7 @@ name.
 `LITELLM_PROD_HOST`, `GRAFANA_HOST`, and the development gateway's
 `LITELLM_DEV_HOST` are required in `.env`: Compose refuses to render without
 them. `LITELLM_DEV_HOST` needs a record only on a host that runs the
-[`dev` profile](dev/README.md#start-the-dev-profile). The others are set in
+[`dev` profile](dev/start.md). The others are set in
 `.env.optional` and matter only when their profile runs; you may still create their records
 ahead of time. Publish the records only in the internal DNS
 zone that the stack's clients use. The documentation site has no sign-in, so

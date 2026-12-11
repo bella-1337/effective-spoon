@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 70163c0588da065de7fb776398b84edd19cf7166621311d7f0c93cee3aa10777 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 72a2a7484639fa2a3b54d8062eae867a405b29280a101565c9217682934ae643 -->
 
 # Back up and restore the databases
 
@@ -13,7 +13,7 @@ scheduled backups, plan for host loss, or need to recover data.
 ## Take a backup
 
 Run the repository-owned backup command while `postgres` is healthy (on a
-[dev host](dev/README.md#back-up-the-dev-databases), `vector-postgres` too):
+[dev host](dev/backups.md), `vector-postgres` too):
 
 ```bash
 ./scripts/maintenance.py db backup
@@ -32,7 +32,7 @@ The script:
 
 `litellm_prod` and `litellm_dev` are always backed up. The dev-only
 `vector_store` is covered in
-[Back up the dev databases](dev/README.md#back-up-the-dev-databases).
+[Back up the dev databases](dev/backups.md).
 
 The `openwebui` database lives in the shared `postgres`, which always runs, so
 the script looks at the database itself:

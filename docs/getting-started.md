@@ -349,7 +349,7 @@ The production proxy has its own database and config file, while PostgreSQL,
 Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG, Presidio, and exporters
 are shared services. Lens is shared only when its optional profile is
 enabled. To run the development proxy as well, see
-[Dev environment](dev/README.md#start-the-dev-profile).
+[Start the dev profile](dev/start.md).
 
 ### Profile combinations
 
@@ -374,7 +374,7 @@ combinations were also rendered with `docker compose config`.
 Things to know when combining profiles:
 
 The combinations with the `dev` profile and its sub-profiles are listed in
-[Dev environment](dev/README.md#dev-profile-combinations).
+[Dev profile combinations](dev/start.md#dev-profile-combinations).
 
 - Right after `up --wait` returns, Traefik can answer `404` for a few seconds
   until it has read the new containers' routes.

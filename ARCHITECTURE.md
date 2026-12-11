@@ -131,7 +131,7 @@ commands pass it after `.env`.
 
 The `dev` profile and the profiles that serve only it (`semantic-cache`,
 `vector-store`, and `bge-m3`) are described in
-[Dev environment](docs/dev/README.md#architecture).
+[Dev architecture](docs/dev/architecture.md).
 
 `postgres-init` is a required one-shot service, not redundant: it creates the
 two LiteLLM databases on a fresh PostgreSQL volume. The `grafana-db-init` job
@@ -173,7 +173,7 @@ share exists once:
   `./scripts/maintenance.py upgrade check` build the same effective config.
 - Development feature bundles are capability modules, which
   `config.prod.yaml` does not list; see
-  [Capability modules](docs/dev/README.md#capability-modules).
+  [Capability modules](docs/dev/architecture.md#capability-modules).
 - `litellm/modules/gateway_features.py` lists the optional integrations,
   currently Lens. Each has a switch, such as `LITELLM_LENS`:
   `auto` (default) enables it while its profile's service resolves at gateway
