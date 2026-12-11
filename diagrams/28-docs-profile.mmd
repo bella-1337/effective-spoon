@@ -8,22 +8,24 @@ flowchart TD
   end
   subgraph BH["Image build — docker compose build docs"]
     SRC["Checked-out tree<br/>Markdown · diagrams · build scripts"]:::bus
-    BLD["build stage<br/>pinned Mermaid.js · stage reader versions and llm/ Markdown · strict build"]:::security
-    IMG[("litellm-stack-docs image<br/>staged pages · llm/ Markdown · diagram sources · Zensical")]:::database
+    GIT["Git history — STACK_GIT_DIR<br/>release tags · read-only build context"]:::bus
+    BLD["build stage — docs site --working-tree<br/>every release + dev · own toolchain each · strict builds"]:::security
+    IMG[("litellm-stack-docs image<br/>built site of every version · versions.json · stdlib server")]:::database
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>DOCS_HOST · GET/HEAD · docs-headers"]:::cloud
     subgraph DP["docs profile — compose.optional.yml · edge network only"]
-      DS["docs<br/>zensical serve :8000 · read-only"]:::backend
+      DS["docs<br/>docs serve --site :8000 · static · read-only"]:::backend
     end
   end
   subgraph EX["External services — outside the stack"]
-    PKG["PyPI · GitHub · npm<br/>pinned toolchain, renderer, Mermaid.js"]:::external
+    PKG["PyPI · GitHub · npm · Debian<br/>pinned toolchains, renderer, Mermaid.js, Git, Graphviz"]:::external
   end
 
   RD ==>|"HTTPS"| TR
-  TR ==>|"GET · HEAD · live-reload WebSocket"| DS
-  SRC --> BLD
+  TR ==>|"GET · HEAD"| DS
+  SRC -->|"dev"| BLD
+  GIT -.->|"releases"| BLD
   PKG -.->|"hash-checked downloads"| BLD
   BLD ==> IMG
   IMG ==>|"runs"| DS

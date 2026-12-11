@@ -16,18 +16,22 @@ to it under llm/, and the "Copy for LLM" button copies it.
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
+import http.server
 import json
 import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
 import tempfile
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -42,16 +46,22 @@ Build the documentation site with the hash-locked Zensical toolchain from
 docs-site/requirements.txt, installed with uv into .docs-cache/.
 
 Commands:
-  serve [--dev-addr HOST:PORT]
+  serve [--dev-addr HOST:PORT] [--all-versions | --site DIR]
       Preview the working tree with live reload (default 127.0.0.1:8000).
+      With --all-versions, build every release the site command builds plus
+      the working tree as "dev", and serve them with the version selector;
+      edits rebuild dev, and you reload the page to see them. With --site,
+      serve a site that `site` built into DIR (the docs profile does this).
   build
       Build the working tree once in strict mode into site/.
-  site [--output DIR] [--dev-ref REF] [--site-url URL]
+  site [--output DIR] [--dev-ref REF | --working-tree [--dev-commit SHA]] [--site-url URL]
       Build the versioned site (default: public/): "dev" from the default
       branch, one version per release tag vMAJOR.MINOR.PATCH newer than v0.1.0
       that contains mkdocs.yml, a "latest" copy of the newest release,
       versions.json for the version selector, and a root page that redirects
-      to latest (or dev).
+      to latest (or dev). --working-tree builds "dev" from the working tree,
+      uncommitted changes included; its pages name --dev-commit (an empty
+      value means unknown), else HEAD.
   versions [--dev-ref REF]
       Print the versions the site command would build, as JSON.
   verify-private URL
@@ -84,6 +94,7 @@ DOCS_PYTHON = "3.13"
 OUTPUT_MARKER = ".docs-build"
 SITE_DIR = "site"  # site_dir in mkdocs.yml; Zensical has no option to override it
 RELEASE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+COMMIT_SHA = re.compile(r"^[0-9a-f]{7,40}$")
 VERSION_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 REPO_KINDS = ("github", "gitlab")
 LATEST = "latest"
@@ -223,15 +234,19 @@ def release_tags() -> list[str]:
 
 
 def plan_versions(dev_ref: str, default_branch: str) -> list[Version]:
-    versions = [
-        Version(
-            name=DEV,
-            ref=dev_ref,
-            commit=git("rev-parse", f"{dev_ref}^{{commit}}"),
-            kind="dev",
-            source_ref=default_branch,
-        )
-    ]
+    dev = Version(
+        name=DEV,
+        ref=dev_ref,
+        commit=git("rev-parse", f"{dev_ref}^{{commit}}"),
+        kind="dev",
+        source_ref=default_branch,
+    )
+    return [dev, *release_versions()]
+
+
+def release_versions() -> list[Version]:
+    """The published release versions, newest first."""
+    versions: list[Version] = []
     for tag in release_tags():
         if release_number(tag) <= LAST_UNPUBLISHED_RELEASE:
             LOG.info(f"Skipping {tag}: it predates the warranty and licence notice.")
@@ -686,41 +701,115 @@ def write_root_files(output: Path, versions: Sequence[Version], site_url: str) -
     (output / ".nojekyll").write_text("", encoding="utf-8")
 
 
+def build_version(
+    context: Context, version: Version, output: Path, *, latest: str, site_url: str = ""
+) -> None:
+    """Build one committed version into output/<version name>."""
+    LOG.info(f"Building {version.name} from {version.ref} ({version.commit[:12]}).")
+    CACHE.mkdir(mode=0o700, exist_ok=True)
+    # Not under .docs-cache: Zensical matches exclude_docs against the
+    # full path, so a hidden parent directory would exclude every page.
+    with tempfile.TemporaryDirectory(prefix="litellm-docs-") as work:
+        source = Path(work) / "src"
+        source.mkdir()
+        export_tree(version.commit, source)
+        render_diagrams(source)
+        stage_pages(source, source)
+        python = ensure_toolchain(source / REQUIREMENTS)
+        env = docs_environment(
+            context,
+            version=version.name,
+            kind=version.kind,
+            source_ref=version.source_ref,
+            commit=version.commit,
+            site_url=f"{site_url.rstrip('/')}/{version.name}/" if site_url else "",
+            latest=latest,
+        )
+        build_into(python, source, output / version.name, env)
+
+
+def working_tree_commit(requested: str | None) -> str:
+    """The commit named on dev pages: --dev-commit if given, else HEAD if any."""
+    if requested is not None:
+        if requested and not COMMIT_SHA.match(requested):
+            fail(f"--dev-commit must be a Git commit SHA: {requested}", exit_code=2)
+        return requested
+    return git("rev-parse", "HEAD") if git_ok("rev-parse", "--verify", "--quiet", "HEAD") else ""
+
+
+def build_working_tree_dev(
+    context: Context, output: Path, work: Path, *, commit: str, latest: str, site_url: str = ""
+) -> tuple[Path, Path, dict[str, str]]:
+    """Build the working tree as dev into output/dev; return what a rebuild needs."""
+    LOG.info(f"Building {DEV} from the working tree.")
+    python = ensure_toolchain(ROOT / REQUIREMENTS)
+    env = docs_environment(
+        context,
+        version=DEV,
+        kind="dev",
+        source_ref=context.default_branch,
+        commit=commit,
+        site_url=f"{site_url.rstrip('/')}/{DEV}/" if site_url else "",
+        latest=latest,
+    )
+    render_diagrams(ROOT, always=True)
+    stage = work / "src"
+    stage_working_tree(stage)
+    build_into(python, stage, output / DEV, env)
+    return python, stage, env
+
+
+def assemble_site(
+    context: Context,
+    output: Path,
+    work: Path,
+    *,
+    dev_ref: str | None,
+    dev_commit: str | None,
+    site_url: str = "",
+) -> tuple[list[Version], tuple[Path, Path, dict[str, str]] | None]:
+    """Build every version into output; dev from dev_ref, or the working tree when None.
+
+    Returns the versions and, for a working-tree dev, what rebuilding it needs.
+    """
+    if dev_ref is None:
+        commit = working_tree_commit(dev_commit)
+        dev = Version(name=DEV, ref="the working tree", commit=commit, kind="dev", source_ref=context.default_branch)
+        versions = [dev, *release_versions()]
+    else:
+        versions = plan_versions(dev_ref, context.default_branch)
+    releases = [version for version in versions if version.kind == "release"]
+    latest = releases[0].name if releases else ""
+    for version in releases:
+        build_version(context, version, output, latest=latest, site_url=site_url)
+    rebuild = None
+    if dev_ref is None:
+        rebuild = build_working_tree_dev(
+            context, output, work, commit=versions[0].commit, latest=latest, site_url=site_url
+        )
+    else:
+        build_version(context, versions[0], output, latest=latest, site_url=site_url)
+    if latest:
+        shutil.copytree(output / latest, output / LATEST)
+    write_root_files(output, versions, site_url)
+    return versions, rebuild
+
+
 def build_site(args: argparse.Namespace) -> None:
     context = detect_context(args)
     if args.site_url and not args.site_url.startswith("https://"):
         fail(f"--site-url must use https://: {args.site_url}")
-    dev_ref = resolve_dev_ref(args.dev_ref, context.default_branch)
-    versions = plan_versions(dev_ref, context.default_branch)
-    releases = [version for version in versions if version.kind == "release"]
-    latest = releases[0].name if releases else ""
+    if args.working_tree and args.dev_ref:
+        fail("--working-tree and --dev-ref are mutually exclusive", exit_code=2)
+    if args.dev_commit is not None and not args.working_tree:
+        fail("--dev-commit needs --working-tree", exit_code=2)
+    dev_ref = None if args.working_tree else resolve_dev_ref(args.dev_ref, context.default_branch)
     output = prepare_output(args.output or "public")
-    CACHE.mkdir(mode=0o700, exist_ok=True)
-    for version in versions:
-        LOG.info(f"Building {version.name} from {version.ref} ({version.commit[:12]}).")
-        # Not under .docs-cache: Zensical matches exclude_docs against the
-        # full path, so a hidden parent directory would exclude every page.
-        with tempfile.TemporaryDirectory(prefix="litellm-docs-") as work:
-            source = Path(work) / "src"
-            source.mkdir()
-            export_tree(version.commit, source)
-            render_diagrams(source)
-            stage_pages(source, source)
-            python = ensure_toolchain(source / REQUIREMENTS)
-            site_url = f"{args.site_url.rstrip('/')}/{version.name}/" if args.site_url else ""
-            env = docs_environment(
-                context,
-                version=version.name,
-                kind=version.kind,
-                source_ref=version.source_ref,
-                commit=version.commit,
-                site_url=site_url,
-                latest=latest,
-            )
-            build_into(python, source, output / version.name, env)
-    if latest:
-        shutil.copytree(output / latest, output / LATEST)
-    write_root_files(output, versions, args.site_url or "")
+    with tempfile.TemporaryDirectory(prefix="litellm-docs-") as work:
+        versions, _ = assemble_site(
+            context, output, Path(work), dev_ref=dev_ref, dev_commit=args.dev_commit, site_url=args.site_url
+        )
+    latest = next((version.name for version in versions if version.kind == "release"), "")
     LOG.info(
         f"PASS: built {', '.join(v.name for v in versions)}"
         f"{f' ({LATEST} = {latest})' if latest else ''} into {output}"
@@ -746,7 +835,134 @@ def build_working_tree(args: argparse.Namespace) -> None:
     LOG.info(f"PASS: built the working tree into {ROOT / SITE_DIR}")
 
 
+def parse_dev_addr(raw: str) -> tuple[str, int]:
+    """Split HOST:PORT; an IPv6 host is written in brackets, as [::1]:8000."""
+    host, separator, port = raw.rpartition(":")
+    host = host[1:-1] if host.startswith("[") and host.endswith("]") else host
+    if not separator or not host or not port.isdigit() or not 0 < int(port) < 65536:
+        fail(f"--dev-addr must be HOST:PORT, for example 127.0.0.1:8000: {raw}", exit_code=2)
+    return host, int(port)
+
+
+class PreviewHandler(http.server.SimpleHTTPRequestHandler):
+    """Serve the built files only: no directory listings, the site's own 404 page."""
+
+    server_version = "litellm-stack-docs"
+    sys_version = ""
+
+    def send_head(self):  # type: ignore[no-untyped-def]
+        # Hidden files, such as the output marker, are never part of the site.
+        path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+        if any(part.startswith(".") for part in path.split("/") if part):
+            self.send_error(404)
+            return None
+        return super().send_head()
+
+    def list_directory(self, path: str | os.PathLike[str]) -> None:  # type: ignore[override]
+        self.send_error(404)
+        return None
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        page = Path(self.directory) / "404.html"
+        if code != 404 or not page.is_file():
+            super().send_error(code, message, explain)
+            return
+        body = page.read_bytes()
+        self.send_response(404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+
+class PreviewServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, host: str, port: int, directory: Path) -> None:
+        self.address_family = socket.AF_INET6 if ":" in host else socket.AF_INET
+        handler = functools.partial(PreviewHandler, directory=str(directory))
+        super().__init__((host, port), handler)
+
+
+def rebuild_dev_on_change(
+    python: Path, stage: Path, output: Path, env: dict[str, str], stop: threading.Event
+) -> None:
+    """Rebuild dev after each change; a failed build keeps the previous one."""
+    signature = source_signature()
+    while not stop.wait(SYNC_INTERVAL_SECONDS):
+        current = source_signature()
+        if current == signature:
+            continue
+        signature = current
+        try:
+            stage_working_tree(stage)
+            build_into(python, stage, output / DEV, env)
+        except ScriptError as error:
+            LOG.warning(f"WARNING: kept the previous dev build: {error}")
+            continue
+        LOG.info("Rebuilt dev; reload the page to see the change.")
+
+
+def serve_directory(
+    directory: Path, dev_addr: str, *, watch: tuple[Path, Path, dict[str, str]] | None = None
+) -> None:
+    """Serve a built versioned site; with watch, rebuild dev after each change."""
+    host, port = parse_dev_addr(dev_addr)
+    try:
+        server = PreviewServer(host, port, directory)
+    except OSError as error:
+        fail(f"cannot serve on {dev_addr}: {error}")
+        raise AssertionError("unreachable") from error
+    stop = threading.Event()
+    if watch is not None:
+        python, stage, env = watch
+        threading.Thread(
+            target=rebuild_dev_on_change, args=(python, stage, directory, env, stop), daemon=True
+        ).start()
+    versions = json.loads((directory / "versions.json").read_text(encoding="utf-8"))
+    names = ", ".join(str(entry.get("version")) for entry in versions if isinstance(entry, dict))
+    LOG.info(
+        f"Serving {names} on http://{dev_addr}/ (Ctrl+C to stop)."
+        + (f" Edits rebuild {DEV}; reload the page to see them." if watch else "")
+    )
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop.set()
+        server.server_close()
+
+
+def serve_all_versions(args: argparse.Namespace) -> None:
+    """Build every release plus the working tree as dev, and serve them together."""
+    context = detect_context(args)
+    parse_dev_addr(args.dev_addr)  # fail before the long build, not after it
+    with tempfile.TemporaryDirectory(prefix="litellm-docs-") as work:
+        output = Path(work) / "public"
+        output.mkdir()
+        _, rebuild = assemble_site(context, output, Path(work), dev_ref=None, dev_commit=None)
+        serve_directory(output, args.dev_addr, watch=rebuild)
+
+
+def serve_built_site(args: argparse.Namespace) -> None:
+    """Serve a site that `site` already built, as the docs profile's container does."""
+    directory = Path(args.site).expanduser().resolve()
+    if not (directory / "index.html").is_file() or not (directory / "versions.json").is_file():
+        fail(f"{directory} is not a site built by `docs site`: no index.html and versions.json")
+    serve_directory(directory, args.dev_addr)
+
+
 def serve(args: argparse.Namespace) -> None:
+    if args.site and args.all_versions:
+        fail("--site and --all-versions are mutually exclusive", exit_code=2)
+    if args.site:
+        serve_built_site(args)
+        return
+    if args.all_versions:
+        serve_all_versions(args)
+        return
     context = detect_context(args)
     python = ensure_toolchain(ROOT / REQUIREMENTS)
     env = docs_environment(
@@ -878,14 +1094,17 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--default-branch")
         return command
 
-    with_context(commands.add_parser("serve", add_help=False)).add_argument(
-        "--dev-addr", default="127.0.0.1:8000"
-    )
+    serve_parser = with_context(commands.add_parser("serve", add_help=False))
+    serve_parser.add_argument("--dev-addr", default="127.0.0.1:8000")
+    serve_parser.add_argument("--all-versions", action="store_true")
+    serve_parser.add_argument("--site")
     with_context(commands.add_parser("build", add_help=False))
     site = with_context(commands.add_parser("site", add_help=False))
     site.add_argument("--output")
     site.add_argument("--dev-ref")
     site.add_argument("--site-url", default="")
+    site.add_argument("--working-tree", action="store_true")
+    site.add_argument("--dev-commit")
     with_context(commands.add_parser("versions", add_help=False)).add_argument("--dev-ref")
     commands.add_parser("verify-private", add_help=False).add_argument("url")
     commands.add_parser("stage", add_help=False).add_argument("--output", required=True)

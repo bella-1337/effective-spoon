@@ -1,17 +1,19 @@
 # Documentation site for the optional docs profile (compose.optional.yml).
 #
-# The container runs `zensical serve` on the staged repository Markdown, and
-# Traefik routes DOCS_HOST to it and adds the security headers. It serves one
-# version: the checked-out revision the stack was built from. The published
-# versioned site with its version selector stays on GitHub or GitLab Pages.
+# The image serves the same versioned site as `maintenance.py docs serve
+# --all-versions`: every published release, a "latest" copy of the newest one,
+# and the checked-out tree as "dev", with the version selector. Traefik routes
+# DOCS_HOST to it and adds the security headers.
 #
-# The build stage fetches the pinned Mermaid.js, stages the published files
-# with `maintenance.py docs stage` (reader versions from docs-site/human/ swapped in,
-# each page's own Markdown under llm/ for the "Copy for LLM" button), installs
-# the hash-locked Zensical toolchain (docs-site/requirements.txt) outside the
-# docs directory, and runs the same strict build as `maintenance.py docs build`,
-# because `zensical serve` does not support strict mode. The image serves the
-# staged tree.
+# The build stage runs `maintenance.py docs site --working-tree`. It reads the
+# releases from the repository's Git history, which Compose passes as the
+# read-only `git-history` build context (STACK_GIT_DIR, default .git), and
+# builds "dev" from the build context itself. Each version is built in strict
+# mode with its own hash-locked Zensical toolchain, so a broken link fails the
+# image build. Releases tagged before the site drew diagrams with Mermaid render
+# them with their own scripts/render-diagrams.py, which needs Graphviz. Git,
+# Graphviz, the toolchains, and the Git history stay in the build stage; the
+# final image holds only the built site and the stdlib server that serves it.
 # docs-site/Dockerfile.dockerignore keeps the build context to the published
 # files and the build scripts; .env and every other secret stay out.
 
@@ -22,35 +24,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PYTHON_PREFERENCE=only-system \
     MAINTENANCE_FILE_LOGGING=false
 
-WORKDIR /src
-COPY . .
-
-# Toolchain outside /src: Zensical walks its whole docs directory.
-RUN uv venv --quiet --python 3.13 /opt/zensical \
-    && uv pip install --quiet --require-hashes --python /opt/zensical/bin/python \
-         --requirement docs-site/requirements.txt \
-    && PYTHONPATH=/src/scripts python3 -m commands.build_docs stage --output /stage
-
-# The strict build runs in the staged tree, then drops its output: the image
-# serves the sources, and `zensical serve` builds again at start.
-WORKDIR /stage
-RUN /opt/zensical/bin/zensical build --strict --clean --config-file mkdocs.yml \
-    && rm -rf site .cache
-
-FROM ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
-
-# Debian removes superseded package versions too; the CI image scan checks them.
 RUN apt-get update \
-    && apt-get upgrade --yes --no-install-recommends \
+    && apt-get install --yes --no-install-recommends git graphviz \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /opt/zensical /opt/zensical
-COPY --from=build /stage /src
-RUN chmod -R a=rX /src /opt/zensical
-
-# The repository commit the stack was built from: the page banner names it and
+# The repository commit the stack was built from: the dev banner names it and
 # the edit buttons open the files at it. Compose passes
-# STACK_REPOSITORY_REVISION; anything but a commit SHA is refused.
+# STACK_REPOSITORY_REVISION; anything but a commit SHA is refused, and an
+# empty value makes the banner say that the revision is unknown.
 ARG STACK_REPOSITORY_REVISION=
 RUN rev="$STACK_REPOSITORY_REVISION"; \
     case "$rev" in \
@@ -61,20 +42,40 @@ RUN rev="$STACK_REPOSITORY_REVISION"; \
          fi ;; \
     esac
 
-# Read by mkdocs.yml (!ENV). One version, so no version selector.
+WORKDIR /src
+COPY . .
+
+# The Git history is mounted read-only for this step only, so it never enters
+# a layer. safe.directory: the mounted files belong to the host user.
+RUN --mount=type=bind,from=git-history,target=/git,readonly \
+    --mount=type=cache,target=/src/.docs-cache \
+    --mount=type=cache,target=/root/.cache \
+    GIT_DIR=/git GIT_WORK_TREE=/src \
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \
+    PYTHONPATH=/src/scripts python3 -m commands.build_docs site --working-tree \
+      --dev-commit "$STACK_REPOSITORY_REVISION" --output /public \
+    && rm -f /public/.docs-build /public/.nojekyll
+
+FROM ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
+
+# Debian removes superseded package versions too; the CI image scan checks them.
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /public /site
+COPY --from=build /src/scripts/maintenance_common.py /app/scripts/
+COPY --from=build /src/scripts/commands/__init__.py /src/scripts/commands/build_docs.py /app/scripts/commands/
+RUN chmod -R a=rX /site /app
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOME=/tmp \
-    DOCS_VERSION=deployed \
-    DOCS_VERSION_KIND=deployment \
-    DOCS_VERSION_PROVIDER=none \
-    DOCS_GIT_COMMIT=${STACK_REPOSITORY_REVISION} \
-    DOCS_SOURCE_REF=${STACK_REPOSITORY_REVISION:-master} \
-    DOCS_EDIT_URI=blob/${STACK_REPOSITORY_REVISION:-master}/
+    MAINTENANCE_FILE_LOGGING=false \
+    PYTHONPATH=/app/scripts
 
-WORKDIR /src
 USER 65532:65532
 EXPOSE 8000
-# Zensical writes its build to /src/site and its cache to /src/.cache; Compose
-# mounts both as tmpfs on the otherwise read-only root.
-CMD ["/opt/zensical/bin/zensical", "serve", "--dev-addr", "0.0.0.0:8000", "--config-file", "/src/mkdocs.yml"]
+# The same server as `maintenance.py docs serve --all-versions`: static files
+# only, no directory listings, the site's own 404 page.
+CMD ["python3", "-m", "commands.build_docs", "serve", "--site", "/site", "--dev-addr", "0.0.0.0:8000"]

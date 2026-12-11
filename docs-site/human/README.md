@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: 8612f36b10578832c86928602e39bf882f387c3fbbc203aaa353e687ab25900a -->
+<!-- human-version-of: README.md sha256: 1719cd5fa18ae46a050e748a4d158a7a47ce201f52e87122e4466040fbc9b5f8 -->
 
 # Sovereign LLM Gateway
 
@@ -136,8 +136,9 @@ GitHub Pages or GitLab Pages. It has a version selector for each release and
 for the unreleased `dev` branch. You can view it two other ways:
 
 - Preview it locally with `./scripts/maintenance.py docs serve`.
-- Serve the deployed revision from the stack with the optional `docs` profile.
-  It runs `zensical serve` at `gateway-deployment-docs.${STACK_DOMAIN}`.
+- Serve the same versioned site from the stack with the optional `docs`
+  profile, at `gateway-deployment-docs.${STACK_DOMAIN}`. Its `dev` version is
+  the deployed revision.
 
 See [Documentation site](docs/documentation-site.md).
 

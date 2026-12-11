@@ -416,10 +416,16 @@ def licence_register_failures(
             else None
         )
         contexts = build.get("additional_contexts") if isinstance(build, dict) else None
-        if revision is None or not isinstance(contexts, dict) or not contexts:
+        if revision is None or not isinstance(contexts, dict):
             continue
-        sources = contexts.values()
-        if not any(str(value).endswith(f"#{revision}") for value in sources):
+        # Only Git URL contexts pin an upstream revision; a local directory,
+        # such as the docs image's Git history, has none to compare.
+        sources = [
+            str(value) for value in contexts.values() if str(value).startswith(("https://", "git@"))
+        ]
+        if not sources:
+            continue
+        if not any(value.endswith(f"#{revision}") for value in sources):
             failures.append(
                 f"Build revision label of {name} does not match its pinned upstream context"
             )

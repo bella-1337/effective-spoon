@@ -199,25 +199,27 @@ Source: [`29-openwebui-profile.mmd`](29-openwebui-profile.mmd)
 
 <span class="profile profile-docs">docs</span>
 
-The optional `docs` profile: `zensical serve` on the deployed revision behind Traefik at `DOCS_HOST`, and how its image is built.
+The optional `docs` profile: the versioned site, every release plus the deployed revision as `dev`, behind Traefik at `DOCS_HOST`, and how its image is built.
 
-zensical serve behind Traefik at DOCS_HOST, serving the checked-out revision the stack runs.
+The same site as docs serve --all-versions, built into the image and served as static files.
 
-**One version**
+**Every version**
 
-- The site is the checked-out revision, and its banner names the commit
-- No version selector; the versioned site stays on Pages
-- Rebuild the image after each upgrade
+- Every release from the Git history, latest, and the checked-out tree as dev, with the version selector
+- The dev banner names the commit
+- Rebuild the image after each upgrade and each release
 
 **Build**
 
-- The build stage fetches the pinned Mermaid.js, stages the pages with their reader versions and the Markdown for AI models, and installs the pinned Zensical toolchain
-- A strict build fails the image on a broken link
+- The build stage runs docs site --working-tree with the Git history as a read-only build context
+- Each version is built in strict mode with its own pinned toolchain, so a broken link fails the image
+- Git, Graphviz, the toolchains, and the history stay in the build stage
 - Dockerfile.dockerignore keeps .env and runtime state out of the context
 
 **Serving**
 
-- Non-root, read-only root, no capabilities, and tmpfs only for site and .cache
+- The Python standard-library server: no directory listings, no hidden paths
+- Non-root, read-only root, no capabilities, and tmpfs only for /tmp
 - Traefik answers only GET and HEAD and adds the CSP and frame headers
 - No sign-in, so DOCS_HOST stays on the private network
 

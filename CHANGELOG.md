@@ -12,6 +12,16 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- `./scripts/maintenance.py docs serve --all-versions` previews the whole
+  versioned site locally, as CI builds it: every published release plus the
+  working tree as `dev`, with a working version selector. Edits rebuild
+  `dev`; reload the page to see them. Plain `docs serve` keeps its
+  single-version live preview. A flag on `serve` was chosen over a
+  `site --serve` option or documentation only, because it shows uncommitted
+  changes. It changes only this repository's documentation tooling, not the
+  stack, so it was not compared with the BerriAI Inference Stack. See
+  [Preview and build locally](docs/documentation-site.md#preview-and-build-locally).
+
 - A hero banner on the [Dev environment](docs/dev/README.md) overview, like
   the home page's, that pictures the development gateway: the
   `eu-data-protection` masking policy on every request, the Claude router and
@@ -35,6 +45,22 @@ All notable changes to this stack are recorded here. The format follows
   [Profile badges](docs/documentation-site.md#profile-badges).
 
 ### Changed
+
+- The optional `docs` profile serves the whole versioned site, the same as
+  `docs serve --all-versions`: every published release, `latest`, and the
+  checked-out tree as `dev`, with the version selector. The image
+  (`litellm-stack-docs:0.2.0`) builds every version in its build stage with
+  `docs site --working-tree`, reading the releases from the Git history that
+  Compose passes as a read-only build context (`STACK_GIT_DIR`, default
+  `.git`), and serves the result with the same standard-library server
+  (`docs serve --site`) instead of `zensical serve`. Build it from a full
+  clone with its tags; in a git worktree, set `STACK_GIT_DIR`. The image-scan
+  CI jobs now fetch the full history. Building in the image was chosen over a
+  host-side build step so that `up --build docs` stays one command, and the
+  same server over nginx so that local and deployed behaviour match. The
+  BerriAI Inference Stack (v0.4.2) serves no documentation site, so there was
+  no reference approach. See
+  [Serve the site from the stack](docs/documentation-site.md#serve-the-site-from-the-stack).
 
 - The **Dev environment** tab is grouped into an Overview and three sections:
   Set up ([Start the dev profile](docs/dev/start.md), dev environment

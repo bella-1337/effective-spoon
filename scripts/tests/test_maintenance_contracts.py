@@ -555,6 +555,21 @@ updates:
             {"example/dev:1", "example/ui:2", "example/core:3"},
         )
 
+    def test_build_revision_check_ignores_local_additional_contexts(self) -> None:
+        services = {
+            "docs": {
+                "image": "local-docs:0.2.0",
+                "build": {
+                    "labels": {"org.opencontainers.image.revision": "unknown"},
+                    "additional_contexts": {"git-history": ".git"},
+                },
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_register_fixture(root, ["local-docs:0.2.0", "python:3.11", "base:1"], "")
+            self.assertEqual(contracts.licence_register_failures(services, root), [])
+
     def test_licence_register_is_required(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(
