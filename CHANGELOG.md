@@ -12,6 +12,14 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- A hero banner on the [Dev environment](docs/dev/README.md) overview, like
+  the home page's, that pictures the development gateway: the
+  `eu-data-protection` masking policy on every request, the Claude router and
+  optional Strands Decider, the mock `test-model`, the capability modules, and
+  the Qdrant, pgvector, and optional BGE-M3 services. Each component links to
+  its guide. The home page hero now shows production only: no PII masking
+  path, Presidio, Strands Decider, or BGE-M3.
+
 - Profile badges on every documentation page: a line of badges under each
   title says which Compose profiles the page applies to (`prod`, `dev`, or an
   optional profile such as `lens`, `openwebui`, or `bge-m3`), and sections,
@@ -28,6 +36,30 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- The **Dev environment** tab is grouped into an Overview and three sections:
+  Set up ([Start the dev profile](docs/dev/start.md), dev environment
+  variables, [Dev host budget](docs/dev/host-budget.md),
+  [Back up the dev databases](docs/dev/backups.md)), Capabilities
+  ([Dev architecture](docs/dev/architecture.md), the PII masking policy,
+  retrieval and caching, on-host BGE-M3), and Reference (dev diagrams, the
+  promotion register). The long overview page was split into those pages, and
+  the start page uses content tabs for its either/or choices.
+
+- The documentation now describes the production deployment only. Everything
+  that applies just to the development gateway (`dev` profile) and its
+  sub-profiles moved out of the production guides into a separate
+  **Dev environment** tab, entered from [Dev environment](docs/dev/README.md):
+  dev architecture and capability modules, starting the dev profile and its
+  profile combinations, the dev host budget, dev environment variables,
+  retrieval and caching (BGE-M3 embeddings, semantic tool filtering, the
+  semantic cache, pgvector, and Xberg auto-indexing), the development PII
+  masking policy, the dev diagrams, and the promotion register. The on-host
+  BGE-M3 guide moved to `docs/dev/bge-m3-on-host.md`. The component-version
+  and licence registers still list every pin, because the contracts check
+  them. Why this approach: the BerriAI Inference Stack has no `prod`/`dev`
+  split to follow, and separate pages keep the split the same on GitHub,
+  GitLab, the site, and for agents. See
+  [Dev environment pages](docs/documentation-site.md#dev-environment-pages).
 - The guides are split into modules, each with one job, so a link can point
   at the exact step or fact:
   - [Upgrades and rollback](docs/upgrades-and-rollback.md) has numbered steps
@@ -222,7 +254,7 @@ All notable changes to this stack are recorded here. The format follows
     and Strands publishes no container image, so the stack builds its own
     from Strands' reference server (`strands-decider serve`).
 - BGE-M3 moved from the GPU host to the stack host, as the optional
-  [`bge-m3` profile](docs/bge-m3-on-host.md) for `litellm-dev`. Text
+  [`bge-m3` profile](docs/dev/bge-m3-on-host.md) for `litellm-dev`. Text
   Embeddings Inference (the same pinned `cuda-1.9.4` image) serves
   `BAAI/bge-m3` at revision `5617a9f…` on the internal `bge-m3-local`
   network, shared only with `litellm-dev` and Prometheus, with no route out

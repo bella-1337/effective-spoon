@@ -17,7 +17,7 @@ suites) and 1.3. This is a separate Compose project from the main stack and
 never runs on the LiteLLM hosts.
 
 BGE-M3, which this host used to serve, now runs on the stack host in the main
-stack's optional `bge-m3` profile; see [On-host BGE-M3](../docs/bge-m3-on-host.md).
+stack's optional `bge-m3` profile; see [On-host BGE-M3](../docs/dev/bge-m3-on-host.md).
 D3-mini is no longer deployed anywhere.
 
 ## Engine choice

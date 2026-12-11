@@ -191,15 +191,14 @@ nav:
       - DNS entries: docs/dns-entries.md
       - Hardware sizing: docs/hardware-sizing.md
       - Remote GPU host: gpu-host/README.md
-      - On-host BGE-M3: docs/bge-m3-on-host.md
       - Data sovereignty and regional models: docs/data-sovereignty.md
       - Environment variables: docs/environment-variables.md
       - Component versions: docs/component-versions.md
   - Architecture:
       - Stack architecture: ARCHITECTURE.md
       - Diagrams: diagrams/README.md
-      - Databases and pgvector: docs/databases-and-pgvector.md
-      - Search, extraction, and caching: docs/search-extraction-and-caching.md
+      - Databases: docs/databases-and-pgvector.md
+      - Search and extraction: docs/search-extraction-and-caching.md
       - Claude routers: docs/claude-routers.md
       - Xberg egress policy: docs/xberg-egress-policy.md
       - Presidio guardrails: docs/presidio-guardrails.md
@@ -218,7 +217,23 @@ nav:
       - EU technical controls: docs/eu-technical-controls.md
       - Image security: docs/image-security.md
       - Third-party licences: docs/third-party-licences.md
-      - Dev-to-prod promotion register: docs/dev-to-prod-promotion-register.md
+  # The development gateway (dev profile) has its own tab, so the other tabs
+  # describe production only. Guide: docs/documentation-site.md#dev-environment-pages
+  - Dev environment:
+      - Overview: docs/dev/README.md
+      - Set up:
+          - Start the dev profile: docs/dev/start.md
+          - Dev environment variables: docs/dev/environment-variables.md
+          - Dev host budget: docs/dev/host-budget.md
+          - Back up the dev databases: docs/dev/backups.md
+      - Capabilities:
+          - Dev architecture: docs/dev/architecture.md
+          - PII masking policy: docs/dev/pii-policy.md
+          - Retrieval and caching: docs/dev/retrieval-and-caching.md
+          - On-host BGE-M3: docs/dev/bge-m3-on-host.md
+      - Reference:
+          - Dev diagrams: docs/dev/diagrams.md
+          - Dev-to-prod promotion register: docs/dev-to-prod-promotion-register.md
   - Development:
       - Changelog: CHANGELOG.md
       - Development workflow: docs/development-workflow.md

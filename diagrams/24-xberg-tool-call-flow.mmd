@@ -5,7 +5,7 @@ sequenceDiagram
   actor U as User
   participant APP as Chat app or agent<br/>Chat UI · IDE · SDK
   participant TR as Traefik<br/>TLS + edge limits
-  participant LL as LiteLLM proxy<br/>auth · MCP gateway
+  participant LL as LiteLLM prod<br/>auth · MCP gateway
   participant PR as Presidio<br/>PII masking
   participant EUP as Regional model provider<br/>Bedrock · Azure · Vertex
   participant XB as Xberg MCP<br/>xberg-sandbox
@@ -18,11 +18,13 @@ sequenceDiagram
   APP->>TR: POST /v1/chat/completions: prompt + mcp tool
   TR->>LL: route by host
   Note over LL: authenticate the key, which (or whose team) must be granted xberg
-  LL->>PR: pre_call: mask PII in the prompt
-  PR-->>LL: masked prompt
+  opt request selects presidio-pii (no policy attached)
+    LL->>PR: pre_call: mask PII in the prompt
+    PR-->>LL: masked prompt
+  end
   LL->>XB: MCP tools/list
   XB-->>LL: tool definitions
-  Note over LL: keep the four allowed_tools. In dev, BGE-M3 keeps the 3 that best match the prompt
+  Note over LL: keep the four allowed_tools
   LL->>EUP: prompt + tool definitions
   Note over EUP: the model decides whether a tool is needed and writes its arguments from the prompt
   alt model answers directly
@@ -41,13 +43,14 @@ sequenceDiagram
       WEB-->>XB: document through the tunnel
       XB-->>LL: extracted text
       LL->>LL: post_mcp_call: mask injection phrases
-      Note over LL: dev: a trusted caller's extraction is also indexed in the background (Xberg auto-indexing)
     end
     LL->>EUP: follow-up: prompt + tool call + tool result
     EUP-->>LL: final answer
   end
-  LL->>PR: post_call: mask PII in the answer
-  PR-->>LL: masked answer
+  opt request selects presidio-pii
+    LL->>PR: post_call: mask PII in the answer
+    PR-->>LL: masked answer
+  end
   LL-)OBS: spend logs, metrics, content-free spans for model and tool calls
   LL-->>TR: response with MCP tool metadata
   TR-->>APP: response

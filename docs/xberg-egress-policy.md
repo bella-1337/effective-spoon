@@ -141,7 +141,7 @@ entries, with 89 UT1 entries rejected (IP addresses and malformed names),
 gave 133,310 names after overlaps were removed and a 6.7 MB zone file.
 `xberg-dns` used about 262 MB of memory with them, so its limit,
 `XBERG_DNS_MEMORY_LIMIT`, defaults to `512m`; see
-[Environment variables](environment-variables.md#presidio-xberg-and-pgvector-connector).
+[Environment variables](environment-variables.md#presidio-and-xberg).
 
 ## Manual deny entries
 

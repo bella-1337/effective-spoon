@@ -1,8 +1,8 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 73af3669df3cabc5b63b070171f2df1817f83d826ebefea36f046f115a7da0c0 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 6ed80d200491263d830fca46e8b38947b3d9861240522371c8a9ceec872541b4 -->
 
 # Presidio PII masking and guardrails
 
-<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+<span class="profile profile-prod">prod</span>
 
 [← Back to the README](../README.md#documentation). Run all commands from the repository root.
 
@@ -19,9 +19,12 @@ Commands that use hostname variables such as `$LITELLM_PROD_HOST` expect them
 to be loaded first with `eval "$(python3 scripts/maintenance.py env)"`;
 see [Public hostnames and `STACK_DOMAIN`](getting-started.md#public-hostnames-and-stack_domain).
 
-Both LiteLLM profiles define the `presidio-pii` guardrail, which uses the
-internal Presidio Analyzer and Anonymizer. Only the development gateway applies
-it to every request.
+The gateway defines the `presidio-pii` guardrail, which uses the internal
+Presidio Analyzer and Anonymizer:
+
+- It runs in `pre_call` and `post_call` modes.
+- It masks detected PII in English, German, or French before input reaches
+  the model provider and before output reaches the user.
 
 !!! warning "Production does not mask personal data"
 
@@ -30,14 +33,12 @@ it to every request.
     asks for the guardrail in its request, as shown below. To mask production
     traffic, promote
     [`D2P-023`](dev-to-prod-promotion-register.md#d2p-023---pii-masking-policy).
+    The development gateway already applies it to every request, through the
+    `eu-data-protection` policy; see [Dev PII masking policy](dev/pii-policy.md).
 
-In the development gateway:
+More about the guardrail:
 
-- <span class="profile profile-dev">dev</span> The `eu-data-protection` policy, attached by the dev-only `pii-policy`
-  capability, runs the guardrail in `pre_call` and `post_call` modes.
-- <span class="profile profile-dev">dev</span> It masks detected PII in English, German, or French before input reaches
-  the model provider and before output reaches the user.
-- <span class="profile profile-dev">dev</span> When a local model is configured, the
+- When a local model is configured, the
   [`pii-assist` guardrail](#local-model-assist) runs first. It chooses each
   request's language and masks personal data Presidio's recognizers miss.
 - The analyzer's NLP configuration maps spaCy's person, place, date, and
@@ -326,11 +327,6 @@ with a thinking mode (such as Qwen3) read and others ignore. It does not send
   newest first. Presidio alone masks the rest.
 - It fails open to Presidio. A timeout, error, or invalid answer skips the
   model for that request; Presidio still masks it, in English.
-- <span class="profile profile-dev">dev</span> The model's own requests are not masked. The `eu-data-protection` policy is
-  the default attachment, and the `local-pii-assist` policy exempts only the
-  `pii-assist` model, which must see text unmasked. A repository contract
-  rejects any other policy attachment, because a default attachment stops
-  applying to requests another attachment matches.
 - The guardrail logs the language, counts, and duration, never prompt text or
   what it found.
 - Model output can be wrong. Presidio remains the baseline, and the masking is
@@ -448,8 +444,6 @@ Use the least destructive option that matches the intended change:
 
 | Goal | What to do |
 | --- | --- |
-| <span class="profile profile-dev">dev</span> Stop automatic application but keep it available | Remove its name from `guardrails.add` in `eu-data-protection.yaml`. Callers can still request a guardrail that remains defined. |
-| <span class="profile profile-dev">dev</span> Disable the entire global policy | Remove its entry from `policy_attachments`. The policy remains defined but is not applied. |
 | Choose which gateway masks | List `pii-policy` in a profile's `x-capabilities` to attach the policy there, or remove it to stop. Today only `config.dev.yaml` lists it; adding it to `config.prod.yaml` promotes register entry `D2P-023`. |
 | Remove the guardrail completely | First remove every policy and request reference, then remove its definition. A dangling policy reference can stop LiteLLM from loading successfully. |
 | Remove Presidio from the stack | Only after removing the guardrail and policy references, remove the Analyzer and Anonymizer services and their Compose dependencies. Do not leave a configured guardrail pointing at absent services. |
@@ -468,34 +462,35 @@ Restart the components that consume the changed files:
 ```sh
 # LiteLLM guardrail or policy module changed
 docker compose --profile prod up -d --force-recreate litellm-prod
-docker compose --profile dev up -d --force-recreate litellm-dev
 
 # Presidio analyzer configuration changed (presidio/*.yaml); add --build
 # when presidio/Dockerfile or presidio/spacy-models.txt changed
 docker compose up -d --force-recreate presidio-analyzer
 ```
 
-Check both profiles after shared-module changes. Resolve the live policy and
-send representative positive and negative examples. The development gateway
-resolves `pii-assist`, `pii-restore`, and `presidio-pii` (LiteLLM sorts the
-names). The production gateway resolves no guardrails while it does not list
-`pii-policy`.
+Resolve the live policy and send representative positive and negative
+examples. The production gateway resolves no guardrails while it does not list
+`pii-policy`, so the test request selects the guardrail itself.
 
 ```sh
-curl --fail --silent "https://$LITELLM_DEV_HOST/policies/resolve" \
+curl --fail --silent "https://$LITELLM_PROD_HOST/policies/resolve" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"<configured model>"}'
 
-curl --fail --silent "https://$LITELLM_DEV_HOST/v1/chat/completions" \
+curl --fail --silent "https://$LITELLM_PROD_HOST/v1/chat/completions" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "model":"<configured model>",
     "messages":[{"role":"user","content":"Reply exactly: Example Client Limited"}],
+    "guardrails":["presidio-pii"],
     "temperature":0
   }'
 ```
+
+After a shared-module change, check the development gateway as well; see
+[Dev PII masking policy](dev/pii-policy.md#apply-and-verify).
 
 Then check:
 

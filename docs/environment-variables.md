@@ -1,12 +1,19 @@
 # Environment variable reference
 
-<span class="profile profile-prod">prod</span> <span class="profile profile-dev">dev</span>
+<span class="profile profile-prod">prod</span>
 
 This document is the operator reference for configuration accepted by the
 LiteLLM stack. Copy `.env.example` to `.env` for the core stack. When enabling
 LiteLLM Lens, Open WebUI, or the image-security monitor, also copy
 `.env.optional.example` to `.env.optional`. Replace every required placeholder
 and review every default before deployment.
+
+Variables used only by the development gateway (`dev` profile), such as
+`LITELLM_DEV_HOST`, the `PG_VECTOR_*` and `QDRANT_*` secrets, and the BGE-M3
+settings, are listed in the
+[dev environment variables](dev/environment-variables.md). Compose renders
+every profile, so the required ones keep their `.env.example` values or
+generated secrets on a production-only host.
 
 ## Conventions
 
@@ -36,7 +43,6 @@ units such as `30s`, `15m`, or `15d`.
 | `TRAEFIK_TLS_KEY_FILE` | Optional: `./traefik/certs/litellm-stack-key.pem` | Host file path; secret | Private key matching the delivered certificate. Restrict host permissions to the deployment account and Docker daemon. Never commit or copy it into images. The file is bind-mounted read-only as `/certs/tls.key`. |
 | `STACK_DOMAIN` | Required; example: `example.test` | DNS domain | Base domain of the deployment. Every public `*_HOST` example value is `<service>.${STACK_DOMAIN}`, so a new environment normally changes only this value. Docker Compose and the maintenance scripts expand the reference identically; Compose refuses to render without it. Use a domain you control and can issue certificates for; `.test` is reserved for local testing. Print every resolved hostname with `python3 scripts/maintenance.py env`. |
 | <span class="profile profile-prod">prod</span> `LITELLM_PROD_HOST` | Required; example: `llm.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the production-profile LiteLLM proxy. It must be covered by the TLS certificate. Do not include a scheme or path. |
-| <span class="profile profile-dev">dev</span> `LITELLM_DEV_HOST` | Required; example: `llm-dev.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and advertised base URL for the development-profile LiteLLM proxy. It must be covered by the TLS certificate. |
 | `GRAFANA_HOST` | Required; example: `grafana.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Public Traefik hostname and root URL of Grafana, the default dashboard and alerting UI. It must be covered by the TLS certificate. Changing it can invalidate generated links and browser sessions. |
 | <span class="profile profile-docs">docs</span> `DOCS_HOST` | Optional: `gateway-deployment-docs.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `docs` profile: public Traefik hostname of the [documentation site](documentation-site.md#serve-the-site-from-the-stack) built into the `docs` image. It must be covered by the TLS certificate. The site has no sign-in, so anyone who can reach Traefik can read it. Export `STACK_REPOSITORY_REVISION` before building the image so the pages name the deployed commit; see [Documentation site](documentation-site.md#serve-the-site-from-the-stack). |
 | <span class="profile profile-lens">lens</span> `LENS_HOST` | Optional: `lens.${STACK_DOMAIN}` | DNS hostname or `${STACK_DOMAIN}` reference | Used only by the optional `lens` profile: public Traefik hostname of LiteLLM Lens (`LENS_PUBLIC_URL`) and the trace upload address the gateways show to agent exporters (`LITELLM_LENS_PUBLIC_URL`). It must be covered by the TLS certificate and reachable by the agents that send traces. Changing it invalidates Lens browser sessions and the address in existing agent configurations. |
@@ -149,10 +155,6 @@ validating placeholder values.
 | `GRAFANA_DATABASE_USER` | Sensitive; default `grafana_ro`; `.env` | Read-only role consumed by Grafana datasource provisioning. Keep `grafana_ro`; the initialization SQL creates that fixed least-privilege role. |
 | `GRAFANA_DATABASE_PASSWORD` | Secret; URL-safe random string; `.env`, required | Password for Grafana's read-only LiteLLM database role. `grafana-db-init` creates or updates `grafana_ro`. Re-run that job and recreate Grafana when rotating the value. |
 | `PG_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the `litellm_exporter` monitoring role. Rotate through `postgres-init` and recreate `postgres-exporter`. |
-| <span class="profile profile-dev">dev</span> `PG_VECTOR_PASSWORD` | Secret; URL-safe random string | Password for the isolated pgvector owner. Used by migrations, LiteLLM development, and the pgvector connector. Coordinate database-side and consumer changes. |
-| <span class="profile profile-dev">dev</span> `PG_VECTOR_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the read-only `vector_exporter` monitoring role. Rotate through `pgvector-access-init` and recreate `pgvector-exporter`. |
-| <span class="profile profile-dev">dev</span> `PG_VECTOR_API_KEY` | Secret; at least 32 random bytes | Shared authentication key between LiteLLM development and the internal pgvector service. Rotate both services together. |
-| <span class="profile profile-dev">dev</span> `QDRANT_API_KEY` | Secret; at least 32 random bytes | API key protecting the development Qdrant service. Rotate Qdrant and LiteLLM development together. |
 | `LITELLM_MASTER_KEY` | Secret; `sk-` prefix recommended | Administrative and API authentication key for both LiteLLM profiles. It is also used by the internal pgvector connector. Rotate during a maintenance window and update clients. |
 | `GRAFANA_ADMIN_PASSWORD` | Secret; strong random password; `.env`, required | Initial Grafana administrator password. Grafana persists credentials in its volume, so changing this value does not reset an already initialized administrator; use Grafana's supported reset workflow. |
 | `GRAFANA_SECURITY_SECRET_KEY` | Secret; stable 32+ byte value; `.env`, required | Encrypts Grafana datasource and alerting credentials. Back it up securely. Changing it can make existing encrypted values unreadable. |
@@ -187,7 +189,6 @@ openssl rand -hex 32
 | `LITELLM_FORWARDED_ALLOW_IPS` | `*`; comma-separated IPs or networks | Controls which forwarding proxies LiteLLM trusts for `X-Forwarded-For`. With the wildcard default, any container that reaches LiteLLM directly can choose the client address recorded in spend logs and checked by per-key `allowed_ips`; the 2026-11 probe confirmed this from the Xberg sandbox. Traefik itself discards client-supplied forwarding headers. Do not rely on per-key `allowed_ips` while the wildcard is set; set the `edge` network subnet (or a pinned Traefik address) when you need trustworthy client addresses. Never expose LiteLLM directly with wildcard trust. |
 | `LITELLM_OTEL_TRACE_EXPORTER` | `otlp_grpc` | Where LiteLLM sends its OpenTelemetry spans. `otlp_grpc` delivers them to the core `alloy`, which writes one log line per span to Loki (`job="traces"`). `console` prints every span as multi-line JSON to stdout and should be used only for short debugging sessions. |
 | `LITELLM_LENS` | `auto`; `auto`, `on`, or `off` | Lens integration switch for both gateways. `auto` enables Lens while the `lens` service resolves when the gateway starts; `on` refuses to start the gateway unless it does; `off` never enables it. Recreate the gateways after changing it. With `off` or a stopped profile, the launcher removes the Lens connection variables before LiteLLM starts. |
-| <span class="profile profile-dev">dev</span> `LITELLM_DEV_CAPABILITIES` | empty; comma-separated capability names, or `none` | Narrows the development gateway's capabilities (`x-capabilities` in `litellm/config.dev.yaml`) for a run, for example `embeddings,semantic-cache`. Empty keeps them all. A name the config does not list is refused, so it cannot enable a capability. |
 | `OTEL_GENAI_CAPTURE_MESSAGE_CONTENT` | `no_content`; enum supported by the installed OpenTelemetry instrumentation | Controls whether prompt and response content is captured in telemetry. Keep `no_content` to avoid recording credentials, personal data, or proprietary prompts. |
 | `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` | `.*`; regular expression | Excludes matching FastAPI URLs from automatic tracing. The default excludes all auto-instrumented routes because stack-owned callbacks provide controlled telemetry. Test regex changes to avoid sensitive or high-cardinality trace data. |
 | `GRAFANA_ALLOW_SIGN_UP` | `false`; boolean | Enables self-service Grafana registration. Keep disabled; provision users through administrator-controlled workflows. |
@@ -260,61 +261,17 @@ See [LiteLLM Lens](lens.md) for the operating guide.
 
 See [Open WebUI](open-webui.md) for the operating guide.
 
-## Optional on-host BGE-M3 profile
+## Model and data services
 
-<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
-
-Used only by the optional `bge-m3` profile, which runs BGE-M3 for
-`litellm-dev` on this host's NVIDIA GPU. Set them in `.env.optional`; the
-endpoint and key are `BGE_M3_API_BASE` and `BGE_M3_API_KEY` in `.env` (see
-[On-host BGE-M3 embeddings](#on-host-bge-m3-embeddings)). `bge-m3-preflight`
-refuses to start the profile when `BGE_M3_API_BASE` is not
-`http://bge-m3:8080/v1`, the key is not 32 to 512 URL-safe characters, or the
-device id is invalid.
+### Remote GPU host
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
-| `BGE_M3_GPU_DEVICE_ID` | `0`; one `nvidia-smi` index or GPU UUID | The GPU that Docker passes to `bge-m3`. |
-| `BGE_M3_MAX_BATCH_TOKENS` | `16384`; whole number | Tokens Text Embeddings Inference batches at once. GPU memory grows roughly in proportion; 16384 peaks near 4 GiB. |
-| `BGE_M3_MAX_CLIENT_BATCH_SIZE` | `64`; whole number | Most inputs one embedding request may carry. |
-| `BGE_M3_CPU_LIMIT` | `2`; positive decimal CPUs | CPU cap of `bge-m3`. |
-| `BGE_M3_MEMORY_LIMIT` | `8g`; Docker size | Host memory cap of `bge-m3`. |
-
-See [On-host BGE-M3](bge-m3-on-host.md) for the operating guide.
-
-## Development model and data services
-
-These variables primarily affect the `dev` profile. Embedding model and dimension
-changes must be validated together with the on-host BGE-M3 deployment;
-incompatible values can cause startup failures or corrupt semantic-cache
-expectations.
-
-### On-host BGE-M3 embeddings
-
-<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
-
-BGE-M3 runs on this host in the optional `bge-m3` profile. Its revision is
-pinned in `compose.optional.yml` and its sizing is in
-[the profile's settings](#optional-on-host-bge-m3-profile); see
-[On-host BGE-M3](bge-m3-on-host.md).
-
-| Variable | Default / format | Description and guidance |
-| --- | --- | --- |
-| `BGE_M3_API_BASE` | Optional: empty (BGE-M3 off); exactly `http://bge-m3:8080/v1` | On-host BGE-M3 endpoint, used by LiteLLM development and Xberg auto-indexing, reachable only on the internal `bge-m3-local` network. LiteLLM appends `/embeddings`. Prod never calls it. The gateway refuses to start with any other non-empty value. Empty: the development gateway skips the `embeddings` capability and the ones built on it (semantic cache, vector store, MCP tool filter, Xberg indexing) unless `LITELLM_DEV_CAPABILITIES` names them. |
-| `BGE_M3_API_KEY` | With `BGE_M3_API_BASE`; secret; 32 to 512 URL-safe random characters | Bearer key Text Embeddings Inference requires on every model route. Rotate it by recreating `bge-m3` and then `litellm-dev`. |
-
-### Qdrant and semantic router
-
-| Variable | Default / format | Description and guidance |
-| --- | --- | --- |
-| <span class="profile profile-dev">dev</span> `QDRANT_STORAGE_SIZE` | `1g`; Docker tmpfs size | Volatile Qdrant storage limit. The bundled development cache is intentionally non-persistent; all contents disappear on recreation. |
-| <span class="profile profile-dev">dev</span> `QDRANT_CPU_LIMIT` | `1`; positive decimal CPUs | CPU limit for Qdrant. |
-| <span class="profile profile-dev">dev</span> `QDRANT_MEMORY_LIMIT` | `2g`; Docker size | Memory limit for Qdrant. Keep enough headroom for indexes and query peaks. |
 | `STRANDS_DECIDER_API_BASE` | Optional: empty (no Decider; the Claude routers use the local heuristic); HTTPS base URL without a path; example: `https://decider.${STACK_DOMAIN}:8443` | Strands Decider endpoint on the [remote GPU host](../gpu-host/README.md) for `claude-router`, without `/v1/systemone`. LiteLLM appends the path. Allowlist it in network policy; the certificate is checked against `GPU_HOST_CA_BUNDLE`. The gateways refuse to start with a plain-HTTP, credential-bearing, or path-bearing value. Replaces `D3_DECISION_API_BASE`; a leftover `D3_DECISION_API_BASE` stops the gateways with a message. |
 | `STRANDS_DECIDER_API_KEY` | Required with `STRANDS_DECIDER_API_BASE`; secret, the GPU host's `DECIDER_API_KEY` | Bearer credential shared only by LiteLLM and the GPU host's TLS proxy, which checks it because the Decider server has no authentication. Rotate it on the GPU host and on both LiteLLM hosts together. Replaces `D3_DECISION_API_KEY`. |
 | `GPU_HOST_CA_BUNDLE` | Required whenever `STRANDS_DECIDER_API_BASE` is set, otherwise optional: empty; host path to a PEM bundle; example: `./traefik/certs/gpu-host-ca-bundle.pem` | Bundle mounted into both LiteLLM containers as `SSL_CERT_FILE`. Empty: a certificate-free placeholder is mounted and the gateways use their image's public roots. Build it with `./scripts/maintenance.py generate gpu-ca-bundle --root-ca rootCA.pem` from the GPU host's mkcert CA. It must hold that CA **and** the normal public roots needed by completion providers; a private CA alone would break those providers. Rebuild it and recreate both proxies when the GPU host's CA changes. Replaces `D3_DECISION_CA_BUNDLE`. |
 
-### Presidio, Xberg, and pgvector connector
+### Presidio and Xberg
 
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
@@ -330,8 +287,6 @@ pinned in `compose.optional.yml` and its sizing is in
 | `PII_ASSIST_MAX_CALLS` | `3`; 0-10 | Model calls per request for text not seen before (newest text first). Results are cached per text, so a conversation's history is not analysed again; text beyond the budget is masked by Presidio alone. Measure a call's duration on your vLLM host. |
 | `PII_REVERSIBLE_MASKING` | `false`; boolean | `true`: personal data goes to the provider as numbered tokens such as `<PERSON_1>`, and the gateway restores the original values in the response (chat completions, streamed or not). The originals are kept AES-256-GCM encrypted in the request, with a key that exists only in the gateway process. Personal data the model produces itself is still masked. See [Presidio guardrails](presidio-guardrails.md#reversible-masking). |
 | `PII_ASSIST_TIMEOUT_SECONDS` | `20`; 1-120 | Timeout of one model call. On timeout or error the request continues with Presidio alone. |
-| <span class="profile profile-dev">dev</span> `XBERG_AUTO_INDEX_ENABLED` | `false`; boolean | Explicit opt-in for automatic development extraction indexing. Enabling it sends eligible content through Xberg, Presidio, the embedding service, and pgvector; complete a data-handling review first. |
-| <span class="profile profile-dev">dev</span> `XBERG_INDEX_EMBEDDING_MODEL` | `hosted_vllm/bge-m3`; LiteLLM model alias | Embedding model used by automatic indexing. Keep compatible with the configured vector dimensions. |
 | `XBERG_LOG_LEVEL` | `info`; Rust log filter | Xberg logging verbosity. Avoid verbose logging for sensitive document workloads. |
 | `XBERG_MAX_REQUEST_BODY_BYTES` | `10485760`; positive integer bytes | Maximum HTTP request body accepted by Xberg; default is 10 MiB. Keep bounded to reduce denial-of-service risk. Also applies to `openwebui-xberg`, where it is the largest Open WebUI upload that can be extracted. |
 | `XBERG_MAX_MULTIPART_FIELD_BYTES` | `10485760`; positive integer bytes | Maximum multipart field size accepted by Xberg; default is 10 MiB. It should not exceed the request body limit without a documented reason. |
@@ -341,8 +296,6 @@ pinned in `compose.optional.yml` and its sizing is in
 | `XBERG_HEALTHCHECK_DOMAIN` | `docs.xberg.io`; DNS name | Name the Xberg healthcheck resolves through the sandbox resolver, so it must resolve in the current egress mode and, in denylist mode, must not be denied. While `security/xberg-destinations.toml` lists any `[[destination]]`, `python3 scripts/maintenance.py doctor` rejects a name that is not one of them, so change it when you remove `docs.xberg.io` from that list. See [The healthcheck domain](xberg-egress-policy.md#the-healthcheck-domain). |
 | `XBERG_DNS_IP` | `172.29.0.53`; IPv4 address within `XBERG_SANDBOX_SUBNET` | Fixed address of the sandbox resolver, `xberg-dns`, which Xberg and the Squid egress proxy both resolve names through, so neither reaches a name the resolver denies. It applies the egress policy to DNS: in denylist mode it answers `NXDOMAIN` for denied names, in allowlist mode for every name that is not a destination. Xberg gets no direct Internet access. |
 | `XBERG_DNS_MEMORY_LIMIT` | `512m`; Docker size | Memory limit for `xberg-dns`. In denylist mode the downloaded deny lists (about 133,000 names) are held in memory; the resolver used about 262 MB with the default lists. Raise it when you add `[[deny_list]]` lists. |
-| <span class="profile profile-dev">dev</span> `PGVECTOR_EMBEDDING_MODEL` | `openai/bge-m3`; connector model identifier | Model the pgvector connector requests from LiteLLM development. Keep aligned with LiteLLM model configuration. |
-| <span class="profile profile-dev">dev</span> `PGVECTOR_EMBEDDING_DIMENSIONS` | `1024`; positive integer | Stored vector width. It must match model output and the database schema. Changing it requires a planned schema migration and re-index. |
 
 ## Image-security monitor
 

@@ -114,7 +114,7 @@ HTTP status attributes listed in `alloy/config.alloy`, so they do not carry the
 The Strands Decider runs on the separate GPU host, which this stack does not
 scrape; its calls appear only on the gateways' spans and metrics.
 
-With the optional [`bge-m3` profile](bge-m3-on-host.md), Prometheus also
+With the optional [`bge-m3` profile](dev/bge-m3-on-host.md), Prometheus also
 scrapes Text Embeddings Inference's `/metrics` (job `bge-m3`) on the internal
 `bge-m3-local` network, and the **On-host BGE-M3 is unavailable** alert fires
 when a running `bge-m3` stops answering for 20 minutes. BGE-M3 sends no spans;

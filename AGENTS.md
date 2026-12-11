@@ -24,7 +24,13 @@ Keep the diagrams current. When a change adds, removes, renames, or reconnects
 a service, network, profile, data store, external dependency, or flow step,
 update the affected Mermaid sources in [diagrams/](diagrams/README.md) in the
 same change. Use standard Mermaid syntax: the documentation site draws the
-sources itself, and a new diagram also gets a section in `diagrams/README.md`.
+sources itself, and a new diagram also gets a section in `diagrams/README.md`,
+or in `docs/dev/diagrams.md` when it shows only the development profile.
+
+The documentation describes the production deployment. Put content that
+applies only to the `dev` profile or its sub-profiles in `docs/dev/` (the
+site's **Dev environment** tab), not in the production guides, as described
+in [Dev environment pages](docs/documentation-site.md#dev-environment-pages).
 Preview with `./scripts/maintenance.py docs serve`.
 
 The Markdown guides are the reference text for agents and AI models. Five

@@ -14,14 +14,13 @@ It provides:
 - region-locked, environment-configured models from Amazon Bedrock, Azure
   OpenAI, and Google Vertex AI, with none required;
 - locally trusted HTTPS termination;
-- separate production and development LiteLLM profiles;
-- <span class="profile profile-dev">dev</span> PII masking through Microsoft Presidio in English, German, and French, with
-  optional language and personal-data detection by a local model, applied to
-  every request in the development gateway only (production attaches no
-  masking policy);
+- a production LiteLLM gateway (`prod` profile), with a separate development
+  gateway described in [Dev environment](docs/dev/README.md);
+- PII masking guardrails through Microsoft Presidio in English, German, and
+  French, with optional language and personal-data detection by a local
+  model, which a request can select (production attaches no masking policy);
 - PostgreSQL-backed LiteLLM state and spend records;
-- Strands Decider-assisted coding routing, Qdrant-backed semantic caching, and
-  pgvector-backed shared RAG;
+- Strands Decider-assisted coding routing;
 - Xberg MCP document extraction through an egress proxy and a filtering
   resolver, denying listed sites by default or allowing only listed ones;
 - default observability: metrics scraped by Prometheus, container logs and
@@ -32,8 +31,6 @@ It provides:
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> optional Open WebUI (`openwebui` profile) at `OPENWEBUI_HOST`, a chat
   interface on the production gateway that forwards each signed-in user to
   LiteLLM;
-- <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> optional on-host BGE-M3 (`bge-m3` profile) on the stack host's NVIDIA GPU,
-  for the development gateway's embeddings;
 - <span class="profile profile-docs">docs</span> an optional documentation site (`docs` profile) at `DOCS_HOST`
   (`gateway-deployment-docs.${STACK_DOMAIN}`), served by `zensical serve` from
   the deployed revision.
@@ -55,7 +52,7 @@ private network. It is not a public Internet TLS solution.
         +--------------------+           |
         |                                |
 +-------v-------------+   +--------------v------------+
-| LiteLLM prod / dev  |   | Grafana                   |
+| LiteLLM prod        |   | Grafana                   |
 | profile-selected    |   | dashboards, Explore,      |
 |                     |   | alert rules               |
 +--+------+------+----+   +----+-------------+--------+
@@ -64,7 +61,7 @@ private network. It is not a public Internet TLS solution.
    |             | spans  | Prometheus  |  | Loki     |
 +--v----------+  |        | (all jobs)  |  +----^-----+
 | PostgreSQL  |  |        +----^--------+       |
-| prod + dev  |  |             |                |
+| LiteLLM DBs |  |             |                |
 +-------------+  |   exporters, cAdvisor,  +----+-----------+
                  |   blackbox, /metrics    | Alloy          |
                  +------------------------>| Docker logs,   |
@@ -102,8 +99,6 @@ profile. Select one or both LiteLLM proxies:
 
 ```sh
 docker compose --profile prod up -d
-docker compose --profile dev up -d
-docker compose --profile prod --profile dev up -d
 ```
 
 Optional profiles take their settings from `.env.optional`; pass it after
@@ -111,7 +106,7 @@ Optional profiles take their settings from `.env.optional`; pass it after
 
 ```sh
 docker compose --env-file .env --env-file .env.optional \
-  --profile prod --profile dev --profile lens up -d
+  --profile prod --profile lens up -d
 ```
 
 The root `docker-compose.yml` includes `compose.optional.yml`, which owns
@@ -129,12 +124,14 @@ commands pass it after `.env`.
 | Profile | Proxy | Database | Intended use |
 | --- | --- | --- | --- |
 | <span class="profile profile-prod">prod</span> `prod` | `litellm-prod` | `litellm_prod` | Normal proxy configuration with Presidio PII guardrail |
-| <span class="profile profile-dev">dev</span> `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
 | <span class="profile profile-lens">lens</span> `lens` | `lens`, `lens-clickhouse`, `lens-preflight` | Lens ClickHouse (`lens-clickhouse-data`) | Optional AI review of agent traces, findings, and datasets inside the LiteLLM dashboard; see [LiteLLM Lens](docs/lens.md) |
 | <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui` | `openwebui`, `openwebui-xberg`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; offers web search on SearXNG and Xberg extraction through the gateway's MCP endpoint to approved users; extracts uploaded files with `openwebui-xberg`, an Xberg REST API in the Xberg sandbox; see [Open WebUI](docs/open-webui.md) |
-| <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> `bge-m3` | `bge-m3`, `bge-m3-download`, `bge-m3-preflight` | Model weights (`bge-m3-models`) | Optional BGE-M3 on Text Embeddings Inference on this host's NVIDIA GPU, reached only by `litellm-dev` (and scraped by Prometheus) on the internal `bge-m3-local` network; see [On-host BGE-M3](docs/bge-m3-on-host.md) |
 | <span class="profile profile-docs">docs</span> `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: `zensical serve` on the deployed revision, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
 | <span class="profile profile-security">security</span> `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
+
+The `dev` profile and the profiles that serve only it (`semantic-cache`,
+`vector-store`, and `bge-m3`) are described in
+[Dev architecture](docs/dev/architecture.md).
 
 `postgres-init` is a required one-shot service, not redundant: it creates the
 two LiteLLM databases on a fresh PostgreSQL volume. The `grafana-db-init` job
@@ -148,14 +145,11 @@ provider lacks a credential or its location falls outside the region. It keeps e
 on the Compose network, such as the LiteLLM Lens connection,
 whose `LITELLM_LENS_*` variables it removes from the proxy process when Lens is
 not running. An enabled integration with missing credentials fails closed.
-It also refuses a `STRANDS_DECIDER_API_BASE` that is not an HTTPS base URL, a
-`BGE_M3_API_BASE` other than `http://bge-m3:8080/v1` (the on-host `bge-m3`
-profile), and a leftover `D3_DECISION_API_BASE` from the removed D3-mini. The
+It also refuses a `STRANDS_DECIDER_API_BASE` that is not an HTTPS base URL and
+a leftover `D3_DECISION_API_BASE` from the removed D3-mini. The
 remote GPU host is optional: with `STRANDS_DECIDER_API_BASE` empty it removes
 the `strands-decider` model and the Claude routers use LiteLLM's local
-heuristic. With `BGE_M3_API_BASE` empty the development gateway skips the
-`embeddings` capability and every capability that requires it (`skip_without`
-in the capability module).
+heuristic.
 
 ## Gateway Configuration
 
@@ -168,8 +162,7 @@ share exists once:
   extend it and set only their image, profile, config file, database, trace
   name, public host, Traefik routes, and dev's feature settings. Compose
   merges `environment`, `depends_on`, `volumes`, `labels`, and `networks`
-  across `extends`; `litellm-dev` adds only `bge-m3-local` to the shared
-  networks. A contract rejects a gateway that redefines any other key.
+  across `extends`. A contract rejects a gateway that redefines any other key.
 - `litellm/config.base.yaml` holds the LiteLLM settings both gateways share:
   module includes, the Strands Decider model, the Xberg MCP server, privacy, key,
   team, and user defaults, callbacks, and retention. `config.prod.yaml` and
@@ -178,16 +171,9 @@ share exists once:
   `litellm/modules/config_layers.py`: mappings merge, lists extend, and other
   values in the profile replace the base value. The contracts and
   `./scripts/maintenance.py upgrade check` build the same effective config.
-- <span class="profile profile-dev">dev</span> Each development feature bundle is a capability module in
-  `litellm/modules/capabilities/` (`embeddings`, `semantic-cache`,
-  `vector-store`, `mcp-tool-filter`, `xberg-index`), one per dev-to-prod
-  register entry. A module names its register entry, the capabilities it
-  requires, and the environment it needs, and holds its LiteLLM settings.
-  `config.dev.yaml` lists them in `x-capabilities`; `config.prod.yaml` lists
-  none. The launcher merges them after the profile config and refuses to start
-  when a listed capability's environment is missing. `LITELLM_DEV_CAPABILITIES`
-  narrows the dev list for a run but cannot extend it. The capability services
-  carry a capability profile beside `dev` (`semantic-cache`, `vector-store`).
+- Development feature bundles are capability modules, which
+  `config.prod.yaml` does not list; see
+  [Capability modules](docs/dev/architecture.md#capability-modules).
 - `litellm/modules/gateway_features.py` lists the optional integrations,
   currently Lens. Each has a switch, such as `LITELLM_LENS`:
   `auto` (default) enables it while its profile's service resolves at gateway
@@ -218,19 +204,11 @@ share exists once:
    `MODEL_EFFORT_VARIANTS` entry, and scores the request locally if the Decider
    fails or times out. Each router exists only when its `DEFAULT_MODEL` is
    set.
-5. <span class="profile profile-dev">dev</span> In the development gateway, the `eu-data-protection` policy (the
-   `pii-policy` capability) runs two guardrails. The production gateway
-   attaches no policy, so its prompts skip this step and reach the provider
-   unmasked unless a request names the guardrails. When
-   `PII_ASSIST_API_BASE` is set, `pii-assist` first asks the local
-   `pii-assist` model (served by your own vLLM server on the Docker host or a
-   private network, never a cloud API) for the prompt's language and personal
-   data and masks what it finds.
-   `presidio-pii` then calls the Presidio analyzer, in English, German, or
-   French, and the anonymizer. With `PII_REVERSIBLE_MASKING=true`, both send
-   numbered tokens such as `<PERSON_1>` to the provider instead of
-   placeholders, and `pii-restore` puts the request's own values back into the
-   response after `presidio-pii` has masked it.
+5. The production gateway attaches no PII policy, so its prompts reach the
+   provider unmasked unless a request names the guardrails; see
+   [Presidio PII masking and guardrails](docs/presidio-guardrails.md). The
+   development gateway masks every request; see
+   [Dev PII masking policy](docs/dev/pii-policy.md).
 6. LiteLLM stores request/spend telemetry in its profile-specific PostgreSQL
    database and emits Prometheus metrics.
 
@@ -249,8 +227,6 @@ blackbox `/health` probes.
 | Volume | Owner | Contents |
 | --- | --- | --- |
 | `pg-data` | PostgreSQL | LiteLLM production/development state and spend logs |
-| <span class="profile profile-dev">dev</span> `pgvector-data` | PostgreSQL + pgvector | Development shared knowledge chunks and embeddings |
-| <span class="profile profile-dev">dev</span> Qdrant tmpfs | Qdrant | Ephemeral development semantic-cache entries, capped at 1 GiB |
 | `alloy-data` | Alloy | Docker log read positions and queues |
 | `grafana-data` | Grafana | Users, sessions, and provisioned dashboard state |
 | `prometheus-data` | Prometheus | Metrics time series |
@@ -275,12 +251,6 @@ With `GPU_HOST_CA_BUNDLE` empty, Compose mounts the certificate-free
 `SSL_CERT_FILE` so the image's public roots apply; it refuses to start when an
 `https://` Strands Decider URL is set without a bundle that holds
 certificates.
-
-The development BGE-M3 embedding model runs on this host in the optional
-`bge-m3` profile, served by Text Embeddings Inference on the host's GPU with
-its weights in the `bge-m3-models` volume. TEI's API key guards every model
-route, and only `litellm-dev` calls it, on the internal `bge-m3-local` network.
-See [On-host BGE-M3 embeddings](docs/search-extraction-and-caching.md#on-host-bge-m3-embeddings).
 
 The PostgreSQL default database is `litellm_prod`; `postgres-init` creates
 `litellm_dev`. Do not reintroduce an unused default `litellm` database.
@@ -331,9 +301,6 @@ attributes. Message content capture stays disabled
 (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` defaults to
 `no_content`), so spans carry no prompt or response text. The proxies do not depend on the
 collector at startup; spans are dropped while it is unavailable.
-
-With the `bge-m3` profile, Prometheus also scrapes Text Embeddings
-Inference's `/metrics` (job `bge-m3`) on the internal `bge-m3-local` network.
 
 LiteLLM Lens is not part of this pipeline. With the `lens` profile, agents send
 their own OTLP traces directly to Lens over HTTPS, and the proxies export only

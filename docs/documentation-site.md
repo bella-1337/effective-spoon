@@ -171,6 +171,48 @@ Rules for a reader version:
 - Relative links resolve as they do from the guide, because the reader version
   replaces the guide at its path.
 
+## Dev environment pages
+
+The site describes the production deployment. The development gateway (`dev`
+profile), the profiles that serve only it (`semantic-cache`, `vector-store`,
+`bge-m3`), and the features they run have their own **Dev environment** tab,
+whose entry page is [Dev environment](dev/README.md). Its pages live in
+`docs/dev/`, plus the
+[dev-to-prod promotion register](dev-to-prod-promotion-register.md), which
+stays at its path because the repository contracts read it.
+
+The tab opens on the overview, which says what the `dev` profile adds and
+lists the other pages under **Where to go next**. `nav:` in `mkdocs.yml`
+groups those pages in three sections:
+
+| Section | Pages | Holds |
+| --- | --- | --- |
+| **Set up** | [Start the dev profile](dev/start.md), [Dev environment variables](dev/environment-variables.md), [Dev host budget](dev/host-budget.md), [Back up the dev databases](dev/backups.md) | What an operator does to run and keep a development host |
+| **Capabilities** | [Dev architecture](dev/architecture.md), [Dev PII masking policy](dev/pii-policy.md), [Dev retrieval and caching](dev/retrieval-and-caching.md), [On-host BGE-M3](dev/bge-m3-on-host.md) | How the development gateway and its features work |
+| **Reference** | [Dev diagrams](dev/diagrams.md), [Dev-to-prod promotion register](dev-to-prod-promotion-register.md) | Material to look up while working on the dev profile |
+
+- **Put a new dev page in one group.** Add it to that section of `nav:` and
+  to the overview's **Where to go next** list, and start it with a link back
+  to the overview, `[← Back to the Dev environment](README.md)`.
+- **Use content tabs only for alternatives.** A `=== "Label"` block
+  (`pymdownx.tabbed`) suits a choice where the reader follows one option,
+  such as starting the dev gateway alone or beside production. Never tab
+  sequential steps, and keep a list's content indented by four spaces so a
+  tab block can sit inside a step. GitHub and GitLab show a tab as its label
+  followed by an indented block.
+- **Write dev-only content in `docs/dev/`.** A section, bullet, or table row
+  that applies only to `dev` or its sub-profiles belongs on a page there, not
+  in a production guide. A production guide may keep a one-line link to it
+  where a reader would otherwise miss it.
+- **Shared facts stay in the production guides.** Core services that run with
+  either gateway, such as the shared PostgreSQL that also holds
+  `litellm_dev`, are still described where they are.
+- **Registers stay complete.** The [component versions](component-versions.md)
+  and [licence register](third-party-licences.md) list every pin, dev ones
+  included, because the maintenance contracts check them against Compose.
+- **Diagrams of the dev profile** go on [Dev diagrams](dev/diagrams.md), with
+  their sources in `diagrams/` like the others.
+
 ## Profile badges
 
 Every page states which Compose profiles it applies to, as a line of badges

@@ -10,16 +10,16 @@ and test a restore regularly.
 
 ## Take a backup
 
-Run the repository-owned backup command while `postgres`, and `vector-postgres`
-where the `dev` profile is deployed, are healthy:
+Run the repository-owned backup command while `postgres` is healthy (on a
+[dev host](dev/backups.md), `vector-postgres` too):
 
 ```bash
 ./scripts/maintenance.py db backup
 ```
 
-It creates PostgreSQL custom-format dumps for `litellm_prod`, `litellm_dev`,
-`vector_store`, and, with the `openwebui` profile, `openwebui`, validates that
-each archive can be read by `pg_restore`, writes SHA-256 checksums, and
+It creates PostgreSQL custom-format dumps for `litellm_prod` and
+`litellm_dev`, plus `openwebui` with the `openwebui` profile and
+`vector_store` on a dev host. It validates that each archive can be read by `pg_restore`, writes SHA-256 checksums, and
 atomically publishes the completed directory under `var/backups/`. Backup
 directories and files are private to the current operating system user.
 Partial backups are removed on failure and are never published as complete.
@@ -29,11 +29,13 @@ Partial backups are removed on failure and are never published as complete.
 | Database | Backed up when | Recorded as not deployed when |
 | --- | --- | --- |
 | `litellm_prod`, `litellm_dev` | Always | Never |
-| <span class="profile profile-dev">dev</span> `vector_store` | `vector-postgres` exists. If the container exists but is stopped, the backup is partial, as for any other unavailable database | `vector-postgres` was never created, such as on a production-only deployment |
 | <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui` | The database exists in the shared `postgres`, which always runs, whether Open WebUI is running or not. If it does not exist but an `openwebui` container does, the backup is partial | The database does not exist and no `openwebui` container was ever created |
 
 A database recorded under `databases_not_deployed` in `metadata.txt` does not
 make the backup partial.
+
+The dev-only `vector_store` is covered in
+[Back up the dev databases](dev/backups.md).
 
 ### When a database is missing or unavailable
 

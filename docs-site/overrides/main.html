@@ -49,9 +49,10 @@
   <a href="{{ base_url }}/../latest/"><strong>Go to the latest release.</strong></a>
 {% endblock %}
 
-{#- Home page banner, above the README. The diagram is inline (partials/hero-stack.html)
-    so its components can react to hover and focus; the illustration and backdrop
-    are styled in docs-site/assets/stylesheets/extra.css. -#}
+{#- Home page banner, above the README, and the Dev environment overview's banner.
+    The diagrams are inline (partials/hero-stack.html and hero-dev-stack.html)
+    so their components can react to hover and focus; the illustration and
+    backdrop are styled in docs-site/assets/stylesheets/extra.css. -#}
 {% block hero %}
   {%- if page and page.url == "" %}
   <section class="docs-hero" aria-label="Introduction">
@@ -60,9 +61,9 @@
         <span class="docs-hero__eyebrow">Sovereign LLM Gateway</span>
         <p class="docs-hero__title">Every prompt stays in the region you choose.</p>
         <p class="docs-hero__lead">
-          Region-locked LiteLLM proxies on Docker Compose: pick a data-sovereignty
-          region, wire only the models you name, and keep PII masking in development, sandboxed tools, a remote GPU host, and Prometheus, Loki, and Grafana for every
-          log, metric, trace, and alert.
+          A region-locked LiteLLM gateway on Docker Compose: pick a data-sovereignty
+          region, wire only the models you name, and add sandboxed tools and
+          Prometheus, Loki, and Grafana for every log, metric, trace, and alert.
         </p>
         <div class="docs-hero__actions">
           <a href="{{ 'docs/getting-started/' | url }}" class="md-button md-button--primary">
@@ -76,13 +77,50 @@
           </a>
         </div>
         <ul class="docs-hero__chips">
-          <li><strong>prod</strong> and <strong>dev</strong> proxies</li>
+          <li><strong>Region-locked</strong> production gateway</li>
           <li><strong>7</strong> isolated networks</li>
           <li><strong>Grafana</strong> dashboards and alerts</li>
         </ul>
       </div>
       <div class="docs-hero__art">
         {% include "partials/hero-stack.html" %}
+      </div>
+      <p class="docs-hero__hint">Swipe sideways to see the whole diagram.</p>
+    </div>
+  </section>
+  {#- Dev environment overview (docs/dev/README.md): the same banner, picturing
+      the development gateway (partials/hero-dev-stack.html). -#}
+  {%- elif page and page.url == "docs/dev/" %}
+  <section class="docs-hero" aria-label="Dev environment introduction">
+    <div class="docs-hero__inner md-grid md-typeset">
+      <div class="docs-hero__text">
+        <span class="docs-hero__eyebrow">Dev environment</span>
+        <p class="docs-hero__title">Try it in dev before it reaches production.</p>
+        <p class="docs-hero__lead">
+          A second LiteLLM gateway, litellm-dev, with its own hostname and
+          database. It masks personal data in every request and runs the
+          capability modules, such as embeddings, a semantic cache, and a vector
+          store, so you can try each one before it is promoted to production.
+        </p>
+        <div class="docs-hero__actions">
+          <a href="{{ 'docs/dev/start/' | url }}" class="md-button md-button--primary">
+            {% include ".icons/material/rocket-launch.svg" %} Start the dev profile
+          </a>
+          <a href="{{ 'docs/dev/diagrams/' | url }}" class="md-button">
+            {% include ".icons/material/animation-play.svg" %} Dev diagrams
+          </a>
+          <a href="{{ 'docs/dev-to-prod-promotion-register/' | url }}" class="md-button">
+            {% include ".icons/material/clipboard-check-outline.svg" %} Promotion register
+          </a>
+        </div>
+        <ul class="docs-hero__chips">
+          <li><strong>6</strong> capability modules</li>
+          <li><strong>Every request</strong> masked</li>
+          <li><strong>Optional</strong> on-host GPU</li>
+        </ul>
+      </div>
+      <div class="docs-hero__art">
+        {% include "partials/hero-dev-stack.html" %}
       </div>
       <p class="docs-hero__hint">Swipe sideways to see the whole diagram.</p>
     </div>

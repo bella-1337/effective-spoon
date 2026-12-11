@@ -49,7 +49,7 @@ Who calls the stack, what runs inside the Docker host, and which services live o
 
 **Outside the stack**
 
-- Only the models named in .env serve completions, each from a Bedrock, Azure OpenAI, or Vertex AI location inside DATA_SOVEREIGNTY_REGION; a separate GPU host runs the Strands Decider classifier behind a TLS proxy trusted through its mkcert CA; the optional bge-m3 profile runs dev BGE-M3 embeddings on the stack host's own GPU
+- Only the models named in .env serve completions, each from a Bedrock, Azure OpenAI, or Vertex AI location inside DATA_SOVEREIGNTY_REGION; a separate GPU host runs the Strands Decider classifier behind a TLS proxy trusted through its mkcert CA
 - SearXNG scrapes public engines — review their terms of use
 - Xberg reaches public HTTPS sites through the Squid egress proxy, minus the adult-content and gaming deny lists, or only listed sites in allowlist mode
 
@@ -61,7 +61,7 @@ Source: [`01-system-context.mmd`](01-system-context.mmd)
 
 ### Network boundaries
 
-The `edge`, `internal`, `lens-storage`, `bge-m3-local`, `xberg-sandbox`, `egress`, and Docker-monitor networks, and what each one can reach.
+The `edge`, `internal`, `lens-storage`, `xberg-sandbox`, `egress`, and Docker-monitor networks, and what each one can reach.
 
 Each Compose network is a trust zone; only Traefik publishes host ports.
 
@@ -73,9 +73,9 @@ Each Compose network is a trust zone; only Traefik publishes host ports.
 
 **Isolation**
 
-- Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor; the optional bge-m3 shares bge-m3-local only with litellm-dev and Prometheus
+- Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor
 - Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses
-- <span class="profile profile-lens">lens</span> <span class="profile profile-openwebui">openwebui</span> <span class="profile profile-bge-m3">bge-m3</span> lens-preflight, openwebui-preflight, and bge-m3-preflight (optional profiles) run with no network at all
+- <span class="profile profile-lens">lens</span> <span class="profile profile-openwebui">openwebui</span> lens-preflight and openwebui-preflight (optional profiles) run with no network at all
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
 
 **Docker socket**
@@ -99,8 +99,8 @@ Metrics go to Prometheus, logs and spans to Loki through Alloy; operators read t
 **Ingest paths**
 
 - Alloy ships container logs to Loki and joins multi-line entries
-- The gateways send content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
-- Prometheus scrapes the gateways, the optional bge-m3, and the exporters directly
+- litellm-prod sends content-free OTLP spans to Alloy, which writes one Loki line per span with job="traces"
+- Prometheus scrapes litellm-prod and the exporters directly
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Open WebUI pushes OTLP metrics to Alloy, which remote-writes them to Prometheus; only its server spans reach Loki
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Grafana keeps Open WebUI's dashboard and alert in their own Open WebUI folder
 
@@ -133,13 +133,13 @@ AI review of agent traces, embedded in the LiteLLM dashboard and built from a pi
 **Trace path**
 
 - Agents upload OTLP traces to LENS_HOST/v1/traces with a tracing key
-- Gateways export content-free spend records for cost matching
+- The production gateway exports content-free spend records for cost matching
 - Lens keeps traces for LENS_TRACE_RETENTION_DAYS
 
 **Isolation**
 
 - ClickHouse and its Keeper sit alone with Lens on lens-storage
-- Gateways enable Lens only while the lens service resolves
+- The production gateway enables Lens only while the lens service resolves
 - lens-preflight rejects missing or reused secrets
 
 **Access**
@@ -227,38 +227,6 @@ zensical serve behind Traefik at DOCS_HOST, serving the checked-out revision the
 
 Source: [`28-docs-profile.mmd`](28-docs-profile.mmd)
 
-### On-host BGE-M3 profile
-
-<span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
-
-The optional `bge-m3` profile: BGE-M3 on Text Embeddings Inference on the stack host's GPU, its preflight and one-shot download, and the internal `bge-m3-local` network.
-
-Development embeddings on the stack host's own NVIDIA GPU, for litellm-dev's semantic cache, vector store, MCP tool filter, and Xberg auto-indexing.
-
-**Embedding path**
-
-- litellm-dev sends inputs to http://bge-m3:8080/v1/embeddings with BGE_M3_API_KEY as a bearer token
-- Inputs over 8,192 tokens are rejected, never truncated
-- Without the profile, the embedding capabilities are skipped; production never calls BGE-M3
-
-**Isolation**
-
-- bge-m3 sits on the internal bge-m3-local network with litellm-dev and Prometheus only
-- It runs offline, without root, with a read-only model volume
-- No host port and no Traefik route
-
-**Start-up**
-
-- bge-m3-preflight rejects bad settings with no network
-- bge-m3-download alone reaches Hugging Face, for the pinned revision, using the pinned prod LiteLLM image
-- bge-m3 serves the directory named after that revision
-
-```mermaid
---8<-- "diagrams/27-bge-m3-profile.mmd"
-```
-
-Source: [`27-bge-m3-profile.mmd`](27-bge-m3-profile.mmd)
-
 ### Xberg MCP sandbox
 
 MCP extraction through LiteLLM, the sandbox network, and filtered egress: deny lists by default, or an allowlist.
@@ -275,7 +243,6 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 
 - Xberg has no route to the internal network or the Internet
 - Local paths and file:// URIs are disabled; only uploads and https:// URLs
-- <span class="profile profile-dev">dev</span> In dev, extraction results can feed opt-in pgvector auto-indexing
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> With the openwebui profile, openwebui-xberg runs the Xberg REST API in the same sandbox for Open WebUI's uploads; it has no authentication, so only services on xberg-sandbox reach it
 
 **Egress control**
@@ -290,38 +257,6 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 ```
 
 Source: [`06-xberg-mcp-sandbox.mmd`](06-xberg-mcp-sandbox.mmd)
-
-### Development model plane
-
-<span class="profile profile-dev">dev</span>
-
-The dev-only Qdrant cache, on-host BGE-M3 embeddings, and pgvector knowledge store.
-
-Dev-only services that give LiteLLM a semantic cache and a pgvector knowledge store, with BGE-M3 embeddings from the optional on-host bge-m3 profile.
-
-**Semantic cache**
-
-- Opt-in per request with cache.use-cache
-- Hit when cosine similarity is at least 0.92, scoped per end user
-- Qdrant runs on tmpfs, so recreating it deletes every entry
-
-**Knowledge store**
-
-- sme-knowledge lives in vector-postgres (1,024-dim HNSW)
-- Search goes through BerriAI's litellm-pgvector connector
-- Opt-in Xberg auto-indexing anonymizes chunks with Presidio first
-
-**Scope**
-
-- Qdrant and the connector run only in the dev profile; only litellm-dev calls BGE-M3, on the internal bge-m3-local network
-- Production lists no vector store and no semantic cache
-- Promote capabilities through the dev-to-prod register
-
-```mermaid
---8<-- "diagrams/07-dev-model-plane.mmd"
-```
-
-Source: [`07-dev-model-plane.mmd`](07-dev-model-plane.mmd)
 
 ### Image-security monitor
 
@@ -361,14 +296,13 @@ Which service owns each database, who reads it with which role, and where backup
 
 **Owners**
 
-- Each LiteLLM profile has its own database on one PostgreSQL
-- <span class="profile profile-dev">dev</span> pgvector runs in a separate PostgreSQL 16 instance, with the dev profile only
+- litellm-prod owns litellm_prod on the shared PostgreSQL, which also holds litellm_dev
 - postgres-init creates litellm_dev on a fresh volume
 
 **Readers**
 
 - Grafana reads with the read-only grafana_ro role
-- Exporters expose database health to Prometheus
+- postgres-exporter exposes database health to Prometheus
 
 **Backups**
 
@@ -414,38 +348,6 @@ Stable production serving with isolated state, the region-locked providers, tool
 
 Source: [`21-prod-profile.mmd`](21-prod-profile.mmd)
 
-### Development profile
-
-<span class="profile profile-dev">dev</span>
-
-Everything the `dev` profile adds, including the local model services.
-
-litellm-dev owns client policy; the remote GPU host serves Strands Decider tier decisions over TLS, and the optional bge-m3 profile serves embeddings on this host.
-
-**Request path**
-
-- Clients and the beta Chat UI use the development hostname
-- litellm-dev authenticates, applies the eu-data-protection policy (Presidio before and after every model call), and runs the Auto Router
-- The Strands Decider returns a tier; the completion goes to that tier's model from .env, inside DATA_SOVEREIGNTY_REGION
-
-**Dev-only services**
-
-- On-host BGE-M3 embeds for the semantic cache, tool filter, and pgvector
-- Qdrant holds the opt-in semantic cache on tmpfs
-- litellm-pgvector serves the sme-knowledge store
-
-**Boundaries**
-
-- Embeddings stay on this host; the Decider link uses TLS from the GPU host's mkcert CA
-- Xberg egress is filtered by the sandbox resolver and the Squid proxy
-- Do not expose the dev profile or its debug logs to untrusted users
-
-```mermaid
---8<-- "diagrams/22-dev-profile.mmd"
-```
-
-Source: [`22-dev-profile.mmd`](22-dev-profile.mmd)
-
 ### Coding request path
 
 The components a request to `claude-router`, `claude-router-high-complexity`, or `claude-router-max-complexity` passes through.
@@ -481,9 +383,9 @@ Source: [`23-coding-request-path.mmd`](23-coding-request-path.mmd)
 
 ### Chat completion request
 
-Authentication, policy, Presidio masking, routing, provider call, and telemetry for one request.
+Authentication, opt-in Presidio masking, routing, provider call, and telemetry for one request.
 
-From the client's HTTPS call to the response, through edge limits, authentication, policy, PII masking, routing, and telemetry.
+From the client's HTTPS call to the response, through edge limits, authentication, PII masking when the request selects the presidio-pii guardrail, routing, and telemetry.
 
 ```mermaid
 --8<-- "diagrams/10-chat-request-flow.mmd"
@@ -502,34 +404,6 @@ Keywords or the Strands Decider pick the tier; only the classification request g
 ```
 
 Source: [`11-coding-router-flow.mmd`](11-coding-router-flow.mmd)
-
-### Semantic cache
-
-<span class="profile profile-dev">dev</span>
-
-The development cache opt-in, similarity threshold, hit, and miss paths.
-
-How litellm-dev decides between replaying a cached answer from Qdrant and calling the model.
-
-```mermaid
---8<-- "diagrams/12-semantic-cache-flow.mmd"
-```
-
-Source: [`12-semantic-cache-flow.mmd`](12-semantic-cache-flow.mmd)
-
-### Xberg auto-indexing
-
-<span class="profile profile-dev">dev</span>
-
-Extraction, the background indexing task, and its fail-closed Presidio step.
-
-The caller always gets the extraction; indexing into pgvector runs as a bounded background task in dev.
-
-```mermaid
---8<-- "diagrams/13-xberg-auto-index-flow.mmd"
-```
-
-Source: [`13-xberg-auto-index-flow.mmd`](13-xberg-auto-index-flow.mmd)
 
 ### Prompt that triggers an Xberg tool call
 
@@ -644,8 +518,9 @@ Source: [`20-ci-release-flow.mmd`](20-ci-release-flow.mmd)
 Keep the diagrams in step with the stack. Whenever a change adds, removes,
 renames, or reconnects a service, network, profile, data store, external
 dependency, or flow step, update every affected `.mmd` file in the same change.
-A new diagram also needs a section on this page with a `mermaid` fence that
-includes its source:
+A new diagram also needs a section on this page, or on
+[Dev diagrams](../docs/dev/diagrams.md) when it shows only the development
+profile, with a `mermaid` fence that includes its source:
 
 ````markdown
 ```mermaid

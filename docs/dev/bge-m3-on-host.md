@@ -2,7 +2,7 @@
 
 <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span>
 
-[← Back to the README](../README.md#documentation). Run all commands from the repository root.
+[← Back to the Dev environment](README.md). Run all commands from the repository root.
 
 The optional `bge-m3` profile runs BGE-M3 embeddings on an NVIDIA GPU in the
 stack host itself, served by Hugging Face Text Embeddings Inference (TEI). Only
@@ -10,14 +10,14 @@ stack host itself, served by Hugging Face Text Embeddings Inference (TEI). Only
 text: the Qdrant semantic cache, the pgvector vector store, MCP tool filtering,
 and Xberg auto-indexing. The dev prompts it reads never leave the host.
 
-BGE-M3 used to run on the [remote GPU host](../gpu-host/README.md), which now
+BGE-M3 used to run on the [remote GPU host](../../gpu-host/README.md), which now
 serves only the Strands Decider for the Claude routers. Without this profile,
 leave `BGE_M3_API_BASE` empty: the gateway then skips the embeddings capability
 and every capability built on it, and everything else runs.
 
 ## Architecture
 
-The [architecture diagrams](../diagrams/README.md#architecture) show these
+The [architecture diagrams](../../diagrams/README.md#architecture) show these
 services and their networks.
 
 | Service | Role | Networks | Data |
@@ -60,7 +60,7 @@ services and their networks.
 - A few GB of free disk for the model weights in the `bge-m3-models` volume,
   plus the TEI image.
 - Host memory for the container's limit (`BGE_M3_MEMORY_LIMIT`, 8 GB by
-  default) on top of the [stack's own needs](hardware-sizing.md).
+  default) on top of the [dev host's own needs](host-budget.md).
 
 Check the driver and the toolkit before you start:
 
@@ -68,6 +68,27 @@ Check the driver and the toolkit before you start:
 nvidia-smi --query-gpu=name,driver_version,memory.total,compute_cap --format=csv
 docker run --rm --gpus all ubuntu:24.04 nvidia-smi
 ```
+
+## GPU sizing
+
+BGE-M3 runs on one NVIDIA
+GPU in the dev stack host with Hugging Face Text Embeddings Inference. Only
+`litellm-dev` uses it. A single **NVIDIA RTX PRO 2000 Blackwell** (16 GB) has
+ample room.
+
+| Part | Estimate |
+| --- | --- |
+| BGE-M3 on TEI, typical | ~2–3 GiB |
+| BGE-M3 on TEI, worst case at `BGE_M3_MAX_BATCH_TOKENS=16384` | ~4 GiB |
+
+- **TEI reserves no memory up front**; it grows to its working set. Raising
+  `BGE_M3_MAX_BATCH_TOKENS` raises the peak roughly in proportion.
+- **The NVIDIA driver and the NVIDIA Container Toolkit** are required.
+- **Host additions:** up to `BGE_M3_MEMORY_LIMIT` (8 GB) of RAM,
+  `BGE_M3_CPU_LIMIT` (2) CPUs, and a few GB of disk for the image and the
+  weights.
+- **Not measured.** These figures come from the remote GPU host, where BGE-M3
+  ran before; nothing has run on an RTX PRO 2000 Blackwell yet.
 
 ## Set up
 
@@ -158,8 +179,8 @@ no NVIDIA DCGM exporter. Use `nvidia-smi` on the host.
 | Change a setting | Edit `.env.optional`, then `docker compose --env-file .env --env-file .env.optional --profile bge-m3 up -d bge-m3`. |
 | Stop BGE-M3 | `docker compose --profile bge-m3 stop bge-m3`. Only the embedding features fail until it is back. |
 | Rotate the key | Set a new `BGE_M3_API_KEY` in `.env`, recreate `bge-m3`, then recreate `litellm-dev`. |
-| Upgrade the model | Change the revision at the end of `x-bge-m3-model-dir` in `compose.optional.yml` to another 40-character `BAAI/bge-m3` commit, update [component versions](component-versions.md), and start the profile; the old directory stays in the volume until you remove it. Keep the 1,024 dimensions, or rebuild the pgvector and Qdrant data. |
-| Upgrade TEI | Change the image digest, update [component versions](component-versions.md) and the [licence register](third-party-licences.md), and repeat [Verify](#verify). |
+| Upgrade the model | Change the revision at the end of `x-bge-m3-model-dir` in `compose.optional.yml` to another 40-character `BAAI/bge-m3` commit, update [component versions](../component-versions.md), and start the profile; the old directory stays in the volume until you remove it. Keep the 1,024 dimensions, or rebuild the pgvector and Qdrant data. |
+| Upgrade TEI | Change the image digest, update [component versions](../component-versions.md) and the [licence register](../third-party-licences.md), and repeat [Verify](#verify). |
 
 ## Troubleshooting
 
@@ -188,7 +209,7 @@ no NVIDIA DCGM exporter. Use `nvidia-smi` on the host.
   arm64 build, so it was not started on the development machine either.
 - The file list of the pinned revision (`5617a9f61b028005a4858fdac845db406aefb181`)
   could not be re-checked, because huggingface.co was unreachable when the
-  profile was written. The [licence register](third-party-licences.md#models)
+  profile was written. The [licence register](../third-party-licences.md#models)
   records that it ships `pytorch_model.bin` rather than safetensors. TEI loads
   `model.safetensors` when present and otherwise falls back to the slower
   `pytorch_model.bin`; the download accepts either.
