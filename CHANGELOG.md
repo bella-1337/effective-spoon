@@ -36,10 +36,14 @@ All notable changes to this stack are recorded here. The format follows
 - A hero banner on the [Dev environment](docs/dev/README.md) overview, like
   the home page's, that pictures the development gateway: the
   `eu-data-protection` masking policy on every request, the Claude router and
-  optional Strands Decider, the mock `test-model`, the capability modules, and
-  the Qdrant, pgvector, and optional BGE-M3 services. Each component links to
-  its guide. The home page hero now shows production only: no PII masking
-  path, Presidio, Strands Decider, or BGE-M3.
+  optional Strands Decider, the capability modules, and the Qdrant, pgvector,
+  and optional BGE-M3 services. Each component links to its guide. Both
+  heroes put the clients on top, the stack as one block, and the services
+  outside it (the region-locked models, and on dev the pii-assist model
+  server and Strands Decider; on prod the public web) in their own column,
+  with no crossing connectors on dev and two on prod. The home page hero now
+  shows production only: no PII masking path, Presidio, Strands Decider, or
+  BGE-M3.
 
 - Profile badges on every documentation page: a line of badges under each
   title says which Compose profiles the page applies to (`prod`, `dev`, or an
