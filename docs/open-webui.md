@@ -77,8 +77,10 @@ The key still decides what a request may do. Its model list, budget, and rate
 limits apply to every Open WebUI user. The forwarded user only changes how
 LiteLLM attributes and logs the request.
 
-- **Per-user spend.** Filter LiteLLM's spend logs or usage pages by `end_user`
-  (email) or `user` (ID).
+- **Per-user spend.** Grafana's **Open WebUI** dashboard shows each person's
+  spend, requests, and tokens in its **Spend per person** row. You can also
+  filter LiteLLM's spend logs or usage pages by `end_user` (email) or `user`
+  (ID).
 - **Per-person budgets.** Create a LiteLLM customer with the person's email
   and a budget (`POST /customer/new` or the admin UI). That budget applies to
   their Open WebUI requests on top of the key's.
@@ -296,7 +298,7 @@ engine for new deployments, edit the `CONTENT_EXTRACTION_ENGINE` and
 | --- | --- | --- |
 | Accounts, chats, prompts, and replies | `openwebui` database in `pg-data` | Open WebUI keeps full chat history. LiteLLM does not: the gateway still stores no prompts (`store_prompts_in_spend_logs: false`, `turn_off_message_logging: true`) |
 | Uploaded files and their vector index | `openwebui-data` volume | Extracted on the host by `openwebui-xberg` and embedded with the bundled model; nothing is sent to Hugging Face |
-| User ID and email | LiteLLM `LiteLLM_SpendLogs` (`user`, `end_user`) and `LiteLLM_EndUserTable` | Personal data: kept for `maximum_spend_logs_retention_period` (180 days) and in database backups |
+| User ID and email | LiteLLM `LiteLLM_SpendLogs` (`user`, `end_user`) and `LiteLLM_EndUserTable` | Personal data: kept for `maximum_spend_logs_retention_period` (180 days) and in database backups. Every Grafana user sees the emails on the **Open WebUI** dashboard's **Spend per person** row |
 | Web search queries | Sent from Open WebUI to SearXNG, which forwards them to its public search engines | Not logged by LiteLLM; see [Search-engine terms of use](search-extraction-and-caching.md#search-engine-terms-of-use) |
 | Pages read with `fetch_url`, `#`, or **Attach Webpage** | Fetched by Open WebUI through the Xberg egress proxy | Not logged by LiteLLM; the proxy logs the host name of each request |
 
@@ -312,7 +314,7 @@ to `false` in `compose.optional.yml` if your policy forbids it.
 | Health through Traefik | `curl --fail "https://$OPENWEBUI_HOST/health"` |
 | Logs | Grafana Explore on Loki `{compose_service="openwebui"}`; `docker compose logs --tail=100 openwebui` |
 | Monitoring | Grafana folder **Open WebUI**: the **Open WebUI** dashboard (OpenTelemetry metrics through Alloy, job `open-webui`, plus request spans and warnings in Loki) and the alert **Open WebUI is not ready** (warning), which fires after five minutes of failed blackbox `/health` probes (job `openwebui`); see [Observability](observability.md#optional-open-webui-profile) |
-| Forwarded users | LiteLLM admin UI usage pages, filtered by customer (email) |
+| Forwarded users | Grafana **Open WebUI** dashboard, **Spend per person** row (spend, requests, and tokens by email); LiteLLM admin UI usage pages, filtered by customer (email) |
 
 The `openwebui` Prometheus target exists only while the `openwebui` service
 resolves, so stopping the profile raises no alert.

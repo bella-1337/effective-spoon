@@ -116,7 +116,7 @@ and `bge-m3-preflight` the `postgres:17.12` image listed under
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Documentation site (local build, Zensical serve) | `0.1.0` | `litellm-stack-docs` | `docs` (docs), built on the uv image listed under [Build base images](#build-base-images) with the Zensical toolchain pinned in `docs-site/requirements.txt` |
+| Documentation site (local build, every version) | `0.2.0` | `litellm-stack-docs` | `docs` (docs), built on the uv image listed under [Build base images](#build-base-images) with the Zensical toolchain pinned in each version's `docs-site/requirements.txt` |
 
 ## Build base images
 

@@ -406,7 +406,11 @@ class RepositoryContractTests(unittest.TestCase):
         ignore = (ROOT / "docs-site" / "Dockerfile.dockerignore").read_text(encoding="utf-8")
         self.assertIn("!scripts/commands/build_docs.py\n", ignore)
         self.assertIn("!scripts/commands/__init__.py\n", ignore)
-        self.assertIn("PYTHONPATH=/src/scripts python3 -m commands.build_docs stage --output /stage", (ROOT / "docs-site" / "Dockerfile").read_text())
+        dockerfile = (ROOT / "docs-site" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("python3 -m commands.build_docs site --working-tree", dockerfile)
+        self.assertIn("--mount=type=bind,from=git-history,target=/git,readonly", dockerfile)
+        self.assertIn('"serve", "--site", "/site"', dockerfile)
+        self.assertNotIn("!.git", ignore)
 
     def test_build_refuses_a_site_with_hidden_paths(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -627,6 +631,97 @@ class EditLinkTests(unittest.TestCase):
         context = build_docs.Context("", "github", "main")
         env = build_docs.docs_environment(context, version="dev", kind="dev", source_ref="main", commit="")
         self.assertRegex(env["DOCS_BUILD_DATE"], r"^\d{4}-\d{2}-\d{2} UTC$")
+
+
+class AllVersionsPreviewTests(unittest.TestCase):
+    def test_dev_addr_accepts_ipv4_names_and_bracketed_ipv6(self) -> None:
+        self.assertEqual(build_docs.parse_dev_addr("127.0.0.1:8000"), ("127.0.0.1", 8000))
+        self.assertEqual(build_docs.parse_dev_addr("localhost:9000"), ("localhost", 9000))
+        self.assertEqual(build_docs.parse_dev_addr("[::1]:8000"), ("::1", 8000))
+
+    def test_dev_addr_rejects_a_missing_or_invalid_port(self) -> None:
+        for raw in ("127.0.0.1", ":8000", "127.0.0.1:", "127.0.0.1:http", "127.0.0.1:0", "127.0.0.1:70000"):
+            with self.subTest(raw=raw), self.assertRaises(maintenance_common.ScriptError):
+                build_docs.parse_dev_addr(raw)
+
+    def test_serve_parses_the_all_versions_flag(self) -> None:
+        self.assertFalse(build_docs.parser().parse_args(["serve"]).all_versions)
+        self.assertTrue(build_docs.parser().parse_args(["serve", "--all-versions"]).all_versions)
+
+    def test_plan_puts_dev_before_the_release_versions(self) -> None:
+        release = build_docs.Version(name="v1.0.0", ref="refs/tags/v1.0.0", commit="1" * 40, kind="release", source_ref="v1.0.0")
+        with mock.patch.object(build_docs, "release_versions", return_value=[release]), \
+                mock.patch.object(build_docs, "git", return_value="2" * 40):
+            versions = build_docs.plan_versions("refs/heads/master", "master")
+        self.assertEqual([version.name for version in versions], ["dev", "v1.0.0"])
+
+    def test_serve_parses_the_site_option(self) -> None:
+        self.assertEqual(build_docs.parser().parse_args(["serve", "--site", "/site"]).site, "/site")
+        with self.assertRaises(maintenance_common.ScriptError):
+            build_docs.serve(types.SimpleNamespace(site="/site", all_versions=True, dev_addr="127.0.0.1:8000"))
+
+    def test_serving_a_directory_without_a_built_site_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(maintenance_common.ScriptError):
+                build_docs.serve_built_site(types.SimpleNamespace(site=directory, dev_addr="127.0.0.1:0"))
+
+    def test_site_working_tree_options_are_checked(self) -> None:
+        parse = build_docs.parser().parse_args
+        args = parse(["site", "--working-tree", "--dev-commit", ""])
+        self.assertTrue(args.working_tree)
+        self.assertEqual(args.dev_commit, "")
+        context = build_docs.Context(repo_url="", repo_kind="github", default_branch="master")
+        with mock.patch.object(build_docs, "detect_context", return_value=context):
+            for argv in (["site", "--working-tree", "--dev-ref", "HEAD"], ["site", "--dev-commit", "abc1234"]):
+                with self.subTest(argv=argv), self.assertRaises(maintenance_common.ScriptError):
+                    build_docs.build_site(parse(argv))
+
+    def test_working_tree_commit_accepts_only_a_sha_or_empty(self) -> None:
+        self.assertEqual(build_docs.working_tree_commit(""), "")
+        self.assertEqual(build_docs.working_tree_commit("a" * 40), "a" * 40)
+        for bad in ("HEAD", "abc", "A" * 40, "a" * 41, "abc1234;rm"):
+            with self.subTest(bad=bad), self.assertRaises(maintenance_common.ScriptError):
+                build_docs.working_tree_commit(bad)
+
+    def test_preview_server_serves_files_but_never_lists_directories(self) -> None:
+        import threading
+        import urllib.error
+        import urllib.request
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "dev").mkdir()
+            (root / "dev" / "index.html").write_text("dev home", encoding="utf-8")
+            (root / "empty").mkdir()
+            (root / "versions.json").write_text("[]", encoding="utf-8")
+            (root / ".docs-build").write_text("marker", encoding="utf-8")
+            (root / "dev" / ".hidden").write_text("hidden", encoding="utf-8")
+            server = build_docs.PreviewServer("127.0.0.1", 0, root)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+            try:
+                with mock.patch.object(build_docs.PreviewHandler, "log_message"):
+                    with urllib.request.urlopen(f"{base}/dev/", timeout=5) as response:
+                        self.assertEqual(response.read(), b"dev home")
+                    with urllib.request.urlopen(f"{base}/versions.json", timeout=5) as response:
+                        self.assertEqual(response.read(), b"[]")
+                    for path in ("/empty/", "/", "/.docs-build", "/dev/.hidden", "/dev/%2Ehidden"):
+                        with self.subTest(path=path), self.assertRaises(urllib.error.HTTPError) as caught:
+                            urllib.request.urlopen(base + path, timeout=5)
+                        self.assertEqual(caught.exception.code, 404)
+                        caught.exception.close()
+                    (root / "404.html").write_text("site not found page", encoding="utf-8")
+                    with self.assertRaises(urllib.error.HTTPError) as caught:
+                        urllib.request.urlopen(f"{base}/missing/", timeout=5)
+                    self.assertEqual(caught.exception.code, 404)
+                    self.assertEqual(caught.exception.read(), b"site not found page")
+                    self.assertNotIn("Python", caught.exception.headers.get("Server", ""))
+                    caught.exception.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

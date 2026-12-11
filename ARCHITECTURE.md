@@ -32,8 +32,8 @@ It provides:
   interface on the production gateway that forwards each signed-in user to
   LiteLLM;
 - <span class="profile profile-docs">docs</span> an optional documentation site (`docs` profile) at `DOCS_HOST`
-  (`gateway-deployment-docs.${STACK_DOMAIN}`), served by `zensical serve` from
-  the deployed revision.
+  (`gateway-deployment-docs.${STACK_DOMAIN}`): every release plus the deployed
+  revision as `dev`, with the version selector.
 
 The bundled `mkcert` configuration is for a trusted local workstation or
 private network. It is not a public Internet TLS solution.
@@ -126,7 +126,7 @@ commands pass it after `.env`.
 | <span class="profile profile-prod">prod</span> `prod` | `litellm-prod` | `litellm_prod` | Normal proxy configuration with Presidio PII guardrail |
 | <span class="profile profile-lens">lens</span> `lens` | `lens`, `lens-clickhouse`, `lens-preflight` | Lens ClickHouse (`lens-clickhouse-data`) | Optional AI review of agent traces, findings, and datasets inside the LiteLLM dashboard; see [LiteLLM Lens](docs/lens.md) |
 | <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui` | `openwebui`, `openwebui-xberg`, `openwebui-db-init`, `openwebui-preflight` | `openwebui` database in the shared PostgreSQL; uploads in `openwebui-data` | Optional chat interface at `OPENWEBUI_HOST` on `litellm-prod`, which takes each request's LiteLLM user and customer from Open WebUI's forwarded headers; Traefik strips those headers from public requests; offers web search on SearXNG and Xberg extraction through the gateway's MCP endpoint to approved users; extracts uploaded files with `openwebui-xberg`, an Xberg REST API in the Xberg sandbox; see [Open WebUI](docs/open-webui.md) |
-| <span class="profile profile-docs">docs</span> `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: `zensical serve` on the deployed revision, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
+| <span class="profile profile-docs">docs</span> `docs` | `docs` | None; the sources are built into the image | Optional documentation site at `DOCS_HOST`: every release plus the deployed revision as `dev`, built into the image and served as static files, non-root and read-only on the `edge` network only, behind Traefik's GET/HEAD-only route and `docs-headers` middleware, without sign-in; see [Documentation site](docs/documentation-site.md#serve-the-site-from-the-stack) |
 | <span class="profile profile-security">security</span> `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
 
 The `dev` profile and the profiles that serve only it (`semantic-cache`,

@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: f8d6e4d6ae7cc679a815885a9213c01c4ada725aa33571a8a099579bcd777570 -->
+<!-- human-version-of: docs/getting-started.md sha256: 974615cbcaa9ceb0a13c3c47bcd9a0a6c1fdafc38e9da1abebbef9c25188084a -->
 
 # Getting started
 
@@ -403,12 +403,17 @@ upgrades.
 
 To serve this documentation from the stack at `DOCS_HOST`
 (`gateway-deployment-docs.${STACK_DOMAIN}` by default), start the `docs`
-profile. It runs `zensical serve` on the checked-out revision, built into the
-image. Export that revision first; the pages then name the commit they
-describe:
+profile. It shows every release, plus the code you have checked out as
+`dev`, with a version switcher. The image builds all of them from the
+repository's Git history, so you need a full clone with its release tags.
+
+Run these commands. The second makes the `dev` pages name your commit. The
+third finds the Git folder, which a git worktree needs:
 
 ```sh
+git fetch --tags
 export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"
+export STACK_GIT_DIR="$(git rev-parse --path-format=absolute --git-common-dir)"
 ./scripts/maintenance.py up --profile docs -d --build --wait docs
 ```
 

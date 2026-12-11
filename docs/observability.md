@@ -98,7 +98,12 @@ Open WebUI also sends OpenTelemetry to Alloy (`alloy:4317`):
 Grafana shows these in the **Open WebUI** folder: the **Open WebUI** dashboard
 (health, users, request rate, 5xx share, latency, in-flight requests, memory,
 CPU, database connections, request spans, and warnings from `openwebui` and
-`openwebui-xberg`) and the **Open WebUI is not ready** alert.
+`openwebui-xberg`) and the **Open WebUI is not ready** alert. The dashboard's
+**Spend per person** row reads `LiteLLM_SpendLogs` on the **LiteLLM PG (prod)**
+data source and groups gateway spend, requests, and tokens by `end_user`, the
+signed-in user's email. People need no LiteLLM account to appear there. The row
+counts every request that names a LiteLLM customer, so a client that sets one
+some other way appears there too.
 
 ## Claude routers and on-host BGE-M3
 

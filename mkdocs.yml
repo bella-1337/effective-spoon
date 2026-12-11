@@ -115,8 +115,7 @@ extra:
   # Version selector: scripts/maintenance.py docs writes versions.json next to the
   # version directories. Pages of any version other than the latest release
   # and dev show the "outdated" banner (patterns are regular expressions).
-  # The docs profile serves one version and sets DOCS_VERSION_PROVIDER=none,
-  # which turns the selector off.
+  # DOCS_VERSION_PROVIDER=none turns the selector off for a single-version build.
   version:
     provider: !ENV [DOCS_VERSION_PROVIDER, mike]
     default:

@@ -326,12 +326,16 @@ for approval. See [Open WebUI](open-webui.md).
 
 To serve this documentation from the stack at `DOCS_HOST`
 (`gateway-deployment-docs.${STACK_DOMAIN}` by default), start the `docs`
-profile. It runs `zensical serve` on the checked-out revision, built into the
-image, so export that revision first; the pages then name the commit they
-describe:
+profile. It serves every release plus the checked-out tree as `dev`, with
+the version selector, all built into the image from the repository's Git
+history, so build it from a full clone with its release tags. Export the
+revision first, so the `dev` pages name the commit they describe, and the Git
+directory, which a git worktree needs:
 
 ```sh
+git fetch --tags
 export STACK_REPOSITORY_REVISION="$(git rev-parse HEAD)"
+export STACK_GIT_DIR="$(git rev-parse --path-format=absolute --git-common-dir)"
 ./scripts/maintenance.py up --profile docs -d --build --wait docs
 ```
 

@@ -14,6 +14,7 @@ sys.path.insert(0, str(SCRIPTS))
 import maintenance_common as common  # noqa: E402
 import maintenance_contracts as contracts  # noqa: E402
 import stack_contracts.compose as compose_contracts  # noqa: E402
+import stack_contracts.supply_chain as supply_chain_contracts  # noqa: E402
 import xberg_allowlist  # noqa: E402
 
 
@@ -538,6 +539,36 @@ updates:
                 "Build revision label of tools does not match its pinned upstream context",
             ],
         )
+
+    def test_licence_register_rows_may_start_with_profile_badges(self) -> None:
+        source = (
+            "## Runtime images\n\n"
+            "| Image | Services |\n| --- | --- |\n"
+            '| <span class="profile profile-dev">dev</span> `example/dev:1` | `dev` |\n'
+            '| <span class="profile profile-prod">prod</span> '
+            '<span class="profile profile-openwebui">openwebui</span> `example/ui:2` | `ui` |\n'
+            "| `example/core:3` | `core` |\n"
+            '| <span class="profile profile-lens">lens</span> `a` and `b` (notes) | `x` |\n'
+        )
+        self.assertEqual(
+            supply_chain_contracts.register_image_rows(source),
+            {"example/dev:1", "example/ui:2", "example/core:3"},
+        )
+
+    def test_build_revision_check_ignores_local_additional_contexts(self) -> None:
+        services = {
+            "docs": {
+                "image": "local-docs:0.2.0",
+                "build": {
+                    "labels": {"org.opencontainers.image.revision": "unknown"},
+                    "additional_contexts": {"git-history": ".git"},
+                },
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write_register_fixture(root, ["local-docs:0.2.0", "python:3.11", "base:1"], "")
+            self.assertEqual(contracts.licence_register_failures(services, root), [])
 
     def test_licence_register_is_required(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

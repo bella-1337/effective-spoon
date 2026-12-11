@@ -110,8 +110,8 @@ To stop, restart, or remove the stack, see
 The guides below are also published as a versioned documentation site on
 GitHub Pages or GitLab Pages, with a version selector for each release and
 the unreleased `dev` branch. Preview it with `./scripts/maintenance.py docs serve`,
-or serve the deployed revision from the stack with `zensical serve` at
-`gateway-deployment-docs.${STACK_DOMAIN}` with the optional `docs` profile;
+or serve the same versioned site from the stack, with the deployed revision as
+`dev`, at `gateway-deployment-docs.${STACK_DOMAIN}` with the optional `docs` profile;
 see [Documentation site](docs/documentation-site.md).
 
 ### Guides

@@ -70,7 +70,11 @@ OWN_IMAGE_REQUIRED_LABELS = (
 OWN_IMAGE_OVERRIDDEN_LABELS = ("created", "source", "url")
 
 
-REGISTER_ROW_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|", re.MULTILINE)
+# Rows read "| `image` | ...", optionally after profile badges such as
+# <span class="profile profile-dev">dev</span> (docs/documentation-site.md#profile-badges).
+REGISTER_ROW_RE = re.compile(
+    r'^\|\s*(?:<span class="profile[^"]*">[^<]*</span>\s*)*`([^`]+)`\s*\|', re.MULTILINE
+)
 
 
 VERSION_TABLE = Path("docs") / "component-versions.md"
@@ -412,10 +416,16 @@ def licence_register_failures(
             else None
         )
         contexts = build.get("additional_contexts") if isinstance(build, dict) else None
-        if revision is None or not isinstance(contexts, dict) or not contexts:
+        if revision is None or not isinstance(contexts, dict):
             continue
-        sources = contexts.values()
-        if not any(str(value).endswith(f"#{revision}") for value in sources):
+        # Only Git URL contexts pin an upstream revision; a local directory,
+        # such as the docs image's Git history, has none to compare.
+        sources = [
+            str(value) for value in contexts.values() if str(value).startswith(("https://", "git@"))
+        ]
+        if not sources:
+            continue
+        if not any(value.endswith(f"#{revision}") for value in sources):
             failures.append(
                 f"Build revision label of {name} does not match its pinned upstream context"
             )
