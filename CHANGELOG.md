@@ -12,15 +12,20 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
-- Branding and colour themes for the documentation site. With
-  `BRAND_COMPANY_NAME` set in `.env`, the site and its pages say
-  `<name> AI Gateway` instead of **Sovereign LLM Gateway**, and the site takes
-  its logo, dark logo, and favicon from `BRAND_ASSETS_DIR`, the gateways'
-  brand directory. `DOCS_THEME`
-  in `.env.optional` picks a preset (`slate`, the default, `indigo`,
-  `emerald`, or `contrast`), and an optional `theme.css` in the brand
-  directory overrides any style on top of it. The `docs` profile applies them
-  to every version it builds, older releases included. The BerriAI Inference
+- Branding and colour themes for the documentation site, set in the committed
+  `docs-site/branding.toml` (`company_name`, `assets_dir`, `theme`). The site
+  and its pages say `<name> AI Gateway` instead of **Sovereign LLM Gateway**
+  and take their logo, dark logo, and favicon from the brand directory;
+  `theme` picks a preset (`slate`, the default, `indigo`, `emerald`, or
+  `contrast`), and an optional `theme.css` in the brand directory overrides
+  any style on top of it. Every build reads that one file, GitHub and GitLab
+  Pages, `docs serve`, and the `docs` image (`litellm-stack-docs:0.2.1`), so
+  the published pages and the image always look the same; `.env` and
+  `DOCS_THEME` no longer brand the site, and `doctor` warns when
+  `BRAND_COMPANY_NAME` or `BRAND_ASSETS_DIR` in `.env` differ from it. The
+  committed file was chosen over CI repository variables beside `.env`, which
+  leave two settings to drift apart. Branding applies to every version a
+  build makes, older releases included. The BerriAI Inference
   Stack (v0.4.0) has no documentation site, themes, or branding settings, so
   there was no reference approach to follow. Build-time branding of every
   version was chosen over branding only `dev`, which would change the name

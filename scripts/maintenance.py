@@ -26,6 +26,7 @@ from maintenance_common import (
     compose,
     compose_capture,
     env_file_is_present,
+    env_or_dotenv,
     fail,
     require_docker,
     run_main,
@@ -193,6 +194,16 @@ def doctor() -> None:
     if failures:
         fail("game-day safety contracts failed:\n- " + "\n- ".join(failures))
     LOG.info("PASS: all Compose profiles and game-day safety contracts are valid")
+    from commands.build_docs import gateway_branding_drift
+
+    drift = gateway_branding_drift(env_or_dotenv("BRAND_COMPANY_NAME", ""), env_or_dotenv("BRAND_ASSETS_DIR", ""))
+    for difference in drift:
+        LOG.warning(
+            f"WARNING: {difference}; the documentation site (Pages and the docs image) "
+            "keeps the committed branding, so the gateways and the site differ"
+        )
+    if not drift:
+        LOG.info("PASS: the gateways and the documentation site carry the same brand")
 
 
 # Services that bind-mount runtime folders; they must be stopped while the

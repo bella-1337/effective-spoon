@@ -216,7 +216,7 @@ The same site as docs serve --all-versions, built into the image and served as s
 - Each version is built in strict mode with its own pinned toolchain, so a broken link fails the image
 - Git, Graphviz, the toolchains, and the history stay in the build stage
 - Dockerfile.dockerignore keeps .env and runtime state out of the context
-- With BRAND_COMPANY_NAME set, the brand directory (a second read-only build context) puts the company name, logo, and theme.css into every version; DOCS_THEME picks the colour preset
+- docs-site/branding.toml, the same file GitHub and GitLab Pages read, puts the company name, logo, theme.css, and colour preset into every version; .env does not change the site
 
 **Serving**
 

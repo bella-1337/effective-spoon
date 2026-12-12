@@ -10,6 +10,7 @@
 !docs/**/*.svg
 !docs/**/*.mp4
 !docs-site/
+!branding/
 !scripts/commands/
 !scripts/commands/__init__.py
 !scripts/commands/build_docs.py

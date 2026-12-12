@@ -33,10 +33,11 @@ replacing the Open WebUI logo and favicon in a deployment of more than 50
 users, so the images in this directory are not used there. See
 [Open WebUI branding](../docs/open-webui.md#branding).
 
-<span class="profile profile-docs">docs</span> The optional documentation site
-uses the name, the logo, dark logo, and favicon images (SVG first), and an
-optional `theme.css` from this directory: `BRAND_COMPANY_NAME` becomes
-`<name> AI Gateway`. See
+<span class="profile profile-docs">docs</span> The documentation site, on Pages
+and in the optional `docs` image alike, uses the logo, dark logo, and favicon
+images (SVG first) and an optional `theme.css` from the directory that
+`docs-site/branding.toml` names, and is named `<company_name> AI Gateway`.
+Keep that file in step with `BRAND_COMPANY_NAME` and `BRAND_ASSETS_DIR`. See
 [Branding and themes](../docs/documentation-site.md#branding-and-themes).
 
 ## `foo-bar/` example

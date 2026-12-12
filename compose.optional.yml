@@ -547,28 +547,26 @@ services:
   docs:
     logging: *default-logging
     profiles: [docs]
-    image: litellm-stack-docs:0.2.0
+    image: litellm-stack-docs:0.2.1
     build:
       context: .
       dockerfile: docs-site/Dockerfile
       # The releases come from the repository's Git history, mounted read-only
       # for the build step only. In a git worktree, .git is a file: set
       # STACK_GIT_DIR to `git rev-parse --path-format=absolute --git-common-dir`.
-      # The brand directory the gateways use: logo, logo-dark, favicon, and an
-      # optional theme.css, applied only when BRAND_COMPANY_NAME is set. See
+      # Branding comes from the committed docs-site/branding.toml, the same
+      # file GitHub and GitLab Pages read, never from .env, so the image and
+      # the published pages show the same site. See
       # docs/documentation-site.md#branding-and-themes.
       additional_contexts:
         git-history: ${STACK_GIT_DIR:-.git}
-        branding: ${BRAND_ASSETS_DIR:-./branding/foo-bar}
       args:
         STACK_REPOSITORY_REVISION: ${STACK_REPOSITORY_REVISION:-}
-        BRAND_COMPANY_NAME: ${BRAND_COMPANY_NAME:-}
-        DOCS_THEME: ${DOCS_THEME:-}
       labels:
         <<: *own-image-labels
         org.opencontainers.image.title: litellm-stack-docs
         org.opencontainers.image.description: Versioned documentation site of the LiteLLM stack, every release plus the revision it is deployed with as dev
-        org.opencontainers.image.version: "0.2.0"
+        org.opencontainers.image.version: "0.2.1"
         org.opencontainers.image.base.name: ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim
     networks: [edge]
     read_only: true
