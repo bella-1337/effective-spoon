@@ -338,6 +338,86 @@ contracts fail if the `docs` service leaves its profile, joins another
 network, publishes a port, mounts a volume, or becomes a dependency of another
 service.
 
+## Branding and themes
+
+<span class="profile profile-docs">docs</span>
+
+The site can carry your company's name, logo, and colours. The `docs` profile
+reads the same branding settings in `.env` as the gateways, and one setting of
+its own in `.env.optional`:
+
+| Setting | File | Effect on the site |
+| --- | --- | --- |
+| `BRAND_COMPANY_NAME` | `.env` | The site is named `<name> AI Gateway` in the header, browser tab, home page banner, and every page that names the product. Empty: the site keeps the name **Sovereign LLM Gateway** and ignores `BRAND_ASSETS_DIR`. |
+| `BRAND_ASSETS_DIR` | `.env` | The brand directory: `logo`, `logo-dark`, and `favicon` images and an optional `theme.css`, described below. |
+| `DOCS_THEME` | `.env.optional` | The colour theme: `slate` (default), `indigo`, `emerald`, or `contrast`. |
+
+From the brand directory the build takes, when present:
+
+| File | Use |
+| --- | --- |
+| `logo.svg` (or `.png`, `.webp`, `.jpg`, `.jpeg`) | Header logo, in place of the site's own logo |
+| `logo-dark.svg` (same types) | Header logo in dark mode |
+| `favicon.svg` (or `.png`, `.ico`) | Browser-tab icon |
+| `theme.css` | Your own styles, loaded after the theme, so it overrides any colour, font, or spacing |
+
+Each file must be a regular file directly in the directory, not a link, and at
+most 1 MiB. SVG gives the sharpest logo. The `foo-bar/` example directory has
+all three images.
+
+A theme sets the
+[Material colour variables](https://squidfunk.github.io/mkdocs-material/setup/changing-the-colors/#custom-colors)
+for light and dark mode. Start `theme.css` from one of the presets in
+`docs-site/assets/stylesheets/themes/` and change what you need, for example:
+
+```css
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #7a0019;   /* header and tabs */
+  --md-accent-fg-color: #ffb81c;    /* hover and focus */
+  --md-typeset-a-color: #7a0019;    /* links */
+}
+[data-md-color-scheme="slate"] {
+  --md-accent-fg-color: #ffcc4d;
+  --md-typeset-a-color: #ffcc4d;
+}
+```
+
+The site loads nothing from another origin, and its Content Security Policy
+blocks fonts and images on other hosts. The build copies only the files listed
+above, so a font or image that `theme.css` uses must be one the reader already
+has or be inlined as a `data:` URL.
+
+Branding applies to every version the image builds, older releases included,
+so switching versions never brings back the default name. The image holds the
+branding, so rebuild it after changing any of these settings, with the
+commands in [Serve the site from the stack](#serve-the-site-from-the-stack).
+
+How it works: `scripts/commands/build_docs.py` applies the branding to each
+staged copy before the build. It sets `site_name`, `theme.logo`, and
+`theme.favicon` in the staged `mkdocs.yml`, replaces **Sovereign LLM Gateway**
+with the new name in the pages and their Copy for LLM text, copies the brand
+files to `docs-site/assets/brand/`, and adds `brand.css` (the theme, then your
+`theme.css`) to `extra_css`. The changelog and this guide keep the default
+name, because they refer to it on purpose. The technical name, LiteLLM stack,
+stays as it is: it names the software, not the site. It refuses a name with characters other than
+letters, digits, spaces, and `. , & ' ( ) + -`, and an unknown theme. Compose
+passes the brand directory as the read-only `branding` build context, mounted
+for the build step only.
+
+Local previews use the same settings when they are set in the environment, for
+example:
+
+```sh
+BRAND_COMPANY_NAME=Foo-Bar BRAND_ASSETS_DIR=branding/foo-bar DOCS_THEME=indigo \
+  ./scripts/maintenance.py docs serve
+```
+
+Without them, as in CI, the site keeps its own name, logo, and slate theme.
+
+To add a preset, put `<name>.css` in `docs-site/assets/stylesheets/themes/`
+and list it in the table above.
+
 ## Publishing
 
 Both platforms run the same `scripts/ci/docs.sh` in the same digest-pinned

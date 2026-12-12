@@ -1,0 +1,35 @@
+/* Theme "contrast": black and white surfaces, strong links, and no page
+   texture, for readers who need the highest contrast. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #ffffff;
+  --md-default-fg-color: #000000;
+  --md-primary-fg-color: #000000;
+  --md-primary-fg-color--light: #1a1a1a;
+  --md-primary-fg-color--dark: #000000;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #0033cc;
+  --md-accent-fg-color--transparent: #0033cc1a;
+  --md-typeset-a-color: #0033cc;
+  --docs-bg-dot: transparent;
+  --docs-bg-line: transparent;
+  --docs-bg-glow-1: transparent;
+  --docs-bg-glow-2: transparent;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 0;
+  --md-default-bg-color: #000000;
+  --md-default-fg-color: #ffffff;
+  --md-primary-fg-color: #000000;
+  --md-primary-fg-color--light: #1a1a1a;
+  --md-accent-fg-color: #ffd60a;
+  --md-accent-fg-color--transparent: #ffd60a26;
+  --md-typeset-a-color: #ffd60a;
+  --docs-bg-dot: transparent;
+  --docs-bg-line: transparent;
+  --docs-bg-glow-1: transparent;
+  --docs-bg-glow-2: transparent;
+}
+.md-typeset a {
+  text-decoration: underline;
+}

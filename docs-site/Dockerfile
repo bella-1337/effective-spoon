@@ -49,11 +49,21 @@ RUN rev="$STACK_REPOSITORY_REVISION"; \
 WORKDIR /src
 COPY . .
 
-# The Git history is mounted read-only for this step only, so it never enters
-# a layer. safe.directory: the mounted files belong to the host user.
+# Branding and colour theme of every version (build_docs.py checks them):
+# BRAND_COMPANY_NAME names the site "<name> AI Gateway"; the `branding` build
+# context (BRAND_ASSETS_DIR) supplies its logo, logo-dark, favicon, and
+# theme.css; DOCS_THEME picks a preset from docs-site/assets/stylesheets/themes.
+ARG BRAND_COMPANY_NAME=
+ARG DOCS_THEME=
+
+# The Git history and the brand directory are mounted read-only for this step
+# only, so neither enters a layer except the brand files the site publishes.
+# safe.directory: the mounted files belong to the host user.
 RUN --mount=type=bind,from=git-history,target=/git,readonly \
+    --mount=type=bind,from=branding,target=/branding,readonly \
     --mount=type=cache,target=/src/.docs-cache \
     --mount=type=cache,target=/root/.cache \
+    BRAND_ASSETS_DIR=/branding \
     GIT_DIR=/git GIT_WORK_TREE=/src \
     GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' \
     PYTHONPATH=/src/scripts python3 -m commands.build_docs site --working-tree \

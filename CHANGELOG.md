@@ -12,6 +12,22 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- Branding and colour themes for the documentation site. With
+  `BRAND_COMPANY_NAME` set in `.env`, the site and its pages say
+  `<name> AI Gateway` instead of **Sovereign LLM Gateway**, and the site takes
+  its logo, dark logo, and favicon from `BRAND_ASSETS_DIR`, the gateways'
+  brand directory. `DOCS_THEME`
+  in `.env.optional` picks a preset (`slate`, the default, `indigo`,
+  `emerald`, or `contrast`), and an optional `theme.css` in the brand
+  directory overrides any style on top of it. The `docs` profile applies them
+  to every version it builds, older releases included. The BerriAI Inference
+  Stack (v0.4.0) has no documentation site, themes, or branding settings, so
+  there was no reference approach to follow. Build-time branding of every
+  version was chosen over branding only `dev`, which would change the name
+  when switching versions, and over mounting the brand directory into the
+  running container, which cannot change the site name in the built pages.
+  See [Branding and themes](docs/documentation-site.md#branding-and-themes).
+
 - A **Spend per person** row on Grafana's **Open WebUI** dashboard: total
   spend, people, requests, and average spend for requests that name a person,
   the top ten people's spend over time, and a table of each person's spend,
