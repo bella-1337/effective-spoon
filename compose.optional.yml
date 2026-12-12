@@ -83,7 +83,7 @@ services:
   lens-preflight:
     logging: *default-logging
     profiles: [lens]
-    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
@@ -238,7 +238,7 @@ services:
   openwebui-preflight:
     logging: *default-logging
     profiles: [openwebui]
-    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
@@ -291,7 +291,7 @@ services:
   openwebui-db-init:
     logging: *default-logging
     profiles: [openwebui]
-    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
@@ -610,7 +610,7 @@ services:
   bge-m3-preflight:
     logging: *default-logging
     profiles: [bge-m3]
-    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     user: "0:0"
     entrypoint: ["/bin/sh", "-ec"]
     command:
