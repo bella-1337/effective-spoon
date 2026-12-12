@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import functools
 import hashlib
+import html
 import http.server
 import json
 import os
@@ -86,6 +87,12 @@ Options for build, site, and versions:
 
 Environment:
   DOCS_ALLOW_PUBLIC_PAGES=true  let verify-private accept a public site
+  BRAND_COMPANY_NAME            name the site "<name> AI Gateway" in every version
+  BRAND_ASSETS_DIR              with BRAND_COMPANY_NAME: logo, logo-dark, favicon,
+                                and theme.css from this directory (relative to
+                                the repository root)
+  DOCS_THEME                    colour theme: a file name, without .css, in
+                                docs-site/assets/stylesheets/themes/ (default slate)
 """
 
 REQUIREMENTS = Path("docs-site") / "requirements.txt"
@@ -135,6 +142,32 @@ WITH_READER_VERSION = (
     "docs/presidio-guardrails.md",
     "docs/backup-and-restore.md",
 )
+# Branding and colour themes, applied to every staged version (see
+# apply_branding). The themes come from the working tree, so older releases
+# get the current presets too.
+THEMES_DIR = PurePosixPath("docs-site") / "assets" / "stylesheets" / "themes"
+BRAND_OUTPUT_DIR = PurePosixPath("docs-site") / "assets" / "brand"
+DEFAULT_THEME = "slate"
+THEME_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+DEFAULT_SITE_NAME = "Sovereign LLM Gateway"
+SITE_NAME_SUFFIX = " AI Gateway"
+# Letters, digits, spaces, and the punctuation of company names. No < > " or
+# backslash, so the name is safe in YAML, HTML text, and HTML attributes.
+BRAND_NAME = re.compile(r"^\w[\w .,&'()+-]{0,59}$")
+BRAND_FILE_MAX_BYTES = 1024 * 1024
+BRAND_IMAGE_SUFFIXES = (".svg", ".png", ".webp", ".jpg", ".jpeg")
+# File stem in BRAND_ASSETS_DIR -> accepted suffixes, first match wins.
+BRAND_FILES = {
+    "logo": BRAND_IMAGE_SUFFIXES,
+    "logo-dark": BRAND_IMAGE_SUFFIXES,
+    "favicon": (".svg", ".png", ".ico"),
+}
+BRAND_THEME_CSS = "theme.css"
+BRAND_STYLESHEET = "brand.css"
+HERO_EYEBROW = f'<span class="docs-hero__eyebrow">{DEFAULT_SITE_NAME}</span>'
+# Pages that name the default on purpose: the change history and the guide
+# that explains the branding. Every other page names the company's site.
+KEEP_DEFAULT_NAME = ("CHANGELOG.md", "docs/documentation-site.md")
 
 
 @dataclass(frozen=True)
@@ -623,6 +656,7 @@ def stage_working_tree(stage: Path) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / path, target)
     stage_pages(ROOT, stage)
+    apply_branding(stage)
 
 
 def source_signature() -> tuple[tuple[str, int, int], ...]:
@@ -646,6 +680,155 @@ def keep_staged(stage: Path, stop: threading.Event) -> None:
             stage_working_tree(stage)
         except ScriptError as error:
             LOG.warning(f"WARNING: could not refresh the preview: {error}")
+
+
+# --------------------------------------------------------------------------
+# Branding and colour themes
+
+
+@dataclass(frozen=True)
+class Branding:
+    company: str  # empty: the site keeps its own name, logo, and favicon
+    theme: str
+    assets: Path | None  # resolved BRAND_ASSETS_DIR; None without a company name
+
+    @property
+    def is_default(self) -> bool:
+        return not self.company and self.theme == DEFAULT_THEME
+
+
+def available_themes() -> list[str]:
+    """The colour themes in docs-site/assets/stylesheets/themes/ of the working tree."""
+    return sorted(
+        path.stem
+        for path in (ROOT / THEMES_DIR).glob("*.css")
+        if path.is_file() and not path.is_symlink() and THEME_NAME.match(path.stem)
+    )
+
+
+def branding_from_environment(env: dict[str, str] | None = None) -> Branding:
+    """Read BRAND_COMPANY_NAME, BRAND_ASSETS_DIR, and DOCS_THEME, refusing bad values."""
+    env = dict(os.environ) if env is None else env
+    company = env.get("BRAND_COMPANY_NAME", "").strip()
+    if company and not BRAND_NAME.match(company):
+        fail(
+            "BRAND_COMPANY_NAME must be 1 to 60 letters, digits, spaces, "
+            "and the characters . , & ' ( ) + -"
+        )
+    theme = env.get("DOCS_THEME", "").strip() or DEFAULT_THEME
+    # The default theme is extra.css itself and needs no lookup.
+    themes = available_themes()
+    if theme != DEFAULT_THEME and theme not in themes:
+        fail(f"DOCS_THEME must be one of {', '.join(themes)}, not {theme!r}")
+    assets = None
+    raw = env.get("BRAND_ASSETS_DIR", "").strip()
+    if company and raw:
+        path = Path(raw).expanduser()
+        path = (path if path.is_absolute() else ROOT / path).resolve()
+        if not path.is_dir():
+            fail(f"BRAND_ASSETS_DIR is not a directory: {raw}")
+        assets = path
+    return Branding(company=company, theme=theme, assets=assets)
+
+
+def brand_file(assets: Path, name: str) -> Path | None:
+    """A regular file directly in assets, at most BRAND_FILE_MAX_BYTES; None when absent."""
+    path = assets / name
+    if not path.exists() and not path.is_symlink():
+        return None
+    # No links: the build copies only files that are really in the directory.
+    if path.is_symlink() or not path.is_file():
+        fail(f"{path} must be a regular file, not a link or a directory")
+    if path.stat().st_size > BRAND_FILE_MAX_BYTES:
+        fail(f"{path} is larger than {BRAND_FILE_MAX_BYTES // 1024} KiB")
+    return path
+
+
+def replace_line(text: str, pattern: str, replacement: str, *, what: str, config: Path) -> str:
+    """Replace the one match of pattern; warn and keep the text when there is not one."""
+    updated, count = re.subn(pattern, lambda _match: replacement, text, flags=re.MULTILINE)
+    if count != 1:
+        LOG.warning(f"WARNING: {config} has {count} {what} entries instead of 1; left it unchanged.")
+        return text
+    return updated
+
+
+def rename_in_pages(tree: Path, site_name: str) -> None:
+    """Replace the default site name with site_name in the staged pages and their llm/ copies."""
+    kept = {*KEEP_DEFAULT_NAME, *(llm_copy(page) for page in KEEP_DEFAULT_NAME)}
+    pages = [*tree.rglob("*.md"), *(tree / LLM_DIR).rglob(f"*{LLM_FILE}")]
+    for path in pages:
+        if path.relative_to(tree).as_posix() in kept or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if DEFAULT_SITE_NAME in text:
+            path.write_text(text.replace(DEFAULT_SITE_NAME, site_name), encoding="utf-8")
+
+
+def apply_branding(tree: Path, branding: Branding | None = None) -> None:
+    """Put the company name, logo, favicon, and colour theme into a staged tree.
+
+    Edits only the staged copy: site_name, theme.logo, and theme.favicon in
+    mkdocs.yml, the home page banner's name in older releases, the default
+    name in the pages (except KEEP_DEFAULT_NAME), and one more
+    extra_css entry, docs-site/assets/brand/brand.css, which holds the theme
+    preset followed by the company's own theme.css, so the company has the
+    last word on every colour, font, and spacing.
+    """
+    branding = branding_from_environment() if branding is None else branding
+    if branding.is_default:
+        return
+    config = tree / "mkdocs.yml"
+    text = config.read_text(encoding="utf-8")
+    output = tree / BRAND_OUTPUT_DIR
+    output.mkdir(parents=True, exist_ok=True)
+    stylesheet = []
+    if branding.theme != DEFAULT_THEME:
+        stylesheet.append((ROOT / THEMES_DIR / f"{branding.theme}.css").read_text(encoding="utf-8"))
+    if branding.company:
+        site_name = branding.company + SITE_NAME_SUFFIX
+        # JSON is a valid YAML double-quoted scalar.
+        text = replace_line(
+            text, r"^site_name: .*$", f"site_name: {json.dumps(site_name)}", what="site_name", config=config
+        )
+        main = tree / "docs-site" / "overrides" / "main.html"
+        if main.is_file():
+            banner = main.read_text(encoding="utf-8")
+            eyebrow = f'<span class="docs-hero__eyebrow">{html.escape(site_name)}</span>'
+            main.write_text(banner.replace(HERO_EYEBROW, eyebrow), encoding="utf-8")
+        rename_in_pages(tree, site_name)
+    copied: dict[str, str] = {}
+    if branding.assets is not None:
+        for stem, suffixes in BRAND_FILES.items():
+            for suffix in suffixes:
+                source = brand_file(branding.assets, stem + suffix)
+                if source is not None:
+                    shutil.copyfile(source, output / source.name)
+                    copied[stem] = source.name
+                    break
+        theme_css = brand_file(branding.assets, BRAND_THEME_CSS)
+        if theme_css is not None:
+            try:
+                stylesheet.append(theme_css.read_text(encoding="utf-8"))
+            except UnicodeDecodeError:
+                fail(f"{theme_css} is not UTF-8 text")
+    for stem in ("logo", "favicon"):
+        if stem in copied:
+            path = (BRAND_OUTPUT_DIR / copied[stem]).as_posix()
+            text = replace_line(text, rf"^  {stem}: .*$", f"  {stem}: {path}", what=f"theme.{stem}", config=config)
+    if "logo-dark" in copied:
+        stylesheet.append(
+            "/* The dark logo, in the header and the navigation drawer. */\n"
+            f'[data-md-color-scheme="slate"] .md-logo img {{ content: url("{copied["logo-dark"]}"); }}\n'
+        )
+    (output / BRAND_STYLESHEET).write_text("\n".join(stylesheet), encoding="utf-8")
+    entry = f"  - {(BRAND_OUTPUT_DIR / BRAND_STYLESHEET).as_posix()}\n"
+    updated, count = re.subn(
+        r"^extra_css:\n(?:  - .*\n)*", lambda match: match.group(0) + entry, text, flags=re.MULTILINE
+    )
+    if count != 1:
+        fail(f"{config} has no single extra_css list for the theme")
+    config.write_text(updated, encoding="utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -715,6 +898,7 @@ def build_version(
         export_tree(version.commit, source)
         render_diagrams(source)
         stage_pages(source, source)
+        apply_branding(source)
         python = ensure_toolchain(source / REQUIREMENTS)
         env = docs_environment(
             context,

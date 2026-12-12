@@ -1,0 +1,23 @@
+/* Theme "indigo": navy header, indigo accent and links. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #1e1b4b;
+  --md-primary-fg-color--light: #312e81;
+  --md-primary-fg-color--dark: #0f0d2e;
+  --md-accent-fg-color: #4f46e5;
+  --md-accent-fg-color--transparent: #4f46e51a;
+  --md-typeset-a-color: #4338ca;
+  --docs-bg-line: #4338ca09;
+  --docs-bg-glow-1: #818cf814;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 240;
+  --md-default-bg-color: #0d0c22;
+  --md-primary-fg-color: #0f0d2e;
+  --md-primary-fg-color--light: #1e1b4b;
+  --md-accent-fg-color: #a5b4fc;
+  --md-accent-fg-color--transparent: #a5b4fc1a;
+  --md-typeset-a-color: #c7d2fe;
+  --docs-bg-line: #818cf80a;
+  --docs-bg-glow-1: #4338ca2e;
+}

@@ -723,5 +723,121 @@ class AllVersionsPreviewTests(unittest.TestCase):
                 server.server_close()
 
 
+class BrandingTests(unittest.TestCase):
+    CONFIG = (
+        "site_name: Sovereign LLM Gateway\n"
+        "theme:\n"
+        "  name: material\n"
+        "  logo: docs-site/assets/logo.svg\n"
+        "  favicon: docs-site/assets/favicon.svg\n"
+        "extra_css:\n"
+        "  - docs-site/assets/stylesheets/extra.css\n"
+        "\n"
+        "extra_javascript:\n"
+        "  - x.js\n"
+    )
+
+    def stage(self, directory: Path) -> Path:
+        tree = directory / "tree"
+        (tree / "docs-site" / "overrides").mkdir(parents=True)
+        (tree / "mkdocs.yml").write_text(self.CONFIG, encoding="utf-8")
+        (tree / "docs-site" / "overrides" / "main.html").write_text(
+            build_docs.HERO_EYEBROW, encoding="utf-8"
+        )
+        for page in ("README.md", "CHANGELOG.md"):
+            (tree / page).write_text("# Sovereign LLM Gateway\n", encoding="utf-8")
+            copy = tree / build_docs.llm_copy(page)
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            copy.write_text("# Sovereign LLM Gateway\n", encoding="utf-8")
+        return tree
+
+    def brand_dir(self, directory: Path) -> Path:
+        assets = directory / "brand"
+        assets.mkdir()
+        (assets / "logo.svg").write_text("<svg/>", encoding="utf-8")
+        (assets / "logo-dark.png").write_bytes(b"png")
+        (assets / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+        (assets / "theme.css").write_text(":root { --md-accent-fg-color: red; }\n", encoding="utf-8")
+        return assets
+
+    def test_unbranded_default_leaves_the_tree_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            tree = self.stage(Path(directory))
+            build_docs.apply_branding(tree, build_docs.branding_from_environment({}))
+            self.assertEqual((tree / "mkdocs.yml").read_text(encoding="utf-8"), self.CONFIG)
+            self.assertFalse((tree / build_docs.BRAND_OUTPUT_DIR).exists())
+
+    def test_company_name_logo_and_theme_reach_the_staged_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            tree = self.stage(base)
+            assets = self.brand_dir(base)
+            branding = build_docs.branding_from_environment(
+                {"BRAND_COMPANY_NAME": "Foo & Bar", "BRAND_ASSETS_DIR": str(assets), "DOCS_THEME": "indigo"}
+            )
+            build_docs.apply_branding(tree, branding)
+            config = (tree / "mkdocs.yml").read_text(encoding="utf-8")
+            self.assertIn('site_name: "Foo & Bar AI Gateway"\n', config)
+            self.assertIn("  logo: docs-site/assets/brand/logo.svg\n", config)
+            self.assertIn("  favicon: docs-site/assets/brand/favicon.svg\n", config)
+            self.assertIn(
+                "  - docs-site/assets/stylesheets/extra.css\n  - docs-site/assets/brand/brand.css\n\n", config
+            )
+            output = tree / build_docs.BRAND_OUTPUT_DIR
+            css = (output / "brand.css").read_text(encoding="utf-8")
+            indigo = (ROOT / build_docs.THEMES_DIR / "indigo.css").read_text(encoding="utf-8")
+            # The preset first, then the company's own styles, then the dark logo.
+            self.assertLess(css.index(indigo), css.index("color: red"))
+            self.assertIn('content: url("logo-dark.png")', css)
+            self.assertTrue((output / "logo.svg").is_file())
+            banner = (tree / "docs-site" / "overrides" / "main.html").read_text(encoding="utf-8")
+            self.assertIn(">Foo &amp; Bar AI Gateway<", banner)
+            # Pages and their Copy for LLM text name the company; the changelog keeps its history.
+            for page, title in (("README.md", "Foo & Bar AI Gateway"), ("CHANGELOG.md", "Sovereign LLM Gateway")):
+                for path in (page, build_docs.llm_copy(page)):
+                    with self.subTest(path=path):
+                        self.assertEqual((tree / path).read_text(encoding="utf-8"), f"# {title}\n")
+
+    def test_theme_without_company_changes_only_the_styles(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            tree = self.stage(Path(directory))
+            build_docs.apply_branding(tree, build_docs.branding_from_environment({"DOCS_THEME": "contrast"}))
+            config = (tree / "mkdocs.yml").read_text(encoding="utf-8")
+            self.assertIn("site_name: Sovereign LLM Gateway\n", config)
+            self.assertIn("  logo: docs-site/assets/logo.svg\n", config)
+            self.assertEqual((tree / "README.md").read_text(encoding="utf-8"), "# Sovereign LLM Gateway\n")
+            self.assertIn("  - docs-site/assets/brand/brand.css\n", config)
+
+    def test_refuses_unsafe_names_unknown_themes_and_linked_files(self) -> None:
+        for name in ("<script>", 'A"B', "x" * 61, " "):
+            with self.subTest(name=name), self.assertRaises(maintenance_common.ScriptError):
+                build_docs.branding_from_environment({"BRAND_COMPANY_NAME": name + "!" if name == " " else name})
+        with self.assertRaises(maintenance_common.ScriptError):
+            build_docs.branding_from_environment({"DOCS_THEME": "../extra"})
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            tree = self.stage(base)
+            assets = base / "brand"
+            assets.mkdir()
+            secret = base / "secret.txt"
+            secret.write_text("secret", encoding="utf-8")
+            (assets / "theme.css").symlink_to(secret)
+            branding = build_docs.branding_from_environment(
+                {"BRAND_COMPANY_NAME": "Foo-Bar", "BRAND_ASSETS_DIR": str(assets)}
+            )
+            with self.assertRaises(maintenance_common.ScriptError):
+                build_docs.apply_branding(tree, branding)
+
+    def test_every_preset_is_documented_and_the_example_brand_works(self) -> None:
+        guide = (ROOT / "docs" / "documentation-site.md").read_text(encoding="utf-8")
+        for theme in build_docs.available_themes():
+            with self.subTest(theme=theme):
+                self.assertIn(f"`{theme}`", guide)
+        self.assertEqual(build_docs.DEFAULT_THEME in build_docs.available_themes(), True)
+        dockerfile = (ROOT / "docs-site" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("--mount=type=bind,from=branding,target=/branding,readonly", dockerfile)
+        self.assertIn("BRAND_ASSETS_DIR=/branding", dockerfile)
+
+
 if __name__ == "__main__":
     unittest.main()

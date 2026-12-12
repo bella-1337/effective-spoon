@@ -554,10 +554,16 @@ services:
       # The releases come from the repository's Git history, mounted read-only
       # for the build step only. In a git worktree, .git is a file: set
       # STACK_GIT_DIR to `git rev-parse --path-format=absolute --git-common-dir`.
+      # The brand directory the gateways use: logo, logo-dark, favicon, and an
+      # optional theme.css, applied only when BRAND_COMPANY_NAME is set. See
+      # docs/documentation-site.md#branding-and-themes.
       additional_contexts:
         git-history: ${STACK_GIT_DIR:-.git}
+        branding: ${BRAND_ASSETS_DIR:-./branding/foo-bar}
       args:
         STACK_REPOSITORY_REVISION: ${STACK_REPOSITORY_REVISION:-}
+        BRAND_COMPANY_NAME: ${BRAND_COMPANY_NAME:-}
+        DOCS_THEME: ${DOCS_THEME:-}
       labels:
         <<: *own-image-labels
         org.opencontainers.image.title: litellm-stack-docs

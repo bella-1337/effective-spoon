@@ -33,11 +33,17 @@ replacing the Open WebUI logo and favicon in a deployment of more than 50
 users, so the images in this directory are not used there. See
 [Open WebUI branding](../docs/open-webui.md#branding).
 
+<span class="profile profile-docs">docs</span> The optional documentation site
+uses the name, the logo, dark logo, and favicon images (SVG first), and an
+optional `theme.css` from this directory: `BRAND_COMPANY_NAME` becomes
+`<name> AI Gateway`. See
+[Branding and themes](../docs/documentation-site.md#branding-and-themes).
+
 ## `foo-bar/` example
 
 | File | Use |
 | --- | --- |
-| `logo.svg`, `logo-dark.svg`, `favicon.svg` | Editable sources of the placeholder FB mark. |
+| `logo.svg`, `logo-dark.svg`, `favicon.svg` | Editable sources of the placeholder FB mark, also used as they are by the documentation site. |
 | `logo.png`, `logo-dark.png`, `favicon.png` | Images served by LiteLLM, rendered from the SVG sources. |
 
 Regenerate the PNG files after editing an SVG source:
