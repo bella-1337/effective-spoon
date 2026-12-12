@@ -42,8 +42,8 @@ from commands.lens import check_status as check_lens_status
 
 ALL_CHECKS = (
     "compose-config", "compose-health", "network-exposure", "prod-auth", "dev-auth", "isolation",
-    "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp", "xberg-egress",
-    "lens", "observability", "logs",
+    "dev-vllm-embedding", "coding-routing", "pgvector", "presidio", "searxng", "xberg-mcp", "xberg-access",
+    "xberg-egress", "lens", "observability", "logs",
 )
 USAGE = """Usage: scripts/maintenance.py upgrade verify [--only CHECK[,CHECK...]] [--skip CHECK[,CHECK...]] [--list]
 
@@ -56,7 +56,13 @@ already-running Compose stack. Start the desired profile(s) first:
 Checks (run in this order unless filtered):
   compose-config compose-health network-exposure prod-auth dev-auth isolation
   dev-vllm-embedding coding-routing pgvector presidio searxng xberg-mcp
-  lens observability logs
+  xberg-access xberg-egress lens observability logs
+
+`xberg-access` creates two short-lived production keys, one with the `xberg`
+MCP grant and one without, calls each Xberg tool through /xberg/mcp, checks
+how the gateway attributes forwarded Open WebUI user headers, and deletes the
+keys. With VERIFY_CHAT_MODEL (or a provider model) it also runs a chat that
+calls an Xberg tool.
 
 The `lens` check verifies Lens health and each gateway's Lens connection when
 the optional lens profile is running, and otherwise that the gateways run
@@ -75,6 +81,76 @@ Options:
 # Core observability services (no profile).
 CORE_OBSERVABILITY_SERVICES = ("prometheus", "loki", "alloy", "grafana")
 TRACE_HINT = "check that alloy runs and that the gateway's OTEL_ENDPOINT is http://alloy:4317"
+
+# Arguments for each tool in litellm/config.base.yaml's xberg allowed_tools,
+# by the gateway's namespaced name. detect_mime_type takes only a local path,
+# which Xberg refuses on its MCP HTTP transport, so a granted call reaches
+# Xberg and returns Xberg's refusal rather than the gateway's.
+XBERG_TOOL_ARGUMENTS: dict[str, dict[str, object]] = {
+    "xberg-detect_mime_type": {"path": "/etc/hostname"},
+    "xberg-extract": {"input": {"kind": "uri", "uri": "https://docs.xberg.io/guides/docker/"}},
+    "xberg-get_version": {},
+    "xberg-list_formats": {},
+}
+XBERG_TOOLS_WITH_RESULT = ("xberg-extract", "xberg-get_version", "xberg-list_formats")
+MCP_GRANT_REFUSAL = "not allowed to access the requested MCP servers"
+OPENWEBUI_USER_HEADERS = ("X-OpenWebUI-User-Id", "X-OpenWebUI-User-Email")
+# Runs in the litellm-prod container, which shares the internal network with
+# Open WebUI, so the identity headers reach the gateway without Traefik's
+# strip. The request comes on stdin, keeping the key out of the process list.
+INTERNAL_REQUEST_PROGRAM = """
+import json
+import sys
+import urllib.error
+import urllib.request
+
+config = json.load(sys.stdin)
+request = urllib.request.Request(
+    config["url"], data=json.dumps(config["payload"]).encode(), headers=config["headers"], method="POST"
+)
+try:
+    with urllib.request.urlopen(request, timeout=config["timeout"]) as response:
+        status, body = response.status, response.read()
+except urllib.error.HTTPError as error:
+    status, body = error.code, error.read()
+except urllib.error.URLError:
+    status, body = 0, b""
+print(json.dumps({"status": status, "body": body.decode(errors="replace")}))
+""".strip()
+SPEND_ROWS_QUERY = """SELECT call_type, COALESCE("user", ''), COALESCE(end_user, ''),
+       COALESCE(mcp_namespaced_tool_name, ''), status
+  FROM "LiteLLM_SpendLogs"
+ WHERE metadata->>'user_api_key_alias' = :'alias';
+"""
+
+
+def mcp_messages(body: bytes | str) -> list[dict[str, object]]:
+    """Return the JSON-RPC messages of an MCP response, sent as JSON or as server-sent events."""
+    text = body.decode(errors="replace") if isinstance(body, bytes) else body
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        parsed = []
+        for line in text.splitlines():
+            if line.startswith("data:") and line[5:].strip():
+                try:
+                    parsed.append(json.loads(line[5:]))
+                except json.JSONDecodeError:
+                    continue
+    items = parsed if isinstance(parsed, list) else [parsed]
+    return [item for item in items if isinstance(item, dict)]
+
+
+def mcp_outcome(status: int, messages: list[dict[str, object]]) -> str:
+    """Classify an MCP tools/call response as 'refused', 'error', or 'ok'."""
+    if status == 403 or MCP_GRANT_REFUSAL in json.dumps(messages):
+        return "refused"
+    if status != 200 or not messages or "error" in messages[0]:
+        return "error"
+    result = messages[0].get("result")
+    if not isinstance(result, dict) or result.get("isError"):
+        return "error"
+    return "ok"
 
 
 
@@ -845,6 +921,242 @@ WHERE vector_store_id = 'sme-knowledge'
                     self.pass_("xberg-mcp: dev bge-m3 semantic filter reduced 4 tools to 3 and retained get_version")
                 else:
                     self.fail_("xberg-mcp: dev bge-m3 semantic filter did not return the expected 4->3 selection")
+                    bad = True
+        return int(bad)
+
+    def mcp_tool_call(self, key: str, tool: str, headers: dict[str, str] | None = None) -> tuple[int, list[dict[str, object]]]:
+        """Call one tool on the production gateway's /xberg/mcp route through Traefik."""
+        status, _, body = self._open_request(
+            f"{self.prod_url}/xberg/mcp",
+            "POST",
+            {
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                **(headers or {}),
+            },
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+             "params": {"name": tool, "arguments": XBERG_TOOL_ARGUMENTS[tool]}},
+            120,
+        )
+        return status, mcp_messages(body)
+
+    def mcp_tool_list(self, key: str) -> tuple[int, list[dict[str, object]]]:
+        status, _, body = self._open_request(
+            f"{self.prod_url}/xberg/mcp",
+            "POST",
+            {"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+             "Accept": "application/json, text/event-stream"},
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+            60,
+        )
+        return status, mcp_messages(body)
+
+    @staticmethod
+    def internal_request(path: str, key: str, headers: dict[str, str], payload: object,
+                         timeout: int = 180) -> tuple[int, str]:
+        """POST to litellm-prod on the Compose network, as Open WebUI does, bypassing Traefik."""
+        config = {
+            "url": f"http://litellm-prod:4000{path}",
+            "headers": {"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                        "Accept": "application/json, text/event-stream", **headers},
+            "payload": payload,
+            "timeout": timeout,
+        }
+        result = compose(["exec", "-T", "litellm-prod", "python3", "-c", INTERNAL_REQUEST_PROGRAM],
+                         input_data=json.dumps(config), capture_output=True, check=False)
+        try:
+            parsed = json.loads(result.stdout) if result.returncode == 0 else {}
+        except (json.JSONDecodeError, TypeError):
+            parsed = {}
+        return int(parsed.get("status", 0)), str(parsed.get("body", ""))
+
+    @staticmethod
+    def spend_rows(alias: str) -> list[tuple[str, ...]] | None:
+        """Spend-log rows of one key alias as (call_type, user, end_user, tool, status)."""
+        try:
+            postgres_user = container_environment("postgres", "POSTGRES_USER")
+        except ScriptError:
+            return None
+        result = compose(
+            ["exec", "-T", "postgres", "psql", "--no-psqlrc", "--quiet", "--username", postgres_user,
+             "--dbname", "litellm_prod", "--tuples-only", "--no-align", "--set", f"alias={alias}"],
+            input_data=SPEND_ROWS_QUERY,
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode:
+            return None
+        return [tuple(line.split("|")) for line in result.stdout.splitlines() if line.count("|") == 4]
+
+    def generate_key(self, admin_key: str, alias: str, models: list[str], granted: bool) -> str | None:
+        body: dict[str, object] = {
+            "key_alias": alias, "duration": "15m", "max_budget": 0.5, "models": models,
+            "metadata": {"created_by": "maintenance.py upgrade verify --only xberg-access"},
+        }
+        if granted:
+            body["object_permission"] = {"mcp_servers": ["xberg"]}
+        status, response = self.request(
+            f"{self.prod_url}/key/generate", "POST",
+            {"Authorization": f"Bearer {admin_key}", "Content-Type": "application/json"}, body,
+        )
+        key = response.get("key") if status == 200 and isinstance(response, dict) else None
+        return key if isinstance(key, str) and key else None
+
+    def check_xberg_access(self) -> int:
+        """Claims in docs/open-webui.md#tools: the xberg grant gates every tool, and
+        forwarded users are attributed on /xberg/mcp."""
+        if not self.prod_running:
+            return self.skip("xberg-access: litellm-prod is not running")
+        if not service_is_running("xberg"):
+            return self.skip("xberg-access: xberg is not running")
+        admin_key = self.master_key("litellm-prod")
+        if not admin_key:
+            self.fail_("xberg-access: could not read LITELLM_MASTER_KEY")
+            return 1
+        chat_model = verification_chat_model()
+        nonce = secrets.token_hex(4)
+        aliases = {"granted": f"verify-xberg-granted-{nonce}", "ungranted": f"verify-xberg-ungranted-{nonce}"}
+        keys: dict[str, str] = {}
+        bad = False
+        try:
+            for name, alias in aliases.items():
+                key = self.generate_key(admin_key, alias, [chat_model] if chat_model else [], name == "granted")
+                if not key:
+                    self.fail_(f"xberg-access: could not create the {name} test key")
+                    return 1
+                keys[name] = key
+
+            # The grant decides access to every tool.
+            status, messages = self.mcp_tool_list(keys["granted"])
+            result = messages[0].get("result") if messages else None
+            tools = result.get("tools") if isinstance(result, dict) else None
+            listed = sorted(item.get("name") for item in tools if isinstance(item, dict)) if isinstance(tools, list) else []
+            if listed == sorted(XBERG_TOOL_ARGUMENTS):
+                self.pass_(f"xberg-access: a key with the xberg grant lists {len(listed)} tools on /xberg/mcp")
+            else:
+                self.fail_(f"xberg-access: a key with the xberg grant listed {listed} (HTTP {status})")
+                bad = True
+            for tool in XBERG_TOOL_ARGUMENTS:
+                outcome = mcp_outcome(*self.mcp_tool_call(keys["granted"], tool))
+                if outcome == "ok" or (outcome == "error" and tool not in XBERG_TOOLS_WITH_RESULT):
+                    self.pass_(f"xberg-access: granted key may call {tool} (Xberg answered: {outcome})")
+                else:
+                    self.fail_(f"xberg-access: granted key call to {tool} returned {outcome}")
+                    bad = True
+            status, messages = self.mcp_tool_list(keys["ungranted"])
+            if status == 403 or MCP_GRANT_REFUSAL in json.dumps(messages):
+                self.pass_("xberg-access: a key without the xberg grant is refused tool discovery")
+            else:
+                self.fail_(f"xberg-access: a key without the xberg grant was not refused tool discovery (HTTP {status})")
+                bad = True
+            outcomes = {tool: mcp_outcome(*self.mcp_tool_call(keys["ungranted"], tool)) for tool in XBERG_TOOL_ARGUMENTS}
+            if set(outcomes.values()) == {"refused"}:
+                self.pass_("xberg-access: a key without the xberg grant is refused every tool call")
+            else:
+                self.fail_(f"xberg-access: a key without the xberg grant got {outcomes}")
+                bad = True
+
+            # Forwarded users: on the internal network the headers reach the
+            # gateway; through Traefik they are stripped.
+            user_id = f"verify-user-{nonce}"
+            identity = dict(zip(OPENWEBUI_USER_HEADERS, (user_id, f"{user_id}@example.test")))
+            public_id = f"verify-public-{nonce}"
+            public_identity = dict(zip(OPENWEBUI_USER_HEADERS, (public_id, f"{public_id}@example.test")))
+            internal_status, internal_body = self.internal_request(
+                "/xberg/mcp", keys["granted"], identity,
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                 "params": {"name": "xberg-get_version", "arguments": {}}},
+            )
+            if mcp_outcome(internal_status, mcp_messages(internal_body)) != "ok":
+                self.fail_(f"xberg-access: internal /xberg/mcp call with user headers failed (HTTP {internal_status})")
+                bad = True
+            self.mcp_tool_call(keys["granted"], "xberg-get_version", public_identity)
+            chat_status = 0
+            if chat_model:
+                chat_status, _ = self.internal_request(
+                    "/v1/chat/completions", keys["granted"], identity,
+                    {"model": chat_model, "messages": [{"role": "user", "content": "Reply with OK."}], "max_tokens": 256},
+                )
+            # Tool calls with MCP tools: the gateway runs the tool, the model answers.
+            version = ""
+            if chat_model:
+                _, messages = self.mcp_tool_call(keys["granted"], "xberg-get_version")
+                result = messages[0].get("result") if messages else None
+                structured = result.get("structuredContent") if isinstance(result, dict) else None
+                version = str(structured.get("version", "")) if isinstance(structured, dict) else ""
+                chat_payload = {
+                    "model": chat_model,
+                    "messages": [{"role": "user", "content":
+                                  "Call the xberg get_version tool and tell me the Xberg version it returns."}],
+                    "tools": [{"type": "mcp", "server_url": "litellm_proxy/mcp/xberg", "require_approval": "never"}],
+                    "max_tokens": 1024,
+                }
+                for name in ("granted", "ungranted"):
+                    status, response = self.request(
+                        f"{self.prod_url}/v1/chat/completions", "POST",
+                        {"Authorization": f"Bearer {keys[name]}", "Content-Type": "application/json"},
+                        chat_payload, 300,
+                    )
+                    choices = response.get("choices") if isinstance(response, dict) else None
+                    message = choices[0].get("message", {}) if isinstance(choices, list) and choices else {}
+                    content = str(message.get("content") or "") if isinstance(message, dict) else ""
+                    if name == "granted" and status == 200 and version and version in content:
+                        self.pass_(f"xberg-access: {chat_model} chat called xberg-get_version and answered {version}")
+                    elif name == "ungranted" and (status == 403 or MCP_GRANT_REFUSAL in json.dumps(response)):
+                        self.pass_("xberg-access: a chat with Xberg tools is refused for a key without the grant")
+                    else:
+                        self.fail_(f"xberg-access: {name} chat with Xberg tools returned HTTP {status}: {content[:120]!r}")
+                        bad = True
+            else:
+                self.skip("xberg-access: no chat model is configured (VERIFY_CHAT_MODEL), so the chat checks were skipped")
+
+            # Spend logs are written in batches.
+            rows: list[tuple[str, ...]] | None = []
+            expected_chat = chat_status == 200
+            for _ in range(24):
+                rows = self.spend_rows(aliases["granted"])
+                mcp_rows = [row for row in rows or [] if row[0] == "call_mcp_tool" and row[2] == identity[OPENWEBUI_USER_HEADERS[1]]]
+                chat_rows = [row for row in rows or [] if row[0] == "acompletion" and row[2] == identity[OPENWEBUI_USER_HEADERS[1]]]
+                if mcp_rows and (chat_rows or not expected_chat):
+                    break
+                time.sleep(5)
+            if rows is None:
+                self.fail_("xberg-access: could not read LiteLLM_SpendLogs in litellm_prod")
+                return 1
+            if mcp_rows:
+                self.pass_("xberg-access: internal /xberg/mcp call recorded with end_user = the forwarded "
+                           "X-OpenWebUI-User-Email")
+                recorded_user = mcp_rows[0][1]
+                if recorded_user == user_id:
+                    self.info("xberg-access: the MCP call also recorded user = the forwarded X-OpenWebUI-User-Id")
+                else:
+                    self.info(f"xberg-access: the MCP call recorded user = {recorded_user or 'none'}; LiteLLM applies "
+                              "the X-OpenWebUI-User-Id mapping to model requests only")
+            else:
+                self.fail_("xberg-access: no call_mcp_tool spend-log row carries the forwarded user's email as end_user")
+                bad = True
+            if expected_chat:
+                if chat_rows and chat_rows[0][1] == user_id:
+                    self.pass_("xberg-access: the chat request with the same headers recorded user and end_user")
+                else:
+                    self.fail_("xberg-access: the chat request with user headers was not attributed to the user")
+                    bad = True
+            leaked = [row for row in rows if public_id in row[1] or public_id in row[2]]
+            if leaked:
+                self.fail_("xberg-access: identity headers sent through Traefik reached the gateway")
+                bad = True
+            else:
+                self.pass_("xberg-access: identity headers sent through Traefik were stripped before the gateway")
+        finally:
+            if keys:
+                status, _ = self.request(
+                    f"{self.prod_url}/key/delete", "POST",
+                    {"Authorization": f"Bearer {admin_key}", "Content-Type": "application/json"},
+                    {"key_aliases": [aliases[name] for name in keys]},
+                )
+                if status != 200:
+                    self.fail_(f"xberg-access: could not delete the test keys {sorted(aliases.values())}; they expire in 15 minutes")
                     bad = True
         return int(bad)
 
