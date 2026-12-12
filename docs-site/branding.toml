@@ -1,0 +1,16 @@
+# Branding of the documentation site. Every build reads this file and nothing
+# else for it: GitHub and GitLab Pages, `maintenance.py docs serve` and
+# `docs build`, and the optional docs image. So the published pages and the
+# image always show the same site. .env does not change it.
+# See docs/documentation-site.md#branding-and-themes.
+
+# The site is named "<company_name> AI Gateway". Empty: Sovereign LLM Gateway,
+# with the site's own logo (assets_dir is then ignored).
+company_name = "Foo-Bar"
+# Directory inside the repository, relative to its root, with logo, logo-dark,
+# favicon, and an optional theme.css. Keep it the same as BRAND_ASSETS_DIR in
+# .env so the gateways and the site carry the same brand.
+assets_dir = "branding/foo-bar"
+# Colour preset from docs-site/assets/stylesheets/themes/: slate (default),
+# indigo, emerald, or contrast.
+theme = "slate"

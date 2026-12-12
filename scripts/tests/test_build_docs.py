@@ -12,6 +12,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import yaml
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 ROOT = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
@@ -763,7 +765,7 @@ class BrandingTests(unittest.TestCase):
     def test_unbranded_default_leaves_the_tree_alone(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             tree = self.stage(Path(directory))
-            build_docs.apply_branding(tree, build_docs.branding_from_environment({}))
+            build_docs.apply_branding(tree, build_docs.branding_from_values())
             self.assertEqual((tree / "mkdocs.yml").read_text(encoding="utf-8"), self.CONFIG)
             self.assertFalse((tree / build_docs.BRAND_OUTPUT_DIR).exists())
 
@@ -772,9 +774,7 @@ class BrandingTests(unittest.TestCase):
             base = Path(directory)
             tree = self.stage(base)
             assets = self.brand_dir(base)
-            branding = build_docs.branding_from_environment(
-                {"BRAND_COMPANY_NAME": "Foo & Bar", "BRAND_ASSETS_DIR": str(assets), "DOCS_THEME": "indigo"}
-            )
+            branding = build_docs.branding_from_values("Foo & Bar", assets.name, "indigo", root=base)
             build_docs.apply_branding(tree, branding)
             config = (tree / "mkdocs.yml").read_text(encoding="utf-8")
             self.assertIn('site_name: "Foo & Bar AI Gateway"\n', config)
@@ -801,7 +801,7 @@ class BrandingTests(unittest.TestCase):
     def test_theme_without_company_changes_only_the_styles(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             tree = self.stage(Path(directory))
-            build_docs.apply_branding(tree, build_docs.branding_from_environment({"DOCS_THEME": "contrast"}))
+            build_docs.apply_branding(tree, build_docs.branding_from_values(theme="contrast"))
             config = (tree / "mkdocs.yml").read_text(encoding="utf-8")
             self.assertIn("site_name: Sovereign LLM Gateway\n", config)
             self.assertIn("  logo: docs-site/assets/logo.svg\n", config)
@@ -811,9 +811,9 @@ class BrandingTests(unittest.TestCase):
     def test_refuses_unsafe_names_unknown_themes_and_linked_files(self) -> None:
         for name in ("<script>", 'A"B', "x" * 61, " "):
             with self.subTest(name=name), self.assertRaises(maintenance_common.ScriptError):
-                build_docs.branding_from_environment({"BRAND_COMPANY_NAME": name + "!" if name == " " else name})
+                build_docs.branding_from_values(name + "!" if name == " " else name)
         with self.assertRaises(maintenance_common.ScriptError):
-            build_docs.branding_from_environment({"DOCS_THEME": "../extra"})
+            build_docs.branding_from_values(theme="../extra")
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             tree = self.stage(base)
@@ -822,9 +822,7 @@ class BrandingTests(unittest.TestCase):
             secret = base / "secret.txt"
             secret.write_text("secret", encoding="utf-8")
             (assets / "theme.css").symlink_to(secret)
-            branding = build_docs.branding_from_environment(
-                {"BRAND_COMPANY_NAME": "Foo-Bar", "BRAND_ASSETS_DIR": str(assets)}
-            )
+            branding = build_docs.branding_from_values("Foo-Bar", "brand", root=base)
             with self.assertRaises(maintenance_common.ScriptError):
                 build_docs.apply_branding(tree, branding)
 
@@ -834,9 +832,88 @@ class BrandingTests(unittest.TestCase):
             with self.subTest(theme=theme):
                 self.assertIn(f"`{theme}`", guide)
         self.assertEqual(build_docs.DEFAULT_THEME in build_docs.available_themes(), True)
+
+    def test_branding_file_is_read_and_checked(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            self.brand_dir(base)
+            path = base / build_docs.BRANDING_FILE
+            path.parent.mkdir(parents=True)
+            # No file: the site keeps its own name and theme.
+            self.assertTrue(build_docs.branding_from_file(path, root=base).is_default)
+            path.write_text('company_name = "Foo-Bar"\nassets_dir = "brand"\ntheme = "indigo"\n', encoding="utf-8")
+            branding = build_docs.branding_from_file(path, root=base)
+            self.assertEqual((branding.company, branding.theme, branding.assets), ("Foo-Bar", "indigo", (base / "brand").resolve()))
+            for body in (
+                'company_name = "Foo-Bar"\nassets_dir = "../elsewhere"\n',
+                'company_name = "Foo-Bar"\nassets_dir = "/etc"\n',
+                'company_name = "Foo-Bar"\nassets_dir = "."\n',
+                'company_name = "Foo-Bar"\nassets_dir = "missing"\n',
+                'company_name = 3\n',
+                'logo = "x.svg"\n',
+                'company_name = "Foo-Bar\n',
+            ):
+                with self.subTest(body=body), self.assertRaises(maintenance_common.ScriptError):
+                    path.write_text(body, encoding="utf-8")
+                    build_docs.branding_from_file(path, root=base)
+
+
+class BrandingParityTests(unittest.TestCase):
+    """GitHub and GitLab Pages, docs serve, and the docs image must show the same site."""
+
+    def test_the_environment_cannot_change_the_branding(self) -> None:
+        expected = build_docs.branding_from_file()
+        overrides = {"BRAND_COMPANY_NAME": "Other Co", "BRAND_ASSETS_DIR": "branding", "DOCS_THEME": "contrast"}
+        with mock.patch.dict(os.environ, overrides):
+            self.assertEqual(build_docs.branding_from_file(), expected)
+
+    def test_committed_branding_is_valid_and_matches_the_gateway_example(self) -> None:
+        branding = build_docs.branding_from_file()
+        self.assertTrue(branding.company)
+        self.assertIsNotNone(branding.assets)
+        example = dict(
+            line.split("=", 1)
+            for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+            if line.startswith(("BRAND_COMPANY_NAME=", "BRAND_ASSETS_DIR="))
+        )
+        self.assertEqual(branding.company, example["BRAND_COMPANY_NAME"])
+        self.assertEqual(branding.assets, (ROOT / example["BRAND_ASSETS_DIR"]).resolve())
+
+    def test_the_image_reads_only_the_committed_branding(self) -> None:
         dockerfile = (ROOT / "docs-site" / "Dockerfile").read_text(encoding="utf-8")
-        self.assertIn("--mount=type=bind,from=branding,target=/branding,readonly", dockerfile)
-        self.assertIn("BRAND_ASSETS_DIR=/branding", dockerfile)
+        for setting in ("BRAND_COMPANY_NAME", "BRAND_ASSETS_DIR", "DOCS_THEME", "from=branding"):
+            with self.subTest(setting=setting):
+                self.assertNotIn(setting, dockerfile)
+        compose = yaml.safe_load((ROOT / "compose.optional.yml").read_text(encoding="utf-8"))
+        build = compose["services"]["docs"]["build"]
+        self.assertEqual(set(build.get("args", {})), {"STACK_REPOSITORY_REVISION"})
+        self.assertEqual(set(build.get("additional_contexts", {})), {"git-history"})
+        # The build context must carry the branding file and the brand directory.
+        allowlist = (ROOT / "docs-site" / "Dockerfile.dockerignore").read_text(encoding="utf-8").splitlines()
+        assets = build_docs.branding_from_file().assets
+        assert assets is not None
+        top = assets.relative_to(ROOT).parts[0]
+        self.assertIn(f"!{top}/", allowlist)
+        self.assertIn("!docs-site/", allowlist)
+
+    def test_doctor_reports_gateway_branding_that_differs_from_the_site(self) -> None:
+        branding = build_docs.branding_from_file()
+        assert branding.assets is not None
+        assets = "./" + branding.assets.relative_to(ROOT).as_posix()
+        self.assertEqual(build_docs.gateway_branding_drift(branding.company, assets, branding), [])
+        self.assertEqual(build_docs.gateway_branding_drift("", "", branding), [])
+        drift = build_docs.gateway_branding_drift("Other Co", "./branding", branding)
+        self.assertEqual(len(drift), 2)
+        self.assertIn("BRAND_COMPANY_NAME is 'Other Co'", drift[0])
+        self.assertIn("BRAND_ASSETS_DIR is './branding'", drift[1])
+
+    def test_ci_builds_set_no_branding_of_their_own(self) -> None:
+        for path in (ROOT / ".github" / "workflows" / "docs.yml", ROOT / ".gitlab" / "ci" / "docs.yml",
+                     ROOT / "scripts" / "ci" / "docs.sh"):
+            text = path.read_text(encoding="utf-8")
+            for setting in ("BRAND_COMPANY_NAME", "BRAND_ASSETS_DIR", "DOCS_THEME"):
+                with self.subTest(path=path.name, setting=setting):
+                    self.assertNotIn(setting, text)
 
 
 if __name__ == "__main__":

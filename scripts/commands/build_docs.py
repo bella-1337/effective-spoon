@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import threading
 import urllib.error
 import urllib.parse
@@ -87,12 +88,10 @@ Options for build, site, and versions:
 
 Environment:
   DOCS_ALLOW_PUBLIC_PAGES=true  let verify-private accept a public site
-  BRAND_COMPANY_NAME            name the site "<name> AI Gateway" in every version
-  BRAND_ASSETS_DIR              with BRAND_COMPANY_NAME: logo, logo-dark, favicon,
-                                and theme.css from this directory (relative to
-                                the repository root)
-  DOCS_THEME                    colour theme: a file name, without .css, in
-                                docs-site/assets/stylesheets/themes/ (default slate)
+
+Branding: every build, local or CI, and the docs image read the site's name,
+brand directory, and colour theme from docs-site/branding.toml, so they all
+show the same site.
 """
 
 REQUIREMENTS = Path("docs-site") / "requirements.txt"
@@ -147,6 +146,11 @@ WITH_READER_VERSION = (
 # get the current presets too.
 THEMES_DIR = PurePosixPath("docs-site") / "assets" / "stylesheets" / "themes"
 BRAND_OUTPUT_DIR = PurePosixPath("docs-site") / "assets" / "brand"
+# The one source of the site's branding: every build reads it from the working
+# tree, never from the environment, so GitHub and GitLab Pages, docs serve, and
+# the docs image show the same site.
+BRANDING_FILE = PurePosixPath("docs-site") / "branding.toml"
+BRANDING_KEYS = ("company_name", "assets_dir", "theme")
 DEFAULT_THEME = "slate"
 THEME_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 DEFAULT_SITE_NAME = "Sovereign LLM Gateway"
@@ -156,7 +160,7 @@ SITE_NAME_SUFFIX = " AI Gateway"
 BRAND_NAME = re.compile(r"^\w[\w .,&'()+-]{0,59}$")
 BRAND_FILE_MAX_BYTES = 1024 * 1024
 BRAND_IMAGE_SUFFIXES = (".svg", ".png", ".webp", ".jpg", ".jpeg")
-# File stem in BRAND_ASSETS_DIR -> accepted suffixes, first match wins.
+# File stem in the brand directory -> accepted suffixes, first match wins.
 BRAND_FILES = {
     "logo": BRAND_IMAGE_SUFFIXES,
     "logo-dark": BRAND_IMAGE_SUFFIXES,
@@ -690,7 +694,7 @@ def keep_staged(stage: Path, stop: threading.Event) -> None:
 class Branding:
     company: str  # empty: the site keeps its own name, logo, and favicon
     theme: str
-    assets: Path | None  # resolved BRAND_ASSETS_DIR; None without a company name
+    assets: Path | None  # resolved assets_dir; None without a company name
 
     @property
     def is_default(self) -> bool:
@@ -706,29 +710,76 @@ def available_themes() -> list[str]:
     )
 
 
-def branding_from_environment(env: dict[str, str] | None = None) -> Branding:
-    """Read BRAND_COMPANY_NAME, BRAND_ASSETS_DIR, and DOCS_THEME, refusing bad values."""
-    env = dict(os.environ) if env is None else env
-    company = env.get("BRAND_COMPANY_NAME", "").strip()
+def branding_from_values(company: str = "", assets_dir: str = "", theme: str = "", *,
+                         root: Path | None = None) -> Branding:
+    """Check the branding settings, refusing bad values.
+
+    assets_dir must be a directory inside root, given relative to it, so that
+    every build (CI checkouts and the docs image included) finds the same files.
+    """
+    company = company.strip()
     if company and not BRAND_NAME.match(company):
         fail(
-            "BRAND_COMPANY_NAME must be 1 to 60 letters, digits, spaces, "
+            f"company_name in {BRANDING_FILE} must be 1 to 60 letters, digits, spaces, "
             "and the characters . , & ' ( ) + -"
         )
-    theme = env.get("DOCS_THEME", "").strip() or DEFAULT_THEME
+    theme = theme.strip() or DEFAULT_THEME
     # The default theme is extra.css itself and needs no lookup.
     themes = available_themes()
     if theme != DEFAULT_THEME and theme not in themes:
-        fail(f"DOCS_THEME must be one of {', '.join(themes)}, not {theme!r}")
+        fail(f"theme in {BRANDING_FILE} must be one of {', '.join(themes)}, not {theme!r}")
     assets = None
-    raw = env.get("BRAND_ASSETS_DIR", "").strip()
+    raw = assets_dir.strip()
     if company and raw:
-        path = Path(raw).expanduser()
-        path = (path if path.is_absolute() else ROOT / path).resolve()
+        relative = PurePosixPath(raw)
+        base = (ROOT if root is None else root).resolve()
+        path = (base / relative).resolve()
+        if relative.is_absolute() or not path.is_relative_to(base) or path == base:
+            fail(f"assets_dir in {BRANDING_FILE} must be a directory inside the repository, "
+                 f"relative to its root, not {raw!r}")
         if not path.is_dir():
-            fail(f"BRAND_ASSETS_DIR is not a directory: {raw}")
+            fail(f"assets_dir in {BRANDING_FILE} is not a directory: {raw}")
         assets = path
     return Branding(company=company, theme=theme, assets=assets)
+
+
+def branding_from_file(path: Path | None = None, *, root: Path | None = None) -> Branding:
+    """Read the site's branding from docs-site/branding.toml; no file means no branding."""
+    root = ROOT if root is None else root
+    path = root / BRANDING_FILE if path is None else path
+    if not path.exists():
+        return branding_from_values(root=root)
+    if path.is_symlink() or not path.is_file():
+        fail(f"{path} must be a regular file")
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+        fail(f"{path} is not valid TOML: {error}")
+    unknown = sorted(set(data) - set(BRANDING_KEYS))
+    if unknown:
+        fail(f"{path} has unknown settings: {', '.join(unknown)}")
+    values = {key: data.get(key, "") for key in BRANDING_KEYS}
+    for key, value in values.items():
+        if not isinstance(value, str):
+            fail(f"{key} in {path} must be a string")
+    return branding_from_values(values["company_name"], values["assets_dir"], values["theme"], root=root)
+
+
+def gateway_branding_drift(company: str, assets_dir: str, branding: Branding | None = None) -> list[str]:
+    """How the gateways' BRAND_COMPANY_NAME and BRAND_ASSETS_DIR (.env) differ from the site's branding."""
+    branding = branding_from_file() if branding is None else branding
+    drift = []
+    company = company.strip()
+    if company and company != branding.company:
+        drift.append(f"BRAND_COMPANY_NAME is {company!r} in .env but company_name is "
+                     f"{branding.company!r} in {BRANDING_FILE}")
+    raw = assets_dir.strip()
+    if raw and branding.assets is not None:
+        path = Path(raw).expanduser()
+        if (path if path.is_absolute() else ROOT / path).resolve() != branding.assets:
+            drift.append(f"BRAND_ASSETS_DIR is {raw!r} in .env but assets_dir in {BRANDING_FILE} names "
+                         f"{branding.assets.relative_to(ROOT.resolve()).as_posix()}")
+    return drift
 
 
 def brand_file(assets: Path, name: str) -> Path | None:
@@ -775,7 +826,7 @@ def apply_branding(tree: Path, branding: Branding | None = None) -> None:
     preset followed by the company's own theme.css, so the company has the
     last word on every colour, font, and spacing.
     """
-    branding = branding_from_environment() if branding is None else branding
+    branding = branding_from_file() if branding is None else branding
     if branding.is_default:
         return
     config = tree / "mkdocs.yml"

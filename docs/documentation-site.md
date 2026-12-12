@@ -342,15 +342,28 @@ service.
 
 <span class="profile profile-docs">docs</span>
 
-The site can carry your company's name, logo, and colours. The `docs` profile
-reads the same branding settings in `.env` as the gateways, and one setting of
-its own in `.env.optional`:
+The site can carry your company's name, logo, and colours. They are set in one
+committed file, `docs-site/branding.toml`, and every build reads that file and
+nothing else for them: GitHub and GitLab Pages, `docs serve` and `docs build`,
+and the `docs` image. So the published pages and the image always show the
+same site. `.env` and environment variables do not change it.
 
-| Setting | File | Effect on the site |
-| --- | --- | --- |
-| `BRAND_COMPANY_NAME` | `.env` | The site is named `<name> AI Gateway` in the header, browser tab, home page banner, and every page that names the product. Empty: the site keeps the name **Sovereign LLM Gateway** and ignores `BRAND_ASSETS_DIR`. |
-| `BRAND_ASSETS_DIR` | `.env` | The brand directory: `logo`, `logo-dark`, and `favicon` images and an optional `theme.css`, described below. |
-| `DOCS_THEME` | `.env.optional` | The colour theme: `slate` (default), `indigo`, `emerald`, or `contrast`. |
+```toml
+company_name = "Foo-Bar"
+assets_dir = "branding/foo-bar"
+theme = "slate"
+```
+
+| Setting | Effect on the site |
+| --- | --- |
+| `company_name` | The site is named `<name> AI Gateway` in the header, browser tab, home page banner, and every page that names the product. Empty: the site keeps the name **Sovereign LLM Gateway** and ignores `assets_dir`. |
+| `assets_dir` | The brand directory, inside the repository and relative to its root: `logo`, `logo-dark`, and `favicon` images and an optional `theme.css`, described below. It must be committed, because CI and the image build read it from the repository. |
+| `theme` | The colour theme: `slate` (default), `indigo`, `emerald`, or `contrast`. |
+
+Keep `company_name` and `assets_dir` the same as `BRAND_COMPANY_NAME` and
+`BRAND_ASSETS_DIR` in `.env`, which brand the gateways and Open WebUI.
+`./scripts/maintenance.py doctor` warns when they differ; the site keeps the
+committed values either way.
 
 From the brand directory the build takes, when present:
 
@@ -388,32 +401,29 @@ blocks fonts and images on other hosts. The build copies only the files listed
 above, so a font or image that `theme.css` uses must be one the reader already
 has or be inlined as a `data:` URL.
 
-Branding applies to every version the image builds, older releases included,
-so switching versions never brings back the default name. The image holds the
-branding, so rebuild it after changing any of these settings, with the
-commands in [Serve the site from the stack](#serve-the-site-from-the-stack).
+Branding applies to every version a build makes, older releases included, so
+switching versions never brings back the default name. A change reaches Pages
+with the next build of the default branch. The image holds the branding, so
+rebuild it after a change, with the commands in
+[Serve the site from the stack](#serve-the-site-from-the-stack).
 
-How it works: `scripts/commands/build_docs.py` applies the branding to each
-staged copy before the build. It sets `site_name`, `theme.logo`, and
+How it works: `scripts/commands/build_docs.py` reads `docs-site/branding.toml`
+from the working tree and applies the branding to each staged copy before the
+build. It sets `site_name`, `theme.logo`, and
 `theme.favicon` in the staged `mkdocs.yml`, replaces **Sovereign LLM Gateway**
 with the new name in the pages and their Copy for LLM text, copies the brand
 files to `docs-site/assets/brand/`, and adds `brand.css` (the theme, then your
 `theme.css`) to `extra_css`. The changelog and this guide keep the default
 name, because they refer to it on purpose. The technical name, LiteLLM stack,
 stays as it is: it names the software, not the site. It refuses a name with characters other than
-letters, digits, spaces, and `. , & ' ( ) + -`, and an unknown theme. Compose
-passes the brand directory as the read-only `branding` build context, mounted
-for the build step only.
+letters, digits, spaces, and `. , & ' ( ) + -`, an unknown theme or setting,
+and an `assets_dir` outside the repository. The image's build context
+(`docs-site/Dockerfile.dockerignore`) carries `docs-site/` and `branding/`, so
+the image build reads the same files as CI. Repository tests fail when the
+image or a CI job gets branding from anywhere else.
 
-Local previews use the same settings when they are set in the environment, for
-example:
-
-```sh
-BRAND_COMPANY_NAME=Foo-Bar BRAND_ASSETS_DIR=branding/foo-bar DOCS_THEME=indigo \
-  ./scripts/maintenance.py docs serve
-```
-
-Without them, as in CI, the site keeps its own name, logo, and slate theme.
+To try another look, edit `docs-site/branding.toml` and preview it with
+`./scripts/maintenance.py docs serve`; commit the change to publish it.
 
 To add a preset, put `<name>.css` in `docs-site/assets/stylesheets/themes/`
 and list it in the table above.
