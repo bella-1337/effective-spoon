@@ -80,7 +80,7 @@ LiteLLM attributes and logs the request.
 - **Per-user spend.** Grafana's **Open WebUI** dashboard shows each person's
   spend, requests, and tokens in its **Spend per person** row. You can also
   filter LiteLLM's spend logs or usage pages by `end_user` (email) or `user`
-  (ID).
+  (ID). [Xberg tool calls](#tools) carry `end_user` only.
 - **Per-person budgets.** Create a LiteLLM customer with the person's email
   and a budget (`POST /customer/new` or the admin UI). That budget applies to
   their Open WebUI requests on top of the key's.
@@ -203,8 +203,15 @@ a chat request does:
 
 - The key must hold `object_permission.mcp_servers: ["xberg"]`. Without it the
   gateway refuses the tools and Open WebUI lists none.
-- Open WebUI forwards the signed-in user, so the gateway records each call
-  against that person, as in [User forwarding](#user-forwarding).
+- Open WebUI forwards the signed-in user's headers on tool calls too. The
+  gateway records each call's `end_user` as the person's email, as in
+  [User forwarding](#user-forwarding), but leaves `user` empty: LiteLLM
+  applies the `X-OpenWebUI-User-Id` mapping to model requests only. Filter
+  tool calls in `LiteLLM_SpendLogs` by `end_user`, with
+  `call_type = 'call_mcp_tool'`.
+- `detect_mime_type` takes only a local file path, which Xberg refuses on its
+  MCP HTTP transport, so it always returns an error. Use `extract` for
+  documents and pages.
 - Xberg fetches remote URLs under its
   [egress policy](xberg-egress-policy.md).
   Every approved user can make it fetch a page, so keep that policy strict.

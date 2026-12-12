@@ -186,7 +186,8 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 - Web search queries SearXNG directly on the internal network, bypassing LiteLLM
 - Pages the model reads with fetch_url, # URLs, and Attach Webpage go through Xberg's egress proxy and deny lists; the stack services Open WebUI calls directly are refused as pages
 - Xberg extraction goes through litellm-prod's /xberg/mcp with the same key and user headers
-- The key needs the xberg MCP grant; every approved user may use both tools
+- The key needs the xberg MCP grant; every approved user may use both tools, web search and Xberg extraction
+- Xberg tool calls record the user's email as end_user, not the user ID
 - Uploaded files are extracted by openwebui-xberg, an Xberg REST API on the xberg-sandbox network that Open WebUI joins
 - Open WebUI's OTLP metrics and request spans go through Alloy to Prometheus and Loki, shown in Grafana's Open WebUI folder
 

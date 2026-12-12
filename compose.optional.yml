@@ -450,8 +450,9 @@ services:
       WEB_FETCH_FILTER_LIST: "!localhost,!127.0.0.0/8,!::1,!litellm-prod,!searxng,!openwebui-xberg,!alloy,!postgres,!xberg-egress-proxy"
       # Xberg extraction: through the production gateway's MCP endpoint with
       # Open WebUI's own key, which needs object_permission.mcp_servers
-      # ["xberg"]. Open WebUI forwards the signed-in user on each tool call,
-      # so the gateway attributes it like a chat request. The grant with
+      # ["xberg"]. Open WebUI forwards the signed-in user on each tool call;
+      # the gateway records the email header as the call's end user (the
+      # user-ID mapping applies to model requests only). The grant with
       # principal "*" lets every approved user turn the tool on.
       TOOL_SERVER_CONNECTIONS: >-
         [{"type": "mcp", "url": "http://litellm-prod:4000/xberg/mcp", "path": "",

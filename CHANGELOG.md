@@ -12,6 +12,16 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- `./scripts/maintenance.py upgrade verify --only xberg-access` checks the
+  production gateway's `/xberg/mcp` route end to end: a key with the `xberg`
+  MCP grant can call every Xberg tool and a key without it is refused, Open
+  WebUI's identity headers are stripped at Traefik and attributed on the
+  internal network, and, with `VERIFY_CHAT_MODEL`, a chat calls an Xberg
+  tool. It creates two short-lived keys and deletes them. It tests this
+  stack's own Open WebUI wiring, so it was not compared with the BerriAI
+  Inference Stack. See
+  [What the regression suite checks](docs/upgrades-and-rollback.md#what-the-regression-suite-checks).
+
 - Branding and colour themes for the documentation site, set in the committed
   `docs-site/branding.toml` (`company_name`, `assets_dir`, `theme`). The site
   and its pages say `<name> AI Gateway` instead of **Sovereign LLM Gateway**
@@ -182,6 +192,14 @@ All notable changes to this stack are recorded here. The format follows
   `status`, `stack-env`, `pre-upgrade`, `xberg-allowlist`, `xberg-denylist`,
   and `migrate-layout` failed with a usage error, and `up --help` ran `doctor`
   first. Each now prints its own help and exits without running anything.
+- The [Open WebUI tools](docs/open-webui.md#tools) guide said the gateway
+  records each Xberg tool call against the signed-in user like a chat request.
+  LiteLLM v1.108.9 records the forwarded email as the call's `end_user` but
+  applies the `X-OpenWebUI-User-Id` mapping to model requests only, so `user`
+  stays empty on `call_mcp_tool` rows. The guide, the `compose.optional.yml`
+  comment, and the Open WebUI diagram notes now say so, and the guide notes
+  that `detect_mime_type` always fails because Xberg refuses local paths on
+  its MCP HTTP transport.
 
 ## [v0.10.0] - 2026-12-09
 

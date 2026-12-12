@@ -105,8 +105,14 @@ List or select checks when diagnosing a failure:
 
 The suite checks Compose health and exposure, authentication, prod/dev
 isolation, vLLM embeddings, vLLM Semantic Router routing, pgvector, Presidio
-behavior, SearXNG, Xberg MCP extraction, Prometheus targets, the Grafana data
-sources, Loki log delivery, and gateway spans reaching Loki through Alloy. A
+behavior, SearXNG, Xberg MCP extraction, Xberg MCP access, Prometheus
+targets, the Grafana data sources, Loki log delivery, and gateway spans
+reaching Loki through Alloy. `xberg-access` creates two production keys that
+expire after 15 minutes, one with the `xberg` MCP grant and one without, and
+deletes them when it ends. It calls every Xberg tool on `/xberg/mcp`, checks
+that Traefik strips the Open WebUI identity headers and that a call on the
+internal network records the forwarded user, and, with `VERIFY_CHAT_MODEL`,
+runs a chat that calls an Xberg tool. A
 missing optional prerequisite is reported as `SKIP`; once a prerequisite is
 present, a failed assertion makes the command exit nonzero.
 
