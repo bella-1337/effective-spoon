@@ -6,7 +6,7 @@
     docs-site/assets/stylesheets/extra.css. Keep the facts in the cards in step
     with the guides they name. -#}
 <div class="hero-map">
-<svg class="hero-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 600" width="560" height="600" role="group" aria-labelledby="hm-title hm-desc">
+<svg class="hero-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 540" width="560" height="540" role="group" aria-labelledby="hm-title hm-desc">
   <title id="hm-title">How a request travels through the LiteLLM stack</title>
   <desc id="hm-desc">API clients and coding agents, and browser users through the optional Open WebUI, reach Traefik over TLS. Traefik routes API requests to the LiteLLM production gateway and chat users to Open WebUI, which calls litellm-prod with its own virtual key and forwards the signed-in user. A Claude router picks a tier for the request, which goes to a region-locked cloud model on Bedrock, Azure OpenAI, or Vertex AI; the reply returns the same way. LiteLLM and Open WebUI use the Xberg MCP extraction and SearXNG search tools, which reach the public web through egress proxies. LiteLLM writes spend to PostgreSQL and is scraped by Prometheus; LiteLLM and Open WebUI send OTLP telemetry to Alloy, which writes to Prometheus and Loki, and Grafana shows all of it, with its own Open WebUI folder. Dashed boxes are optional. Each component links to its guide.</desc>
   <defs>
@@ -79,266 +79,266 @@
     .hero-map:has(#hm-c-grafana:is(:hover, :focus-visible), #hm-card-grafana:is(:hover, :focus-within)) :is(#hm-c-grafana, .hm-n-grafana) { opacity: 1; }
     .hero-map:has(#hm-c-grafana:is(:hover, :focus-visible), #hm-card-grafana:is(:hover, :focus-within)) #hm-card-grafana { visibility: visible; opacity: 1; transition-delay: 0s; }
   </style>
-  <rect x=".5" y=".5" width="559" height="599" rx="16" fill="#020617" fill-opacity=".6" stroke="#22d3ee" stroke-opacity=".18"/>
-  <rect width="560" height="600" rx="16" fill="url(#hm-grid)"/>
-  <rect x="16" y="164" width="372" height="194" rx="10" fill="#081826" fill-opacity=".92"/>
+  <rect x=".5" y=".5" width="559" height="539" rx="16" fill="#020617" fill-opacity=".6" stroke="#22d3ee" stroke-opacity=".18"/>
+  <rect width="560" height="540" rx="16" fill="url(#hm-grid)"/>
+  <rect x="16" y="164" width="216" height="108" rx="10" fill="#081826" fill-opacity=".92"/>
   <g>
-    <path class="c flow hm-l hm-n-api hm-n-traefik" d="M229 66 V92" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
-    <path class="c flow hm-l hm-n-traefik hm-n-ll hm-n-router" d="M229 134 V258" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
-    <path class="c flow hm-l hm-n-router hm-n-prov" d="M229 296 V384" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
-    <path class="c flow hm-l hm-n-prov hm-n-ll hm-n-traefik" d="M331 388 V138" stroke="#34d399" marker-end="url(#hm-a-green)"/>
-    <path class="c flow hm-l hm-n-traefik hm-n-api" d="M331 96 V70" stroke="#34d399" marker-end="url(#hm-a-green)"/>
-    <path class="c flow hm-l hm-n-web hm-n-traefik" d="M436 66 V92" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
-    <path class="c flow hm-l hm-n-traefik hm-n-owui" d="M436 134 V160" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
-    <path class="c flow hm-l hm-n-owui hm-n-traefik" d="M468 164 V138" stroke="#34d399" marker-end="url(#hm-a-green)"/>
-    <path class="c flow hm-l hm-n-traefik hm-n-web" d="M468 96 V70" stroke="#34d399" marker-end="url(#hm-a-green)"/>
-    <path class="c opt hm-l hm-n-owui hm-n-router hm-n-ll" d="M404 222 H300 V254 H229 V258" stroke="#fb7185" marker-end="url(#hm-a-rose)"/>
-    <path class="c opt hm-l hm-n-prov hm-n-owui hm-n-ll" d="M364 414 H396 V236 H400" stroke="#34d399" marker-end="url(#hm-a-green)"/>
-    <path class="c opt hm-l hm-n-owui hm-n-tools" d="M500 246 V296" stroke="#34d399" marker-end="url(#hm-a-green)"/>
-    <path class="c flow hm-l hm-n-ll hm-n-tools" d="M388 328 H400" stroke="#34d399" marker-end="url(#hm-a-green)"/>
-    <path class="c flow hm-l hm-n-tools hm-n-web2" d="M468 356 V384" stroke="#94a3b8" marker-end="url(#hm-a-slate)"/>
-    <path class="c flow hm-l hm-n-ll hm-n-pg" d="M82 358 V464" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
-    <path class="c flow hm-l hm-n-ll hm-n-prom" d="M184 358 V464" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
-    <path class="c flow hm-l hm-n-ll hm-n-alloy" d="M376 358 V464" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
-    <path class="c opt hm-l hm-n-owui hm-n-alloy" d="M532 186 H546 V488 H536" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
-    <path class="c flow hm-l hm-n-alloy hm-n-prom" d="M304 488 H276" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
-    <path class="c flow hm-l hm-n-alloy hm-n-loki" d="M362 508 V530" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
-    <path class="c flow hm-l hm-n-pg hm-n-grafana" d="M82 508 V530" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
-    <path class="c flow hm-l hm-n-prom hm-n-grafana" d="M222 508 V530" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
-    <path class="c flow hm-l hm-n-loki hm-n-grafana" d="M304 559 H276" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
+    <path class="c flow hm-l hm-n-api hm-n-traefik" d="M160 66 V92" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
+    <path class="c flow hm-l hm-n-traefik hm-n-ll hm-n-router" d="M160 134 V218" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
+    <path class="c flow hm-l hm-n-router hm-n-prov" d="M216 239 H380" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
+    <path class="c flow hm-l hm-n-prov hm-n-ll hm-n-traefik" d="M536 219 V115 H372" stroke="#34d399" marker-end="url(#hm-a-green)"/>
+    <path class="c flow hm-l hm-n-traefik hm-n-api" d="M200 96 V70" stroke="#34d399" marker-end="url(#hm-a-green)"/>
+    <path class="c flow hm-l hm-n-web hm-n-traefik" d="M272 66 V92" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
+    <path class="c flow hm-l hm-n-traefik hm-n-owui" d="M272 134 V160" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
+    <path class="c flow hm-l hm-n-owui hm-n-traefik" d="M300 164 V138" stroke="#34d399" marker-end="url(#hm-a-green)"/>
+    <path class="c flow hm-l hm-n-traefik hm-n-web" d="M300 96 V70" stroke="#34d399" marker-end="url(#hm-a-green)"/>
+    <path class="c opt hm-l hm-n-owui hm-n-router hm-n-ll" d="M248 210 H200 V218" stroke="#fb7185" marker-end="url(#hm-a-rose)"/>
+    <path class="c opt hm-l hm-n-prov hm-n-owui hm-n-ll" d="M516 219 V198 H372" stroke="#34d399" marker-end="url(#hm-a-green)"/>
+    <path class="c opt hm-l hm-n-owui hm-n-tools" d="M340 226 V248" stroke="#34d399" marker-end="url(#hm-a-green)"/>
+    <path class="c flow hm-l hm-n-ll hm-n-tools" d="M232 262 H244" stroke="#34d399" marker-end="url(#hm-a-green)"/>
+    <path class="c flow hm-l hm-n-tools hm-n-web2" d="M368 295 H380" stroke="#94a3b8" marker-end="url(#hm-a-slate)"/>
+    <path class="c flow hm-l hm-n-ll hm-n-pg" d="M128 272 V336" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
+    <path class="c flow hm-l hm-n-ll hm-n-prom" d="M148 272 V402" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
+    <path class="c flow hm-l hm-n-ll hm-n-alloy" d="M200 272 V336" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
+    <path class="c opt hm-l hm-n-owui hm-n-alloy" d="M368 172 H552 V360 H372" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
+    <path class="c flow hm-l hm-n-alloy hm-n-prom" d="M224 380 V402" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
+    <path class="c flow hm-l hm-n-alloy hm-n-loki" d="M312 380 V402" stroke="#fb923c" marker-end="url(#hm-a-orange)"/>
+    <path class="c flow hm-l hm-n-pg hm-n-grafana" d="M68 380 V468" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
+    <path class="c flow hm-l hm-n-prom hm-n-grafana" d="M190 446 V468" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
+    <path class="c flow hm-l hm-n-loki hm-n-grafana" d="M312 446 V468" stroke="#a78bfa" marker-end="url(#hm-a-violet)"/>
   </g>
-  <text class="lbl hm-lbl hm-n-ll hm-n-alloy" x="382" y="452">OTLP</text>
-  <text class="lbl hm-lbl hm-n-ll hm-n-prom" x="188" y="452">/metrics</text>
+  <text class="lbl hm-lbl hm-n-ll hm-n-alloy" x="204" y="328">OTLP</text>
+  <text class="lbl hm-lbl hm-n-ll hm-n-prom" x="152" y="398">/metrics</text>
   <g class="dot">
     <circle r="6.7" opacity=".25"/><circle r="3.2"/>
-    <animateMotion dur="5.5s" begin="0s" repeatCount="indefinite" path="M229 44 V408 H331 V44"/>
-    <animate attributeName="fill" dur="5.5s" begin="0s" repeatCount="indefinite" calcMode="discrete" values="#67e8f9;#4ade80" keyTimes="0;0.439"/>
-  </g>
-  <g class="dot">
-    <circle r="6.7" opacity=".25"/><circle r="3.2"/>
-    <animateMotion dur="5.5s" begin="-2.75s" repeatCount="indefinite" path="M229 44 V408 H331 V44"/>
-    <animate attributeName="fill" dur="5.5s" begin="-2.75s" repeatCount="indefinite" calcMode="discrete" values="#67e8f9;#4ade80" keyTimes="0;0.439"/>
+    <animateMotion dur="7.3s" begin="0s" repeatCount="indefinite" path="M160 44 V239 H536 V115 H200 V44"/>
+    <animate attributeName="fill" dur="7.3s" begin="0s" repeatCount="indefinite" calcMode="discrete" values="#67e8f9;#4ade80" keyTimes="0;0.380"/>
   </g>
   <g class="dot">
     <circle r="6.7" opacity=".25"/><circle r="3.2"/>
-    <animateMotion dur="9.79s" begin="-2.45s" repeatCount="indefinite" path="M436 44 V222 H300 V254 H229 V408 H396 V236 H468 V44"/>
-    <animate attributeName="fill" dur="9.79s" begin="-2.45s" repeatCount="indefinite" calcMode="discrete" values="#67e8f9;#4ade80" keyTimes="0;0.486"/>
+    <animateMotion dur="7.3s" begin="-3.65s" repeatCount="indefinite" path="M160 44 V239 H536 V115 H200 V44"/>
+    <animate attributeName="fill" dur="7.3s" begin="-3.65s" repeatCount="indefinite" calcMode="discrete" values="#67e8f9;#4ade80" keyTimes="0;0.380"/>
+  </g>
+  <g class="dot">
+    <circle r="6.7" opacity=".25"/><circle r="3.2"/>
+    <animateMotion dur="8.29s" begin="-2.08s" repeatCount="indefinite" path="M272 44 V210 H200 V239 H516 V198 H300 V44"/>
+    <animate attributeName="fill" dur="8.29s" begin="-2.08s" repeatCount="indefinite" calcMode="discrete" values="#67e8f9;#4ade80" keyTimes="0;0.454"/>
   </g>
   <g class="dot" fill="#fdba74">
     <circle r="5.5" opacity=".25"/><circle r="2.6"/>
-    <animateMotion dur="3.94s" begin="-0.0s" repeatCount="indefinite" path="M376 358 V488 H362 V559 H144"/>
+    <animateMotion dur="4.15s" begin="-0.0s" repeatCount="indefinite" path="M200 272 V360 H312 V494 H190"/>
   </g>
   <g class="dot" fill="#fdba74">
     <circle r="5.5" opacity=".25"/><circle r="2.6"/>
-    <animateMotion dur="2.88s" begin="-0.9s" repeatCount="indefinite" path="M184 358 V488 H222 V559 H144"/>
+    <animateMotion dur="3.22s" begin="-0.91s" repeatCount="indefinite" path="M148 272 V426 H190 V494 H100"/>
   </g>
   <g class="dot" fill="#fdba74">
     <circle r="5.5" opacity=".25"/><circle r="2.6"/>
-    <animateMotion dur="3.32s" begin="-1.8s" repeatCount="indefinite" path="M82 358 V559 H144"/>
+    <animateMotion dur="3.97s" begin="-1.9s" repeatCount="indefinite" path="M128 272 V360 H68 V494 H100"/>
   </g>
   <g class="dot" fill="#fdba74">
     <circle r="5.5" opacity=".25"/><circle r="2.6"/>
-    <animateMotion dur="7.17s" begin="-2.7s" repeatCount="indefinite" path="M532 186 H546 V488 H222 V559 H144"/>
+    <animateMotion dur="8.82s" begin="-3.58s" repeatCount="indefinite" path="M368 172 H552 V360 H224 V426 H190 V494 H100"/>
   </g>
   <a id="hm-c-api" class="hm-c hm-n-traefik" href="{{ 'docs/getting-started/' | url }}" aria-describedby="hm-card-api">
     <title>API clients and coding agents: call a gateway with a virtual key</title>
-    <rect class="box" x="16" y="22" width="372" height="44" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
+    <rect class="box" x="16" y="22" width="216" height="44" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
     <text class="t" x="26" y="42.0">API clients · coding agents</text>
     <text class="s" x="26" y="54.0">OpenAI-compatible SDKs · MCP clients</text>
-    <rect class="ring" x="13" y="19" width="378" height="50" rx="11"/>
+    <rect class="ring" x="13" y="19" width="222" height="50" rx="11"/>
   </a>
   <a id="hm-c-web" class="hm-c hm-n-traefik" href="{{ 'docs/open-webui/' | url }}" aria-describedby="hm-card-web">
     <title>Browser users: sign in to the optional Open WebUI</title>
-    <rect class="box" x="404" y="22" width="128" height="44" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
-    <text class="t" x="414" y="42.0">Browser users</text>
-    <text class="s" x="414" y="54.0">chat in Open WebUI</text>
-    <rect class="ring" x="401" y="19" width="134" height="50" rx="11"/>
+    <rect class="box" x="248" y="22" width="120" height="44" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
+    <text class="t" x="258" y="42.0">Browser users</text>
+    <text class="s" x="258" y="54.0">chat in Open WebUI</text>
+    <rect class="ring" x="245" y="19" width="126" height="50" rx="11"/>
   </a>
   <a id="hm-c-traefik" class="hm-c hm-n-api hm-n-ll hm-n-owui hm-n-web" href="{{ 'docs/edge-and-abuse-protection/' | url }}" aria-describedby="hm-card-traefik">
     <title>Traefik: TLS termination, routing, and edge limits</title>
-    <rect class="box" x="16" y="96" width="516" height="38" rx="8" fill="#2a1b06" stroke="#fbbf24" stroke-width="1.3"/>
+    <rect class="box" x="16" y="96" width="352" height="38" rx="8" fill="#2a1b06" stroke="#fbbf24" stroke-width="1.3"/>
     <text class="t" x="26" y="113.0">Traefik</text>
     <text class="s" x="26" y="125.0">TLS · host routing · strips client X-OpenWebUI-* headers</text>
-    <rect class="ring" x="13" y="93" width="522" height="44" rx="11"/>
+    <rect class="ring" x="13" y="93" width="358" height="44" rx="11"/>
   </a>
   <a id="hm-c-ll" class="hm-c hm-n-alloy hm-n-owui hm-n-pg hm-n-prom hm-n-router hm-n-tools hm-n-traefik" href="{{ 'ARCHITECTURE/' | url }}" aria-describedby="hm-card-ll">
     <title>LiteLLM gateway: litellm-prod</title>
-    <path d="M16 204V174a10 10 0 0 1 10-10h352a10 10 0 0 1 10 10V204Z" fill="#0a2633"/>
-    <rect class="box" x="16" y="164" width="372" height="194" rx="10" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
-    <path d="M16 204H388" stroke="#22d3ee" stroke-opacity=".35"/>
+    <path d="M16 204V174a10 10 0 0 1 10-10h196a10 10 0 0 1 10 10V204Z" fill="#0a2633"/>
+    <rect class="box" x="16" y="164" width="216" height="108" rx="10" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
+    <path d="M16 204H232" stroke="#22d3ee" stroke-opacity=".35"/>
     <text class="t" x="28" y="181">LiteLLM gateway</text>
     <text class="s" x="28" y="195">litellm-prod · virtual keys</text>
-    <rect class="ring" x="13" y="161" width="378" height="200" rx="13"/>
+    <rect class="ring" x="13" y="161" width="222" height="114" rx="13"/>
   </a>
   <a id="hm-c-router" class="hm-c hm-n-ll hm-n-owui hm-n-prov" href="{{ 'docs/claude-routers/' | url }}" aria-describedby="hm-card-router">
     <title>Claude routers: classify each request into a tier</title>
-    <rect class="box" x="182" y="262" width="94" height="34" rx="6" fill="#1c1440" stroke="#a78bfa" stroke-width="1.2"/>
-    <text class="ct" x="190" y="276">Claude router</text>
-    <text class="cs" x="190" y="289">classify tier</text>
-    <rect class="ring" x="179" y="259" width="100" height="40" rx="9"/>
+    <rect class="box" x="122" y="222" width="94" height="34" rx="6" fill="#1c1440" stroke="#a78bfa" stroke-width="1.2"/>
+    <text class="ct" x="130" y="236">Claude router</text>
+    <text class="cs" x="130" y="249">classify tier</text>
+    <rect class="ring" x="119" y="219" width="100" height="40" rx="9"/>
   </a>
   <a id="hm-c-owui" class="hm-c hm-n-alloy hm-n-ll hm-n-prov hm-n-router hm-n-tools hm-n-traefik" href="{{ 'docs/open-webui/' | url }}" aria-describedby="hm-card-owui">
     <title>Open WebUI: optional chat interface (openwebui profile)</title>
-    <rect class="box optn" x="404" y="164" width="128" height="82" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
-    <text class="t" x="414" y="191.0">Open WebUI</text>
-    <text class="s" x="414" y="203.0">chat UI · own key</text>
-    <text class="s" x="414" y="215.0">→ litellm-prod</text>
-    <text class="s" x="414" y="227.0">forwards the user</text>
-    <rect x="474" y="158" width="50" height="12" rx="6" fill="#0b1120" stroke="#22d3ee" stroke-width="1"/>
-    <text class="badge" x="499.0" y="166.7" text-anchor="middle" style="fill:#22d3ee">OPTIONAL</text>
-    <rect class="ring" x="401" y="161" width="134" height="88" rx="11"/>
+    <rect class="box optn" x="248" y="164" width="120" height="62" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
+    <text class="t" x="258" y="182.0">Open WebUI</text>
+    <text class="s" x="258" y="194.0">chat UI · own key</text>
+    <text class="s" x="258" y="206.0">→ litellm-prod</text>
+    <text class="s" x="258" y="218.0">forwards the user</text>
+    <rect x="310" y="158" width="50" height="12" rx="6" fill="#0b1120" stroke="#22d3ee" stroke-width="1"/>
+    <text class="badge" x="335.0" y="166.7" text-anchor="middle" style="fill:#22d3ee">OPTIONAL</text>
+    <rect class="ring" x="245" y="161" width="126" height="68" rx="11"/>
   </a>
   <a id="hm-c-tools" class="hm-c hm-n-ll hm-n-owui hm-n-web2" href="{{ 'docs/search-extraction-and-caching/' | url }}" aria-describedby="hm-card-tools">
     <title>MCP tools: Xberg document extraction and SearXNG search</title>
-    <rect class="box" x="404" y="300" width="128" height="56" rx="8" fill="#06281f" stroke="#34d399" stroke-width="1.3"/>
-    <text class="t" x="414" y="320.0">MCP tools</text>
-    <text class="s" x="414" y="332.0">Xberg · extraction</text>
-    <text class="s" x="414" y="344.0">SearXNG · search</text>
-    <rect class="ring" x="401" y="297" width="134" height="62" rx="11"/>
+    <rect class="box" x="248" y="252" width="120" height="56" rx="8" fill="#06281f" stroke="#34d399" stroke-width="1.3"/>
+    <text class="t" x="258" y="272.0">MCP tools</text>
+    <text class="s" x="258" y="284.0">Xberg · extraction</text>
+    <text class="s" x="258" y="296.0">SearXNG · search</text>
+    <rect class="ring" x="245" y="249" width="126" height="62" rx="11"/>
   </a>
   <a id="hm-c-prov" class="hm-c hm-n-owui hm-n-router" href="{{ 'docs/data-sovereignty/' | url }}" aria-describedby="hm-card-prov">
     <title>Region-locked cloud models: Bedrock, Azure OpenAI, Vertex AI</title>
-    <rect class="box" x="196" y="388" width="168" height="40" rx="8" fill="#111a2e" stroke="#94a3b8" stroke-width="1.3"/>
-    <text class="t" x="206" y="406.0">Region-locked models</text>
-    <text class="s" x="206" y="418.0">Bedrock · Azure · Vertex AI</text>
-    <rect class="ring" x="193" y="385" width="174" height="46" rx="11"/>
+    <rect class="box" x="384" y="219" width="160" height="40" rx="8" fill="#111a2e" stroke="#94a3b8" stroke-width="1.3"/>
+    <text class="t" x="394" y="237.0">Region-locked models</text>
+    <text class="s" x="394" y="249.0">Bedrock · Azure · Vertex AI</text>
+    <rect class="ring" x="381" y="216" width="166" height="46" rx="11"/>
   </a>
   <a id="hm-c-web2" class="hm-c hm-n-tools" href="{{ 'docs/xberg-egress-policy/' | url }}" aria-describedby="hm-card-web2">
     <title>Public web: reached only through egress proxies</title>
-    <rect class="box" x="404" y="388" width="128" height="40" rx="8" fill="#111a2e" stroke="#94a3b8" stroke-width="1.3"/>
-    <text class="t" x="414" y="406.0">Public web</text>
-    <text class="s" x="414" y="418.0">via egress proxies</text>
-    <rect class="ring" x="401" y="385" width="134" height="46" rx="11"/>
+    <rect class="box" x="384" y="275" width="160" height="40" rx="8" fill="#111a2e" stroke="#94a3b8" stroke-width="1.3"/>
+    <text class="t" x="394" y="293.0">Public web</text>
+    <text class="s" x="394" y="305.0">via egress proxies</text>
+    <rect class="ring" x="381" y="272" width="166" height="46" rx="11"/>
   </a>
   <a id="hm-c-pg" class="hm-c hm-n-grafana hm-n-ll" href="{{ 'docs/databases-and-pgvector/' | url }}" aria-describedby="hm-card-pg">
     <title>PostgreSQL: LiteLLM and Open WebUI databases</title>
-    <rect class="box" x="16" y="468" width="132" height="40" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
-    <text class="t" x="26" y="486.0">PostgreSQL</text>
-    <text class="s" x="26" y="498.0">spend · keys · chats</text>
-    <rect class="ring" x="13" y="465" width="138" height="46" rx="11"/>
+    <rect class="box" x="16" y="340" width="120" height="40" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
+    <text class="t" x="26" y="358.0">PostgreSQL</text>
+    <text class="s" x="26" y="370.0">spend · keys · chats</text>
+    <rect class="ring" x="13" y="337" width="126" height="46" rx="11"/>
   </a>
   <a id="hm-c-prom" class="hm-c hm-n-alloy hm-n-grafana hm-n-ll" href="{{ 'docs/observability/' | url }}" aria-describedby="hm-card-prom">
     <title>Prometheus: metrics</title>
-    <rect class="box" x="172" y="468" width="100" height="40" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
-    <text class="t" x="182" y="486.0">Prometheus</text>
-    <text class="s" x="182" y="498.0">metrics</text>
-    <rect class="ring" x="169" y="465" width="106" height="46" rx="11"/>
+    <rect class="box" x="140" y="406" width="100" height="40" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
+    <text class="t" x="150" y="424.0">Prometheus</text>
+    <text class="s" x="150" y="436.0">metrics</text>
+    <rect class="ring" x="137" y="403" width="106" height="46" rx="11"/>
   </a>
   <a id="hm-c-alloy" class="hm-c hm-n-ll hm-n-loki hm-n-owui hm-n-prom" href="{{ 'docs/observability/' | url }}" aria-describedby="hm-card-alloy">
     <title>Grafana Alloy: logs and OTLP telemetry</title>
-    <rect class="box" x="304" y="468" width="228" height="40" rx="8" fill="#2c1508" stroke="#fb923c" stroke-width="1.3"/>
-    <text class="t" x="314" y="486.0">Alloy</text>
-    <text class="s" x="314" y="498.0">OTLP :4317 · logs · spans</text>
-    <rect class="ring" x="301" y="465" width="234" height="46" rx="11"/>
+    <rect class="box" x="160" y="340" width="208" height="40" rx="8" fill="#2c1508" stroke="#fb923c" stroke-width="1.3"/>
+    <text class="t" x="170" y="358.0">Alloy</text>
+    <text class="s" x="170" y="370.0">OTLP :4317 · logs · spans</text>
+    <rect class="ring" x="157" y="337" width="214" height="46" rx="11"/>
   </a>
   <a id="hm-c-loki" class="hm-c hm-n-alloy hm-n-grafana" href="{{ 'docs/observability/' | url }}" aria-describedby="hm-card-loki">
     <title>Loki: container logs and request spans</title>
-    <rect class="box" x="304" y="534" width="116" height="50" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
-    <text class="t" x="314" y="557.0">Loki</text>
-    <text class="s" x="314" y="569.0">logs · span lines</text>
-    <rect class="ring" x="301" y="531" width="122" height="56" rx="11"/>
+    <rect class="box" x="256" y="406" width="112" height="40" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
+    <text class="t" x="266" y="424.0">Loki</text>
+    <text class="s" x="266" y="436.0">logs · span lines</text>
+    <rect class="ring" x="253" y="403" width="118" height="46" rx="11"/>
   </a>
   <a id="hm-c-grafana" class="hm-c hm-n-loki hm-n-pg hm-n-prom" href="{{ 'docs/observability/' | url }}" aria-describedby="hm-card-grafana">
     <title>Grafana: dashboards, Explore, and alerts</title>
-    <rect class="box" x="16" y="534" width="256" height="50" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
-    <text class="t" x="26" y="551.0">Grafana</text>
-    <text class="s" x="26" y="563.0">dashboards · Explore · alerts</text>
-    <text class="s" x="26" y="575.0">folders: LiteLLM · Open WebUI</text>
-    <rect class="ring" x="13" y="531" width="262" height="56" rx="11"/>
+    <rect class="box" x="16" y="472" width="352" height="50" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
+    <text class="t" x="26" y="489.0">Grafana</text>
+    <text class="s" x="26" y="501.0">dashboards · Explore · alerts</text>
+    <text class="s" x="26" y="513.0">folders: LiteLLM · Open WebUI</text>
+    <rect class="ring" x="13" y="469" width="358" height="56" rx="11"/>
   </a>
   <text class="eye" x="16" y="15" style="fill:#22d3ee">CLIENTS</text>
   <text class="eye" x="16" y="88" style="fill:#fbbf24">EDGE</text>
   <text class="eye" x="16" y="156" style="fill:#22d3ee">GATEWAY</text>
-  <text class="eye" x="16" y="380" style="fill:#94a3b8">PROVIDERS</text>
-  <text class="eye" x="16" y="460" style="fill:#a78bfa">DATA &amp; TELEMETRY</text>
-  <circle cx="440" cy="549" r="3" fill="#67e8f9"/>
-  <text class="lg" x="448" y="552">request</text>
-  <circle cx="440" cy="561" r="3" fill="#4ade80"/>
-  <text class="lg" x="448" y="564">completion</text>
-  <circle cx="440" cy="573" r="3" fill="#fdba74"/>
-  <text class="lg" x="448" y="576">telemetry</text>
-  <rect x="436" y="580" width="9" height="8" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="2 2"/>
-  <text class="lg" x="448" y="588">optional</text>
+  <text class="eye" x="384" y="211" style="fill:#94a3b8">PROVIDERS</text>
+  <text class="eye" x="16" y="332" style="fill:#a78bfa">DATA &amp; TELEMETRY</text>
+  <circle cx="396" cy="483" r="3" fill="#67e8f9"/>
+  <text class="lg" x="404" y="486">request</text>
+  <circle cx="396" cy="495" r="3" fill="#4ade80"/>
+  <text class="lg" x="404" y="498">completion</text>
+  <circle cx="396" cy="507" r="3" fill="#fdba74"/>
+  <text class="lg" x="404" y="510">telemetry</text>
+  <rect x="392" y="514" width="9" height="8" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="2 2"/>
+  <text class="lg" x="404" y="522">optional</text>
 </svg>
-<div class="hero-card" id="hm-card-api" style="left:2.9%;top:11.7%">
+<div class="hero-card" id="hm-card-api" style="left:2.9%;top:13.0%">
   <p class="hero-card__title">API clients · coding agents <span class="hero-card__tag">outside the stack</span></p>
   <p>OpenAI-compatible SDKs call a LiteLLM gateway with a virtual key; agents also reach the MCP tools through LiteLLM.</p>
   <p class="hero-card__meta">HTTPS through Traefik to <code>LITELLM_PROD_HOST</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/getting-started/' | url }}">Guide: Getting started →</a></p>
 </div>
-<div class="hero-card" id="hm-card-web" style="right:5.0%;top:11.7%">
+<div class="hero-card" id="hm-card-web" style="left:44.3%;top:13.0%">
   <p class="hero-card__title">Browser users <span class="hero-card__tag">outside the stack</span></p>
   <p>People without an API client or coding agent sign in to Open WebUI. Traefik removes any <code>X-OpenWebUI-*</code> header they send.</p>
   <p class="hero-card__meta">HTTPS to <code>OPENWEBUI_HOST</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/open-webui/' | url }}">Guide: Open WebUI →</a></p>
 </div>
-<div class="hero-card" id="hm-card-traefik" style="left:2.9%;top:23.0%">
+<div class="hero-card" id="hm-card-traefik" style="left:2.9%;top:25.6%">
   <p class="hero-card__title">Traefik <span class="hero-card__tag">always on</span></p>
   <p>The only service that publishes host ports. It ends TLS, sends HSTS, routes each hostname, strips client <code>X-OpenWebUI-*</code> headers, and answers runaway clients with a cheap <code>429</code>.</p>
   <p class="hero-card__meta">Ports 80 and 443 · TLS 1.2+ AEAD suites · 500 requests/s per client</p>
   <p class="hero-card__guide"><a href="{{ 'docs/edge-and-abuse-protection/' | url }}">Guide: Edge and abuse protection →</a></p>
 </div>
-<div class="hero-card" id="hm-card-ll" style="right:30.7%;top:60.3%">
+<div class="hero-card" id="hm-card-ll" style="left:2.9%;top:51.1%">
   <p class="hero-card__title">LiteLLM gateway <span class="hero-card__tag">profile prod</span></p>
   <p><code>litellm-prod</code> checks virtual keys, routes to region-locked models, and records spend in PostgreSQL.</p>
   <p class="hero-card__meta">Port 4000 behind Traefik · Prometheus <code>/metrics</code> · OTLP spans</p>
   <p class="hero-card__guide"><a href="{{ 'ARCHITECTURE/' | url }}">Guide: Architecture →</a></p>
 </div>
-<div class="hero-card" id="hm-card-router" style="left:32.5%;top:50.0%">
+<div class="hero-card" id="hm-card-router" style="left:21.8%;top:48.1%">
   <p class="hero-card__title">Claude router <span class="hero-card__tag">when its DEFAULT_MODEL is set</span></p>
   <p><code>claude-router</code>, <code>-high-complexity</code>, and <code>-max-complexity</code> classify a request as SIMPLE, MEDIUM, COMPLEX, or REASONING and send it to that tier’s model.</p>
   <p class="hero-card__meta">Tier models set in <code>.env</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/claude-routers/' | url }}">Guide: Claude routers →</a></p>
 </div>
-<div class="hero-card" id="hm-card-owui" style="right:5.0%;top:41.7%">
+<div class="hero-card" id="hm-card-owui" style="left:44.3%;top:42.6%">
   <p class="hero-card__title">Open WebUI <span class="hero-card__tag">optional · profile openwebui</span></p>
   <p>A chat UI that calls <code>litellm-prod</code> with its own virtual key and forwards the signed-in user’s ID and email, so spend and budgets name the person. The production gateway does not mask personal data, so chats reach the provider unmasked. Web search goes straight to SearXNG.</p>
   <p class="hero-card__meta">Port 8080 behind Traefik at <code>OPENWEBUI_HOST</code> · OTLP to Alloy</p>
   <p class="hero-card__guide"><a href="{{ 'docs/open-webui/' | url }}">Guide: Open WebUI →</a></p>
 </div>
-<div class="hero-card" id="hm-card-tools" style="right:5.0%;top:60.0%">
+<div class="hero-card" id="hm-card-tools" style="left:44.3%;top:57.8%">
   <p class="hero-card__title">MCP tools <span class="hero-card__tag">Xberg: profile prod</span></p>
   <p>Xberg is the <code>xberg</code> MCP server for document extraction, sandboxed on the <code>xberg-sandbox</code> network. SearXNG is the internal <code>searxng-search</code> tool, with no route or host port.</p>
   <p class="hero-card__meta">LiteLLM is the authentication boundary for both</p>
   <p class="hero-card__guide"><a href="{{ 'docs/search-extraction-and-caching/' | url }}">Guide: Search and document extraction →</a></p>
 </div>
-<div class="hero-card" id="hm-card-prov" style="right:35.0%;top:72.0%">
+<div class="hero-card" id="hm-card-prov" style="right:2.9%;top:48.7%">
   <p class="hero-card__title">Region-locked models <span class="hero-card__tag">outside the stack</span></p>
   <p>Bedrock, Azure OpenAI, and Vertex AI models in <code>DATA_SOVEREIGNTY_REGION</code>. A gateway refuses to start if a provider could process a prompt outside it.</p>
   <p class="hero-card__meta">HTTPS · model lists in <code>.env</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/data-sovereignty/' | url }}">Guide: Data sovereignty and regional models →</a></p>
 </div>
-<div class="hero-card" id="hm-card-web2" style="right:5.0%;top:72.0%">
+<div class="hero-card" id="hm-card-web2" style="right:2.9%;top:59.1%">
   <p class="hero-card__title">Public web <span class="hero-card__tag">outside the stack</span></p>
   <p>SearXNG queries public search engines. Xberg fetches pages only through its egress proxy: HTTPS only, private ranges denied.</p>
   <p class="hero-card__meta">Policy in <code>security/xberg-destinations.toml</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/xberg-egress-policy/' | url }}">Guide: Xberg egress policy →</a></p>
 </div>
-<div class="hero-card" id="hm-card-pg" style="left:2.9%;bottom:22.7%">
+<div class="hero-card" id="hm-card-pg" style="left:2.9%;bottom:37.8%">
   <p class="hero-card__title">PostgreSQL <span class="hero-card__tag">always on · internal</span></p>
   <p>Holds <code>litellm_prod</code> and, with Open WebUI, <code>openwebui</code>: keys, spend logs, audit, accounts, and chats. Grafana reads LiteLLM’s data with a read-only role.</p>
   <p class="hero-card__meta">Port 5432 on the internal network</p>
   <p class="hero-card__guide"><a href="{{ 'docs/databases-and-pgvector/' | url }}">Guide: Databases →</a></p>
 </div>
-<div class="hero-card" id="hm-card-prom" style="left:30.7%;bottom:22.7%">
+<div class="hero-card" id="hm-card-prom" style="left:25.0%;bottom:25.6%">
   <p class="hero-card__title">Prometheus <span class="hero-card__tag">always on · internal</span></p>
   <p>Scrapes <code>litellm-prod</code>, Traefik, the exporters, and health probes, and receives Open WebUI’s metrics from Alloy by remote write.</p>
   <p class="hero-card__meta">No published port · 15 days or 10 GB retention by default</p>
   <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
-<div class="hero-card" id="hm-card-alloy" style="right:5.0%;bottom:22.7%">
+<div class="hero-card" id="hm-card-alloy" style="right:34.3%;bottom:37.8%">
   <p class="hero-card__title">Alloy <span class="hero-card__tag">always on · internal</span></p>
   <p>Sends every container’s stdout and stderr to Loki, turns each OTLP span into one Loki log line, and remote-writes Open WebUI’s metrics to Prometheus.</p>
   <p class="hero-card__meta">OTLP receiver on <code>alloy:4317</code> · Docker through a read-only proxy</p>
   <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
-<div class="hero-card" id="hm-card-loki" style="right:25.0%;bottom:11.7%">
+<div class="hero-card" id="hm-card-loki" style="right:34.3%;bottom:25.6%">
   <p class="hero-card__title">Loki <span class="hero-card__tag">always on · internal</span></p>
   <p>Stores container logs and one line per gateway or Open WebUI span, searchable in Grafana Explore with <code>{job="traces"}</code>.</p>
   <p class="hero-card__meta">Port 3100 on the internal network</p>
   <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
-<div class="hero-card" id="hm-card-grafana" style="left:2.9%;bottom:11.7%">
+<div class="hero-card" id="hm-card-grafana" style="left:2.9%;bottom:13.3%">
   <p class="hero-card__title">Grafana <span class="hero-card__tag">always on</span></p>
   <p>The stack’s dashboard UI: dashboards in the LiteLLM and Open WebUI folders, Explore, and alert rules, over Prometheus, Loki, and read-only PostgreSQL.</p>
   <p class="hero-card__meta">Port 3000 behind Traefik at <code>GRAFANA_HOST</code></p>

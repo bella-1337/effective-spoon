@@ -10,9 +10,9 @@
     docs-site/assets/stylesheets/extra.css. Keep the facts in the cards in step
     with litellm/config.dev.yaml, its modules, and the guides they name. -#}
 <div class="hero-map">
-<svg class="hero-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 550" width="560" height="550" role="group" aria-labelledby="hd-title hd-desc">
+<svg class="hero-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 590" width="560" height="590" role="group" aria-labelledby="hd-title hd-desc">
   <title id="hd-title">How a request travels through the development gateway</title>
-  <desc id="hd-desc">API clients and coding agents reach Traefik over TLS at the development hostname, which routes them to the LiteLLM development gateway, litellm-dev. Its eu-data-protection policy masks personal data in every request: the optional pii-assist guardrail asks your own local model first, then presidio-pii masks the prompt with Presidio. A Claude router, with the optional Strands Decider on the remote GPU host, picks a tier, and the masked prompt goes to a region-locked cloud model. On the way back, presidio-pii masks the reply and the optional pii-restore guardrail puts the request's own values back. The mock test-model answers without a provider call. Six capability modules add the masking policy, embeddings from the optional on-host BGE-M3, an opt-in semantic cache in Qdrant, the pgvector vector store through litellm-pgvector, MCP tool filtering, and Xberg auto-indexing. litellm-dev keeps its data in the litellm_dev PostgreSQL database and sends metrics and OTLP spans to Prometheus, Alloy, and Loki, which Grafana shows. Dashed boxes are optional. Each component links to its guide.</desc>
+  <desc id="hd-desc">API clients and coding agents reach Traefik over TLS at the development hostname, which routes them to the LiteLLM development gateway, litellm-dev. Its eu-data-protection policy masks personal data in every request: the optional pii-assist guardrail asks your own local model first, then presidio-pii masks the prompt with Presidio. A Claude router, with the optional Strands Decider on the remote GPU host, picks a tier, and the masked prompt goes to a region-locked cloud model. On the way back, presidio-pii masks the reply and the optional pii-restore guardrail puts the request's own values back. Six capability modules add the masking policy, embeddings from the optional on-host BGE-M3, an opt-in semantic cache in Qdrant, the pgvector vector store through litellm-pgvector, MCP tool filtering, and Xberg auto-indexing. litellm-dev keeps its data in the litellm_dev PostgreSQL database and sends metrics and OTLP spans to Prometheus, Alloy, and Loki, which Grafana shows. Dashed boxes are optional. Each component links to its guide.</desc>
   <defs>
     <marker id="hd-a-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="hd-a-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
@@ -68,8 +68,6 @@
     .hero-map:has(#hd-c-restore:is(:hover, :focus-visible), #hd-card-restore:is(:hover, :focus-within)) #hd-card-restore { visibility: visible; opacity: 1; transition-delay: 0s; }
     .hero-map:has(#hd-c-router:is(:hover, :focus-visible), #hd-card-router:is(:hover, :focus-within)) :is(#hd-c-router, .hd-n-router) { opacity: 1; }
     .hero-map:has(#hd-c-router:is(:hover, :focus-visible), #hd-card-router:is(:hover, :focus-within)) #hd-card-router { visibility: visible; opacity: 1; transition-delay: 0s; }
-    .hero-map:has(#hd-c-test:is(:hover, :focus-visible), #hd-card-test:is(:hover, :focus-within)) :is(#hd-c-test, .hd-n-test) { opacity: 1; }
-    .hero-map:has(#hd-c-test:is(:hover, :focus-visible), #hd-card-test:is(:hover, :focus-within)) #hd-card-test { visibility: visible; opacity: 1; transition-delay: 0s; }
     .hero-map:has(#hd-c-caps:is(:hover, :focus-visible), #hd-card-caps:is(:hover, :focus-within)) :is(#hd-c-caps, .hd-n-caps) { opacity: 1; }
     .hero-map:has(#hd-c-caps:is(:hover, :focus-visible), #hd-card-caps:is(:hover, :focus-within)) #hd-card-caps { visibility: visible; opacity: 1; transition-delay: 0s; }
     .hero-map:has(#hd-c-vllm:is(:hover, :focus-visible), #hd-card-vllm:is(:hover, :focus-within)) :is(#hd-c-vllm, .hd-n-vllm) { opacity: 1; }
@@ -93,343 +91,330 @@
     .hero-map:has(#hd-c-bge:is(:hover, :focus-visible), #hd-card-bge:is(:hover, :focus-within)) :is(#hd-c-bge, .hd-n-bge) { opacity: 1; }
     .hero-map:has(#hd-c-bge:is(:hover, :focus-visible), #hd-card-bge:is(:hover, :focus-within)) #hd-card-bge { visibility: visible; opacity: 1; transition-delay: 0s; }
   </style>
-  <rect x=".5" y=".5" width="559" height="549" rx="16" fill="#020617" fill-opacity=".6" stroke="#22d3ee" stroke-opacity=".18"/>
-  <rect width="560" height="550" rx="16" fill="url(#hd-grid)"/>
-  <rect x="16" y="144" width="360" height="250" rx="10" fill="#081826" fill-opacity=".92"/>
-  <rect x="26" y="188" width="340" height="70" rx="8" fill="#2a0d18" fill-opacity=".85"/>
+  <rect x=".5" y=".5" width="559" height="589" rx="16" fill="#020617" fill-opacity=".6" stroke="#22d3ee" stroke-opacity=".18"/>
+  <rect width="560" height="590" rx="16" fill="url(#hd-grid)"/>
+  <rect x="16" y="144" width="366" height="216" rx="10" fill="#081826" fill-opacity=".92"/>
+  <rect x="26" y="188" width="346" height="70" rx="8" fill="#2a0d18" fill-opacity=".85"/>
   <g>
-    <path class="c flow hd-l hd-n-api hd-n-traefik" d="M316 62 V82" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
-    <path class="c flow hd-l hd-n-traefik hd-n-ll hd-n-policy hd-n-assist" d="M316 120 V192" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
-    <path class="c flow hd-l hd-n-assist hd-n-mask hd-n-policy" d="M316 216 V226" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
-    <path class="c flow hd-l hd-n-mask hd-n-router hd-n-policy hd-n-ll" d="M316 250 V264" stroke="#22d3ee" marker-end="url(#hd-a-cyan)"/>
-    <path class="c flow hd-l hd-n-router hd-n-prov hd-n-ll" d="M316 302 V326 H388" stroke="#22d3ee" marker-end="url(#hd-a-cyan)"/>
-    <path class="c flow hd-l hd-n-prov hd-n-mask hd-n-ll hd-n-policy" d="M392 342 H228 V254" stroke="#34d399" marker-end="url(#hd-a-green)"/>
-    <path class="c flow hd-l hd-n-mask hd-n-restore hd-n-policy" d="M228 230 V220" stroke="#34d399" marker-end="url(#hd-a-green)"/>
-    <path class="c flow hd-l hd-n-restore hd-n-traefik hd-n-ll hd-n-policy" d="M228 196 V124" stroke="#34d399" marker-end="url(#hd-a-green)"/>
-    <path class="c flow hd-l hd-n-traefik hd-n-api" d="M228 86 V66" stroke="#34d399" marker-end="url(#hd-a-green)"/>
-    <path class="c opt hd-l hd-n-assist hd-n-vllm" d="M354 206 H384 V166 H388" stroke="#fb7185" marker-end="url(#hd-a-rose)"/>
-    <path class="c flow hd-l hd-n-mask hd-n-presidio" d="M354 240 H388" stroke="#fb7185" marker-end="url(#hd-a-rose)"/>
-    <path class="c opt hd-l hd-n-router hd-n-decider" d="M363 284 H388" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
-    <path class="c flow hd-l hd-n-caps hd-n-qdrant" d="M106 386 V416" stroke="#34d399" marker-end="url(#hd-a-green)"/>
-    <path class="c flow hd-l hd-n-caps hd-n-vec" d="M178 386 V416" stroke="#34d399" marker-end="url(#hd-a-green)"/>
-    <path class="c opt hd-l hd-n-caps hd-n-bge" d="M206 386 V400 H268 V416" stroke="#34d399" marker-end="url(#hd-a-green)"/>
-    <path class="c flow hd-l hd-n-ll hd-n-pg" d="M376 385 H388" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
-    <path class="c flow hd-l hd-n-ll hd-n-tele" d="M362 394 V411 H468 V416" stroke="#fb923c" marker-end="url(#hd-a-orange)"/>
-    <path class="c flow hd-l hd-n-tele hd-n-grafana" d="M468 470 V480" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
-    <path class="c flow hd-l hd-n-pg hd-n-grafana" d="M544 385 H552 V510 H548" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
+    <path class="c flow hd-l hd-n-api hd-n-traefik" d="M326 62 V82" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
+    <path class="c flow hd-l hd-n-traefik hd-n-ll hd-n-policy hd-n-assist" d="M326 120 V192" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
+    <path class="c flow hd-l hd-n-assist hd-n-mask hd-n-policy" d="M326 216 V226" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
+    <path class="c flow hd-l hd-n-mask hd-n-router hd-n-policy hd-n-ll" d="M326 250 V264" stroke="#22d3ee" marker-end="url(#hd-a-cyan)"/>
+    <path class="c flow hd-l hd-n-router hd-n-prov hd-n-ll" d="M326 302 V320 H390" stroke="#22d3ee" marker-end="url(#hd-a-cyan)"/>
+    <path class="c flow hd-l hd-n-prov hd-n-mask hd-n-ll hd-n-policy" d="M394 338 H268 V254" stroke="#34d399" marker-end="url(#hd-a-green)"/>
+    <path class="c flow hd-l hd-n-mask hd-n-restore hd-n-policy" d="M268 230 V220" stroke="#34d399" marker-end="url(#hd-a-green)"/>
+    <path class="c flow hd-l hd-n-restore hd-n-traefik hd-n-ll hd-n-policy" d="M268 196 V124" stroke="#34d399" marker-end="url(#hd-a-green)"/>
+    <path class="c flow hd-l hd-n-traefik hd-n-api" d="M268 86 V66" stroke="#34d399" marker-end="url(#hd-a-green)"/>
+    <path class="c opt hd-l hd-n-assist hd-n-vllm" d="M364 206 H390" stroke="#fb7185" marker-end="url(#hd-a-rose)"/>
+    <path class="c flow hd-l hd-n-mask hd-n-presidio" d="M250 250 V352 H340 V446 H208 V452" stroke="#fb7185" marker-end="url(#hd-a-rose)"/>
+    <path class="c opt hd-l hd-n-router hd-n-decider" d="M373 280 H390" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
+    <path class="c flow hd-l hd-n-caps hd-n-qdrant" d="M62 342 V384" stroke="#34d399" marker-end="url(#hd-a-green)"/>
+    <path class="c flow hd-l hd-n-caps hd-n-vec" d="M171 342 V384" stroke="#34d399" marker-end="url(#hd-a-green)"/>
+    <path class="c opt hd-l hd-n-caps hd-n-bge" d="M200 342 V372 H254 V384" stroke="#34d399" marker-end="url(#hd-a-green)"/>
+    <path class="c flow hd-l hd-n-ll hd-n-pg" d="M354 360 V452" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
+    <path class="c flow hd-l hd-n-ll hd-n-tele" d="M368 360 V446 H476 V452" stroke="#fb923c" marker-end="url(#hd-a-orange)"/>
+    <path class="c flow hd-l hd-n-tele hd-n-grafana" d="M476 506 V518" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
+    <path class="c flow hd-l hd-n-pg hd-n-grafana" d="M354 494 V518" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
   </g>
   <g class="dot">
     <circle r="6.7" opacity=".25"/><circle r="3.2"/>
-    <animateMotion dur="6.6s" begin="0s" repeatCount="indefinite" path="M316 40 V326 H468 V342 H228 V40"/>
-    <animate attributeName="fill" dur="6.6s" begin="0s" repeatCount="indefinite" calcMode="discrete" values="#fda4af;#67e8f9;#4ade80" keyTimes="0;0.201;0.448"/>
+    <animateMotion dur="6.23s" begin="0s" repeatCount="indefinite" path="M326 40 V320 H469 V338 H268 V40"/>
+    <animate attributeName="fill" dur="6.23s" begin="0s" repeatCount="indefinite" calcMode="discrete" values="#fda4af;#67e8f9;#4ade80" keyTimes="0;0.213;0.460"/>
   </g>
   <g class="dot">
     <circle r="6.7" opacity=".25"/><circle r="3.2"/>
-    <animateMotion dur="6.6s" begin="-3.3s" repeatCount="indefinite" path="M316 40 V326 H468 V342 H228 V40"/>
-    <animate attributeName="fill" dur="6.6s" begin="-3.3s" repeatCount="indefinite" calcMode="discrete" values="#fda4af;#67e8f9;#4ade80" keyTimes="0;0.201;0.448"/>
+    <animateMotion dur="6.23s" begin="-3.12s" repeatCount="indefinite" path="M326 40 V320 H469 V338 H268 V40"/>
+    <animate attributeName="fill" dur="6.23s" begin="-3.12s" repeatCount="indefinite" calcMode="discrete" values="#fda4af;#67e8f9;#4ade80" keyTimes="0;0.213;0.460"/>
   </g>
   <g class="dot" fill="#fdba74">
     <circle r="5.5" opacity=".25"/><circle r="2.6"/>
-    <animateMotion dur="2.02s" begin="-0.0s" repeatCount="indefinite" path="M362 394 V411 H468 V510"/>
+    <animateMotion dur="2.73s" begin="0s" repeatCount="indefinite" path="M368 360 V446 H476 V545"/>
   </g>
   <g class="dot" fill="#fdba74">
     <circle r="5.5" opacity=".25"/><circle r="2.6"/>
-    <animateMotion dur="3.21s" begin="-1.2s" repeatCount="indefinite" path="M376 385 H552 V510 H500"/>
+    <animateMotion dur="2.28s" begin="-1.2s" repeatCount="indefinite" path="M354 360 V545 H420"/>
   </g>
-  <text class="lbl hd-lbl hd-n-policy hd-n-assist hd-n-mask" x="322" y="226">in</text>
-  <text class="lbl hd-lbl hd-n-policy hd-n-mask hd-n-restore" x="234" y="226">out</text>
+  <text class="lbl hd-lbl hd-n-policy hd-n-assist hd-n-mask" x="332" y="226">in</text>
+  <text class="lbl hd-lbl hd-n-policy hd-n-mask hd-n-restore" x="274" y="226">out</text>
   <a id="hd-c-api" class="hd-c hd-n-traefik" href="{{ 'docs/dev/start/' | url }}" aria-describedby="hd-card-api">
     <title>API clients and coding agents: call litellm-dev with a virtual key</title>
-    <rect class="box" x="16" y="22" width="528" height="40" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
+    <rect class="box" x="16" y="22" width="366" height="40" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
     <text class="t" x="26" y="39">API clients · coding agents</text>
     <text class="s" x="26" y="52">OpenAI-compatible SDKs · MCP clients · HTTPS to LITELLM_DEV_HOST</text>
-    <rect class="ring" x="13" y="19" width="534" height="46" rx="11"/>
+    <rect class="ring" x="13" y="19" width="372" height="46" rx="11"/>
   </a>
   <a id="hd-c-traefik" class="hd-c hd-n-api hd-n-ll" href="{{ 'docs/dev/start/' | url }}" aria-describedby="hd-card-traefik">
     <title>Traefik: TLS and the development hostname</title>
-    <rect class="box" x="16" y="86" width="528" height="34" rx="8" fill="#2a1b06" stroke="#fbbf24" stroke-width="1.3"/>
+    <rect class="box" x="16" y="86" width="366" height="34" rx="8" fill="#2a1b06" stroke="#fbbf24" stroke-width="1.3"/>
     <text class="t" x="26" y="102">Traefik</text>
     <text class="s" x="26" y="114">TLS · routes LITELLM_DEV_HOST to litellm-dev</text>
-    <rect class="ring" x="13" y="83" width="534" height="40" rx="11"/>
+    <rect class="ring" x="13" y="83" width="372" height="40" rx="11"/>
   </a>
-  <a id="hd-c-ll" class="hd-c hd-n-assist hd-n-caps hd-n-mask hd-n-pg hd-n-policy hd-n-restore hd-n-router hd-n-tele hd-n-test hd-n-traefik" href="{{ 'docs/dev/architecture/' | url }}" aria-describedby="hd-card-ll">
+  <a id="hd-c-ll" class="hd-c hd-n-assist hd-n-caps hd-n-mask hd-n-pg hd-n-policy hd-n-restore hd-n-router hd-n-tele hd-n-traefik" href="{{ 'docs/dev/architecture/' | url }}" aria-describedby="hd-card-ll">
     <title>LiteLLM development gateway: litellm-dev</title>
-    <path d="M16 180V154a10 10 0 0 1 10-10h340a10 10 0 0 1 10 10V180Z" fill="#0a2633"/>
-    <rect class="box" x="16" y="144" width="360" height="250" rx="10" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
-    <path d="M16 180H376" stroke="#22d3ee" stroke-opacity=".35"/>
+    <path d="M16 180V154a10 10 0 0 1 10-10h346a10 10 0 0 1 10 10V180Z" fill="#0a2633"/>
+    <rect class="box" x="16" y="144" width="366" height="216" rx="10" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
+    <path d="M16 180H382" stroke="#22d3ee" stroke-opacity=".35"/>
     <text class="t" x="28" y="160">LiteLLM dev gateway</text>
     <text class="s" x="28" y="173">litellm-dev · own hostname and database</text>
-    <rect class="ring" x="13" y="141" width="366" height="256" rx="13"/>
+    <rect class="ring" x="13" y="141" width="372" height="222" rx="13"/>
   </a>
   <a id="hd-c-policy" class="hd-c hd-n-assist hd-n-caps hd-n-ll hd-n-mask hd-n-restore" href="{{ 'docs/dev/pii-policy/' | url }}" aria-describedby="hd-card-policy">
     <title>eu-data-protection policy: masks personal data in every request</title>
-    <rect class="box" x="26" y="188" width="340" height="70" rx="8" fill="#000" fill-opacity="0" stroke="#fb7185" stroke-width="1.3"/>
+    <rect class="box" x="26" y="188" width="346" height="70" rx="8" fill="#000" fill-opacity="0" stroke="#fb7185" stroke-width="1.3"/>
     <text class="ct" x="36" y="205">eu-data-protection</text>
     <text class="cs" x="36" y="218">policy on every request</text>
     <text class="cs" x="36" y="231">masks prompt and reply</text>
     <text class="cs" x="36" y="244">dev only · D2P-023</text>
-    <rect class="ring" x="23" y="185" width="346" height="76" rx="11"/>
+    <rect class="ring" x="23" y="185" width="352" height="76" rx="11"/>
   </a>
   <a id="hd-c-assist" class="hd-c hd-n-ll hd-n-mask hd-n-policy hd-n-vllm" href="{{ 'docs/presidio-guardrails/' | url }}#local-model-assist" aria-describedby="hd-card-assist">
     <title>pii-assist guardrail: local-model language and PII detection before Presidio</title>
-    <rect class="box optn" x="278" y="196" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
-    <text class="cs" x="316" y="210" text-anchor="middle">pii-assist</text>
-    <rect class="ring" x="275" y="193" width="82" height="26" rx="8"/>
+    <rect class="box optn" x="288" y="196" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
+    <text class="cs" x="326" y="210" text-anchor="middle">pii-assist</text>
+    <rect class="ring" x="285" y="193" width="82" height="26" rx="8"/>
   </a>
   <a id="hd-c-mask" class="hd-c hd-n-assist hd-n-ll hd-n-policy hd-n-presidio hd-n-prov hd-n-restore hd-n-router" href="{{ 'docs/presidio-guardrails/' | url }}" aria-describedby="hd-card-mask">
     <title>presidio-pii guardrail: masks the prompt and the reply with Presidio</title>
-    <rect class="box" x="278" y="230" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
-    <text class="cs" x="316" y="244" text-anchor="middle">presidio-pii</text>
-    <rect class="ring" x="275" y="227" width="82" height="26" rx="8"/>
-    <rect class="box" x="190" y="230" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
-    <text class="cs" x="228" y="244" text-anchor="middle">presidio-pii</text>
-    <rect class="ring" x="187" y="227" width="82" height="26" rx="8"/>
+    <rect class="box" x="288" y="230" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
+    <text class="cs" x="326" y="244" text-anchor="middle">presidio-pii</text>
+    <rect class="ring" x="285" y="227" width="82" height="26" rx="8"/>
+    <rect class="box" x="200" y="230" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
+    <text class="cs" x="238" y="244" text-anchor="middle">presidio-pii</text>
+    <rect class="ring" x="197" y="227" width="82" height="26" rx="8"/>
   </a>
   <a id="hd-c-restore" class="hd-c hd-n-ll hd-n-mask hd-n-policy" href="{{ 'docs/presidio-guardrails/' | url }}#reversible-masking" aria-describedby="hd-card-restore">
     <title>pii-restore guardrail: puts the request's own values back into the reply</title>
-    <rect class="box optn" x="190" y="196" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
-    <text class="cs" x="228" y="210" text-anchor="middle">pii-restore</text>
-    <rect class="ring" x="187" y="193" width="82" height="26" rx="8"/>
+    <rect class="box optn" x="200" y="196" width="76" height="20" rx="5" fill="#3b0f1f" stroke="#fb7185" stroke-width="1.1"/>
+    <text class="cs" x="238" y="210" text-anchor="middle">pii-restore</text>
+    <rect class="ring" x="197" y="193" width="82" height="26" rx="8"/>
   </a>
   <a id="hd-c-router" class="hd-c hd-n-decider hd-n-ll hd-n-mask hd-n-prov" href="{{ 'docs/claude-routers/' | url }}" aria-describedby="hd-card-router">
     <title>Claude routers: classify each request into a tier</title>
-    <rect class="box" x="269" y="268" width="94" height="34" rx="6" fill="#1c1440" stroke="#a78bfa" stroke-width="1.2"/>
-    <text class="ct" x="277" y="282">Claude router</text>
-    <text class="cs" x="277" y="295">classifies a tier</text>
-    <rect class="ring" x="266" y="265" width="100" height="40" rx="9"/>
-  </a>
-  <a id="hd-c-test" class="hd-c hd-n-ll" href="{{ 'docs/dev-to-prod-promotion-register/' | url }}" aria-describedby="hd-card-test">
-    <title>test-model: development-only mock model</title>
-    <rect class="box" x="26" y="268" width="190" height="34" rx="6" fill="#111a2e" stroke="#94a3b8" stroke-width="1.2"/>
-    <text class="ct" x="34" y="282">test-model</text>
-    <text class="cs" x="34" y="295">mock reply · no provider call</text>
-    <rect class="ring" x="23" y="265" width="196" height="40" rx="9"/>
+    <rect class="box" x="279" y="268" width="94" height="34" rx="6" fill="#1c1440" stroke="#a78bfa" stroke-width="1.2"/>
+    <text class="ct" x="287" y="282">Claude router</text>
+    <text class="cs" x="287" y="295">classifies a tier</text>
+    <rect class="ring" x="276" y="265" width="100" height="40" rx="9"/>
   </a>
   <a id="hd-c-caps" class="hd-c hd-n-bge hd-n-ll hd-n-policy hd-n-qdrant hd-n-vec" href="{{ 'docs/dev/architecture/' | url }}#capability-modules" aria-describedby="hd-card-caps">
     <title>Capability modules: the dev feature bundles listed in config.dev.yaml</title>
-    <rect class="box" x="26" y="312" width="190" height="74" rx="6" fill="#06281f" stroke="#34d399" stroke-width="1.2"/>
-    <text class="ct" x="34" y="327">Capability modules</text>
-    <text class="cs" x="34" y="340">x-capabilities in config.dev.yaml</text>
-    <text class="mod" x="34" y="355">embeddings</text>
-    <text class="mod" x="124" y="355">vector-store</text>
-    <text class="mod" x="34" y="367">semantic-cache</text>
-    <text class="mod" x="124" y="367">mcp-tool-filter</text>
-    <text class="mod" x="34" y="379">xberg-index</text>
-    <text class="mod" x="124" y="379">pii-policy</text>
-    <rect class="ring" x="23" y="309" width="196" height="80" rx="9"/>
+    <rect class="box" x="26" y="268" width="182" height="74" rx="6" fill="#06281f" stroke="#34d399" stroke-width="1.2"/>
+    <text class="ct" x="34" y="283">Capability modules</text>
+    <text class="cs" x="34" y="296">x-capabilities in config.dev.yaml</text>
+    <text class="mod" x="34" y="311">embeddings</text>
+    <text class="mod" x="124" y="311">vector-store</text>
+    <text class="mod" x="34" y="323">semantic-cache</text>
+    <text class="mod" x="124" y="323">mcp-tool-filter</text>
+    <text class="mod" x="34" y="335">xberg-index</text>
+    <text class="mod" x="124" y="335">pii-policy</text>
+    <rect class="ring" x="23" y="265" width="188" height="80" rx="9"/>
   </a>
   <a id="hd-c-vllm" class="hd-c hd-n-assist" href="{{ 'docs/presidio-guardrails/' | url }}#local-model-assist" aria-describedby="hd-card-vllm">
     <title>pii-assist model: your own vLLM server, outside the stack</title>
-    <rect class="box optn" x="392" y="144" width="152" height="44" rx="8" fill="#2a0d18" stroke="#fb7185" stroke-width="1.3"/>
-    <text class="t" x="402" y="163">pii-assist model</text>
-    <text class="s" x="402" y="175">your own vLLM server</text>
-    <rect x="486" y="138" width="50" height="12" rx="6" fill="#0b1120" stroke="#fb7185" stroke-width="1"/>
-    <text class="badge" x="511.0" y="146.7" text-anchor="middle" style="fill:#fb7185">OPTIONAL</text>
-    <rect class="ring" x="389" y="141" width="158" height="50" rx="11"/>
+    <rect class="box optn" x="394" y="184" width="150" height="44" rx="8" fill="#2a0d18" stroke="#fb7185" stroke-width="1.3"/>
+    <text class="t" x="404" y="203">pii-assist model</text>
+    <text class="s" x="404" y="215">your own vLLM server</text>
+    <rect x="486" y="178" width="50" height="12" rx="6" fill="#0b1120" stroke="#fb7185" stroke-width="1"/>
+    <text class="badge" x="511.0" y="186.7" text-anchor="middle" style="fill:#fb7185">OPTIONAL</text>
+    <rect class="ring" x="391" y="181" width="156" height="50" rx="11"/>
   </a>
   <a id="hd-c-presidio" class="hd-c hd-n-mask" href="{{ 'docs/presidio-guardrails/' | url }}" aria-describedby="hd-card-presidio">
     <title>Presidio: PII analyzer and anonymizer</title>
-    <rect class="box" x="392" y="200" width="152" height="52" rx="8" fill="#2a0d18" stroke="#fb7185" stroke-width="1.3"/>
-    <text class="t" x="402" y="218">Presidio</text>
-    <text class="s" x="402" y="230">analyzer · anonymizer</text>
-    <text class="s" x="402" y="242">spaCy en · de · fr</text>
-    <rect class="ring" x="389" y="197" width="158" height="58" rx="11"/>
+    <rect class="box" x="148" y="456" width="121" height="52" rx="8" fill="#2a0d18" stroke="#fb7185" stroke-width="1.3"/>
+    <text class="t" x="158" y="474">Presidio</text>
+    <text class="s" x="158" y="486">analyzer · anonymizer</text>
+    <text class="s" x="158" y="498">spaCy en · de · fr</text>
+    <rect class="ring" x="145" y="453" width="127" height="58" rx="11"/>
   </a>
   <a id="hd-c-decider" class="hd-c hd-n-router" href="{{ 'gpu-host/' | url }}" aria-describedby="hd-card-decider">
     <title>Strands Decider: the Claude routers' classifier on the remote GPU host</title>
-    <rect class="box optn" x="392" y="264" width="152" height="40" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
-    <text class="t" x="402" y="282">Strands Decider</text>
-    <text class="s" x="402" y="294">remote GPU host · TLS</text>
-    <rect x="486" y="258" width="50" height="12" rx="6" fill="#0b1120" stroke="#a78bfa" stroke-width="1"/>
-    <text class="badge" x="511.0" y="266.7" text-anchor="middle" style="fill:#a78bfa">OPTIONAL</text>
-    <rect class="ring" x="389" y="261" width="158" height="46" rx="11"/>
+    <rect class="box optn" x="394" y="260" width="150" height="38" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
+    <text class="t" x="404" y="277">Strands Decider</text>
+    <text class="s" x="404" y="289">remote GPU host · TLS</text>
+    <rect x="486" y="254" width="50" height="12" rx="6" fill="#0b1120" stroke="#a78bfa" stroke-width="1"/>
+    <text class="badge" x="511.0" y="262.7" text-anchor="middle" style="fill:#a78bfa">OPTIONAL</text>
+    <rect class="ring" x="391" y="257" width="156" height="44" rx="11"/>
   </a>
   <a id="hd-c-prov" class="hd-c hd-n-mask hd-n-router" href="{{ 'docs/data-sovereignty/' | url }}" aria-describedby="hd-card-prov">
     <title>Region-locked cloud models: Bedrock, Azure OpenAI, Vertex AI</title>
-    <rect class="box" x="392" y="314" width="152" height="40" rx="8" fill="#111a2e" stroke="#94a3b8" stroke-width="1.3"/>
-    <text class="t" x="402" y="332">Regional models</text>
-    <text class="s" x="402" y="344">Bedrock · Azure · Vertex AI</text>
-    <rect class="ring" x="389" y="311" width="158" height="46" rx="11"/>
+    <rect class="box" x="394" y="310" width="150" height="40" rx="8" fill="#111a2e" stroke="#94a3b8" stroke-width="1.3"/>
+    <text class="t" x="404" y="328">Regional models</text>
+    <text class="s" x="404" y="340">Bedrock · Azure · Vertex AI</text>
+    <rect class="ring" x="391" y="307" width="156" height="46" rx="11"/>
   </a>
   <a id="hd-c-pg" class="hd-c hd-n-grafana hd-n-ll" href="{{ 'docs/dev/backups/' | url }}" aria-describedby="hd-card-pg">
     <title>PostgreSQL: the litellm_dev database</title>
-    <rect class="box" x="392" y="366" width="152" height="38" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
-    <text class="t" x="402" y="384">PostgreSQL</text>
-    <text class="s" x="402" y="396">litellm_dev database</text>
-    <rect class="ring" x="389" y="363" width="158" height="44" rx="11"/>
+    <rect class="box" x="281" y="456" width="116" height="38" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
+    <text class="t" x="291" y="474">PostgreSQL</text>
+    <text class="s" x="291" y="486">litellm_dev database</text>
+    <rect class="ring" x="278" y="453" width="122" height="44" rx="11"/>
   </a>
   <a id="hd-c-tele" class="hd-c hd-n-grafana hd-n-ll" href="{{ 'docs/observability/' | url }}" aria-describedby="hd-card-tele">
     <title>Telemetry: Prometheus metrics, and OTLP spans through Alloy to Loki</title>
-    <rect class="box" x="392" y="420" width="152" height="50" rx="8" fill="#2c1508" stroke="#fb923c" stroke-width="1.3"/>
-    <text class="t" x="402" y="438">Telemetry</text>
-    <text class="s" x="402" y="450">Prometheus · Alloy · Loki</text>
-    <text class="s" x="402" y="462">/metrics · OTLP spans</text>
-    <rect class="ring" x="389" y="417" width="158" height="56" rx="11"/>
+    <rect class="box" x="409" y="456" width="135" height="50" rx="8" fill="#2c1508" stroke="#fb923c" stroke-width="1.3"/>
+    <text class="t" x="419" y="474">Telemetry</text>
+    <text class="s" x="419" y="486">Prometheus · Alloy · Loki</text>
+    <text class="s" x="419" y="498">/metrics · OTLP spans</text>
+    <rect class="ring" x="406" y="453" width="141" height="56" rx="11"/>
   </a>
   <a id="hd-c-grafana" class="hd-c hd-n-pg hd-n-tele" href="{{ 'docs/observability/' | url }}" aria-describedby="hd-card-grafana">
     <title>Grafana: dashboards, Explore, and alerts</title>
-    <rect class="box" x="392" y="484" width="152" height="52" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
-    <text class="t" x="402" y="502">Grafana</text>
-    <text class="s" x="402" y="514">dashboards · alerts</text>
-    <text class="s" x="402" y="526">LiteLLM PG (dev)</text>
-    <rect class="ring" x="389" y="481" width="158" height="58" rx="11"/>
+    <rect class="box" x="281" y="522" width="263" height="52" rx="8" fill="#072a35" stroke="#22d3ee" stroke-width="1.3"/>
+    <text class="t" x="291" y="540">Grafana</text>
+    <text class="s" x="291" y="552">dashboards · alerts</text>
+    <text class="s" x="291" y="564">LiteLLM PG (dev)</text>
+    <rect class="ring" x="278" y="519" width="269" height="58" rx="11"/>
   </a>
   <a id="hd-c-qdrant" class="hd-c hd-n-caps" href="{{ 'docs/dev/retrieval-and-caching/' | url }}#development-semantic-response-cache" aria-describedby="hd-card-qdrant">
     <title>Qdrant: the opt-in semantic response cache</title>
-    <rect class="box" x="16" y="420" width="100" height="50" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
-    <text class="t" x="26" y="438">Qdrant</text>
-    <text class="s" x="26" y="450">semantic cache</text>
-    <text class="s" x="26" y="462">1 GB tmpfs</text>
-    <rect class="ring" x="13" y="417" width="106" height="56" rx="11"/>
+    <rect class="box" x="16" y="388" width="92" height="50" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
+    <text class="t" x="26" y="406">Qdrant</text>
+    <text class="s" x="26" y="418">semantic cache</text>
+    <text class="s" x="26" y="430">1 GB tmpfs</text>
+    <rect class="ring" x="13" y="385" width="98" height="56" rx="11"/>
   </a>
   <a id="hd-c-vec" class="hd-c hd-n-caps" href="{{ 'docs/dev/retrieval-and-caching/' | url }}#pgvector-storage" aria-describedby="hd-card-vec">
     <title>Vector store: sme-knowledge in vector-postgres through litellm-pgvector</title>
-    <rect class="box" x="128" y="420" width="108" height="50" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
-    <text class="t" x="138" y="438">Vector store</text>
-    <text class="s" x="138" y="450">litellm-pgvector</text>
-    <text class="s" x="138" y="462">→ vector-postgres</text>
-    <rect class="ring" x="125" y="417" width="114" height="56" rx="11"/>
+    <rect class="box" x="118" y="388" width="106" height="50" rx="8" fill="#1c1440" stroke="#a78bfa" stroke-width="1.3"/>
+    <text class="t" x="128" y="406">Vector store</text>
+    <text class="s" x="128" y="418">litellm-pgvector</text>
+    <text class="s" x="128" y="430">→ vector-postgres</text>
+    <rect class="ring" x="115" y="385" width="112" height="56" rx="11"/>
   </a>
   <a id="hd-c-bge" class="hd-c hd-n-caps" href="{{ 'docs/dev/bge-m3-on-host/' | url }}" aria-describedby="hd-card-bge">
     <title>BGE-M3: embeddings on this host's GPU (optional bge-m3 profile)</title>
-    <rect class="box optn" x="248" y="420" width="98" height="50" rx="8" fill="#06281f" stroke="#34d399" stroke-width="1.3"/>
-    <text class="t" x="258" y="438">BGE-M3</text>
-    <text class="s" x="258" y="450">bge-m3 profile</text>
-    <text class="s" x="258" y="462">host GPU · TEI</text>
-    <rect x="288" y="414" width="50" height="12" rx="6" fill="#0b1120" stroke="#34d399" stroke-width="1"/>
-    <text class="badge" x="313.0" y="422.7" text-anchor="middle" style="fill:#34d399">OPTIONAL</text>
-    <rect class="ring" x="245" y="417" width="104" height="56" rx="11"/>
+    <rect class="box optn" x="234" y="388" width="96" height="50" rx="8" fill="#06281f" stroke="#34d399" stroke-width="1.3"/>
+    <text class="t" x="244" y="406">BGE-M3</text>
+    <text class="s" x="244" y="418">bge-m3 profile</text>
+    <text class="s" x="244" y="430">host GPU · TEI</text>
+    <rect x="272" y="382" width="50" height="12" rx="6" fill="#0b1120" stroke="#34d399" stroke-width="1"/>
+    <text class="badge" x="297.0" y="390.7" text-anchor="middle" style="fill:#34d399">OPTIONAL</text>
+    <rect class="ring" x="231" y="385" width="102" height="56" rx="11"/>
   </a>
   <text class="eye" x="16" y="15" style="fill:#22d3ee">CLIENTS</text>
   <text class="eye" x="16" y="80" style="fill:#fbbf24">EDGE</text>
   <text class="eye" x="16" y="138" style="fill:#22d3ee">DEV GATEWAY</text>
-  <text class="eye" x="16" y="412" style="fill:#34d399">DEV SERVICES</text>
-  <circle cx="22" cy="494" r="3" fill="#fda4af"/>
-  <text class="lg" x="30" y="497">prompt with PII</text>
-  <circle cx="22" cy="506" r="3" fill="#67e8f9"/>
-  <text class="lg" x="30" y="509">masked prompt</text>
-  <circle cx="22" cy="518" r="3" fill="#4ade80"/>
-  <text class="lg" x="30" y="521">completion</text>
-  <circle cx="132" cy="494" r="3" fill="#fdba74"/>
-  <text class="lg" x="140" y="497">telemetry</text>
-  <rect x="128" y="502" width="9" height="8" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="2 2"/>
-  <text class="lg" x="140" y="509">optional</text>
+  <text class="eye" x="76" y="380" style="fill:#34d399">DEV SERVICES</text>
+  <circle cx="22" cy="540" r="3" fill="#fda4af"/>
+  <text class="lg" x="30" y="543">prompt with PII</text>
+  <circle cx="22" cy="552" r="3" fill="#67e8f9"/>
+  <text class="lg" x="30" y="555">masked prompt</text>
+  <circle cx="22" cy="564" r="3" fill="#4ade80"/>
+  <text class="lg" x="30" y="567">completion</text>
+  <circle cx="132" cy="540" r="3" fill="#fdba74"/>
+  <text class="lg" x="140" y="543">telemetry</text>
+  <rect x="128" y="548" width="9" height="8" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="2 2"/>
+  <text class="lg" x="140" y="555">optional</text>
 </svg>
-<div class="hero-card" id="hd-card-api" style="left:2.9%;top:12.0%">
+<div class="hero-card" id="hd-card-api" style="left:2.9%;top:11.2%">
   <p class="hero-card__title">API clients · coding agents <span class="hero-card__tag">outside the stack</span></p>
   <p>OpenAI-compatible SDKs and MCP clients call the development gateway at its own hostname, with a virtual key. Its features are not reviewed for production data.</p>
   <p class="hero-card__meta">HTTPS through Traefik to <code>LITELLM_DEV_HOST</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/start/' | url }}">Guide: Start the dev profile →</a></p>
 </div>
-<div class="hero-card" id="hd-card-traefik" style="left:2.9%;top:22.5%">
+<div class="hero-card" id="hd-card-traefik" style="left:2.9%;top:21.0%">
   <p class="hero-card__title">Traefik <span class="hero-card__tag">always on</span></p>
   <p>The same edge as production. It ends TLS and routes <code>LITELLM_DEV_HOST</code> to <code>litellm-dev</code>; add that name to the TLS certificate before you start the profile.</p>
   <p class="hero-card__meta">Ports 80 and 443 · example name <code>llm-dev.${STACK_DOMAIN}</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/start/' | url }}">Guide: Start the dev profile →</a></p>
 </div>
-<div class="hero-card" id="hd-card-ll" style="left:2.9%;top:33.5%">
+<div class="hero-card" id="hd-card-ll" style="left:2.9%;top:31.2%">
   <p class="hero-card__title">LiteLLM dev gateway <span class="hero-card__tag">profile dev</span></p>
   <p><code>litellm-dev</code> extends the same shared gateway service as <code>litellm-prod</code>, on a newer candidate LiteLLM image, with its own hostname and database and the dev capability modules. Do not expose it or its logs to untrusted users.</p>
   <p class="hero-card__meta">Port 4000 behind Traefik · 60 s request timeout · OTLP name <code>litellm-dev</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/architecture/' | url }}">Guide: Dev architecture →</a></p>
 </div>
-<div class="hero-card" id="hd-card-policy" style="left:4.6%;top:47.6%">
+<div class="hero-card" id="hd-card-policy" style="left:4.6%;top:44.4%">
   <p class="hero-card__title">eu-data-protection policy <span class="hero-card__tag">capability pii-policy</span></p>
   <p>The default policy attachment: it runs <code>pii-assist</code>, <code>presidio-pii</code>, and <code>pii-restore</code> on every request, so personal data is masked before and after each model call. Only the local <code>pii-assist</code> model’s own requests are exempt. Production attaches no policy.</p>
   <p class="hero-card__meta"><code>litellm/modules/policies/eu-data-protection.yaml</code> · register entry D2P-023</p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/pii-policy/' | url }}">Guide: Dev PII masking policy →</a></p>
 </div>
-<div class="hero-card" id="hd-card-assist" style="right:36.8%;top:40.0%">
+<div class="hero-card" id="hd-card-assist" style="right:35.0%;top:37.3%">
   <p class="hero-card__title">pii-assist <span class="hero-card__tag">optional · PII_ASSIST_API_BASE</span></p>
   <p>Runs first. It asks the local <code>pii-assist</code> model for the prompt’s language (en, de, or fr) and personal data, and masks what it finds before Presidio runs. It does nothing while <code>PII_ASSIST_API_BASE</code> is empty.</p>
   <p class="hero-card__meta">Guardrail <code>pii-assist</code> · <code>pre_call</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/' | url }}#local-model-assist">Guide: Local-model assist →</a></p>
 </div>
-<div class="hero-card" id="hd-card-mask" style="left:33.9%;top:46.2%">
+<div class="hero-card" id="hd-card-mask" style="left:35.7%;top:43.1%">
   <p class="hero-card__title">presidio-pii <span class="hero-card__tag">in the policy</span></p>
   <p>Masks the prompt with the Presidio analyzer and anonymizer before it reaches a provider, and the reply before it reaches the caller. Large prompts are analyzed in 100 KB chunks.</p>
   <p class="hero-card__meta">Guardrail <code>presidio-pii</code> · <code>pre_call</code> and <code>post_call</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/' | url }}">Guide: Presidio PII masking →</a></p>
 </div>
-<div class="hero-card" id="hd-card-restore" style="left:33.9%;top:40.0%">
+<div class="hero-card" id="hd-card-restore" style="left:35.7%;top:37.3%">
   <p class="hero-card__title">pii-restore <span class="hero-card__tag">optional · PII_REVERSIBLE_MASKING</span></p>
   <p>With <code>PII_REVERSIBLE_MASKING=true</code>, the provider sees numbered tokens such as <code>&lt;PERSON_1&gt;</code>, and this guardrail decrypts the request’s own values back into the reply after <code>presidio-pii</code> masked it. Chat completions only; off by default.</p>
   <p class="hero-card__meta">Guardrail <code>pii-restore</code> · <code>post_call</code> · AES-256-GCM per request</p>
   <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/' | url }}#reversible-masking">Guide: Reversible masking →</a></p>
 </div>
-<div class="hero-card" id="hd-card-router" style="right:35.2%;bottom:52.0%">
+<div class="hero-card" id="hd-card-router" style="right:33.4%;bottom:55.3%">
   <p class="hero-card__title">Claude router <span class="hero-card__tag">when its DEFAULT_MODEL is set</span></p>
   <p><code>claude-router</code>, <code>-high-complexity</code>, and <code>-max-complexity</code> classify a request as SIMPLE, MEDIUM, COMPLEX, or REASONING and send it to that tier’s model. Production runs the same routers.</p>
   <p class="hero-card__meta">Tier models set in <code>.env</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/claude-routers/' | url }}">Guide: Claude routers →</a></p>
 </div>
-<div class="hero-card" id="hd-card-test" style="left:4.6%;bottom:52.0%">
-  <p class="hero-card__title">test-model <span class="hero-card__tag">dev only · never promoted</span></p>
-  <p>Answers with a fixed mock reply and makes no provider call, so no prompt leaves the stack and development needs no GPU model server.</p>
-  <p class="hero-card__meta"><code>openai/test-model</code> with <code>mock_response</code> · register entry D2P-002</p>
-  <p class="hero-card__guide"><a href="{{ 'docs/dev-to-prod-promotion-register/' | url }}">Guide: Promotion register →</a></p>
-</div>
-<div class="hero-card" id="hd-card-caps" style="left:4.6%;bottom:44.0%">
+<div class="hero-card" id="hd-card-caps" style="left:4.6%;bottom:55.3%">
   <p class="hero-card__title">Capability modules <span class="hero-card__tag">6 in config.dev.yaml</span></p>
   <p>One module per promotion-register entry, each with its settings and the environment it needs; <code>config.prod.yaml</code> lists none. With <code>BGE_M3_API_BASE</code> empty, the gateway skips <code>embeddings</code> and the four modules built on it.</p>
   <p class="hero-card__meta"><code>litellm/modules/capabilities/</code> · <code>LITELLM_DEV_CAPABILITIES</code> narrows the list</p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/architecture/' | url }}#capability-modules">Guide: Capability modules →</a></p>
 </div>
-<div class="hero-card" id="hd-card-vllm" style="right:2.9%;top:34.9%">
+<div class="hero-card" id="hd-card-vllm" style="right:2.9%;top:39.3%">
   <p class="hero-card__title">pii-assist model <span class="hero-card__tag">optional · outside the stack</span></p>
   <p>Your own vLLM server on the Docker host or a private network; the stack does not run it, and the gateway refuses a public address. It reads prompts unmasked, so the <code>local-pii-assist</code> policy exempts its requests from masking.</p>
   <p class="hero-card__meta"><code>PII_ASSIST_API_BASE</code> · model <code>PII_ASSIST_VLLM_MODEL</code> (default <code>gemma4</code>)</p>
   <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/' | url }}#local-model-assist">Guide: Local-model assist →</a></p>
 </div>
-<div class="hero-card" id="hd-card-presidio" style="right:2.9%;top:46.5%">
+<div class="hero-card" id="hd-card-presidio" style="left:26.4%;bottom:23.4%">
   <p class="hero-card__title">Presidio <span class="hero-card__tag">always on · internal</span></p>
   <p><code>presidio-analyzer</code> finds personal data with English, German, and French spaCy pipelines and <code>presidio-anonymizer</code> masks it. Both gateways can call it; only dev applies it to every request. Xberg auto-indexing also anonymizes chunks with it.</p>
   <p class="hero-card__meta"><code>presidio-analyzer:3000</code> and <code>presidio-anonymizer:3000</code> on the internal network</p>
   <p class="hero-card__guide"><a href="{{ 'docs/presidio-guardrails/' | url }}">Guide: Presidio PII masking →</a></p>
 </div>
-<div class="hero-card" id="hd-card-decider" style="right:2.9%;bottom:52.7%">
+<div class="hero-card" id="hd-card-decider" style="right:2.9%;bottom:56.6%">
   <p class="hero-card__title">Strands Decider <span class="hero-card__tag">optional · outside the stack</span></p>
   <p>Strands Decider v2 E4B on the remote GPU host classifies requests for the Claude routers, over TLS from that host’s mkcert CA. It serves both gateways, so a dev load test can slow prod routing. Without it, the routers use LiteLLM’s local heuristic.</p>
   <p class="hero-card__meta"><code>STRANDS_DECIDER_API_BASE</code> · <code>STRANDS_DECIDER_API_KEY</code></p>
   <p class="hero-card__guide"><a href="{{ 'gpu-host/' | url }}">Guide: Remote GPU host →</a></p>
 </div>
-<div class="hero-card" id="hd-card-prov" style="right:2.9%;bottom:43.6%">
+<div class="hero-card" id="hd-card-prov" style="right:2.9%;bottom:48.1%">
   <p class="hero-card__title">Regional models <span class="hero-card__tag">outside the stack</span></p>
   <p>The Bedrock, Azure OpenAI, and Vertex AI models named in the shared <code>.env</code>, locked to <code>DATA_SOVEREIGNTY_REGION</code> as in production. In dev, the policy masks personal data before a prompt is sent.</p>
   <p class="hero-card__meta">HTTPS · model lists in <code>.env</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/data-sovereignty/' | url }}">Guide: Data sovereignty and regional models →</a></p>
 </div>
-<div class="hero-card" id="hd-card-pg" style="right:2.9%;bottom:34.2%">
+<div class="hero-card" id="hd-card-pg" style="left:50.2%;bottom:23.4%">
   <p class="hero-card__title">PostgreSQL <span class="hero-card__tag">always on · internal</span></p>
   <p><code>litellm-dev</code> keeps its keys, spend logs, and audit log in its own <code>litellm_dev</code> database in the shared PostgreSQL, which <code>postgres-init</code> creates. Every backup includes it.</p>
   <p class="hero-card__meta">Port 5432 on the internal network · Grafana data source <code>LiteLLM PG (dev)</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/backups/' | url }}">Guide: Back up the dev databases →</a></p>
 </div>
-<div class="hero-card" id="hd-card-tele" style="right:2.9%;bottom:24.4%">
+<div class="hero-card" id="hd-card-tele" style="right:2.9%;bottom:23.4%">
   <p class="hero-card__title">Telemetry <span class="hero-card__tag">always on · internal</span></p>
   <p>Prometheus scrapes <code>litellm-dev</code>’s <code>/metrics</code>, the pgvector exporter, and BGE-M3 while it runs. The gateway sends OTLP spans to Alloy, which writes one Loki log line per span.</p>
   <p class="hero-card__meta">OTLP to <code>alloy:4317</code> · service name <code>litellm-dev</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
-<div class="hero-card" id="hd-card-grafana" style="right:2.9%;bottom:12.7%">
+<div class="hero-card" id="hd-card-grafana" style="right:2.9%;bottom:12.2%">
   <p class="hero-card__title">Grafana <span class="hero-card__tag">always on</span></p>
   <p>Dashboards, Explore, and alerts over Prometheus, Loki, and PostgreSQL. The <code>LiteLLM PG (dev)</code> data source reads <code>litellm_dev</code>, and an alert fires when a running BGE-M3 stops answering.</p>
   <p class="hero-card__meta">Port 3000 behind Traefik at <code>GRAFANA_HOST</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/observability/' | url }}">Guide: Observability →</a></p>
 </div>
-<div class="hero-card" id="hd-card-qdrant" style="left:2.9%;bottom:24.4%">
+<div class="hero-card" id="hd-card-qdrant" style="left:2.9%;bottom:34.9%">
   <p class="hero-card__title">Qdrant <span class="hero-card__tag">profiles dev · semantic-cache</span></p>
   <p>The opt-in semantic response cache: a request that sets <code>cache.use-cache</code> gets a saved answer, with no model call, when cosine similarity is at least 0.92, per end user. It lives on a 1 GB tmpfs, so recreating Qdrant empties it.</p>
   <p class="hero-card__meta"><code>http://qdrant:6333</code> with <code>QDRANT_API_KEY</code> · capability <code>semantic-cache</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/retrieval-and-caching/' | url }}#development-semantic-response-cache">Guide: Dev retrieval and caching →</a></p>
 </div>
-<div class="hero-card" id="hd-card-vec" style="left:22.9%;bottom:24.4%">
+<div class="hero-card" id="hd-card-vec" style="left:21.1%;bottom:34.9%">
   <p class="hero-card__title">Vector store <span class="hero-card__tag">profiles dev · vector-store</span></p>
   <p>The <code>sme-knowledge</code> store: BerriAI’s <code>litellm-pgvector</code> connector searches 1,024-dimension BGE-M3 vectors in <code>vector-postgres</code> (PostgreSQL 16, pgvector 0.8.7). With <code>XBERG_AUTO_INDEX_ENABLED=true</code>, Xberg extractions are anonymized with Presidio and indexed here.</p>
   <p class="hero-card__meta"><code>http://litellm-pgvector:8000</code> · volume <code>pgvector-data</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/retrieval-and-caching/' | url }}#pgvector-storage">Guide: Dev retrieval and caching →</a></p>
 </div>
-<div class="hero-card" id="hd-card-bge" style="right:38.2%;bottom:24.4%">
+<div class="hero-card" id="hd-card-bge" style="right:41.1%;bottom:34.9%">
   <p class="hero-card__title">BGE-M3 <span class="hero-card__tag">optional · profile bge-m3</span></p>
   <p><code>BAAI/bge-m3</code> on Text Embeddings Inference, on this host’s NVIDIA GPU, using about 4 GiB at worst. It embeds for the semantic cache, the vector store, MCP tool filtering, and Xberg indexing. Only <code>litellm-dev</code> and Prometheus reach it, on the internal <code>bge-m3-local</code> network.</p>
   <p class="hero-card__meta"><code>BGE_M3_API_BASE=http://bge-m3:8080/v1</code> · bearer <code>BGE_M3_API_KEY</code></p>
