@@ -10,6 +10,18 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A colour theme menu in the documentation site's header, beside the light
+  and dark toggle, while `docs-site/branding.toml` holds no brand or only the
+  Foo-Bar placeholders. Readers pick `slate`, `indigo`, `emerald`, or
+  `contrast`; the menu starts on `theme` and remembers the choice in the
+  browser. A real company name or brand directory keeps its one theme and
+  shows no menu. Every version a build makes gets the menu, older releases
+  included. The BerriAI Inference Stack has no docs site or themes, so there
+  was nothing to compare. See
+  [Theme switcher](docs/documentation-site.md#theme-switcher).
+
 ## [v0.11.0] - 2026-12-12
 
 ### Added
