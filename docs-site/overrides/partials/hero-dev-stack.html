@@ -23,7 +23,7 @@
     <pattern id="hd-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#94a3b8" stroke-opacity=".08"/></pattern>
   </defs>
   <style>
-    .hero-map__svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #e2e8f0; }
+    .hero-map__svg text:not([fill]) { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #e2e8f0; }
     .hero-map__svg .t { font-size: 12.5px; font-weight: 650; }
     .hero-map__svg .s { font-size: 10px; fill: #a5b4c8; }
     .hero-map__svg .ct { font-size: 11.5px; font-weight: 650; }
@@ -215,7 +215,7 @@
     <text class="t" x="404" y="203">pii-assist model</text>
     <text class="s" x="404" y="215">your own vLLM server</text>
     <rect x="486" y="178" width="50" height="12" rx="6" fill="#0b1120" stroke="#fb7185" stroke-width="1"/>
-    <text class="badge" x="511.0" y="186.7" text-anchor="middle" style="fill:#fb7185">OPTIONAL</text>
+    <text class="badge" x="511.0" y="186.7" text-anchor="middle" fill="#fb7185">OPTIONAL</text>
     <rect class="ring" x="391" y="181" width="156" height="50" rx="11"/>
   </a>
   <a id="hd-c-presidio" class="hd-c hd-n-mask" href="{{ 'docs/presidio-guardrails/' | url }}" aria-describedby="hd-card-presidio">
@@ -232,7 +232,7 @@
     <text class="t" x="404" y="277">Strands Decider</text>
     <text class="s" x="404" y="289">remote GPU host · TLS</text>
     <rect x="486" y="254" width="50" height="12" rx="6" fill="#0b1120" stroke="#a78bfa" stroke-width="1"/>
-    <text class="badge" x="511.0" y="262.7" text-anchor="middle" style="fill:#a78bfa">OPTIONAL</text>
+    <text class="badge" x="511.0" y="262.7" text-anchor="middle" fill="#a78bfa">OPTIONAL</text>
     <rect class="ring" x="391" y="257" width="156" height="44" rx="11"/>
   </a>
   <a id="hd-c-prov" class="hd-c hd-n-mask hd-n-router" href="{{ 'docs/data-sovereignty/' | url }}" aria-describedby="hd-card-prov">
@@ -288,13 +288,13 @@
     <text class="s" x="244" y="418">bge-m3 profile</text>
     <text class="s" x="244" y="430">host GPU · TEI</text>
     <rect x="272" y="382" width="50" height="12" rx="6" fill="#0b1120" stroke="#34d399" stroke-width="1"/>
-    <text class="badge" x="297.0" y="390.7" text-anchor="middle" style="fill:#34d399">OPTIONAL</text>
+    <text class="badge" x="297.0" y="390.7" text-anchor="middle" fill="#34d399">OPTIONAL</text>
     <rect class="ring" x="231" y="385" width="102" height="56" rx="11"/>
   </a>
-  <text class="eye" x="16" y="15" style="fill:#22d3ee">CLIENTS</text>
-  <text class="eye" x="16" y="80" style="fill:#fbbf24">EDGE</text>
-  <text class="eye" x="16" y="138" style="fill:#22d3ee">DEV GATEWAY</text>
-  <text class="eye" x="76" y="380" style="fill:#34d399">DEV SERVICES</text>
+  <text class="eye" x="16" y="15" fill="#22d3ee">CLIENTS</text>
+  <text class="eye" x="16" y="80" fill="#fbbf24">EDGE</text>
+  <text class="eye" x="16" y="138" fill="#22d3ee">DEV GATEWAY</text>
+  <text class="eye" x="76" y="380" fill="#34d399">DEV SERVICES</text>
   <circle cx="22" cy="540" r="3" fill="#fda4af"/>
   <text class="lg" x="30" y="543">prompt with PII</text>
   <circle cx="22" cy="552" r="3" fill="#67e8f9"/>

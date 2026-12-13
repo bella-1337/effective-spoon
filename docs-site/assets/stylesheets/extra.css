@@ -69,7 +69,7 @@ body {
 /* Shared textures. */
 :root {
   /* A sparse circuit-trace tile: traces, vias, and a pad. */
-  --docs-circuit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%2367e8f9' stroke-width='1.2'%3E%3Cpath d='M0 30h38l14 14h34M86 44l12-12h42M20 140v-36l16-16h30M66 88l14 14v38M110 0v28M110 70v20l-14 14h-30M140 96h-22'/%3E%3Ccircle cx='86' cy='44' r='3'/%3E%3Ccircle cx='66' cy='88' r='3'/%3E%3Ccircle cx='110' cy='70' r='3.5'/%3E%3Crect x='104' y='28' width='12' height='12' rx='2'/%3E%3Ccircle cx='118' cy='96' r='2.5'/%3E%3C/svg%3E");
+  --docs-circuit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%2394a3b8' stroke-width='1.2'%3E%3Cpath d='M0 30h38l14 14h34M86 44l12-12h42M20 140v-36l16-16h30M66 88l14 14v38M110 0v28M110 70v20l-14 14h-30M140 96h-22'/%3E%3Ccircle cx='86' cy='44' r='3'/%3E%3Ccircle cx='66' cy='88' r='3'/%3E%3Ccircle cx='110' cy='70' r='3.5'/%3E%3Crect x='104' y='28' width='12' height='12' rx='2'/%3E%3Ccircle cx='118' cy='96' r='2.5'/%3E%3C/svg%3E");
 }
 
 /* Header and tabs: a faint dot matrix and an accent hairline. */
@@ -109,7 +109,9 @@ body {
   content: " \2713";
 }
 
-/* Announcement banners: dev reads as work in progress, local as a sandbox. */
+/* Announcement banners: dev reads as work in progress, in warning amber in
+   every theme; local (a sandbox, dotted) and deployment take the theme's
+   header colours with an accent hairline, so they follow the theme menu. */
 .md-banner {
   background:
     repeating-linear-gradient(-45deg, #fbbf2414 0 12px, transparent 12px 24px),
@@ -118,10 +120,12 @@ body {
 .md-banner:has(.docs-banner--local) {
   background:
     radial-gradient(#ffffff1f 1px, transparent 1.2px) 0 0 / 10px 10px,
-    linear-gradient(90deg, #3b0764, #5b21b6);
+    linear-gradient(90deg, var(--md-primary-fg-color--dark), var(--md-primary-fg-color--light));
+  box-shadow: inset 0 -1px 0 var(--md-accent-fg-color);
 }
 .md-banner:has(.docs-banner--deployment) {
-  background: linear-gradient(90deg, #083344, #0e7490);
+  background: linear-gradient(90deg, var(--md-primary-fg-color--dark), var(--md-primary-fg-color--light));
+  box-shadow: inset 0 -1px 0 var(--md-accent-fg-color);
 }
 .md-banner,
 .md-banner--warning {
@@ -137,6 +141,10 @@ body {
 .md-banner a {
   color: #fde68a;
   text-decoration: underline;
+}
+.md-banner:has(.docs-banner--local, .docs-banner--deployment) a {
+  color: inherit;
+  font-weight: 700;
 }
 /* Older-release banner. */
 .md-banner--warning {
@@ -166,22 +174,70 @@ body {
    full width under the text below that, and at its own 560 px in a sideways
    scroller on phones, where shrinking it would make the labels unreadable.
    It does not float: a transformed layer is rasterised and moved by
-   fractions of a pixel, which softens the text. */
+   fractions of a pixel, which softens the text.
+
+   Its colours come from the theme: the surfaces from the light or dark
+   page colours, the glows, grid, buttons, and highlights from the accent and
+   header colours of the preset or theme.css. So it follows the light/dark
+   toggle and the theme menu. The diagram keeps its own colour per kind of
+   component (see its legend), in a light and a dark set. A theme may set any
+   --docs-hero-* variable; contrast turns the glows and textures off. */
+
+:root,
+[data-md-color-scheme="default"] {
+  --docs-hero-ink: var(--md-default-fg-color);
+  --docs-hero-text: var(--md-default-fg-color--light);
+  --docs-hero-base-1: color-mix(in srgb, var(--md-accent-fg-color) 9%, var(--md-default-bg-color));
+  --docs-hero-base-2: var(--md-default-bg-color);
+  --docs-hero-base-3: color-mix(in srgb, var(--md-accent-fg-color) 16%, var(--md-default-bg-color));
+  --docs-hero-glow-1: color-mix(in srgb, var(--md-accent-fg-color) 20%, transparent);
+  --docs-hero-glow-2: var(--docs-bg-glow-2);
+  --docs-hero-texture: 0.55;
+  --docs-hero-surface: color-mix(in srgb, var(--md-default-bg-color) 72%, transparent);
+  --docs-hero-border: color-mix(in srgb, var(--md-default-fg-color) 14%, transparent);
+  --docs-hero-cta-bg: var(--md-typeset-a-color);
+  --docs-hero-cta-fg: #ffffff;
+  --docs-hero-hover-bg: var(--md-primary-fg-color);
+  --docs-hero-hover-fg: var(--md-primary-bg-color);
+  --docs-hero-edge: #b45309;
+  --docs-hero-data: #6d28d9;
+  --docs-hero-card-bg: color-mix(in srgb, var(--md-default-bg-color) 97%, transparent);
+  --docs-hero-card-shadow: #0f172a33;
+}
+[data-md-color-scheme="slate"] {
+  --docs-hero-ink: #f8fafc;
+  --docs-hero-text: #cbd5e1;
+  --docs-hero-base-1: var(--md-primary-fg-color);
+  --docs-hero-base-2: var(--md-default-bg-color);
+  --docs-hero-base-3: color-mix(in srgb, var(--md-accent-fg-color) 16%, var(--md-default-bg-color));
+  --docs-hero-glow-1: color-mix(in srgb, var(--md-accent-fg-color) 26%, transparent);
+  --docs-hero-glow-2: var(--docs-bg-glow-2);
+  --docs-hero-texture: 0.4;
+  --docs-hero-surface: color-mix(in srgb, var(--md-primary-fg-color) 60%, transparent);
+  --docs-hero-border: #ffffff1f;
+  --docs-hero-cta-bg: var(--md-accent-fg-color);
+  --docs-hero-cta-fg: var(--md-primary-fg-color--dark);
+  --docs-hero-hover-bg: var(--md-typeset-a-color);
+  --docs-hero-hover-fg: var(--md-primary-fg-color--dark);
+  --docs-hero-edge: #fbbf24;
+  --docs-hero-data: #a78bfa;
+  --docs-hero-card-bg: color-mix(in srgb, var(--md-primary-fg-color--dark) 95%, transparent);
+  --docs-hero-card-shadow: #000000cc;
+}
 
 .docs-hero {
-  --hero-edge: #fbbf24;
-  --hero-gateway: #22d3ee;
-  --hero-data: #a78bfa;
+  --hero-edge: var(--docs-hero-edge);
+  --hero-gateway: var(--md-accent-fg-color);
+  --hero-data: var(--docs-hero-data);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-bottom: 1px solid #22d3ee2e;
-  color: #e2e8f0;
+  border-bottom: 1px solid color-mix(in srgb, var(--md-accent-fg-color) 18%, transparent);
+  color: var(--docs-hero-ink);
   background:
-    radial-gradient(60% 80% at 82% 45%, #0e749059 0, transparent 70%),
-    radial-gradient(40% 60% at 100% 100%, #7c3aed38 0, transparent 70%),
-    radial-gradient(35% 50% at 0% 0%, #f59e0b1f 0, transparent 70%),
-    linear-gradient(135deg, #020617 0%, #0b1324 45%, #0a2a36 100%);
+    radial-gradient(60% 80% at 82% 45%, var(--docs-hero-glow-1) 0, transparent 70%),
+    radial-gradient(40% 60% at 100% 100%, var(--docs-hero-glow-2) 0, transparent 70%),
+    linear-gradient(135deg, var(--docs-hero-base-1) 0%, var(--docs-hero-base-2) 45%, var(--docs-hero-base-3) 100%);
 }
 
 .docs-hero__inner {
@@ -194,17 +250,19 @@ body {
 
 /* Blueprint grid and circuit traces, strongest behind the illustration. */
 .docs-hero::before {
+  --docs-hero-grid: color-mix(in srgb, var(--md-accent-fg-color) 8%, transparent);
+  --docs-hero-grid-major: color-mix(in srgb, var(--md-accent-fg-color) 12%, transparent);
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background:
     var(--docs-circuit) 0 0 / 140px 140px,
-    linear-gradient(#67e8f914 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(90deg, #67e8f914 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(#67e8f91f 1px, transparent 1px) 0 0 / 120px 120px,
-    linear-gradient(90deg, #67e8f91f 1px, transparent 1px) 0 0 / 120px 120px;
-  opacity: 0.4;
+    linear-gradient(var(--docs-hero-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--docs-hero-grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(var(--docs-hero-grid-major) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(90deg, var(--docs-hero-grid-major) 1px, transparent 1px) 0 0 / 120px 120px;
+  opacity: var(--docs-hero-texture);
   -webkit-mask-image: radial-gradient(55% 75% at 76% 50%, #000 0%, #0008 50%, transparent 90%);
   mask-image: radial-gradient(55% 75% at 76% 50%, #000 0%, #0008 50%, transparent 90%);
 }
@@ -216,12 +274,13 @@ body {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, transparent 0%, #22d3ee12 48%, #22d3ee2e 50%, transparent 52%) 0 0 / 100% 300% no-repeat,
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--md-accent-fg-color) 7%, transparent) 48%, color-mix(in srgb, var(--md-accent-fg-color) 18%, transparent) 50%, transparent 52%) 0 0 / 100% 300% no-repeat,
     radial-gradient(#94a3b833 1px, transparent 1.3px) 0 0 / 16px 16px;
   -webkit-mask-image: linear-gradient(100deg, #000 0%, #0008 40%, transparent 70%), linear-gradient(#000, #000);
   mask-image: linear-gradient(100deg, #000 0%, #0008 40%, transparent 70%), linear-gradient(#000, #000);
   -webkit-mask-size: 100% 100%, 100% 100%;
   mask-size: 100% 100%, 100% 100%;
+  opacity: calc(var(--docs-hero-texture) * 2.5);
   animation: docs-scan 9s linear infinite;
 }
 
@@ -239,10 +298,10 @@ body {
   align-items: center;
   gap: 0.5em;
   padding: 0.25em 0.75em;
-  border: 1px solid #22d3ee55;
+  border: 1px solid color-mix(in srgb, var(--md-accent-fg-color) 33%, transparent);
   border-radius: 999px;
-  background: #22d3ee14;
-  color: #a5f3fc;
+  background: var(--md-accent-fg-color--transparent);
+  color: var(--md-typeset-a-color);
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -253,8 +312,8 @@ body {
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: #22d3ee;
-  box-shadow: 0 0 0 0.2rem #22d3ee33, 0 0 0.6rem #22d3ee;
+  background: var(--md-accent-fg-color);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--md-accent-fg-color) 20%, transparent), 0 0 0.6rem var(--md-accent-fg-color);
 }
 .md-typeset .docs-hero__title {
   max-width: 34rem;
@@ -264,19 +323,19 @@ body {
   letter-spacing: -0.035em;
   line-height: 1.1;
   color: transparent;
-  background: linear-gradient(100deg, #f8fafc 0%, #f8fafc 45%, #67e8f9 75%, #c4b5fd 100%);
+  background: linear-gradient(100deg, var(--docs-hero-ink) 0%, var(--docs-hero-ink) 45%, var(--md-typeset-a-color) 75%, var(--docs-hero-data) 100%);
   -webkit-background-clip: text;
   background-clip: text;
 }
 .md-typeset .docs-hero__lead {
   max-width: 36rem;
   margin: 0 0 1rem;
-  color: #cbd5e1;
+  color: var(--docs-hero-text);
   font-size: 0.85rem;
   line-height: 1.65;
 }
 .docs-hero strong {
-  color: #f1f5f9;
+  color: var(--docs-hero-ink);
 }
 .docs-hero .md-typeset .md-button svg {
   width: 1.1em;
@@ -287,23 +346,23 @@ body {
 }
 .docs-hero .md-typeset .md-button {
   margin: 0.35rem 0.35rem 0 0;
-  border: 1px solid #22d3ee99;
+  border: 1px solid color-mix(in srgb, var(--md-accent-fg-color) 60%, transparent);
   border-radius: 0.5rem;
-  background: #0f172a99;
-  color: #f8fafc;
+  background: var(--docs-hero-surface);
+  color: var(--docs-hero-ink);
   backdrop-filter: blur(4px);
 }
 .docs-hero .md-typeset .md-button--primary {
-  border-color: #22d3ee;
-  background: linear-gradient(135deg, #22d3ee, #67e8f9);
-  color: #042f2e;
-  box-shadow: 0 0.4rem 1.2rem -0.4rem #22d3ee99;
+  border-color: var(--docs-hero-cta-bg);
+  background: var(--docs-hero-cta-bg);
+  color: var(--docs-hero-cta-fg);
+  box-shadow: 0 0.4rem 1.2rem -0.4rem color-mix(in srgb, var(--md-accent-fg-color) 60%, transparent);
 }
 .docs-hero .md-typeset .md-button:hover,
 .docs-hero .md-typeset .md-button:focus-visible {
-  border-color: #a5f3fc;
-  background: #a5f3fc;
-  color: #0f172a;
+  border-color: var(--docs-hero-hover-bg);
+  background: var(--docs-hero-hover-bg);
+  color: var(--docs-hero-hover-fg);
 }
 
 .md-typeset ul.docs-hero__chips {
@@ -317,10 +376,10 @@ body {
 .md-typeset ul.docs-hero__chips li {
   margin: 0;
   padding: 0.3em 0.8em;
-  border: 1px solid #ffffff1f;
+  border: 1px solid var(--docs-hero-border);
   border-radius: 0.5rem;
-  background: #ffffff0a;
-  color: #94a3b8;
+  background: var(--docs-hero-surface);
+  color: var(--docs-hero-text);
   font-size: 0.64rem;
 }
 .md-typeset ul.docs-hero__chips li:nth-child(1) { border-left: 2px solid var(--hero-gateway); }
@@ -339,7 +398,7 @@ body {
   bottom: 4%;
   height: 18%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, #22d3ee33, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--md-accent-fg-color) 20%, transparent), transparent);
   filter: blur(8px);
 }
 .hero-map {
@@ -354,10 +413,14 @@ body {
   shape-rendering: geometricPrecision;
   text-rendering: geometricPrecision;
 }
+/* The components are links; keep the theme's link underline off their labels. */
+.md-typeset .hero-map .hero-map__svg a {
+  text-decoration: none;
+}
 .md-typeset .docs-hero__hint {
   display: none;
   margin: 0.4rem 0 0;
-  color: #64748b;
+  color: var(--docs-hero-text);
   font-size: 0.6rem;
   text-align: center;
 }
@@ -388,11 +451,11 @@ body {
   z-index: 2;
   width: min(16rem, 62%);
   padding: 0.55rem 0.7rem 0.5rem;
-  border: 1px solid #22d3ee66;
+  border: 1px solid color-mix(in srgb, var(--md-accent-fg-color) 40%, transparent);
   border-radius: 0.5rem;
-  background: #020617f2;
-  box-shadow: 0 0.6rem 1.6rem -0.4rem #000c, 0 0 0 1px #0f172a;
-  color: #cbd5e1;
+  background: var(--docs-hero-card-bg);
+  box-shadow: 0 0.6rem 1.6rem -0.4rem var(--docs-hero-card-shadow);
+  color: var(--docs-hero-text);
   font-size: 0.58rem;
   line-height: 1.45;
   visibility: hidden;
@@ -409,7 +472,7 @@ body {
   margin-bottom: 0;
 }
 .md-typeset .hero-card__title {
-  color: #f8fafc;
+  color: var(--docs-hero-ink);
   font-size: 0.68rem;
   font-weight: 700;
 }
@@ -417,19 +480,20 @@ body {
   display: inline-block;
   margin-left: 0.3em;
   padding: 0 0.5em;
-  border: 1px solid #94a3b866;
+  border: 1px solid var(--docs-hero-border);
   border-radius: 999px;
-  color: #a5f3fc;
+  color: var(--md-typeset-a-color);
   font-size: 0.5rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   vertical-align: 0.1em;
 }
 .md-typeset .hero-card__meta {
-  color: #94a3b8;
+  color: var(--docs-hero-text);
+  opacity: 0.85;
 }
 .md-typeset .hero-card__guide {
-  color: #67e8f9;
+  color: var(--md-typeset-a-color);
   font-weight: 600;
 }
 .md-typeset .hero-card__guide a {
@@ -438,15 +502,63 @@ body {
   text-underline-offset: 0.15em;
 }
 .md-typeset .hero-card__guide a:is(:hover, :focus-visible) {
-  color: #f8fafc;
+  color: var(--docs-hero-ink);
 }
 .md-typeset .hero-card code {
   padding: 0 0.25em;
   border-radius: 0.2em;
-  background: #ffffff14;
-  color: #e2e8f0;
+  background: var(--md-code-bg-color);
+  color: var(--md-code-fg-color);
   font-size: 0.92em;
   word-break: break-word;
+}
+
+/* Hero diagrams in light mode. The partials draw them in their dark set, as
+   fill and stroke attributes; any CSS rule outranks those, so these swap
+   each colour for its light-mode pair: pale tints for the boxes, darker
+   shades of the same hue for lines and labels. Keep the pairs in step with
+   the colours the partials use. */
+[data-md-color-scheme="default"] .hero-map__svg {
+  --hm-ink: #0f172a;
+}
+[data-md-color-scheme="default"] .hero-map__svg text:not([fill]) { fill: var(--hm-ink); }
+[data-md-color-scheme="default"] .hero-map__svg :is(.s, .cs) { fill: #475569; }
+[data-md-color-scheme="default"] .hero-map__svg .lbl { fill: #64748b; }
+[data-md-color-scheme="default"] .hero-map__svg .lg { fill: #334155; }
+[data-md-color-scheme="default"] .hero-map__svg .mod { fill: #047857; }
+[data-md-color-scheme="default"] .hero-map__svg .ring { stroke: var(--hm-ink); }
+[data-md-color-scheme="default"] .hero-map__svg :is([fill="#020617"], [fill="#0b1120"]) { fill: #ffffff; }
+[data-md-color-scheme="default"] .hero-map__svg :is([fill="#072a35"], [fill="#081826"], [fill="#0a2633"]) { fill: #ecfeff; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#06281f"] { fill: #ecfdf5; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#111a2e"] { fill: #f1f5f9; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#1c1440"] { fill: #f5f3ff; }
+[data-md-color-scheme="default"] .hero-map__svg :is([fill="#2a0d18"], [fill="#3b0f1f"]) { fill: #fff1f2; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#2a1b06"] { fill: #fffbeb; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#2c1508"] { fill: #fff7ed; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#22d3ee"] { fill: #0e7490; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#34d399"] { fill: #047857; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#94a3b8"] { fill: #475569; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#a78bfa"] { fill: #6d28d9; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#fb7185"] { fill: #be123c; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#fbbf24"] { fill: #b45309; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#67e8f9"] { fill: #0891b2; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#4ade80"] { fill: #16a34a; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#fdba74"] { fill: #ea580c; }
+[data-md-color-scheme="default"] .hero-map__svg [fill="#fda4af"] { fill: #f43f5e; }
+[data-md-color-scheme="default"] .hero-map__svg [stroke="#22d3ee"] { stroke: #0891b2; }
+[data-md-color-scheme="default"] .hero-map__svg [stroke="#34d399"] { stroke: #059669; }
+[data-md-color-scheme="default"] .hero-map__svg :is([stroke="#94a3b8"], [stroke="#cbd5e1"]) { stroke: #64748b; }
+[data-md-color-scheme="default"] .hero-map__svg [stroke="#a78bfa"] { stroke: #7c3aed; }
+[data-md-color-scheme="default"] .hero-map__svg [stroke="#fb7185"] { stroke: #e11d48; }
+[data-md-color-scheme="default"] .hero-map__svg [stroke="#fb923c"] { stroke: #ea580c; }
+[data-md-color-scheme="default"] .hero-map__svg [stroke="#fbbf24"] { stroke: #d97706; }
+[data-md-color-scheme="default"] .hero-map__svg [stroke="#fda4af"] { stroke: #f43f5e; }
+/* The request dots change colour by animation, which no CSS rule outranks:
+   a dark rim keeps their pale colours visible on the light panel. */
+[data-md-color-scheme="default"] .hero-map__svg .dot circle:nth-of-type(2) {
+  stroke: #0f172a;
+  stroke-opacity: 0.55;
+  stroke-width: 0.9;
 }
 @media (prefers-reduced-motion: no-preference) {
   .md-typeset .hero-card {
