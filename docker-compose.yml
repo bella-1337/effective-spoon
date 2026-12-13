@@ -900,12 +900,24 @@ services:
     logging: *default-logging
     image: gcr.io/cadvisor/cadvisor:v0.55.1@sha256:3de2bd5203120b866d74a9b283b2ffb8ec382fbf9dc321814700c6ea6f44ec57
     privileged: true
+    # Docker metadata (Compose labels and health-check state, which the Stack
+    # health dashboard's service status reads) comes through the read-only
+    # alloy-docker-proxy, and containerd through the host root mount. Both paths
+    # work on a Linux host and on Docker Desktop, where /var/run/docker.sock is
+    # not visible to the container. cAdvisor registers the Docker source only
+    # at start, so it waits for the proxy.
+    command:
+      - --docker=tcp://alloy-docker-proxy:2375
+      - --containerd=/rootfs/run/containerd/containerd.sock
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
-    networks: [internal]
+    depends_on:
+      alloy-docker-proxy:
+        condition: service_healthy
+    networks: [internal, alloy-monitor]
     restart: unless-stopped
     deploy: *resources-small
 
@@ -968,9 +980,12 @@ services:
   alloy-docker-proxy:
     logging: *default-logging
     image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
+    # Read-only Docker API for Alloy's log discovery and cAdvisor's container
+    # metadata. INFO is cAdvisor's: its Docker source starts from /info.
     environment:
       CONTAINERS: "1"
       EVENTS: "1"
+      INFO: "1"
       NETWORKS: "1"
       POST: "0"
       LOG_LEVEL: ${DOCKER_SOCKET_PROXY_LOG_LEVEL:-warning}

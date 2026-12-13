@@ -143,6 +143,7 @@ settings are `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_SECURITY_SECRET_KEY`,
 | --- | --- |
 | `prometheus` | Scrapes the gateways, exporters, cAdvisor, Node Exporter, and blackbox probes; the metrics source of truth |
 | `loki` | Stores container log lines and span log lines; retention is 168 hours (`loki/config.yml`) |
+| `cadvisor` | Container CPU, memory, and network metrics, plus each container's Compose service, project, and Docker health state; reads Docker metadata through `alloy-docker-proxy` (`--docker=tcp://alloy-docker-proxy:2375`), which therefore allows the read-only `/info` endpoint (`INFO=1`) |
 | `alloy` | Discovers the stack's own Compose containers through `alloy-docker-proxy` and sends their stdout/stderr to Loki with multi-line entries joined, a normalized `level` label, ANSI colours stripped, and search terms redacted; receives OTLP spans over gRPC on port 4317 and writes one log line per span to Loki with `job="traces"` (`alloy/config.alloy`) |
 | `grafana-db-init` | Creates or updates the read-only `grafana_ro` PostgreSQL account for the LiteLLM databases |
 | `grafana` | Dashboards, Explore over Prometheus and Loki, and alert evaluation |
@@ -229,15 +230,37 @@ to the detailed dashboards for the next question. It follows Grafana's
 [dashboard best practices](https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/best-practices/):
 an overview first, with drill-down links.
 
-| Panel | Shows |
-| --- | --- |
-| Gateway requests / min, Provider error rate (10m), Latency p95 | Request rate, provider error share, and 95th percentile latency per gateway |
-| Services down | Scrape targets and blackbox probes failing now that answered in the last 24 hours, so a profile that is not running does not count |
-| Error log lines, Critical or fatal log lines | Container log lines at those levels in the selected time range |
-| Firing and pending alerts | Every alert rule that is firing, pending, or failing to evaluate |
-| Error log lines by service | Error lines per Compose service; click a service to open its error lines in Explore |
-| Error log lines over time, Latest error lines | When each service logged errors, and the newest lines prefixed with their service, repeated lines folded |
-| Where to look next | Which dashboard answers which question |
+The page has three sections. **User health** asks whether people can use the
+gateway and its tools; **Admin health** asks whether the platform behind it is
+OK; **Log details** is collapsed until you open it.
+
+| Section | Panel | Shows |
+| --- | --- | --- |
+| User health | Gateway requests / min, Provider error rate (10m), Latency p95 | Request rate, provider error share, and 95th percentile latency per gateway |
+| User health | Service status: Gateways, chat, and docs; Guardrails and tools; Data stores | One tile per service the users depend on |
+| Admin health | Services down | Scrape targets and blackbox probes failing now that answered in the last 24 hours, so a profile that is not running does not count |
+| Admin health | Error log lines, Critical or fatal log lines | Container log lines at those levels in the selected time range |
+| Admin health | Service status: Monitoring and operations | One tile per monitoring, proxy, and Lens service |
+| Admin health | Firing and pending alerts | Every alert rule that is firing, pending, or failing to evaluate |
+| Admin health | Error log lines by service | Error lines per Compose service; click a service to open its error lines in Explore |
+| Admin health | Where to look next | Which dashboard answers which question, including the host dashboard (Node Exporter Full) |
+| Log details | Error log lines over time, Latest error lines | When each service logged errors, and the newest lines prefixed with their service, repeated lines folded |
+
+Each service-status tile shows one of four states for a long-running Compose
+service of the project chosen in **Compose project**:
+
+| State | Colour | Meaning |
+| --- | --- | --- |
+| Healthy | Green | Its Docker health check passes, or Prometheus scrapes or probes it successfully |
+| Running | Blue | The container is up, with no health signal |
+| Unhealthy | Red | Running, but its health check, scrape, or probe fails |
+| Not deployed | Grey | Not running: its profile is off, or it stopped |
+
+Container state comes from cAdvisor's `container_last_seen` and
+`container_health_state` metrics. The panels list every Compose service with
+`restart: unless-stopped` or `always` exactly once; the repository contracts
+fail when a service is added to Compose but not to a panel. One-shot jobs such
+as `grafana-db-init` are not shown.
 
 The log panels leave out the same known-benign lines as the log alerts (see
 [Alerting](#alerting)).

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 import stack_yaml
 
@@ -103,6 +103,96 @@ def grafana_home_dashboard_failures(root: Path) -> list[str]:
     if uid != HOME_DASHBOARD_UID:
         return [f"Grafana's home dashboard must be the {HOME_DASHBOARD_UID} dashboard, not {uid}"]
     return []
+
+
+# The Stack health dashboard's service-status panels (one per group, under User
+# health and Admin health) list every long-running Compose service once, so
+# one that is not running shows as "Not deployed".
+STATUS_PANEL_PREFIX = "Service status"
+STATUS_SERVICE_RE = re.compile(r'label_replace\(vector\(0\), "service", "([^"]+)", "", ""\)')
+LONG_RUNNING_RESTART = frozenset({"always", "unless-stopped"})
+CADVISOR_DOCKER_ENDPOINT = "--docker=tcp://alloy-docker-proxy:2375"
+
+
+def status_panel_groups(dashboard: Any) -> dict[str, set[str]]:
+    """Map each service-status panel title to the services its query lists."""
+    groups: dict[str, set[str]] = {}
+    panels = dashboard.get("panels", []) if isinstance(dashboard, dict) else []
+    for panel in panels:
+        if not isinstance(panel, dict):
+            continue
+        title = str(panel.get("title", ""))
+        if title.startswith(STATUS_PANEL_PREFIX):
+            groups[title] = {
+                name
+                for target in panel.get("targets", []) if isinstance(target, dict)
+                for name in STATUS_SERVICE_RE.findall(str(target.get("expr", "")))
+            }
+    return groups
+
+
+def status_panel_services(dashboard: Any) -> set[str]:
+    return set().union(*status_panel_groups(dashboard).values())
+
+
+def service_status_failures(services: Mapping[str, Any], root: Path) -> list[str]:
+    """Keep the status panel's services, and cAdvisor's Docker source, in step with Compose."""
+    failures: list[str] = []
+    long_running = {
+        name for name, service in services.items()
+        if isinstance(service, Mapping) and service.get("restart") in LONG_RUNNING_RESTART
+    }
+    source = root / "grafana" / "dashboards" / "stack-health" / "stack-health.json"
+    try:
+        groups = status_panel_groups(json.loads(source.read_text(encoding="utf-8")))
+    except (OSError, json.JSONDecodeError):
+        groups = {}
+    listed = set().union(*groups.values())
+    seen: set[str] = set()
+    for title in sorted(groups):
+        twice = sorted(seen & groups[title])
+        if twice:
+            failures.append(f"The Stack health panel {title} repeats services from another group: " + ", ".join(twice))
+        seen |= groups[title]
+    if not listed:
+        failures.append(f"The Stack health dashboard has no {STATUS_PANEL_PREFIX} panels listing services")
+    else:
+        missing = sorted(long_running - listed)
+        extra = sorted(listed - long_running)
+        if missing:
+            failures.append("The Stack health service-status panels miss services: " + ", ".join(missing))
+        if extra:
+            failures.append("The Stack health service-status panels list unknown services: " + ", ".join(extra))
+    cadvisor = services.get("cadvisor")
+    cadvisor = cadvisor if isinstance(cadvisor, Mapping) else {}
+    command = cadvisor.get("command")
+    networks = cadvisor.get("networks")
+    depends_on = cadvisor.get("depends_on")
+    proxy_dependency = depends_on.get("alloy-docker-proxy") if isinstance(depends_on, Mapping) else None
+    if (
+        not isinstance(command, list)
+        or CADVISOR_DOCKER_ENDPOINT not in command
+        or "alloy-monitor" not in (networks or {})
+        or not isinstance(proxy_dependency, Mapping)
+        or proxy_dependency.get("condition") != "service_healthy"
+    ):
+        failures.append(
+            "cAdvisor must read Docker metadata through alloy-docker-proxy "
+            f"({CADVISOR_DOCKER_ENDPOINT}, on alloy-monitor, after the proxy is healthy)"
+        )
+    proxy = services.get("alloy-docker-proxy")
+    environment = proxy.get("environment") if isinstance(proxy, Mapping) else None
+    if not isinstance(environment, Mapping) or str(environment.get("INFO")) != "1" or str(environment.get("POST")) != "0":
+        failures.append("alloy-docker-proxy must allow Docker /info for cAdvisor and stay read-only (POST=0)")
+    return failures
+
+
+def rendered_observability_failures(config: Mapping[str, Any], root: Path | None = None) -> list[str]:
+    """Checks that need the full rendered Compose model of every profile."""
+    services = config.get("services")
+    if not isinstance(services, Mapping):
+        return ["Docker Compose configuration has no services"]
+    return service_status_failures(services, root or Path(__file__).resolve().parents[2])
 
 
 def alloy_openwebui_failures(root: Path) -> list[str]:

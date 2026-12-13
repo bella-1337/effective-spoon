@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from datetime import date
@@ -986,6 +987,39 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
             )
             failures = contracts.grafana_home_dashboard_failures(root)
         self.assertTrue(any("GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH" in failure for failure in failures), failures)
+
+    def test_service_status_panel_and_cadvisor_follow_compose(self) -> None:
+        listed = contracts.status_panel_services(
+            json.loads((self.REPO / "grafana/dashboards/stack-health/stack-health.json").read_text(encoding="utf-8"))
+        )
+        self.assertIn("litellm-prod", listed)
+        groups = contracts.status_panel_groups(
+            json.loads((self.REPO / "grafana/dashboards/stack-health/stack-health.json").read_text(encoding="utf-8"))
+        )
+        self.assertGreater(len(groups), 1)
+        self.assertEqual(sum(len(names) for names in groups.values()), len(listed))
+        services = {
+            name: {"restart": "unless-stopped"} for name in listed
+        }
+        services["postgres-init"] = {"restart": "no"}
+        services["cadvisor"] = {
+            "restart": "unless-stopped",
+            "command": ["--docker=tcp://alloy-docker-proxy:2375"],
+            "networks": {"internal": None, "alloy-monitor": None},
+            "depends_on": {"alloy-docker-proxy": {"condition": "service_healthy"}},
+        }
+        services["alloy-docker-proxy"] = {"restart": "unless-stopped", "environment": {"INFO": "1", "POST": "0"}}
+        self.assertEqual(contracts.service_status_failures(services, self.REPO), [])
+
+        services["new-service"] = {"restart": "unless-stopped"}
+        del services["loki"]
+        services["cadvisor"]["networks"] = {"internal": None}
+        services["alloy-docker-proxy"]["environment"] = {"POST": "0"}
+        failures = contracts.service_status_failures(services, self.REPO)
+        self.assertTrue(any("miss services: new-service" in failure for failure in failures), failures)
+        self.assertTrue(any("list unknown services: loki" in failure for failure in failures), failures)
+        self.assertTrue(any("cAdvisor must read Docker metadata" in failure for failure in failures), failures)
+        self.assertTrue(any("must allow Docker /info" in failure for failure in failures), failures)
 
     def test_grafana_teams_channel_stays_env_only_and_critical_only(self) -> None:
         self.assertEqual(contracts.grafana_notification_failures(self.REPO), [])

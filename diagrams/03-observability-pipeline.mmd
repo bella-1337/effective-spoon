@@ -27,6 +27,7 @@ flowchart TD
   TR ==> GF
   CT -.->|"Docker logs"| AL
   AL -->|"discover containers"| ADP
+  EXP -->|"cAdvisor: container state"| ADP
   LL -.->|"OTLP spans"| AL
   OW -.->|"OTLP metrics and spans"| AL
   AL -->|"remote write · job open-webui"| PM

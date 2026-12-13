@@ -27,12 +27,45 @@
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "project",
+        "label": "Compose project",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prom"
+        },
+        "refresh": 2,
+        "includeAll": false,
+        "multi": false,
+        "query": {
+          "query": "label_values(container_last_seen{container_label_com_docker_compose_service=\"grafana\"}, container_label_com_docker_compose_project)",
+          "refId": "project"
+        },
+        "definition": "label_values(container_last_seen{container_label_com_docker_compose_service=\"grafana\"}, container_label_com_docker_compose_project)",
+        "hide": 0,
+        "sort": 1
+      }
+    ]
   },
   "annotations": {
     "list": []
   },
   "panels": [
+    {
+      "id": 20,
+      "type": "row",
+      "title": "User health: can people use the gateway?",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
     {
       "id": 1,
       "type": "stat",
@@ -40,9 +73,9 @@
       "description": "Requests per minute through each gateway over the last 5 minutes.",
       "gridPos": {
         "h": 4,
-        "w": 4,
+        "w": 8,
         "x": 0,
-        "y": 0
+        "y": 1
       },
       "datasource": {
         "type": "prometheus",
@@ -102,9 +135,9 @@
       "description": "Share of model provider calls that failed over the last 10 minutes. Above 5% on litellm-prod for 10 minutes raises the critical alert.",
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 0
+        "w": 8,
+        "x": 8,
+        "y": 1
       },
       "datasource": {
         "type": "prometheus",
@@ -172,9 +205,9 @@
       "description": "95th percentile of end-to-end request latency per gateway over the last 5 minutes.",
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 8,
-        "y": 0
+        "w": 8,
+        "x": 16,
+        "y": 1
       },
       "datasource": {
         "type": "prometheus",
@@ -236,15 +269,376 @@
       }
     },
     {
+      "id": 12,
+      "type": "stat",
+      "title": "Service status: Gateways, chat, and docs",
+      "description": "One tile per long-running Compose service of the selected project. Healthy: its Docker health check passes, or Prometheus scrapes or probes it successfully. Running: up, with no health signal. Unhealthy: running, but its health check, scrape, or probe fails. Not deployed: not running (its profile is off, or it stopped). Docker state comes from cAdvisor.",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "instant": true,
+          "format": "table",
+          "expr": "((((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 0, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 0, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 0, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 1) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 1, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 1, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 1, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 3) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2) or (label_replace(vector(0), \"service\", \"traefik\", \"\", \"\") or label_replace(vector(0), \"service\", \"litellm-prod\", \"\", \"\") or label_replace(vector(0), \"service\", \"litellm-dev\", \"\", \"\") or label_replace(vector(0), \"service\", \"openwebui\", \"\", \"\") or label_replace(vector(0), \"service\", \"openwebui-xberg\", \"\", \"\") or label_replace(vector(0), \"service\", \"docs\", \"\", \"\"))) and on (service) (label_replace(vector(0), \"service\", \"traefik\", \"\", \"\") or label_replace(vector(0), \"service\", \"litellm-prod\", \"\", \"\") or label_replace(vector(0), \"service\", \"litellm-dev\", \"\", \"\") or label_replace(vector(0), \"service\", \"openwebui\", \"\", \"\") or label_replace(vector(0), \"service\", \"openwebui-xberg\", \"\", \"\") or label_replace(vector(0), \"service\", \"docs\", \"\", \"\"))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "service"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              },
+              {
+                "color": "blue",
+                "value": 2
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not deployed",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Unhealthy",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Running",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Healthy",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "noValue": "No data",
+          "displayName": "${__data.fields.service}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 100
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": false,
+        "minVizWidth": 140,
+        "minVizHeight": 44,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Service status: Guardrails and tools",
+      "description": "One tile per long-running Compose service of the selected project. Healthy: its Docker health check passes, or Prometheus scrapes or probes it successfully. Running: up, with no health signal. Unhealthy: running, but its health check, scrape, or probe fails. Not deployed: not running (its profile is off, or it stopped). Docker state comes from cAdvisor.",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "instant": true,
+          "format": "table",
+          "expr": "((((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 0, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 0, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 0, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 1) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 1, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 1, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 1, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 3) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2) or (label_replace(vector(0), \"service\", \"presidio-analyzer\", \"\", \"\") or label_replace(vector(0), \"service\", \"presidio-anonymizer\", \"\", \"\") or label_replace(vector(0), \"service\", \"searxng\", \"\", \"\") or label_replace(vector(0), \"service\", \"xberg\", \"\", \"\") or label_replace(vector(0), \"service\", \"xberg-dns\", \"\", \"\") or label_replace(vector(0), \"service\", \"xberg-egress-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"bge-m3\", \"\", \"\"))) and on (service) (label_replace(vector(0), \"service\", \"presidio-analyzer\", \"\", \"\") or label_replace(vector(0), \"service\", \"presidio-anonymizer\", \"\", \"\") or label_replace(vector(0), \"service\", \"searxng\", \"\", \"\") or label_replace(vector(0), \"service\", \"xberg\", \"\", \"\") or label_replace(vector(0), \"service\", \"xberg-dns\", \"\", \"\") or label_replace(vector(0), \"service\", \"xberg-egress-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"bge-m3\", \"\", \"\"))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "service"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              },
+              {
+                "color": "blue",
+                "value": 2
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not deployed",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Unhealthy",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Running",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Healthy",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "noValue": "No data",
+          "displayName": "${__data.fields.service}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 100
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": false,
+        "minVizWidth": 140,
+        "minVizHeight": 44,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Service status: Data stores",
+      "description": "One tile per long-running Compose service of the selected project. Healthy: its Docker health check passes, or Prometheus scrapes or probes it successfully. Running: up, with no health signal. Unhealthy: running, but its health check, scrape, or probe fails. Not deployed: not running (its profile is off, or it stopped). Docker state comes from cAdvisor.",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "instant": true,
+          "format": "table",
+          "expr": "((((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 0, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 0, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 0, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 1) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 1, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 1, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 1, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 3) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2) or (label_replace(vector(0), \"service\", \"postgres\", \"\", \"\") or label_replace(vector(0), \"service\", \"litellm-pgvector\", \"\", \"\") or label_replace(vector(0), \"service\", \"vector-postgres\", \"\", \"\") or label_replace(vector(0), \"service\", \"qdrant\", \"\", \"\"))) and on (service) (label_replace(vector(0), \"service\", \"postgres\", \"\", \"\") or label_replace(vector(0), \"service\", \"litellm-pgvector\", \"\", \"\") or label_replace(vector(0), \"service\", \"vector-postgres\", \"\", \"\") or label_replace(vector(0), \"service\", \"qdrant\", \"\", \"\"))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "service"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              },
+              {
+                "color": "blue",
+                "value": 2
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not deployed",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Unhealthy",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Running",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Healthy",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "noValue": "No data",
+          "displayName": "${__data.fields.service}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 100
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": false,
+        "minVizWidth": 140,
+        "minVizHeight": 44,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "Admin health: is the platform OK?",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "panels": []
+    },
+    {
       "id": 4,
       "type": "stat",
       "title": "Services down",
       "description": "Prometheus scrape targets and blackbox health probes that are failing now but answered at some point in the last 24 hours. A profile that is not running (for example dev) does not count.",
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 12,
-        "y": 0
+        "w": 8,
+        "x": 0,
+        "y": 13
       },
       "datasource": {
         "type": "prometheus",
@@ -306,9 +700,9 @@
       "description": "Container log lines at level ERROR or above in the selected time range. Two known-benign line types are left out, as in the log alerts: the egress proxy's health-probe lines (error:transaction-end-before-headers) and glog INFO/WARNING lines that contain the word Error.",
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 16,
-        "y": 0
+        "w": 8,
+        "x": 8,
+        "y": 13
       },
       "datasource": {
         "type": "loki",
@@ -374,9 +768,9 @@
       "description": "Container log lines at level CRITICAL, FATAL, PANIC, or EMERG in the selected time range.",
       "gridPos": {
         "h": 4,
-        "w": 4,
-        "x": 20,
-        "y": 0
+        "w": 8,
+        "x": 16,
+        "y": 13
       },
       "datasource": {
         "type": "loki",
@@ -432,6 +826,122 @@
       }
     },
     {
+      "id": 15,
+      "type": "stat",
+      "title": "Service status: Monitoring and operations",
+      "description": "One tile per long-running Compose service of the selected project. Healthy: its Docker health check passes, or Prometheus scrapes or probes it successfully. Running: up, with no health signal. Unhealthy: running, but its health check, scrape, or probe fails. Not deployed: not running (its profile is off, or it stopped). Docker state comes from cAdvisor.",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prom"
+          },
+          "instant": true,
+          "format": "table",
+          "expr": "((((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 0, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 0, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 0, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 1) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (((max by (service) (label_replace(container_health_state{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"} == 1, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or max by (service) (label_replace(up{job!~\"lens|openwebui|blackbox-http\"} == 1, \"service\", \"$1\", \"instance\", \"([^:]+):.*\")) or max by (service) (label_replace(probe_success == 1, \"service\", \"$1\", \"instance\", \"https?://([^:/]+).*\"))) * 0 + 3) and on (service) (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2)) or (max by (service) (label_replace(container_last_seen{container_label_com_docker_compose_project=\"$project\", container_label_com_docker_compose_service!=\"\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) * 0 + 2) or (label_replace(vector(0), \"service\", \"prometheus\", \"\", \"\") or label_replace(vector(0), \"service\", \"grafana\", \"\", \"\") or label_replace(vector(0), \"service\", \"loki\", \"\", \"\") or label_replace(vector(0), \"service\", \"alloy\", \"\", \"\") or label_replace(vector(0), \"service\", \"alloy-docker-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"cadvisor\", \"\", \"\") or label_replace(vector(0), \"service\", \"node-exporter\", \"\", \"\") or label_replace(vector(0), \"service\", \"blackbox\", \"\", \"\") or label_replace(vector(0), \"service\", \"postgres-exporter\", \"\", \"\") or label_replace(vector(0), \"service\", \"pgvector-exporter\", \"\", \"\") or label_replace(vector(0), \"service\", \"traefik-docker-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"image-security-docker-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"lens\", \"\", \"\") or label_replace(vector(0), \"service\", \"lens-clickhouse\", \"\", \"\"))) and on (service) (label_replace(vector(0), \"service\", \"prometheus\", \"\", \"\") or label_replace(vector(0), \"service\", \"grafana\", \"\", \"\") or label_replace(vector(0), \"service\", \"loki\", \"\", \"\") or label_replace(vector(0), \"service\", \"alloy\", \"\", \"\") or label_replace(vector(0), \"service\", \"alloy-docker-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"cadvisor\", \"\", \"\") or label_replace(vector(0), \"service\", \"node-exporter\", \"\", \"\") or label_replace(vector(0), \"service\", \"blackbox\", \"\", \"\") or label_replace(vector(0), \"service\", \"postgres-exporter\", \"\", \"\") or label_replace(vector(0), \"service\", \"pgvector-exporter\", \"\", \"\") or label_replace(vector(0), \"service\", \"traefik-docker-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"image-security-docker-proxy\", \"\", \"\") or label_replace(vector(0), \"service\", \"lens\", \"\", \"\") or label_replace(vector(0), \"service\", \"lens-clickhouse\", \"\", \"\"))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "service"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#6e7079",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              },
+              {
+                "color": "blue",
+                "value": 2
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not deployed",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Unhealthy",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Running",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Healthy",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "noValue": "No data",
+          "displayName": "${__data.fields.service}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 100
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": false,
+        "minVizWidth": 140,
+        "minVizHeight": 44,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        }
+      }
+    },
+    {
       "id": 7,
       "type": "alertlist",
       "title": "Firing and pending alerts",
@@ -440,7 +950,7 @@
         "h": 10,
         "w": 10,
         "x": 0,
-        "y": 4
+        "y": 22
       },
       "options": {
         "viewMode": "list",
@@ -469,7 +979,7 @@
         "h": 10,
         "w": 14,
         "x": 10,
-        "y": 4
+        "y": 22
       },
       "datasource": {
         "type": "loki",
@@ -602,112 +1112,126 @@
       }
     },
     {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Error log lines over time",
-      "description": "When each service logged ERROR-level lines or worse. Two known-benign line types are left out, as in the log alerts: the egress proxy's health-probe lines (error:transaction-end-before-headers) and glog INFO/WARNING lines that contain the word Error.",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 14
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "queryType": "range",
-          "legendFormat": "{{compose_service}}",
-          "expr": "sum by (compose_service) (count_over_time({job=\"docker\", level=~\"ERROR|CRITICAL|FATAL|PANIC|EMERG\"} != \"error:transaction-end-before-headers\" !~ \"^[IW][0-9]{4} \" [$__auto]))"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "min": 0,
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 80,
-            "lineWidth": 1,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "right",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 10,
-      "type": "logs",
-      "title": "Latest error lines",
-      "description": "The newest ERROR-level lines or worse from every service, each prefixed with its Compose service; repeated lines are folded together. Two known-benign line types are left out, as in the log alerts: the egress proxy's health-probe lines (error:transaction-end-before-headers) and glog INFO/WARNING lines that contain the word Error.",
-      "gridPos": {
-        "h": 12,
-        "w": 24,
-        "x": 0,
-        "y": 22
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "queryType": "range",
-          "maxLines": 200,
-          "expr": "{job=\"docker\", level=~\"ERROR|CRITICAL|FATAL|PANIC|EMERG\"} != \"error:transaction-end-before-headers\" !~ \"^[IW][0-9]{4} \" | line_format \"{{.compose_service}} | {{__line__}}\""
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "showLabels": false,
-        "showCommonLabels": false,
-        "wrapLogMessage": true,
-        "prettifyLogMessage": false,
-        "enableLogDetails": true,
-        "dedupStrategy": "signature",
-        "sortOrder": "Descending"
-      }
-    },
-    {
       "id": 11,
       "type": "text",
       "title": "Where to look next",
       "gridPos": {
-        "h": 9,
+        "h": 10,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 32
       },
       "options": {
         "mode": "markdown",
-        "content": "Start here. The top row answers *is anything broken right now*; the alert list and the log panels say *where*. Open a detailed dashboard only when you need the next level.\n\n| Question | Where to look |\n| --- | --- |\n| Are users affected? | The top row; then [LiteLLM Stack](/d/litellm-stack) for requests, latency, and deployment health |\n| Which model provider is failing? | [LiteLLM Admin Overview](/d/litellm-admin) → *Recent provider errors* |\n| What did a service log? | *Error log lines by service* above (click a bar to open its logs in Explore), or **Explore → Loki** with `{compose_service=\"litellm-prod\"}` |\n| Who spends what? | [LiteLLM Cost Attribution](/d/litellm-cost) and [LiteLLM Team Costing](/d/litellm-team-cost) |\n| Usage, value, and governance for management | [LiteLLM Management Summary](/d/litellm-management) |\n| All alert rules and their state | [Alert rules](/alerting/list) |\n\nWarning alerts appear here and in Grafana only; critical alerts also go to Microsoft Teams when `GRAFANA_TEAMS_WEBHOOK_URL` is set."
+        "content": "Start here. **User health** answers *can people use the gateway and its tools*; **Admin health** answers *is the platform behind it OK*, and its alert list and error table say *where* to look. Open **Log details** or a detailed dashboard only when you need the next level.\n\n| Question | Where to look |\n| --- | --- |\n| Are users affected? | **User health**; then [LiteLLM Stack](/d/litellm-stack) for requests, latency, and deployment health |\n| Which model provider is failing? | [LiteLLM Admin Overview](/d/litellm-admin) → *Recent provider errors* |\n| What did a service log? | *Error log lines by service* above (click a bar to open its logs in Explore), or **Explore → Loki** with `{compose_service=\"litellm-prod\"}` |\n| How is the host doing (CPU, memory, disk, network)? | [Node Exporter Full](/d/rYdddlPWk) (fetched by `./scripts/maintenance.py generate dashboards`) |\n| Who spends what? | [LiteLLM Cost Attribution](/d/litellm-cost) and [LiteLLM Team Costing](/d/litellm-team-cost) |\n| Usage, value, and governance for management | [LiteLLM Management Summary](/d/litellm-management) |\n| All alert rules and their state | [Alert rules](/alerting/list) |\n\nWarning alerts appear here and in Grafana only; critical alerts also go to Microsoft Teams when `GRAFANA_TEAMS_WEBHOOK_URL` is set."
       }
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Log details",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      },
+      "panels": [
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Error log lines over time",
+          "description": "When each service logged ERROR-level lines or worse. Two known-benign line types are left out, as in the log alerts: the egress proxy's health-probe lines (error:transaction-end-before-headers) and glog INFO/WARNING lines that contain the word Error.",
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 43
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "queryType": "range",
+              "legendFormat": "{{compose_service}}",
+              "expr": "sum by (compose_service) (count_over_time({job=\"docker\", level=~\"ERROR|CRITICAL|FATAL|PANIC|EMERG\"} != \"error:transaction-end-before-headers\" !~ \"^[IW][0-9]{4} \" [$__auto]))"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "min": 0,
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "lineWidth": 1,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 10,
+          "type": "logs",
+          "title": "Latest error lines",
+          "description": "The newest ERROR-level lines or worse from every service, each prefixed with its Compose service; repeated lines are folded together. Two known-benign line types are left out, as in the log alerts: the egress proxy's health-probe lines (error:transaction-end-before-headers) and glog INFO/WARNING lines that contain the word Error.",
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 51
+          },
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "queryType": "range",
+              "maxLines": 200,
+              "expr": "{job=\"docker\", level=~\"ERROR|CRITICAL|FATAL|PANIC|EMERG\"} != \"error:transaction-end-before-headers\" !~ \"^[IW][0-9]{4} \" | line_format \"{{.compose_service}} | {{__line__}}\""
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "dedupStrategy": "signature",
+            "sortOrder": "Descending"
+          }
+        }
+      ]
     }
   ],
   "schemaVersion": 39,

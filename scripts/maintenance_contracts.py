@@ -98,6 +98,10 @@ from stack_contracts.observability import (
     grafana_notification_failures,
     HOME_DASHBOARD_UID,
     grafana_home_dashboard_failures,
+    status_panel_groups,
+    status_panel_services,
+    service_status_failures,
+    rendered_observability_failures,
 )
 from stack_contracts.edge import (
     _mentions,
@@ -212,6 +216,10 @@ __all__ = [
     "grafana_notification_failures",
     "HOME_DASHBOARD_UID",
     "grafana_home_dashboard_failures",
+    "status_panel_groups",
+    "status_panel_services",
+    "service_status_failures",
+    "rendered_observability_failures",
     "_mentions",
     "traefik_dynamic_config_failures",
     "EDGE_MIDDLEWARES",
