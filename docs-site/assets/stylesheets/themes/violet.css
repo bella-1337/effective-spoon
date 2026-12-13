@@ -1,0 +1,23 @@
+/* Theme "violet": plum header, violet accent and links. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #2e1065;
+  --md-primary-fg-color--light: #4c1d95;
+  --md-primary-fg-color--dark: #1a0940;
+  --md-accent-fg-color: #7c3aed;
+  --md-accent-fg-color--transparent: #7c3aed1a;
+  --md-typeset-a-color: #6d28d9;
+  --docs-bg-line: #6d28d909;
+  --docs-bg-glow-1: #a78bfa14;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 265;
+  --md-default-bg-color: #110b1f;
+  --md-primary-fg-color: #1a0940;
+  --md-primary-fg-color--light: #2e1065;
+  --md-accent-fg-color: #a78bfa;
+  --md-accent-fg-color--transparent: #a78bfa1a;
+  --md-typeset-a-color: #c4b5fd;
+  --docs-bg-line: #a78bfa0a;
+  --docs-bg-glow-1: #6d28d92e;
+}

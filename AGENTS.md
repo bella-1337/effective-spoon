@@ -20,6 +20,9 @@ not record it, and a published tag can never be moved.
 To make, change, export, or stitch the stack's demo videos, follow
 [Demo videos](docs/demo-videos.md).
 
+To give the documentation site a company's name, logo, or colours, follow
+[Match the documentation site to company colours](docs/company-colours.md).
+
 Keep the diagrams current. When a change adds, removes, renames, or reconnects
 a service, network, profile, data store, external dependency, or flow step,
 update the affected Mermaid sources in [diagrams/](diagrams/README.md) in the

@@ -1,0 +1,23 @@
+/* Theme "sky": deep navy header, sky-blue accent and links. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #082f49;
+  --md-primary-fg-color--light: #0c4a6e;
+  --md-primary-fg-color--dark: #04192a;
+  --md-accent-fg-color: #0284c7;
+  --md-accent-fg-color--transparent: #0284c71a;
+  --md-typeset-a-color: #0369a1;
+  --docs-bg-line: #0369a109;
+  --docs-bg-glow-1: #38bdf814;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 200;
+  --md-default-bg-color: #06121c;
+  --md-primary-fg-color: #04192a;
+  --md-primary-fg-color--light: #082f49;
+  --md-accent-fg-color: #38bdf8;
+  --md-accent-fg-color--transparent: #38bdf81a;
+  --md-typeset-a-color: #7dd3fc;
+  --docs-bg-line: #38bdf80a;
+  --docs-bg-glow-1: #0369a12e;
+}

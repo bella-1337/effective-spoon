@@ -834,6 +834,50 @@ class BrandingTests(unittest.TestCase):
             css = (tree / build_docs.BRAND_OUTPUT_DIR / "brand.css").read_text(encoding="utf-8")
             self.assertEqual(css, (ROOT / build_docs.THEMES_DIR / "indigo.css").read_text(encoding="utf-8"))
 
+    def test_every_preset_meets_the_wcag_contrast_minimums(self) -> None:
+        for theme in build_docs.available_themes():
+            css = (ROOT / build_docs.THEMES_DIR / f"{theme}.css").read_text(encoding="utf-8")
+            results = build_docs.theme_contrast(css)
+            # Links, header text, and accent are always judged, in both modes.
+            judged = {(mode, label) for mode, label, _fg, _bg, ratio, _minimum in results if ratio is not None}
+            for mode in ("light", "dark"):
+                for label in ("links", "header text", "accent"):
+                    self.assertIn((mode, label), judged, f"{theme}: {mode} {label}")
+            for mode, label, foreground, background, ratio, minimum in results:
+                if ratio is not None:
+                    with self.subTest(theme=theme, mode=mode, check=label):
+                        self.assertGreaterEqual(ratio, minimum, f"{foreground} on {background}")
+
+    def test_the_company_colours_guide_example_passes_theme_check(self) -> None:
+        guide = (ROOT / "docs" / "company-colours.md").read_text(encoding="utf-8")
+        match = re.search(r"\n   ```css\n(.*?)\n   ```\n", guide, re.DOTALL)
+        assert match is not None, "docs/company-colours.md lost its theme.css template"
+        example = "\n".join(line.removeprefix("   ") for line in match.group(1).splitlines())
+        results = build_docs.theme_contrast(example)
+        self.assertTrue(all(ratio >= minimum for *_rest, ratio, minimum in results if ratio is not None))
+        for theme in build_docs.available_themes():
+            with self.subTest(theme=theme):
+                self.assertIn(f"`{theme}`", guide)
+
+    def test_theme_check_judges_layers_in_cascade_order(self) -> None:
+        preset = ':root,\n[data-md-color-scheme="default"] { --md-typeset-a-color: #be123c; }\n'
+        # A company layer that sets a pale link colour for light mode only.
+        company = ":root, [data-md-color-scheme='default'] { --brand: #ffd0d0; --md-typeset-a-color: var(--brand); }"
+        results = {(m, label): (fg, ratio) for m, label, fg, _bg, ratio, _min in build_docs.theme_contrast(preset, company)}
+        self.assertEqual(results[("light", "links")][0], "var(--brand)")
+        self.assertLess(results[("light", "links")][1], 1.5)
+        # Dark mode keeps extra.css's own dark link colour, which wins on <body>.
+        self.assertGreater(results[("dark", "links")][1], 4.5)
+        self.assertAlmostEqual(
+            build_docs.contrast_ratio((0, 0, 0, 1.0), (1, 1, 1, 1.0)), 21.0, places=3
+        )
+        self.assertIsNone(build_docs.resolve_colour("rgb(0 0 0)", {}))
+        with tempfile.TemporaryDirectory() as directory:
+            pale = Path(directory) / "theme.css"
+            pale.write_text(company, encoding="utf-8")
+            with self.assertRaises(maintenance_common.ScriptError):
+                build_docs.theme_check(types.SimpleNamespace(css=[str(pale)]))
+
     def test_presets_must_be_flat_rules_to_be_switchable(self) -> None:
         self.assertTrue(build_docs.theme_switcher_css())
         self.assertEqual(

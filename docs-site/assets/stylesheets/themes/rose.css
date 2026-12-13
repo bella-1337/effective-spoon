@@ -1,0 +1,23 @@
+/* Theme "rose": crimson header, rose accent and links. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #4c0519;
+  --md-primary-fg-color--light: #881337;
+  --md-primary-fg-color--dark: #2a030e;
+  --md-accent-fg-color: #e11d48;
+  --md-accent-fg-color--transparent: #e11d481a;
+  --md-typeset-a-color: #be123c;
+  --docs-bg-line: #be123c09;
+  --docs-bg-glow-1: #fb718514;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 350;
+  --md-default-bg-color: #1a070c;
+  --md-primary-fg-color: #2a030e;
+  --md-primary-fg-color--light: #4c0519;
+  --md-accent-fg-color: #fb7185;
+  --md-accent-fg-color--transparent: #fb71851a;
+  --md-typeset-a-color: #fda4af;
+  --docs-bg-line: #fb71850a;
+  --docs-bg-glow-1: #be123c2e;
+}

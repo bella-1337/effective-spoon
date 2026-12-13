@@ -38,7 +38,9 @@ and in the optional `docs` image alike, uses the logo, dark logo, and favicon
 images (SVG first) and an optional `theme.css` from the directory that
 `docs-site/branding.toml` names, and is named `<company_name> AI Gateway`.
 Keep that file in step with `BRAND_COMPANY_NAME` and `BRAND_ASSETS_DIR`. See
-[Branding and themes](../docs/documentation-site.md#branding-and-themes).
+[Branding and themes](../docs/documentation-site.md#branding-and-themes), and
+[Match the documentation site to company colours](../docs/company-colours.md)
+for a step-by-step guide.
 
 ## `foo-bar/` example
 
