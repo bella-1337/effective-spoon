@@ -1,0 +1,23 @@
+/* Theme "fuchsia": aubergine header, fuchsia accent and links. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #4a044e;
+  --md-primary-fg-color--light: #701a75;
+  --md-primary-fg-color--dark: #2c022f;
+  --md-accent-fg-color: #c026d3;
+  --md-accent-fg-color--transparent: #c026d31a;
+  --md-typeset-a-color: #a21caf;
+  --docs-bg-line: #a21caf09;
+  --docs-bg-glow-1: #e879f914;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 295;
+  --md-default-bg-color: #17061a;
+  --md-primary-fg-color: #2c022f;
+  --md-primary-fg-color--light: #4a044e;
+  --md-accent-fg-color: #e879f9;
+  --md-accent-fg-color--transparent: #e879f91a;
+  --md-typeset-a-color: #f0abfc;
+  --docs-bg-line: #e879f90a;
+  --docs-bg-glow-1: #a21caf2e;
+}

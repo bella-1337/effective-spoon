@@ -1,0 +1,23 @@
+/* Theme "lime": olive header, lime accent and links. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #1a2e05;
+  --md-primary-fg-color--light: #365314;
+  --md-primary-fg-color--dark: #0e1a02;
+  --md-accent-fg-color: #4d7c0f;
+  --md-accent-fg-color--transparent: #4d7c0f1a;
+  --md-typeset-a-color: #3f6212;
+  --docs-bg-line: #3f621209;
+  --docs-bg-glow-1: #a3e63514;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 85;
+  --md-default-bg-color: #0b1205;
+  --md-primary-fg-color: #0e1a02;
+  --md-primary-fg-color--light: #1a2e05;
+  --md-accent-fg-color: #a3e635;
+  --md-accent-fg-color--transparent: #a3e6351a;
+  --md-typeset-a-color: #bef264;
+  --docs-bg-line: #a3e6350a;
+  --docs-bg-glow-1: #4d7c0f2e;
+}

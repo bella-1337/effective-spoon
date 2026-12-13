@@ -12,7 +12,8 @@ company_name = "Foo-Bar"
 # .env so the gateways and the site carry the same brand.
 assets_dir = "branding/foo-bar"
 # Colour preset from docs-site/assets/stylesheets/themes/: slate (default),
-# indigo, emerald, teal, violet, rose, amber, or contrast. While company_name and assets_dir are empty
+# indigo, sky, teal, emerald, lime, amber, rose, fuchsia, violet, graphite, or
+# contrast. While company_name and assets_dir are empty
 # or the Foo-Bar placeholders, readers get a theme menu in the header that
 # starts on this preset; a real brand shows only this preset.
 theme = "slate"

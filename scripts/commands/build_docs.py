@@ -79,6 +79,11 @@ Commands:
   human-stamp PAGE...
       Record that the reader version of each PAGE (for example
       docs/getting-started.md) now matches the page's current text.
+  theme-check [CSS...]
+      Check colour contrast against WCAG minimums in light and dark mode:
+      links, body text, and header text at 4.5:1, the accent at 3:1. Without
+      CSS, check every preset and, when the brand directory in
+      docs-site/branding.toml has a theme.css, that file on its preset.
 
 Options for build, site, and versions:
   --repo-url URL        Repository for source and edit links
@@ -178,6 +183,21 @@ THEME_SWITCHER_PARTIAL = PurePosixPath("docs-site") / "overrides" / "partials" /
 THEME_ATTRIBUTE = "data-docs-theme"
 CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 CSS_RULE = re.compile(r"\s*([^{}]+?)\s*\{([^{}]*)\}")
+CSS_VARIABLE = re.compile(r"(--[\w-]+)\s*:\s*([^;]+?)\s*(?:;|$)")
+HEX_COLOUR = re.compile(r"^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+LIGHT_SELECTORS = {":root", '[data-md-color-scheme="default"]'}
+DARK_SELECTORS = {'[data-md-color-scheme="slate"]'}
+# Material's light page background, which extra.css keeps.
+MATERIAL_LIGHT_BACKGROUND = "#ffffff"
+# theme-check: (label, foreground variable, background variable, WCAG minimum).
+# 4.5:1 is WCAG AA for body text; 3:1 for the accent, which marks hover and
+# focus rather than carrying text on its own.
+THEME_CONTRAST_CHECKS = (
+    ("links", "--md-typeset-a-color", "--md-default-bg-color", 4.5),
+    ("body text", "--md-default-fg-color", "--md-default-bg-color", 4.5),
+    ("header text", "--md-primary-bg-color", "--md-primary-fg-color", 4.5),
+    ("accent", "--md-accent-fg-color", "--md-default-bg-color", 3.0),
+)
 HERO_EYEBROW = f'<span class="docs-hero__eyebrow">{DEFAULT_SITE_NAME}</span>'
 # Pages that name the default on purpose: the change history and the guide
 # that explains the branding. Every other page names the company's site.
@@ -879,6 +899,133 @@ def enable_theme_switcher(tree: Path, text: str, default: str) -> str:
     return updated if count else text.rstrip("\n") + "\n\nextra:\n" + entries
 
 
+def theme_variables(css: str) -> tuple[dict[str, str], dict[str, str]]:
+    """The custom properties a stylesheet sets for light mode and for dark mode."""
+    light: dict[str, str] = {}
+    dark: dict[str, str] = {}
+    for match in CSS_RULE.finditer(CSS_COMMENT.sub("", css)):
+        selectors = {" ".join(s.split()).replace("'", '"') for s in match.group(1).split(",")}
+        values = dict(CSS_VARIABLE.findall(match.group(2)))
+        if selectors & LIGHT_SELECTORS:
+            light.update(values)
+        if selectors & DARK_SELECTORS:
+            dark.update(values)
+    return light, dark
+
+
+def theme_colours(*layers: str) -> dict[str, dict[str, str]]:
+    """The colour variables a reader sees with extra.css and then each layer loaded.
+
+    Light mode: extra.css, then each layer's light rules. Dark mode inherits
+    the light values set on :root, but the dark rules on <body> win over them:
+    extra.css's dark rules, then each layer's.
+    """
+    base_light, base_dark = theme_variables(
+        (ROOT / "docs-site" / "assets" / "stylesheets" / "extra.css").read_text(encoding="utf-8")
+    )
+    parsed = [theme_variables(css) for css in layers]
+    light = {"--md-default-bg-color": MATERIAL_LIGHT_BACKGROUND, **base_light}
+    for layer_light, _ in parsed:
+        light.update(layer_light)
+    dark = {**light, **base_dark}
+    for _, layer_dark in parsed:
+        dark.update(layer_dark)
+    return {"light": light, "dark": dark}
+
+
+def resolve_colour(value: str | None, variables: dict[str, str]) -> tuple[float, float, float, float] | None:
+    """A #hex value, following var(--name) references, as RGBA in 0..1; None when it is anything else."""
+    for _ in range(8):
+        if value is None:
+            return None
+        reference = re.fullmatch(r"var\(\s*(--[\w-]+)\s*\)", value.strip())
+        if not reference:
+            break
+        value = variables.get(reference.group(1))
+    match = HEX_COLOUR.match((value or "").strip())
+    if not match:
+        return None
+    digits = match.group(1)
+    if len(digits) in (3, 4):
+        digits = "".join(c * 2 for c in digits)
+    channels = [int(digits[i : i + 2], 16) / 255 for i in range(0, len(digits), 2)]
+    return (*channels[:3], channels[3] if len(channels) == 4 else 1.0)
+
+
+def contrast_ratio(foreground: tuple[float, ...], background: tuple[float, ...]) -> float:
+    """WCAG 2 contrast ratio, with a translucent foreground laid over the background."""
+    alpha = foreground[3]
+    mixed = [alpha * f + (1 - alpha) * b for f, b in zip(foreground[:3], background[:3])]
+
+    def luminance(rgb: list[float] | tuple[float, ...]) -> float:
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    high, low = sorted((luminance(mixed), luminance(background[:3])), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def theme_contrast(*layers: str) -> list[tuple[str, str, str, str, float | None, float]]:
+    """(mode, check, foreground, background, ratio, minimum) for every THEME_CONTRAST_CHECKS pair.
+
+    ratio is None when a colour is unset or not a #hex value, which the check
+    cannot judge; Material then supplies a default that meets the minimum.
+    """
+    results = []
+    for mode, variables in theme_colours(*layers).items():
+        for label, foreground_name, background_name, minimum in THEME_CONTRAST_CHECKS:
+            foreground = resolve_colour(variables.get(foreground_name), variables)
+            background = resolve_colour(variables.get(background_name), variables)
+            ratio = contrast_ratio(foreground, background) if foreground and background else None
+            results.append((
+                mode, label, variables.get(foreground_name, "unset"), variables.get(background_name, "unset"),
+                ratio, minimum,
+            ))
+    return results
+
+
+def theme_check_targets(paths: list[str]) -> list[tuple[str, list[str]]]:
+    """What theme-check judges: the given stylesheets, else every preset and the configured brand."""
+    if paths:
+        targets = []
+        for raw in paths:
+            path = Path(raw)
+            if path.is_symlink() or not path.is_file():
+                fail(f"{raw} must be a regular CSS file")
+            targets.append((raw, [path.read_text(encoding="utf-8")]))
+        return targets
+    targets = [
+        (f"preset {theme}", [(ROOT / THEMES_DIR / f"{theme}.css").read_text(encoding="utf-8")])
+        for theme in available_themes()
+    ]
+    branding = branding_from_file()
+    theme_css = brand_file(branding.assets, BRAND_THEME_CSS) if branding.assets is not None else None
+    if theme_css is not None:
+        layers = [(ROOT / THEMES_DIR / f"{branding.theme}.css").read_text(encoding="utf-8")]
+        layers.append(theme_css.read_text(encoding="utf-8"))
+        name = theme_css.relative_to(ROOT.resolve()).as_posix() if theme_css.is_relative_to(ROOT.resolve()) else str(theme_css)
+        targets.append((f"brand {name} on preset {branding.theme}", layers))
+    return targets
+
+
+def theme_check(args: argparse.Namespace) -> None:
+    failures = 0
+    for name, layers in theme_check_targets(args.css):
+        LOG.info(name)
+        for mode, label, foreground, background, ratio, minimum in theme_contrast(*layers):
+            if ratio is None:
+                if "unset" in (foreground, background):
+                    continue  # Material's own default, which meets the minimum
+                LOG.info(f"  SKIP {mode:5} {label}: {foreground} on {background} is not a #hex pair")
+                continue
+            verdict = "PASS" if ratio >= minimum else "FAIL"
+            failures += verdict == "FAIL"
+            LOG.info(f"  {verdict} {mode:5} {label}: {foreground} on {background} is {ratio:.1f}:1 (needs {minimum}:1)")
+    if failures:
+        fail(f"{failures} colour pair(s) are below the WCAG contrast minimum")
+    LOG.info("PASS: every checked colour pair meets its WCAG contrast minimum")
+
+
 def apply_branding(tree: Path, branding: Branding | None = None) -> None:
     """Put the company name, logo, favicon, and colour theme into a staged tree.
 
@@ -1411,6 +1558,7 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("stage", add_help=False).add_argument("--output", required=True)
     commands.add_parser("human-status", add_help=False)
     commands.add_parser("human-stamp", add_help=False).add_argument("pages", nargs="+")
+    commands.add_parser("theme-check", add_help=False).add_argument("css", nargs="*")
     return root
 
 
@@ -1434,6 +1582,7 @@ def main() -> None:
         "stage": stage_command,
         "human-status": human_status,
         "human-stamp": human_stamp_command,
+        "theme-check": theme_check,
     }
     handlers[args.command](args)
 

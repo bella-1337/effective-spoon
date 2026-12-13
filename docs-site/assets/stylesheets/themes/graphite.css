@@ -1,0 +1,27 @@
+/* Theme "graphite": neutral greys with no colour cast, for brands that set only a logo. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #18181b;
+  --md-primary-fg-color--light: #27272a;
+  --md-primary-fg-color--dark: #09090b;
+  --md-accent-fg-color: #52525b;
+  --md-accent-fg-color--transparent: #52525b1a;
+  --md-typeset-a-color: #3f3f46;
+  --docs-bg-line: #3f3f4609;
+  --docs-bg-glow-1: #a1a1aa14;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 240;
+  --md-default-bg-color: #0f0f11;
+  --md-primary-fg-color: #09090b;
+  --md-primary-fg-color--light: #18181b;
+  --md-accent-fg-color: #a1a1aa;
+  --md-accent-fg-color--transparent: #a1a1aa1a;
+  --md-typeset-a-color: #d4d4d8;
+  --docs-bg-line: #a1a1aa0a;
+  --docs-bg-glow-1: #52525b2e;
+}
+/* Grey links sit close to the body text, so they keep an underline. */
+.md-typeset a {
+  text-decoration: underline;
+}
