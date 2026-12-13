@@ -528,8 +528,10 @@ class StagingTests(unittest.TestCase):
             source = self.tree(Path(source_dir))
             self.human(source, "# Guide\n\nIn plain words.\n")
             stage = Path(stage_dir)
-            with mock.patch.object(build_docs, "ROOT", source):
+            # Branding adds its own files to every staged tree; BrandingTests cover them.
+            with mock.patch.object(build_docs, "ROOT", source), mock.patch.object(build_docs, "apply_branding") as brand:
                 build_docs.stage_working_tree(stage)
+            brand.assert_called_once_with(stage)
             staged = sorted(
                 path.relative_to(stage).as_posix() for path in stage.rglob("*") if path.is_file()
             )
@@ -762,12 +764,85 @@ class BrandingTests(unittest.TestCase):
         (assets / "theme.css").write_text(":root { --md-accent-fg-color: red; }\n", encoding="utf-8")
         return assets
 
-    def test_unbranded_default_leaves_the_tree_alone(self) -> None:
+    def assert_theme_switcher(self, tree: Path, default: str) -> None:
+        config = (tree / "mkdocs.yml").read_text(encoding="utf-8")
+        themes = [build_docs.DEFAULT_THEME, *(t for t in build_docs.available_themes() if t != build_docs.DEFAULT_THEME)]
+        self.assertIn(f'extra:\n  docs_theme: "{default}"\n  docs_themes: {json.dumps(themes)}\n', config)
+        self.assertIn("  - docs-site/assets/brand/brand.css\n", config)
+        self.assertEqual(
+            (tree / build_docs.THEME_SWITCHER_PARTIAL).read_bytes(),
+            (ROOT / build_docs.THEME_SWITCHER_PARTIAL).read_bytes(),
+        )
+        css = (tree / build_docs.BRAND_OUTPUT_DIR / "brand.css").read_text(encoding="utf-8")
+        # Every preset is present, and none applies until the reader picks it.
+        self.assertIn('html[data-docs-theme="indigo"],\n[data-docs-theme="indigo"] [data-md-color-scheme="default"] {', css)
+        self.assertIn('[data-docs-theme="contrast"] .md-typeset a {', css)
+        self.assertNotRegex(css, r'(?m)^(:root|\[data-md-color-scheme|\.md-)')
+
+    def test_unbranded_site_offers_the_theme_switcher(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             tree = self.stage(Path(directory))
-            build_docs.apply_branding(tree, build_docs.branding_from_values())
-            self.assertEqual((tree / "mkdocs.yml").read_text(encoding="utf-8"), self.CONFIG)
-            self.assertFalse((tree / build_docs.BRAND_OUTPUT_DIR).exists())
+            branding = build_docs.branding_from_values(theme="emerald")
+            self.assertTrue(branding.is_placeholder)
+            build_docs.apply_branding(tree, branding)
+            self.assert_theme_switcher(tree, "emerald")
+            config = (tree / "mkdocs.yml").read_text(encoding="utf-8")
+            self.assertIn("site_name: Sovereign LLM Gateway\n", config)
+            self.assertIn("  logo: docs-site/assets/logo.svg\n", config)
+
+    def test_placeholder_brand_keeps_its_name_and_offers_the_theme_switcher(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            tree = self.stage(base)
+            assets = base / build_docs.PLACEHOLDER_ASSETS_DIR
+            assets.mkdir(parents=True)
+            (assets / "logo.svg").write_text("<svg/>", encoding="utf-8")
+            branding = build_docs.branding_from_values(
+                build_docs.PLACEHOLDER_COMPANY, build_docs.PLACEHOLDER_ASSETS_DIR.as_posix(), root=base
+            )
+            self.assertTrue(branding.is_placeholder)
+            build_docs.apply_branding(tree, branding)
+            self.assert_theme_switcher(tree, build_docs.DEFAULT_THEME)
+            config = (tree / "mkdocs.yml").read_text(encoding="utf-8")
+            self.assertIn('site_name: "Foo-Bar AI Gateway"\n', config)
+            self.assertIn("  logo: docs-site/assets/brand/logo.svg\n", config)
+
+    def test_a_real_brand_keeps_one_theme(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            placeholder = base / build_docs.PLACEHOLDER_ASSETS_DIR
+            placeholder.mkdir(parents=True)
+            self.brand_dir(base)
+            real = (
+                ("Acme", ""),  # a real name
+                ("Acme", build_docs.PLACEHOLDER_ASSETS_DIR.as_posix()),  # a real name with the example images
+                (build_docs.PLACEHOLDER_COMPANY, "brand"),  # the example name with real images
+            )
+            for company, assets_dir in real:
+                with self.subTest(company=company, assets_dir=assets_dir):
+                    self.assertFalse(build_docs.branding_from_values(company, assets_dir, root=base).is_placeholder)
+            # A theme.css of its own makes the example directory a real brand.
+            (placeholder / "theme.css").write_text(":root { --md-accent-fg-color: red; }\n", encoding="utf-8")
+            branding = build_docs.branding_from_values(
+                build_docs.PLACEHOLDER_COMPANY, build_docs.PLACEHOLDER_ASSETS_DIR.as_posix(), root=base
+            )
+            self.assertFalse(branding.is_placeholder)
+            tree = self.stage(base)
+            build_docs.apply_branding(tree, build_docs.branding_from_values("Acme", theme="indigo"))
+            self.assertNotIn("docs_themes", (tree / "mkdocs.yml").read_text(encoding="utf-8"))
+            self.assertFalse((tree / build_docs.THEME_SWITCHER_PARTIAL).exists())
+            css = (tree / build_docs.BRAND_OUTPUT_DIR / "brand.css").read_text(encoding="utf-8")
+            self.assertEqual(css, (ROOT / build_docs.THEMES_DIR / "indigo.css").read_text(encoding="utf-8"))
+
+    def test_presets_must_be_flat_rules_to_be_switchable(self) -> None:
+        self.assertTrue(build_docs.theme_switcher_css())
+        self.assertEqual(
+            build_docs.scope_theme("/* x */\n:root, .a b { --c: 1; }\n", "t"),
+            'html[data-docs-theme="t"],\n[data-docs-theme="t"] .a b { --c: 1;\n}\n',
+        )
+        for css in ("@media print { :root { --c: 1; } }\n", ":root { --c: 1; } stray\n"):
+            with self.subTest(css=css), self.assertRaises(maintenance_common.ScriptError):
+                build_docs.scope_theme(css, "t")
 
     def test_company_name_logo_and_theme_reach_the_staged_tree(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -839,8 +914,10 @@ class BrandingTests(unittest.TestCase):
             self.brand_dir(base)
             path = base / build_docs.BRANDING_FILE
             path.parent.mkdir(parents=True)
-            # No file: the site keeps its own name and theme.
-            self.assertTrue(build_docs.branding_from_file(path, root=base).is_default)
+            # No file: the site keeps its own name and offers the theme switcher.
+            branding = build_docs.branding_from_file(path, root=base)
+            self.assertEqual((branding.company, branding.theme, branding.assets), ("", "slate", None))
+            self.assertTrue(branding.is_placeholder)
             path.write_text('company_name = "Foo-Bar"\nassets_dir = "brand"\ntheme = "indigo"\n', encoding="utf-8")
             branding = build_docs.branding_from_file(path, root=base)
             self.assertEqual((branding.company, branding.theme, branding.assets), ("Foo-Bar", "indigo", (base / "brand").resolve()))

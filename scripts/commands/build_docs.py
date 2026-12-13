@@ -168,6 +168,16 @@ BRAND_FILES = {
 }
 BRAND_THEME_CSS = "theme.css"
 BRAND_STYLESHEET = "brand.css"
+# The repository's example brand. A site that carries only it (or no brand at
+# all) offers readers a theme switcher; a real brand keeps its one theme.
+PLACEHOLDER_COMPANY = "Foo-Bar"
+PLACEHOLDER_ASSETS_DIR = PurePosixPath("branding") / "foo-bar"
+# The header's light/dark toggle plus the theme menu, copied from the working
+# tree into every staged version so older releases get the switcher too.
+THEME_SWITCHER_PARTIAL = PurePosixPath("docs-site") / "overrides" / "partials" / "palette.html"
+THEME_ATTRIBUTE = "data-docs-theme"
+CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+CSS_RULE = re.compile(r"\s*([^{}]+?)\s*\{([^{}]*)\}")
 HERO_EYEBROW = f'<span class="docs-hero__eyebrow">{DEFAULT_SITE_NAME}</span>'
 # Pages that name the default on purpose: the change history and the guide
 # that explains the branding. Every other page names the company's site.
@@ -695,10 +705,12 @@ class Branding:
     company: str  # empty: the site keeps its own name, logo, and favicon
     theme: str
     assets: Path | None  # resolved assets_dir; None without a company name
+    placeholder_assets: bool = False  # assets is the example brand directory, without a theme.css
 
     @property
-    def is_default(self) -> bool:
-        return not self.company and self.theme == DEFAULT_THEME
+    def is_placeholder(self) -> bool:
+        """No brand, or only the repository's Foo-Bar example: readers may switch themes."""
+        return self.company in ("", PLACEHOLDER_COMPANY) and (self.assets is None or self.placeholder_assets)
 
 
 def available_themes() -> list[str]:
@@ -729,10 +741,11 @@ def branding_from_values(company: str = "", assets_dir: str = "", theme: str = "
     if theme != DEFAULT_THEME and theme not in themes:
         fail(f"theme in {BRANDING_FILE} must be one of {', '.join(themes)}, not {theme!r}")
     assets = None
+    placeholder_assets = False
     raw = assets_dir.strip()
+    base = (ROOT if root is None else root).resolve()
     if company and raw:
         relative = PurePosixPath(raw)
-        base = (ROOT if root is None else root).resolve()
         path = (base / relative).resolve()
         if relative.is_absolute() or not path.is_relative_to(base) or path == base:
             fail(f"assets_dir in {BRANDING_FILE} must be a directory inside the repository, "
@@ -740,7 +753,11 @@ def branding_from_values(company: str = "", assets_dir: str = "", theme: str = "
         if not path.is_dir():
             fail(f"assets_dir in {BRANDING_FILE} is not a directory: {raw}")
         assets = path
-    return Branding(company=company, theme=theme, assets=assets)
+        # A theme.css of its own makes the example directory a real brand.
+        placeholder_assets = path == (base / PLACEHOLDER_ASSETS_DIR).resolve() and not (
+            path / BRAND_THEME_CSS
+        ).exists()
+    return Branding(company=company, theme=theme, assets=assets, placeholder_assets=placeholder_assets)
 
 
 def branding_from_file(path: Path | None = None, *, root: Path | None = None) -> Branding:
@@ -816,25 +833,74 @@ def rename_in_pages(tree: Path, site_name: str) -> None:
             path.write_text(text.replace(DEFAULT_SITE_NAME, site_name), encoding="utf-8")
 
 
+def scope_theme(css: str, theme: str) -> str:
+    """Rewrite a preset so it applies only while <html data-docs-theme="theme"> is set.
+
+    :root becomes html[data-docs-theme="theme"]; every other selector is
+    nested under the attribute, which also outranks extra.css. Presets are
+    flat lists of rules; anything else (at-rules, nesting) is refused.
+    """
+    scope = f'[{THEME_ATTRIBUTE}="{theme}"]'
+    text = CSS_COMMENT.sub("", css)
+    rules, position = [], 0
+    for match in CSS_RULE.finditer(text):
+        if text[position : match.start()].strip():
+            break
+        selectors = []
+        for selector in match.group(1).split(","):
+            selector = " ".join(selector.split())
+            selectors.append(f"html{scope}" if selector == ":root" else f"{scope} {selector}")
+        rules.append(",\n".join(selectors) + " {" + match.group(2).rstrip() + "\n}\n")
+        position = match.end()
+    if text[position:].strip() or "@" in text:
+        fail(f"theme {theme!r} in {THEMES_DIR} must be a flat list of CSS rules to be switchable")
+    return "".join(rules)
+
+
+def theme_switcher_css() -> str:
+    """Every preset, each scoped to its data-docs-theme value, for the header's theme menu."""
+    parts = []
+    for theme in available_themes():
+        css = scope_theme((ROOT / THEMES_DIR / f"{theme}.css").read_text(encoding="utf-8"), theme)
+        if css:
+            parts.append(f"/* Theme {theme!r}, while the reader has chosen it. */\n{css}")
+    return "\n".join(parts)
+
+
+def enable_theme_switcher(tree: Path, text: str, default: str) -> str:
+    """Copy the header's theme menu into tree and list the themes in mkdocs.yml's extra."""
+    partial = tree / THEME_SWITCHER_PARTIAL
+    partial.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / THEME_SWITCHER_PARTIAL, partial)
+    themes = [DEFAULT_THEME, *(theme for theme in available_themes() if theme != DEFAULT_THEME)]
+    # JSON is valid YAML: a double-quoted scalar and a flow sequence.
+    entries = f"  docs_theme: {json.dumps(default)}\n  docs_themes: {json.dumps(themes)}\n"
+    updated, count = re.subn(r"^extra:\n", lambda match: match.group(0) + entries, text, count=1, flags=re.MULTILINE)
+    return updated if count else text.rstrip("\n") + "\n\nextra:\n" + entries
+
+
 def apply_branding(tree: Path, branding: Branding | None = None) -> None:
     """Put the company name, logo, favicon, and colour theme into a staged tree.
 
     Edits only the staged copy: site_name, theme.logo, and theme.favicon in
     mkdocs.yml, the home page banner's name in older releases, the default
     name in the pages (except KEEP_DEFAULT_NAME), and one more
-    extra_css entry, docs-site/assets/brand/brand.css, which holds the theme
-    preset followed by the company's own theme.css, so the company has the
-    last word on every colour, font, and spacing.
+    extra_css entry, docs-site/assets/brand/brand.css. With a real brand it
+    holds the theme preset followed by the company's own theme.css, so the
+    company has the last word on every colour, font, and spacing. With no
+    brand or only the Foo-Bar placeholder it holds every preset, scoped, and
+    the header gets a theme menu that starts on the configured theme.
     """
     branding = branding_from_file() if branding is None else branding
-    if branding.is_default:
-        return
     config = tree / "mkdocs.yml"
     text = config.read_text(encoding="utf-8")
     output = tree / BRAND_OUTPUT_DIR
     output.mkdir(parents=True, exist_ok=True)
     stylesheet = []
-    if branding.theme != DEFAULT_THEME:
+    if branding.is_placeholder:
+        stylesheet.append(theme_switcher_css())
+        text = enable_theme_switcher(tree, text, branding.theme)
+    elif branding.theme != DEFAULT_THEME:
         stylesheet.append((ROOT / THEMES_DIR / f"{branding.theme}.css").read_text(encoding="utf-8"))
     if branding.company:
         site_name = branding.company + SITE_NAME_SUFFIX

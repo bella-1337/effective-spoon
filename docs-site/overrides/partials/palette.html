@@ -1,0 +1,74 @@
+{#-
+  Header colour controls: the theme's light/dark toggle, copied unchanged from
+  zensical-ui's partials/palette.html (Zensical 0.1.1), followed by the theme
+  menu.
+
+  The menu appears only when the build lists themes in extra.docs_themes,
+  which scripts/commands/build_docs.py does when docs-site/branding.toml holds
+  no brand or only the Foo-Bar placeholder. A real brand keeps its one theme
+  and this file then renders the toggle alone. The build copies this file into
+  every version it stages, so older releases get the same menu.
+  Guide: docs/documentation-site.md#branding-and-themes
+-#}
+<form class="md-header__option" data-md-component="palette">
+  {% for option in config.theme.palette %}
+    {% set scheme  = option.scheme  | d("default", true) %}
+    {% set primary = option.primary | d("indigo", true) %}
+    {% set accent  = option.accent  | d("indigo", true) %}
+    <input class="md-option" data-md-color-media="{{ option.media }}" data-md-color-scheme="{{ scheme | replace(' ', '-') }}" data-md-color-primary="{{ primary | replace(' ', '-') }}" data-md-color-accent="{{ accent | replace(' ', '-') }}" {% if option.toggle %} aria-label="{{ option.toggle.name }}" {% else %} aria-hidden="true" {% endif %} type="radio" name="__palette" id="__palette_{{ loop.index0 }}">
+    {% if option.toggle %}
+      <label class="md-header__button md-icon" title="{{ option.toggle.name }}" for="__palette_{{ loop.index % loop.length }}" hidden>
+        {% include ".icons/" ~ option.toggle.icon ~ ".svg" %}
+      </label>
+    {% endif %}
+  {% endfor %}
+</form>
+{%- if config.extra.docs_themes %}
+{#- Apply the saved theme before the page below the header is drawn. -#}
+<script>
+  (function () {
+    var themes = {{ config.extra.docs_themes | tojson }};
+    var saved = __md_get("__docs_theme");
+    var theme = themes.indexOf(saved) >= 0 ? saved : {{ config.extra.docs_theme | tojson }};
+    document.documentElement.setAttribute("data-docs-theme", theme);
+  })();
+</script>
+<div class="md-header__option docs-theme-menu">
+  <div class="md-select">
+    <button type="button" class="md-header__button md-icon" title="Colour theme" aria-label="Colour theme">
+      {% include ".icons/material/palette-outline.svg" %}
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list" aria-label="Colour theme">
+        {% for theme in config.extra.docs_themes %}
+          <li class="md-select__item">
+            <button type="button" class="md-select__link docs-theme-menu__option" data-docs-theme-option="{{ theme }}" aria-pressed="false">
+              {{ theme | capitalize }}
+            </button>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    var root = document.documentElement;
+    var options = document.querySelectorAll("[data-docs-theme-option]");
+    function mark() {
+      var current = root.getAttribute("data-docs-theme");
+      options.forEach(function (option) {
+        option.setAttribute("aria-pressed", String(option.dataset.docsThemeOption === current));
+      });
+    }
+    options.forEach(function (option) {
+      option.addEventListener("click", function () {
+        root.setAttribute("data-docs-theme", option.dataset.docsThemeOption);
+        __md_set("__docs_theme", option.dataset.docsThemeOption);
+        mark();
+      });
+    });
+    mark();
+  })();
+</script>
+{%- endif %}

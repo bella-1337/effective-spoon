@@ -86,6 +86,29 @@ body {
   height: 1.6rem;
 }
 
+/* Theme menu beside the light/dark toggle (partials/palette.html), shown
+   only on sites without a real brand. The options are buttons, styled as the
+   theme's select links; the chosen one carries a check mark. */
+.docs-theme-menu .md-select__inner {
+  min-width: 8rem;
+}
+.docs-theme-menu__option {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.docs-theme-menu__option[aria-pressed="true"] {
+  color: var(--md-accent-fg-color);
+  font-weight: 700;
+}
+.docs-theme-menu__option[aria-pressed="true"]::after {
+  content: " \2713";
+}
+
 /* Announcement banners: dev reads as work in progress, local as a sandbox. */
 .md-banner {
   background:
