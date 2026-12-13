@@ -101,6 +101,15 @@ All notable changes to this stack are recorded here. The format follows
   decision. See [Feature requests](docs/reference-inference-stack.md#feature-requests)
   and `AGENTS.md`.
 
+### Fixed
+
+- The documentation site's home and Dev environment banners, their request-path
+  diagrams, and the local and deployment announcement banners now follow the
+  reader's theme. In light mode the hero band and diagram are light; the
+  glows, grid, buttons, and highlights take the chosen preset's accent and
+  header colours; and the `contrast` theme drops the hero's glows and
+  textures. The dev banner keeps its warning amber in every theme.
+
 ## [v0.11.0] - 2026-12-12
 
 ### Added
