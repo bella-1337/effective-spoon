@@ -5,8 +5,10 @@
 Follow [SKILL.md](SKILL.md) for every change to this stack.
 
 Before implementing a feature request, compare it with
-[BerriAI Inference Stack](https://github.com/BerriAI/inference-stack). Then ask
-the user which approach to implement, following
+[BerriAI Inference Stack](https://github.com/BerriAI/inference-stack). If the
+reference has no such capability, research the current best practice from
+primary sources (upstream documentation, OWASP, CIS, SRE guidance) instead.
+Then ask the user which approach to implement, following
 [Reference stack](docs/reference-inference-stack.md#feature-requests).
 
 Release only with `./scripts/maintenance.py release`, as in

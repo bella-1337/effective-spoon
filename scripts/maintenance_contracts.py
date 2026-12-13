@@ -96,6 +96,12 @@ from stack_contracts.observability import (
     alloy_openwebui_failures,
     _contains_url,
     grafana_notification_failures,
+    HOME_DASHBOARD_UID,
+    grafana_home_dashboard_failures,
+    status_panel_groups,
+    status_panel_services,
+    service_status_failures,
+    rendered_observability_failures,
 )
 from stack_contracts.edge import (
     _mentions,
@@ -208,6 +214,12 @@ __all__ = [
     "alloy_openwebui_failures",
     "_contains_url",
     "grafana_notification_failures",
+    "HOME_DASHBOARD_UID",
+    "grafana_home_dashboard_failures",
+    "status_panel_groups",
+    "status_panel_services",
+    "service_status_failures",
+    "rendered_observability_failures",
     "_mentions",
     "traefik_dynamic_config_failures",
     "EDGE_MIDDLEWARES",
@@ -428,6 +440,7 @@ def validate_repository_contracts(root: Path = ROOT) -> list[str]:
     failures.extend(grafana_folder_failures(root))
     failures.extend(alloy_openwebui_failures(root))
     failures.extend(grafana_notification_failures(root))
+    failures.extend(grafana_home_dashboard_failures(root))
 
     # The helpers' behaviour is covered by unit tests; the workflow bindings
     # below make sure the scripts actually use them.

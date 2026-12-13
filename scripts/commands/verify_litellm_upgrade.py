@@ -1277,13 +1277,42 @@ WHERE vector_store_id = 'sme-knowledge'
                 else:
                     self.fail_(f"observability: Grafana datasource '{datasource}' did not report healthy")
                     bad = True
-            dashboard_uids = ["litellm-stack", "litellm-cost", "litellm-admin", "litellm-team-cost"]
+            dashboard_uids = ["stack-health", "litellm-stack", "litellm-cost", "litellm-admin", "litellm-team-cost"]
             for uid in dashboard_uids:
                 _, data = self.request(f"{self.grafana_url}/api/dashboards/uid/{uid}", headers=headers)
                 if isinstance(data, dict) and isinstance(data.get("dashboard"), dict) and data["dashboard"].get("uid") == uid:
                     self.pass_(f"observability: Grafana dashboard '{uid}' is provisioned")
                 else:
                     self.fail_(f"observability: Grafana dashboard '{uid}' is not provisioned")
+                    bad = True
+            # Grafana answers the default home page with a redirect to
+            # /d/<uid>/<slug>; the slug comes from the "Stack health" title.
+            _, data = self.request(f"{self.grafana_url}/api/dashboards/home", headers=headers)
+            home = data if isinstance(data, dict) else {}
+            home_dashboard = home.get("dashboard") if isinstance(home.get("dashboard"), dict) else {}
+            if str(home.get("redirectUri", "")).endswith("/stack-health") or home_dashboard.get("title") == "Stack health":
+                self.pass_("observability: Grafana's home page is the Stack health dashboard")
+            else:
+                self.fail_("observability: Grafana's home page is not the Stack health dashboard")
+                bad = True
+            # The log alerts query Loki: a broken LogQL expression shows as rule
+            # health "error", not as a provisioning failure.
+            _, data = self.request(f"{self.grafana_url}/api/prometheus/grafana/api/v1/rules", headers=headers)
+            groups = data.get("data", {}).get("groups", []) if isinstance(data, dict) else []
+            rule_health = {
+                rule.get("uid"): rule.get("health")
+                for group in groups if isinstance(group, dict)
+                for rule in group.get("rules", []) if isinstance(rule, dict)
+            }
+            for uid in ("litellm-service-log-errors", "litellm-service-log-fatal", "litellm-prod-provider-error-rate"):
+                health = rule_health.get(uid)
+                if health in {"ok", "nodata"}:
+                    self.pass_(f"observability: Grafana alert rule '{uid}' evaluates ({health})")
+                elif health is None:
+                    self.fail_(f"observability: Grafana alert rule '{uid}' is not loaded")
+                    bad = True
+                else:
+                    self.fail_(f"observability: Grafana alert rule '{uid}' does not evaluate (health {health})")
                     bad = True
         else:
             self.fail_("observability: grafana (a core service) is not running; checking Prometheus directly")

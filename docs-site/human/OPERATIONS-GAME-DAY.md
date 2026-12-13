@@ -1,4 +1,4 @@
-<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 7770aaccb6de570b1e217d8ead22f611fb7518204bd0396893b55f76c24fa8ec -->
+<!-- human-version-of: OPERATIONS-GAME-DAY.md sha256: 4e3b43dfdfcac1065989390164e93518d45b7f2fc58b897847f3f64eefe4af08 -->
 
 # LiteLLM Operations Game Day
 
@@ -144,6 +144,8 @@ Coordinate with the notification recipient before you trigger alerts.
    - LiteLLM PostgreSQL is unavailable
    - LiteLLM host disk space is low
    - Complete database backup is stale
+   - <span class="profile profile-prod">prod</span> Production provider error rate is high
+   - Service is logging errors
 2. <span class="profile profile-prod">prod</span> Stop `litellm-prod`, wait beyond the rule's five-minute `for` duration, and
    confirm the production-unavailable notification is delivered:
 

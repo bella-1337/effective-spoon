@@ -12,6 +12,51 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- **Stack health**, a new Grafana home dashboard (`stack-health`): request
+  rate, provider error rate, latency, services down, error and fatal log
+  counts, the firing and pending alerts, error lines per service (each linked
+  to its logs in Explore), and a table of which dashboard answers which
+  question. Grafana opens it first
+  (`GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH`), so a first look no longer
+  starts in a detailed dashboard. See
+  [Stack health home dashboard](docs/observability.md#stack-health-home-dashboard).
+- Alerts on container logs in Loki (`grafana/alerting/stack-logs.yml`), so an
+  error that only reaches a log is no longer missed: **Service is logging
+  errors** (more than four `ERROR`-level lines in 10 minutes, sustained for 5
+  minutes) and **Service logged a critical or fatal error**, both warnings.
+  A new critical alert, **Production provider error rate is high**, fires
+  when more than 5% of `litellm-prod`'s provider calls fail for 10 minutes and
+  notifies Teams. Two known-benign line types (the egress proxy's health-probe
+  lines and cAdvisor's glog INFO lines) are excluded and stay in Loki; fixing
+  them at the source is listed under
+  [Planned improvements](docs/observability.md#planned-improvements). The
+  contracts require the new rules and the home dashboard, and
+  `upgrade verify --only observability` checks that Grafana's home page is
+  Stack health and that the new rules evaluate. See
+  [Alerting](docs/observability.md#alerting).
+  - Approach: the BerriAI Inference Stack (v0.4.2) collects no logs in Loki
+    and provisions no alert rules, so this follows best practice instead:
+    Grafana's [dashboard best practices](https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/best-practices/)
+    (an overview first, with drill-down links), the
+    [Loki alerting guide](https://grafana.com/docs/loki/latest/alert/)
+    (alert on log patterns that have no metric), and the
+    [Google SRE book, chapter 6](https://sre.google/sre-book/monitoring-distributed-systems/)
+    (page on symptoms, keep alerts actionable). The rules are Grafana-managed,
+    like every other rule in `grafana/alerting/`, rather than Loki ruler rules,
+    so there stays one place where rules are defined and evaluated.
+- Stack health is split into **User health** (gateway traffic, errors,
+  latency, and the services users depend on), **Admin health** (services
+  down, log errors, alerts, and the monitoring services), and a collapsed
+  **Log details** section. Service-status tiles show each long-running
+  Compose service as Healthy, Running, Unhealthy, or Not deployed, from
+  cAdvisor's container metrics and the existing scrapes and probes; the
+  contracts fail when a long-running service is missing from the tiles.
+  The "Where to look next" table links the host dashboard (Node Exporter
+  Full).
+  - Approach: the BerriAI Inference Stack (v0.4.2) shows no per-service
+    status, so this uses cAdvisor's standard `container_last_seen` and
+    `container_health_state` metrics rather than a new exporter.
+
 - A colour theme menu in the documentation site's header, beside the light
   and dark toggle, while `docs-site/branding.toml` holds no brand or only the
   Foo-Bar placeholders. Readers pick any colour preset; the menu starts on `theme` and remembers the choice in the
@@ -40,6 +85,21 @@ All notable changes to this stack are recorded here. The format follows
   what to ask the user for, the brand directory and `branding.toml`, which
   preset to start from, which Material variable paints what, a `theme.css`
   template, and fixing `theme-check` failures by adjusting shades.
+
+### Changed
+
+- cAdvisor reads Docker metadata through `alloy-docker-proxy`
+  (`--docker=tcp://alloy-docker-proxy:2375`, and the containerd socket from
+  the host root mount), so its metrics carry each container's Compose service
+  and health state on Docker Desktop as well. The proxy now allows the
+  read-only `/info` endpoint (`INFO=1`); it still refuses writes (`POST=0`).
+
+- The feature-request steps now say what to do when the BerriAI Inference
+  Stack has no such capability: research the current best practice from
+  primary sources (upstream documentation, OWASP, CIS, SRE guidance), cite
+  them when asking which approach to implement, and record them with the
+  decision. See [Feature requests](docs/reference-inference-stack.md#feature-requests)
+  and `AGENTS.md`.
 
 ## [v0.11.0] - 2026-12-12
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from maintenance_common import ENV_FILE_REMEDY, LOG, ROOT, ScriptError, file_logging
 from maintenance_contracts import (
     load_compose_config,
+    rendered_observability_failures,
     rendered_supply_chain_failures,
     validate_compose_contracts,
     validate_repository_contracts,
@@ -67,6 +68,7 @@ def main() -> int:
         failures = [
             *validate_contracts(config),
             *rendered_supply_chain_failures(config),
+            *rendered_observability_failures(config),
         ]
     except (OSError, ValueError, ScriptError) as error:
         LOG.error(f"ERROR: {error}")

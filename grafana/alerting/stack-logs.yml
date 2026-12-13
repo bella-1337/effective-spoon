@@ -1,0 +1,100 @@
+apiVersion: 1
+
+# Alerts on container log lines in Loki, so an error that only reaches a log is
+# not missed. Alloy sets the normalized `level` label (alloy/config.alloy).
+#
+# Both rules are warnings: visible in Grafana and on the Stack health home
+# dashboard, never sent to Microsoft Teams. Log errors are causes, not
+# user-facing symptoms; the gateway error-rate alert in stack-production.yml is
+# the critical one.
+#
+# Known-benign lines are excluded here and in the log panels of the Stack health
+# dashboard (grafana/dashboards/stack-health/). Keep the lists the same:
+# - "error:transaction-end-before-headers": xberg-egress-proxy (Squid) logs one
+#   per TCP health probe, every 10 seconds.
+# - Lines starting "I<MMDD> " or "W<MMDD> ": glog INFO and WARNING lines
+#   (cAdvisor) whose text contains "Error", which Alloy reads as level ERROR.
+# Fixing these at the source is a planned improvement; see
+# docs/observability.md#planned-improvements.
+groups:
+  - orgId: 1
+    name: litellm-stack-logs
+    folder: LiteLLM
+    interval: 1m
+    rules:
+      - uid: litellm-service-log-errors
+        title: Service is logging errors
+        condition: B
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              datasource: { type: loki, uid: loki }
+              editorMode: code
+              expr: >-
+                sum by (compose_service) (count_over_time({job="docker", level=~"ERROR|CRITICAL|FATAL|PANIC|EMERG"}
+                != "error:transaction-end-before-headers" !~ "^[IW][0-9]{4} " [10m]))
+              queryType: instant
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [4] }
+              refId: B
+        # No error lines at all is the healthy state.
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "{{ $labels.compose_service }} is logging errors"
+          description: "{{ $labels.compose_service }} logged {{ $values.A.Value }} error lines in the last 10 minutes, and has kept logging them for 5 minutes. Open the Stack health dashboard or query Loki in Explore: {compose_service=\"{{ $labels.compose_service }}\", level=\"ERROR\"}."
+          __dashboardUid__: stack-health
+          __panelId__: "8"
+        labels:
+          severity: warning
+          source: litellm-stack
+
+      - uid: litellm-service-log-fatal
+        title: Service logged a critical or fatal error
+        condition: B
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              datasource: { type: loki, uid: loki }
+              editorMode: code
+              expr: sum by (compose_service, level) (count_over_time({job="docker", level=~"CRITICAL|FATAL|PANIC|EMERG"} [5m]))
+              queryType: instant
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+              refId: B
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "{{ $labels.compose_service }} logged a {{ $labels.level }} line"
+          description: "{{ $labels.compose_service }} logged {{ $values.A.Value }} {{ $labels.level }} lines in the last 5 minutes. PostgreSQL also logs FATAL for refused logins and while it restarts. Query Loki in Explore: {compose_service=\"{{ $labels.compose_service }}\", level=\"{{ $labels.level }}\"}."
+          __dashboardUid__: stack-health
+          __panelId__: "10"
+        labels:
+          severity: warning
+          source: litellm-stack

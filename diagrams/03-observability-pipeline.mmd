@@ -17,7 +17,7 @@ flowchart TD
     PM[("Prometheus<br/>metrics source of truth")]:::database
     LK[("Loki<br/>container logs · span lines")]:::database
     PG[("LiteLLM PostgreSQL<br/>spend · audit · entities")]:::database
-    GF["Grafana<br/>folders: LiteLLM · Open WebUI<br/>dashboards · Explore · alert rules"]:::frontend
+    GF["Grafana<br/>folders: LiteLLM · Open WebUI<br/>home: Stack health<br/>dashboards · Explore · alert rules"]:::frontend
   end
   subgraph EX["External services — outside the stack"]
     CP["Grafana contact point<br/>email · chat · webhook"]:::external
@@ -27,6 +27,7 @@ flowchart TD
   TR ==> GF
   CT -.->|"Docker logs"| AL
   AL -->|"discover containers"| ADP
+  EXP -->|"cAdvisor: container state"| ADP
   LL -.->|"OTLP spans"| AL
   OW -.->|"OTLP metrics and spans"| AL
   AL -->|"remote write · job open-webui"| PM
