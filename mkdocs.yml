@@ -210,6 +210,7 @@ nav:
       - Upgrades and rollback: docs/upgrades-and-rollback.md
       - Operations game day: OPERATIONS-GAME-DAY.md
       - Branding and virtual keys: docs/branding-and-key-management.md
+      - Entra SSO and group sync: docs/entra-sso-and-scim.md
       - Branding assets: branding/README.md
   - Security and compliance:
       - Edge and abuse protection: docs/edge-and-abuse-protection.md

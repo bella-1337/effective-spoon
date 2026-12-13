@@ -177,6 +177,7 @@ uv run --no-project --with-requirements scripts/requirements.txt python3 -m unit
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json
 jq empty grafana/dashboards/litellm-cost/litellm-cost.json
 jq empty grafana/openwebui-dashboards/openwebui.json
+jq empty grafana/openwebui-dashboards/openwebui-spend.json
 ```
 
 Validate changed YAML with an installed YAML parser when available. When
