@@ -57,6 +57,35 @@ All notable changes to this stack are recorded here. The format follows
     status, so this uses cAdvisor's standard `container_last_seen` and
     `container_health_state` metrics rather than a new exporter.
 
+- A colour theme menu in the documentation site's header, beside the light
+  and dark toggle, while `docs-site/branding.toml` holds no brand or only the
+  Foo-Bar placeholders. Readers pick any colour preset; the menu starts on `theme` and remembers the choice in the
+  browser. A real company name or brand directory keeps its one theme and
+  shows no menu. Every version a build makes gets the menu, older releases
+  included. The BerriAI Inference Stack has no docs site or themes, so there
+  was nothing to compare. See
+  [Theme switcher](docs/documentation-site.md#theme-switcher).
+
+- Eight colour presets for the documentation site: `sky`, `teal`, `lime`,
+  `amber`, `rose`, `fuchsia`, `violet`, and `graphite`. Each sets the header, accent, and link colours for light and
+  dark mode, with links at WCAG AA contrast or better. A real brand selects
+  one with `theme` in `docs-site/branding.toml`; an unbranded site lists them
+  in its theme menu. `graphite` underlines its grey links. See
+  [Branding and themes](docs/documentation-site.md#branding-and-themes).
+
+- `./scripts/maintenance.py docs theme-check [CSS...]` judges the colours a
+  reader sees in light and dark mode against WCAG minimums (4.5:1 for links,
+  body text, and header text; 3:1 for the accent): every preset, and the
+  brand's `theme.css` on its preset, or the stylesheets given. The unit tests
+  run it over every preset. See
+  [Check colour contrast](docs/documentation-site.md#check-colour-contrast).
+
+- An agent guide,
+  [Match the documentation site to company colours](docs/company-colours.md):
+  what to ask the user for, the brand directory and `branding.toml`, which
+  preset to start from, which Material variable paints what, a `theme.css`
+  template, and fixing `theme-check` failures by adjusting shades.
+
 ### Changed
 
 - cAdvisor reads Docker metadata through `alloy-docker-proxy`

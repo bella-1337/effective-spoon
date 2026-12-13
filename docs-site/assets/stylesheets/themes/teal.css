@@ -1,0 +1,23 @@
+/* Theme "teal": deep ocean header, teal accent and links. */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #042f2e;
+  --md-primary-fg-color--light: #134e4a;
+  --md-primary-fg-color--dark: #021c1b;
+  --md-accent-fg-color: #0d9488;
+  --md-accent-fg-color--transparent: #0d94881a;
+  --md-typeset-a-color: #0f766e;
+  --docs-bg-line: #0f766e09;
+  --docs-bg-glow-1: #2dd4bf14;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 175;
+  --md-default-bg-color: #051412;
+  --md-primary-fg-color: #021c1b;
+  --md-primary-fg-color--light: #042f2e;
+  --md-accent-fg-color: #2dd4bf;
+  --md-accent-fg-color--transparent: #2dd4bf1a;
+  --md-typeset-a-color: #5eead4;
+  --docs-bg-line: #2dd4bf0a;
+  --docs-bg-glow-1: #0f766e2e;
+}

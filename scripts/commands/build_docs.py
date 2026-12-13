@@ -79,6 +79,11 @@ Commands:
   human-stamp PAGE...
       Record that the reader version of each PAGE (for example
       docs/getting-started.md) now matches the page's current text.
+  theme-check [CSS...]
+      Check colour contrast against WCAG minimums in light and dark mode:
+      links, body text, and header text at 4.5:1, the accent at 3:1. Without
+      CSS, check every preset and, when the brand directory in
+      docs-site/branding.toml has a theme.css, that file on its preset.
 
 Options for build, site, and versions:
   --repo-url URL        Repository for source and edit links
@@ -168,6 +173,31 @@ BRAND_FILES = {
 }
 BRAND_THEME_CSS = "theme.css"
 BRAND_STYLESHEET = "brand.css"
+# The repository's example brand. A site that carries only it (or no brand at
+# all) offers readers a theme switcher; a real brand keeps its one theme.
+PLACEHOLDER_COMPANY = "Foo-Bar"
+PLACEHOLDER_ASSETS_DIR = PurePosixPath("branding") / "foo-bar"
+# The header's light/dark toggle plus the theme menu, copied from the working
+# tree into every staged version so older releases get the switcher too.
+THEME_SWITCHER_PARTIAL = PurePosixPath("docs-site") / "overrides" / "partials" / "palette.html"
+THEME_ATTRIBUTE = "data-docs-theme"
+CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+CSS_RULE = re.compile(r"\s*([^{}]+?)\s*\{([^{}]*)\}")
+CSS_VARIABLE = re.compile(r"(--[\w-]+)\s*:\s*([^;]+?)\s*(?:;|$)")
+HEX_COLOUR = re.compile(r"^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+LIGHT_SELECTORS = {":root", '[data-md-color-scheme="default"]'}
+DARK_SELECTORS = {'[data-md-color-scheme="slate"]'}
+# Material's light page background, which extra.css keeps.
+MATERIAL_LIGHT_BACKGROUND = "#ffffff"
+# theme-check: (label, foreground variable, background variable, WCAG minimum).
+# 4.5:1 is WCAG AA for body text; 3:1 for the accent, which marks hover and
+# focus rather than carrying text on its own.
+THEME_CONTRAST_CHECKS = (
+    ("links", "--md-typeset-a-color", "--md-default-bg-color", 4.5),
+    ("body text", "--md-default-fg-color", "--md-default-bg-color", 4.5),
+    ("header text", "--md-primary-bg-color", "--md-primary-fg-color", 4.5),
+    ("accent", "--md-accent-fg-color", "--md-default-bg-color", 3.0),
+)
 HERO_EYEBROW = f'<span class="docs-hero__eyebrow">{DEFAULT_SITE_NAME}</span>'
 # Pages that name the default on purpose: the change history and the guide
 # that explains the branding. Every other page names the company's site.
@@ -695,10 +725,12 @@ class Branding:
     company: str  # empty: the site keeps its own name, logo, and favicon
     theme: str
     assets: Path | None  # resolved assets_dir; None without a company name
+    placeholder_assets: bool = False  # assets is the example brand directory, without a theme.css
 
     @property
-    def is_default(self) -> bool:
-        return not self.company and self.theme == DEFAULT_THEME
+    def is_placeholder(self) -> bool:
+        """No brand, or only the repository's Foo-Bar example: readers may switch themes."""
+        return self.company in ("", PLACEHOLDER_COMPANY) and (self.assets is None or self.placeholder_assets)
 
 
 def available_themes() -> list[str]:
@@ -729,10 +761,11 @@ def branding_from_values(company: str = "", assets_dir: str = "", theme: str = "
     if theme != DEFAULT_THEME and theme not in themes:
         fail(f"theme in {BRANDING_FILE} must be one of {', '.join(themes)}, not {theme!r}")
     assets = None
+    placeholder_assets = False
     raw = assets_dir.strip()
+    base = (ROOT if root is None else root).resolve()
     if company and raw:
         relative = PurePosixPath(raw)
-        base = (ROOT if root is None else root).resolve()
         path = (base / relative).resolve()
         if relative.is_absolute() or not path.is_relative_to(base) or path == base:
             fail(f"assets_dir in {BRANDING_FILE} must be a directory inside the repository, "
@@ -740,7 +773,11 @@ def branding_from_values(company: str = "", assets_dir: str = "", theme: str = "
         if not path.is_dir():
             fail(f"assets_dir in {BRANDING_FILE} is not a directory: {raw}")
         assets = path
-    return Branding(company=company, theme=theme, assets=assets)
+        # A theme.css of its own makes the example directory a real brand.
+        placeholder_assets = path == (base / PLACEHOLDER_ASSETS_DIR).resolve() and not (
+            path / BRAND_THEME_CSS
+        ).exists()
+    return Branding(company=company, theme=theme, assets=assets, placeholder_assets=placeholder_assets)
 
 
 def branding_from_file(path: Path | None = None, *, root: Path | None = None) -> Branding:
@@ -816,25 +853,201 @@ def rename_in_pages(tree: Path, site_name: str) -> None:
             path.write_text(text.replace(DEFAULT_SITE_NAME, site_name), encoding="utf-8")
 
 
+def scope_theme(css: str, theme: str) -> str:
+    """Rewrite a preset so it applies only while <html data-docs-theme="theme"> is set.
+
+    :root becomes html[data-docs-theme="theme"]; every other selector is
+    nested under the attribute, which also outranks extra.css. Presets are
+    flat lists of rules; anything else (at-rules, nesting) is refused.
+    """
+    scope = f'[{THEME_ATTRIBUTE}="{theme}"]'
+    text = CSS_COMMENT.sub("", css)
+    rules, position = [], 0
+    for match in CSS_RULE.finditer(text):
+        if text[position : match.start()].strip():
+            break
+        selectors = []
+        for selector in match.group(1).split(","):
+            selector = " ".join(selector.split())
+            selectors.append(f"html{scope}" if selector == ":root" else f"{scope} {selector}")
+        rules.append(",\n".join(selectors) + " {" + match.group(2).rstrip() + "\n}\n")
+        position = match.end()
+    if text[position:].strip() or "@" in text:
+        fail(f"theme {theme!r} in {THEMES_DIR} must be a flat list of CSS rules to be switchable")
+    return "".join(rules)
+
+
+def theme_switcher_css() -> str:
+    """Every preset, each scoped to its data-docs-theme value, for the header's theme menu."""
+    parts = []
+    for theme in available_themes():
+        css = scope_theme((ROOT / THEMES_DIR / f"{theme}.css").read_text(encoding="utf-8"), theme)
+        if css:
+            parts.append(f"/* Theme {theme!r}, while the reader has chosen it. */\n{css}")
+    return "\n".join(parts)
+
+
+def enable_theme_switcher(tree: Path, text: str, default: str) -> str:
+    """Copy the header's theme menu into tree and list the themes in mkdocs.yml's extra."""
+    partial = tree / THEME_SWITCHER_PARTIAL
+    partial.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / THEME_SWITCHER_PARTIAL, partial)
+    themes = [DEFAULT_THEME, *(theme for theme in available_themes() if theme != DEFAULT_THEME)]
+    # JSON is valid YAML: a double-quoted scalar and a flow sequence.
+    entries = f"  docs_theme: {json.dumps(default)}\n  docs_themes: {json.dumps(themes)}\n"
+    updated, count = re.subn(r"^extra:\n", lambda match: match.group(0) + entries, text, count=1, flags=re.MULTILINE)
+    return updated if count else text.rstrip("\n") + "\n\nextra:\n" + entries
+
+
+def theme_variables(css: str) -> tuple[dict[str, str], dict[str, str]]:
+    """The custom properties a stylesheet sets for light mode and for dark mode."""
+    light: dict[str, str] = {}
+    dark: dict[str, str] = {}
+    for match in CSS_RULE.finditer(CSS_COMMENT.sub("", css)):
+        selectors = {" ".join(s.split()).replace("'", '"') for s in match.group(1).split(",")}
+        values = dict(CSS_VARIABLE.findall(match.group(2)))
+        if selectors & LIGHT_SELECTORS:
+            light.update(values)
+        if selectors & DARK_SELECTORS:
+            dark.update(values)
+    return light, dark
+
+
+def theme_colours(*layers: str) -> dict[str, dict[str, str]]:
+    """The colour variables a reader sees with extra.css and then each layer loaded.
+
+    Light mode: extra.css, then each layer's light rules. Dark mode inherits
+    the light values set on :root, but the dark rules on <body> win over them:
+    extra.css's dark rules, then each layer's.
+    """
+    base_light, base_dark = theme_variables(
+        (ROOT / "docs-site" / "assets" / "stylesheets" / "extra.css").read_text(encoding="utf-8")
+    )
+    parsed = [theme_variables(css) for css in layers]
+    light = {"--md-default-bg-color": MATERIAL_LIGHT_BACKGROUND, **base_light}
+    for layer_light, _ in parsed:
+        light.update(layer_light)
+    dark = {**light, **base_dark}
+    for _, layer_dark in parsed:
+        dark.update(layer_dark)
+    return {"light": light, "dark": dark}
+
+
+def resolve_colour(value: str | None, variables: dict[str, str]) -> tuple[float, float, float, float] | None:
+    """A #hex value, following var(--name) references, as RGBA in 0..1; None when it is anything else."""
+    for _ in range(8):
+        if value is None:
+            return None
+        reference = re.fullmatch(r"var\(\s*(--[\w-]+)\s*\)", value.strip())
+        if not reference:
+            break
+        value = variables.get(reference.group(1))
+    match = HEX_COLOUR.match((value or "").strip())
+    if not match:
+        return None
+    digits = match.group(1)
+    if len(digits) in (3, 4):
+        digits = "".join(c * 2 for c in digits)
+    channels = [int(digits[i : i + 2], 16) / 255 for i in range(0, len(digits), 2)]
+    return (*channels[:3], channels[3] if len(channels) == 4 else 1.0)
+
+
+def contrast_ratio(foreground: tuple[float, ...], background: tuple[float, ...]) -> float:
+    """WCAG 2 contrast ratio, with a translucent foreground laid over the background."""
+    alpha = foreground[3]
+    mixed = [alpha * f + (1 - alpha) * b for f, b in zip(foreground[:3], background[:3])]
+
+    def luminance(rgb: list[float] | tuple[float, ...]) -> float:
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    high, low = sorted((luminance(mixed), luminance(background[:3])), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def theme_contrast(*layers: str) -> list[tuple[str, str, str, str, float | None, float]]:
+    """(mode, check, foreground, background, ratio, minimum) for every THEME_CONTRAST_CHECKS pair.
+
+    ratio is None when a colour is unset or not a #hex value, which the check
+    cannot judge; Material then supplies a default that meets the minimum.
+    """
+    results = []
+    for mode, variables in theme_colours(*layers).items():
+        for label, foreground_name, background_name, minimum in THEME_CONTRAST_CHECKS:
+            foreground = resolve_colour(variables.get(foreground_name), variables)
+            background = resolve_colour(variables.get(background_name), variables)
+            ratio = contrast_ratio(foreground, background) if foreground and background else None
+            results.append((
+                mode, label, variables.get(foreground_name, "unset"), variables.get(background_name, "unset"),
+                ratio, minimum,
+            ))
+    return results
+
+
+def theme_check_targets(paths: list[str]) -> list[tuple[str, list[str]]]:
+    """What theme-check judges: the given stylesheets, else every preset and the configured brand."""
+    if paths:
+        targets = []
+        for raw in paths:
+            path = Path(raw)
+            if path.is_symlink() or not path.is_file():
+                fail(f"{raw} must be a regular CSS file")
+            targets.append((raw, [path.read_text(encoding="utf-8")]))
+        return targets
+    targets = [
+        (f"preset {theme}", [(ROOT / THEMES_DIR / f"{theme}.css").read_text(encoding="utf-8")])
+        for theme in available_themes()
+    ]
+    branding = branding_from_file()
+    theme_css = brand_file(branding.assets, BRAND_THEME_CSS) if branding.assets is not None else None
+    if theme_css is not None:
+        layers = [(ROOT / THEMES_DIR / f"{branding.theme}.css").read_text(encoding="utf-8")]
+        layers.append(theme_css.read_text(encoding="utf-8"))
+        name = theme_css.relative_to(ROOT.resolve()).as_posix() if theme_css.is_relative_to(ROOT.resolve()) else str(theme_css)
+        targets.append((f"brand {name} on preset {branding.theme}", layers))
+    return targets
+
+
+def theme_check(args: argparse.Namespace) -> None:
+    failures = 0
+    for name, layers in theme_check_targets(args.css):
+        LOG.info(name)
+        for mode, label, foreground, background, ratio, minimum in theme_contrast(*layers):
+            if ratio is None:
+                if "unset" in (foreground, background):
+                    continue  # Material's own default, which meets the minimum
+                LOG.info(f"  SKIP {mode:5} {label}: {foreground} on {background} is not a #hex pair")
+                continue
+            verdict = "PASS" if ratio >= minimum else "FAIL"
+            failures += verdict == "FAIL"
+            LOG.info(f"  {verdict} {mode:5} {label}: {foreground} on {background} is {ratio:.1f}:1 (needs {minimum}:1)")
+    if failures:
+        fail(f"{failures} colour pair(s) are below the WCAG contrast minimum")
+    LOG.info("PASS: every checked colour pair meets its WCAG contrast minimum")
+
+
 def apply_branding(tree: Path, branding: Branding | None = None) -> None:
     """Put the company name, logo, favicon, and colour theme into a staged tree.
 
     Edits only the staged copy: site_name, theme.logo, and theme.favicon in
     mkdocs.yml, the home page banner's name in older releases, the default
     name in the pages (except KEEP_DEFAULT_NAME), and one more
-    extra_css entry, docs-site/assets/brand/brand.css, which holds the theme
-    preset followed by the company's own theme.css, so the company has the
-    last word on every colour, font, and spacing.
+    extra_css entry, docs-site/assets/brand/brand.css. With a real brand it
+    holds the theme preset followed by the company's own theme.css, so the
+    company has the last word on every colour, font, and spacing. With no
+    brand or only the Foo-Bar placeholder it holds every preset, scoped, and
+    the header gets a theme menu that starts on the configured theme.
     """
     branding = branding_from_file() if branding is None else branding
-    if branding.is_default:
-        return
     config = tree / "mkdocs.yml"
     text = config.read_text(encoding="utf-8")
     output = tree / BRAND_OUTPUT_DIR
     output.mkdir(parents=True, exist_ok=True)
     stylesheet = []
-    if branding.theme != DEFAULT_THEME:
+    if branding.is_placeholder:
+        stylesheet.append(theme_switcher_css())
+        text = enable_theme_switcher(tree, text, branding.theme)
+    elif branding.theme != DEFAULT_THEME:
         stylesheet.append((ROOT / THEMES_DIR / f"{branding.theme}.css").read_text(encoding="utf-8"))
     if branding.company:
         site_name = branding.company + SITE_NAME_SUFFIX
@@ -1345,6 +1558,7 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("stage", add_help=False).add_argument("--output", required=True)
     commands.add_parser("human-status", add_help=False)
     commands.add_parser("human-stamp", add_help=False).add_argument("pages", nargs="+")
+    commands.add_parser("theme-check", add_help=False).add_argument("css", nargs="*")
     return root
 
 
@@ -1368,6 +1582,7 @@ def main() -> None:
         "stage": stage_command,
         "human-status": human_status,
         "human-stamp": human_stamp_command,
+        "theme-check": theme_check,
     }
     handlers[args.command](args)
 

@@ -358,7 +358,7 @@ theme = "slate"
 | --- | --- |
 | `company_name` | The site is named `<name> AI Gateway` in the header, browser tab, home page banner, and every page that names the product. Empty: the site keeps the name **Sovereign LLM Gateway** and ignores `assets_dir`. |
 | `assets_dir` | The brand directory, inside the repository and relative to its root: `logo`, `logo-dark`, and `favicon` images and an optional `theme.css`, described below. It must be committed, because CI and the image build read it from the repository. |
-| `theme` | The colour theme: `slate` (default), `indigo`, `emerald`, or `contrast`. |
+| `theme` | The colour theme: `slate` (default), `indigo`, `sky`, `teal`, `emerald`, `lime`, `amber`, `rose`, `fuchsia`, `violet`, `graphite`, or `contrast`. Without a real brand it is the theme readers start on; see [Theme switcher](#theme-switcher). |
 
 Keep `company_name` and `assets_dir` the same as `BRAND_COMPANY_NAME` and
 `BRAND_ASSETS_DIR` in `.env`, which brand the gateways and Open WebUI.
@@ -381,7 +381,8 @@ all three images.
 A theme sets the
 [Material colour variables](https://squidfunk.github.io/mkdocs-material/setup/changing-the-colors/#custom-colors)
 for light and dark mode. Start `theme.css` from one of the presets in
-`docs-site/assets/stylesheets/themes/` and change what you need, for example:
+`docs-site/assets/stylesheets/themes/` and change what you need, then run
+[`theme-check`](#check-colour-contrast). For example:
 
 ```css
 :root,
@@ -422,11 +423,58 @@ and an `assets_dir` outside the repository. The image's build context
 the image build reads the same files as CI. Repository tests fail when the
 image or a CI job gets branding from anywhere else.
 
+### Theme switcher
+
+A site without a real brand lets readers pick the colour theme. Its header
+then has a palette menu beside the light and dark toggle, listing every
+preset. The menu starts on `theme` and remembers the reader's choice in the
+browser's local storage, as the light and dark toggle does.
+
+The site has no real brand when `docs-site/branding.toml` holds only the
+repository's placeholders:
+
+- `company_name` is empty or `Foo-Bar`, and
+- `assets_dir` is empty or `branding/foo-bar` without a `theme.css`.
+
+Any other name or brand directory, or a `theme.css` added to
+`branding/foo-bar`, is a real brand. Its site shows the one `theme` with
+`theme.css` on top and has no menu, so readers always see the company's
+colours.
+
+How it works: for a site without a real brand, `brand.css` holds every
+preset with each rule scoped to `html[data-docs-theme="<name>"]`, and the
+build lists the themes in `extra.docs_themes` and `extra.docs_theme` of the
+staged `mkdocs.yml`. `docs-site/overrides/partials/palette.html` is the
+theme's own light and dark toggle followed by the menu, which it draws only
+when `extra.docs_themes` is set. Its script sets `data-docs-theme` on the
+page before the content below the header is drawn. The build copies that
+partial into every version it stages, so older releases get the menu too. A
+preset must stay a flat list of CSS rules, without `@` rules or nesting, so
+the build can scope it; the build fails otherwise.
+
+### Check colour contrast
+
+```sh
+./scripts/maintenance.py docs theme-check                          # every preset and the brand's theme.css
+./scripts/maintenance.py docs theme-check branding/acme/theme.css  # one stylesheet on the default look
+```
+
+`theme-check` works out the colours a reader sees in light and dark mode,
+with `extra.css`, the preset, and the brand's `theme.css` loaded in that
+order, and judges them against WCAG minimums: links, body text, and header
+text need 4.5:1, the accent 3:1. It fails on any pair below its minimum. It
+judges `#hex` values and `var(--name)` references to them, and skips other
+colour syntax. The unit tests run it over every preset.
+
+To give the site a company's colours, an agent follows
+[Match the documentation site to company colours](company-colours.md).
+
 To try another look, edit `docs-site/branding.toml` and preview it with
 `./scripts/maintenance.py docs serve`; commit the change to publish it.
 
 To add a preset, put `<name>.css` in `docs-site/assets/stylesheets/themes/`
-and list it in the table above.
+and list it in the table above. The theme switcher lists it on its own,
+and `theme-check` must pass for it.
 
 ## Publishing
 
