@@ -358,7 +358,7 @@ theme = "slate"
 | --- | --- |
 | `company_name` | The site is named `<name> AI Gateway` in the header, browser tab, home page banner, and every page that names the product. Empty: the site keeps the name **Sovereign LLM Gateway** and ignores `assets_dir`. |
 | `assets_dir` | The brand directory, inside the repository and relative to its root: `logo`, `logo-dark`, and `favicon` images and an optional `theme.css`, described below. It must be committed, because CI and the image build read it from the repository. |
-| `theme` | The colour theme: `slate` (default), `indigo`, `emerald`, or `contrast`. Without a real brand it is the theme readers start on; see [Theme switcher](#theme-switcher). |
+| `theme` | The colour theme: `slate` (default), `indigo`, `emerald`, `teal`, `violet`, `rose`, `amber`, or `contrast`. Without a real brand it is the theme readers start on; see [Theme switcher](#theme-switcher). |
 
 Keep `company_name` and `assets_dir` the same as `BRAND_COMPANY_NAME` and
 `BRAND_ASSETS_DIR` in `.env`, which brand the gateways and Open WebUI.
