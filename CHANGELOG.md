@@ -88,6 +88,13 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- Open WebUI's spend per person is now its own Grafana dashboard, **Open
+  WebUI Spend per Person** (`openwebui-spend`, last 7 days by default), in the
+  **Open WebUI** folder, instead of a row at the bottom of the **Open WebUI**
+  dashboard. The panels and queries are unchanged; the two dashboards link to
+  each other. See
+  [Observability](docs/observability.md#optional-open-webui-profile).
+
 - cAdvisor reads Docker metadata through `alloy-docker-proxy`
   (`--docker=tcp://alloy-docker-proxy:2375`, and the containerd socket from
   the host root mount), so its metrics carry each container's Compose service

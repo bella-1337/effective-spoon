@@ -99,10 +99,15 @@ Open WebUI also sends OpenTelemetry to Alloy (`alloy:4317`):
 Grafana shows these in the **Open WebUI** folder: the **Open WebUI** dashboard
 (health, users, request rate, 5xx share, latency, in-flight requests, memory,
 CPU, database connections, request spans, and warnings from `openwebui` and
-`openwebui-xberg`) and the **Open WebUI is not ready** alert. The dashboard's
-**Spend per person** row reads `LiteLLM_SpendLogs` on the **LiteLLM PG (prod)**
+`openwebui-xberg`), the **Open WebUI Spend per Person** dashboard, and the
+**Open WebUI is not ready** alert. Each dashboard links to the other.
+
+**Open WebUI Spend per Person**
+(`grafana/openwebui-dashboards/openwebui-spend.json`, UID `openwebui-spend`,
+last 7 days by default) reads `LiteLLM_SpendLogs` on the **LiteLLM PG (prod)**
 data source and groups gateway spend, requests, and tokens by `end_user`, the
-signed-in user's email. People need no LiteLLM account to appear there. The row
+signed-in user's email: totals, the top ten people's spend over time, and a
+table of each person. People need no LiteLLM account to appear there. It
 counts every request that names a LiteLLM customer, so a client that sets one
 some other way appears there too.
 
@@ -187,7 +192,7 @@ For example, show all span lines, or the spans of one trace:
 These span lines are searchable logs, not a trace store: Grafana shows no trace
 waterfall or service map for them.
 
-Grafana provisions six dashboards in the **LiteLLM** folder, and one in the
+Grafana provisions six dashboards in the **LiteLLM** folder, and two in the
 **Open WebUI** folder (see [Optional Open WebUI profile](#optional-open-webui-profile)):
 
 - **Stack health**, Grafana's home page; see
