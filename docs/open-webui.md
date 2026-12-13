@@ -85,6 +85,9 @@ LiteLLM attributes and logs the request.
 - **Per-person budgets.** Create a LiteLLM customer with the person's email
   and a budget (`POST /customer/new` or the admin UI). That budget applies to
   their Open WebUI requests on top of the key's.
+- **LiteLLM teams do not apply.** Every chat counts against Open WebUI's key,
+  so the teams that [Microsoft Entra SSO and group sync](entra-sso-and-scim.md)
+  creates do not limit Open WebUI.
 - **No LiteLLM accounts.** The `internal_user` mapping records the ID on the
   request. It does not create a LiteLLM internal user, so LiteLLM's per-user
   budgets apply only if an administrator creates a user with that same ID.

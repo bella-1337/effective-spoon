@@ -12,6 +12,15 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- [Microsoft Entra SSO and group sync](docs/entra-sso-and-scim.md), a guide
+  for deployments with a LiteLLM Enterprise licence on a host reachable only
+  over VPN: Entra sign-in to the admin UI, and LiteLLM users and teams kept in
+  step with Entra groups through SCIM, delivered by the Microsoft Entra
+  on-premises provisioning agent so nothing is opened to the internet. It
+  covers existing users at the switch, what each Entra change does in LiteLLM,
+  why teams do not limit Open WebUI, and the settings `litellm-prod` would
+  need. The stack does not configure SSO or SCIM itself.
+
 - **Stack health**, a new Grafana home dashboard (`stack-health`): request
   rate, provider error rate, latency, services down, error and fatal log
   counts, the firing and pending alerts, error lines per service (each linked
