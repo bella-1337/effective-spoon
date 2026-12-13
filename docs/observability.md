@@ -13,7 +13,8 @@ set; they run without a profile. Prometheus holds metrics. Alloy sends
 stdout/stderr from every Compose service to Loki, and receives the gateways'
 standards-based OpenTelemetry spans on `alloy:4317` and writes each span to
 Loki as one log line. Grafana shows all three and evaluates the alert rules.
-Grafana is the stack's dashboard UI.
+Grafana is the stack's dashboard UI; its home page is the
+[Stack health](#stack-health-home-dashboard) dashboard.
 
 | Telemetry | Where it goes |
 | --- | --- |
@@ -185,9 +186,11 @@ For example, show all span lines, or the spans of one trace:
 These span lines are searchable logs, not a trace store: Grafana shows no trace
 waterfall or service map for them.
 
-Grafana provisions five dashboards in the **LiteLLM** folder, and one in the
+Grafana provisions six dashboards in the **LiteLLM** folder, and one in the
 **Open WebUI** folder (see [Optional Open WebUI profile](#optional-open-webui-profile)):
 
+- **Stack health**, Grafana's home page; see
+  [Stack health home dashboard](#stack-health-home-dashboard).
 - **LiteLLM Management Summary** for executive usage, cost, reliability,
   governance, and directional ROI. It displays both successful-request and
   distinct-successful-session contributions plus the active `.env` assumptions.
@@ -216,13 +219,67 @@ Grafana is the stack's dashboard UI. Grafana sign-up
 OSS cannot restrict data sources or dashboards per user, so keep Grafana access
 limited to operators.
 
+### Stack health home dashboard
+
+**Stack health** (`grafana/dashboards/stack-health/stack-health.json`, UID
+`stack-health`) is the page Grafana opens first
+(`GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH`; a user's own home-dashboard
+preference still wins). It answers *is anything broken right now*, and links
+to the detailed dashboards for the next question. It follows Grafana's
+[dashboard best practices](https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/best-practices/):
+an overview first, with drill-down links.
+
+| Panel | Shows |
+| --- | --- |
+| Gateway requests / min, Provider error rate (10m), Latency p95 | Request rate, provider error share, and 95th percentile latency per gateway |
+| Services down | Scrape targets and blackbox probes failing now that answered in the last 24 hours, so a profile that is not running does not count |
+| Error log lines, Critical or fatal log lines | Container log lines at those levels in the selected time range |
+| Firing and pending alerts | Every alert rule that is firing, pending, or failing to evaluate |
+| Error log lines by service | Error lines per Compose service; click a service to open its error lines in Explore |
+| Error log lines over time, Latest error lines | When each service logged errors, and the newest lines prefixed with their service, repeated lines folded |
+| Where to look next | Which dashboard answers which question |
+
+The log panels leave out the same known-benign lines as the log alerts (see
+[Alerting](#alerting)).
+
 ### Alerting
 
 `grafana/alerting/` is the single source of the stack's alert rules. Grafana
-provisions every rule from it and evaluates them against Prometheus; Grafana
-is the only place the rules are evaluated. Change a rule only in
-`grafana/alerting/`. Rules carry a `severity` label: `critical`, `warning`, or
-`info`.
+provisions every rule from it and evaluates PromQL rules against Prometheus
+and LogQL rules against Loki; Grafana is the only place the rules are
+evaluated. Change a rule only in `grafana/alerting/`. Rules carry a `severity`
+label: `critical`, `warning`, or `info`. The rules in the table below link to
+their panel on the Stack health dashboard.
+
+Errors that appear only in a container log are covered by the log rules in
+`grafana/alerting/stack-logs.yml` (group `litellm-stack-logs`). They count
+lines by Alloy's `level` label:
+
+| Rule | Fires when | Severity |
+| --- | --- | --- |
+| Service is logging errors | A Compose service logs more than four lines at level `ERROR` or above in 10 minutes, and keeps doing so for 5 minutes | `warning` |
+| Service logged a critical or fatal error | Any line at level `CRITICAL`, `FATAL`, `PANIC`, or `EMERG` in the last 5 minutes | `warning` |
+| Production provider error rate is high (`stack-production.yml`) | More than 5% of model provider calls through `litellm-prod` fail over 10 minutes, with at least 20 calls, for 10 minutes | `critical` |
+
+The log rules are warnings: they are visible in Grafana and on the home
+dashboard, and do not notify Teams. Log errors are causes; the provider error
+rate is the user-facing symptom, so it is the critical one, following the
+[Google SRE guidance](https://sre.google/sre-book/monitoring-distributed-systems/)
+to page on symptoms. A single error line raises no alert, but it shows on the
+home dashboard. PostgreSQL also logs `FATAL` for a refused login and while it
+restarts.
+
+The log rules and the home dashboard's log panels leave out two known-benign
+line types; keep the lists in `stack-logs.yml` and the dashboard the same:
+
+- `error:transaction-end-before-headers` from `xberg-egress-proxy` (Squid),
+  logged for each TCP health probe, every 10 seconds;
+- glog `INFO` and `WARNING` lines (cAdvisor), which start with `I` or `W` and
+  the date (`I1213 `), and which Alloy reads as `ERROR` when their text
+  contains "Error".
+
+The lines stay in Loki. Fixing them at the source is a
+[planned improvement](#planned-improvements).
 
 ### Microsoft Teams notifications
 
@@ -319,3 +376,18 @@ Use each observability store for its intended telemetry:
   source of truth.
 - **LiteLLM PostgreSQL** remains the system of record for spend and identity
   data; Grafana reads it through `grafana_ro`.
+
+## Planned improvements
+
+These observability changes are proposed but not yet implemented:
+
+- **Cut log noise at the source.** Once the log alerts have run for a while,
+  fix or reclassify the lines they show to be harmless, then remove their
+  exclusions from `grafana/alerting/stack-logs.yml` and the Stack health
+  dashboard. Known today: give `xberg-egress-proxy` a health check that sends a
+  complete request, so Squid stops logging
+  `error:transaction-end-before-headers`, and parse the glog severity prefix
+  (`I`, `W`, `E`, `F` and the date) in `alloy/config.alloy` before the generic
+  level match, so cAdvisor's INFO lines keep level `INFO`. Drop or downgrade a
+  line in Alloy only when it is understood: a dropped line cannot be searched
+  later.

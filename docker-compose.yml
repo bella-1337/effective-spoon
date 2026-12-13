@@ -1038,6 +1038,9 @@ services:
       GF_SECURITY_SECRET_KEY: ${GRAFANA_SECURITY_SECRET_KEY:?Set GRAFANA_SECURITY_SECRET_KEY in .env}
       GF_SERVER_ROOT_URL: https://${GRAFANA_HOST:?Set GRAFANA_HOST in .env}
       GF_USERS_ALLOW_SIGN_UP: "${GRAFANA_ALLOW_SIGN_UP:-false}"
+      # The Stack health dashboard is everyone's home page (a user's own
+      # home-dashboard preference still wins).
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/stack-health/stack-health.json
       GRAFANA_DATABASE_USER: ${GRAFANA_DATABASE_USER:-grafana_ro}
       GRAFANA_DATABASE_PASSWORD: ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
       # Optional Microsoft Teams Workflows URL; critical alerts notify it.

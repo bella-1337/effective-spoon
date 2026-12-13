@@ -10,6 +10,50 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Stack health**, a new Grafana home dashboard (`stack-health`): request
+  rate, provider error rate, latency, services down, error and fatal log
+  counts, the firing and pending alerts, error lines per service (each linked
+  to its logs in Explore), and a table of which dashboard answers which
+  question. Grafana opens it first
+  (`GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH`), so a first look no longer
+  starts in a detailed dashboard. See
+  [Stack health home dashboard](docs/observability.md#stack-health-home-dashboard).
+- Alerts on container logs in Loki (`grafana/alerting/stack-logs.yml`), so an
+  error that only reaches a log is no longer missed: **Service is logging
+  errors** (more than four `ERROR`-level lines in 10 minutes, sustained for 5
+  minutes) and **Service logged a critical or fatal error**, both warnings.
+  A new critical alert, **Production provider error rate is high**, fires
+  when more than 5% of `litellm-prod`'s provider calls fail for 10 minutes and
+  notifies Teams. Two known-benign line types (the egress proxy's health-probe
+  lines and cAdvisor's glog INFO lines) are excluded and stay in Loki; fixing
+  them at the source is listed under
+  [Planned improvements](docs/observability.md#planned-improvements). The
+  contracts require the new rules and the home dashboard, and
+  `upgrade verify --only observability` checks that Grafana's home page is
+  Stack health and that the new rules evaluate. See
+  [Alerting](docs/observability.md#alerting).
+  - Approach: the BerriAI Inference Stack (v0.4.2) collects no logs in Loki
+    and provisions no alert rules, so this follows best practice instead:
+    Grafana's [dashboard best practices](https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/best-practices/)
+    (an overview first, with drill-down links), the
+    [Loki alerting guide](https://grafana.com/docs/loki/latest/alert/)
+    (alert on log patterns that have no metric), and the
+    [Google SRE book, chapter 6](https://sre.google/sre-book/monitoring-distributed-systems/)
+    (page on symptoms, keep alerts actionable). The rules are Grafana-managed,
+    like every other rule in `grafana/alerting/`, rather than Loki ruler rules,
+    so there stays one place where rules are defined and evaluated.
+
+### Changed
+
+- The feature-request steps now say what to do when the BerriAI Inference
+  Stack has no such capability: research the current best practice from
+  primary sources (upstream documentation, OWASP, CIS, SRE guidance), cite
+  them when asking which approach to implement, and record them with the
+  decision. See [Feature requests](docs/reference-inference-stack.md#feature-requests)
+  and `AGENTS.md`.
+
 ## [v0.11.0] - 2026-12-12
 
 ### Added

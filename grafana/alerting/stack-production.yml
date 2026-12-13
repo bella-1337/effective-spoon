@@ -32,6 +32,45 @@ groups:
           severity: critical
           source: litellm-stack
 
+      # A user-facing symptom: model provider calls through the production
+      # gateway are failing. It needs at least 20 calls in 10 minutes, so one
+      # failed call on a quiet gateway does not alert.
+      - uid: litellm-prod-provider-error-rate
+        title: Production provider error rate is high
+        condition: A
+        data:
+          - refId: A
+            datasourceUid: prom
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              datasource: { type: prometheus, uid: prom }
+              editorMode: code
+              expr: >-
+                (
+                  sum by (job) (increase(litellm_deployment_failure_responses_total{job="litellm-prod"}[10m]))
+                  / sum by (job) (increase(litellm_deployment_total_requests_total{job="litellm-prod"}[10m]))
+                  > bool 0.05
+                )
+                and on (job)
+                (sum by (job) (increase(litellm_deployment_total_requests_total{job="litellm-prod"}[10m])) >= 20)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+        # No series means too little traffic to judge.
+        noDataState: OK
+        execErrState: Alerting
+        for: 10m
+        annotations:
+          summary: "Production provider error rate is above 5%"
+          description: "More than 5% of model provider calls through litellm-prod failed over 10 minutes. Open the Stack health dashboard, then LiteLLM Stack (deployment health) and LiteLLM Admin Overview (recent provider errors)."
+          __dashboardUid__: stack-health
+          __panelId__: "2"
+        labels:
+          severity: critical
+          source: litellm-stack
+
       - uid: litellm-postgres-unavailable
         title: LiteLLM PostgreSQL is unavailable
         condition: A

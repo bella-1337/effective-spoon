@@ -960,6 +960,33 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         self.assertTrue(any("openwebui.yml must use the Open WebUI folder, not LiteLLM" in failure for failure in failures), failures)
         self.assertTrue(any("outside the LiteLLM provider's path" in failure for failure in failures), failures)
 
+    def test_grafana_home_dashboard_is_the_provisioned_stack_health(self) -> None:
+        self.assertEqual(contracts.grafana_home_dashboard_failures(self.REPO), [])
+        home = "grafana/dashboards/stack-health/stack-health.json"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ("docker-compose.yml", home):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text((self.REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+            self._replace(root / home, '"uid": "stack-health"', '"uid": "other"')
+            failures = contracts.grafana_home_dashboard_failures(root)
+            self.assertTrue(any("must be the stack-health dashboard" in failure for failure in failures), failures)
+            self._replace(
+                root / "docker-compose.yml",
+                "/etc/grafana/provisioning/dashboards/stack-health/stack-health.json",
+                "/etc/grafana/provisioning/dashboards/../stack-health.json",
+            )
+            failures = contracts.grafana_home_dashboard_failures(root)
+            self.assertTrue(any("is not a file in grafana/dashboards/" in failure for failure in failures), failures)
+            self._replace(
+                root / "docker-compose.yml",
+                "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/../stack-health.json",
+                "",
+            )
+            failures = contracts.grafana_home_dashboard_failures(root)
+        self.assertTrue(any("GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH" in failure for failure in failures), failures)
+
     def test_grafana_teams_channel_stays_env_only_and_critical_only(self) -> None:
         self.assertEqual(contracts.grafana_notification_failures(self.REPO), [])
         with tempfile.TemporaryDirectory() as directory:

@@ -5,6 +5,7 @@ sequenceDiagram
   participant G as grafana/alerting<br/>rule files
   participant GF as Grafana
   participant P as Prometheus
+  participant L as Loki
   participant TM as Microsoft Teams<br/>channel
   actor OP as Operator
 
@@ -15,12 +16,14 @@ sequenceDiagram
   loop every minute
     GF->>P: evaluate each PromQL rule
     P-->>GF: result
+    GF->>L: evaluate each LogQL rule<br/>(error lines per service)
+    L-->>GF: result
     alt condition held for the full 'for' duration
       alt severity=critical and GRAFANA_TEAMS_WEBHOOK_URL set
         GF-)TM: Teams message, firing and resolved
         TM-)OP: operator notified
       else warning, info, or no Teams URL
-        Note over GF: visible in Grafana only
+        Note over GF: visible in Grafana and on<br/>the Stack health home dashboard
       end
     else condition not held
       Note over GF: no alert

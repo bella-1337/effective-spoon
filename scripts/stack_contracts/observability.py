@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,9 @@ EXPECTED_ALERT_UIDS = {
     "litellm-postgres-unavailable",
     "litellm-host-disk-low",
     "litellm-backup-stale",
+    "litellm-prod-provider-error-rate",
+    "litellm-service-log-errors",
+    "litellm-service-log-fatal",
 }
 
 
@@ -72,6 +76,33 @@ def grafana_folder_failures(root: Path) -> list[str]:
                     f"Grafana alert groups in {path.name} must use the {expected} folder, not {folder}"
                 )
     return failures
+
+
+HOME_DASHBOARD_UID = "stack-health"
+GRAFANA_DASHBOARD_MOUNT = "/etc/grafana/provisioning/dashboards/"
+
+
+def grafana_home_dashboard_failures(root: Path) -> list[str]:
+    """Keep the provisioned Stack health dashboard as Grafana's home page."""
+    compose = stack_yaml.mapping(stack_yaml.load(root / "docker-compose.yml"))
+    grafana = stack_yaml.mapping(stack_yaml.mapping(compose.get("services")).get("grafana"))
+    path = stack_yaml.mapping(grafana.get("environment")).get("GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH")
+    if not isinstance(path, str) or not path.startswith(GRAFANA_DASHBOARD_MOUNT):
+        return [
+            "Grafana must set GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH to a dashboard under "
+            f"{GRAFANA_DASHBOARD_MOUNT} (grafana/dashboards/)"
+        ]
+    relative = path[len(GRAFANA_DASHBOARD_MOUNT):]
+    source = root / "grafana" / "dashboards" / relative
+    if ".." in Path(relative).parts or not source.is_file() or source.is_symlink():
+        return [f"Grafana's home dashboard {path} is not a file in grafana/dashboards/"]
+    try:
+        uid = json.loads(source.read_text(encoding="utf-8")).get("uid")
+    except (json.JSONDecodeError, AttributeError):
+        return [f"Grafana's home dashboard grafana/dashboards/{relative} is not a JSON object"]
+    if uid != HOME_DASHBOARD_UID:
+        return [f"Grafana's home dashboard must be the {HOME_DASHBOARD_UID} dashboard, not {uid}"]
+    return []
 
 
 def alloy_openwebui_failures(root: Path) -> list[str]:

@@ -23,18 +23,28 @@ the work:
    (`compose/litellm/config.yaml`), its callbacks
    (`charts/inference-stack/files/`), the launcher (`launcher/`), and the
    Compose and Helm files. Note the release or commit you checked.
-2. **Check it against this stack.** Compare the reference approach with the
+2. **Look for best practices when the reference has none.** When the reference
+   has no such capability, or only a partial one, research the current best
+   practice instead: the upstream documentation of the components involved
+   (for example LiteLLM, Grafana, Loki, Prometheus, Traefik, or PostgreSQL),
+   and established guidance such as OWASP, the CIS Benchmarks, or the Google
+   SRE books. Prefer primary sources over blog posts, and note each source and
+   the version it describes.
+3. **Check it against this stack.** Compare the reference approach, or the
+   best practice found in step 2, with the
    constraints in [SKILL.md](../SKILL.md#guardrails), especially the region
    lock, the separate `prod` and `dev` profiles, digest-pinned images, HTTPS
    through Traefik, and the security baseline. The
    [comparison](#comparison) below lists differences that often decide this.
-3. **Ask before implementing.** Give the requester the reference's approach
-   (or say that the reference has none), any alternative that fits this stack
-   better, the trade-offs, and a recommendation. Then ask which approach to
-   implement. Start implementing only after they choose.
-4. **Record the decision.** Say in the change description and, where it
+4. **Ask before implementing.** Give the requester the reference's approach
+   (or say that the reference has none and give the best practice you found,
+   with its sources), any alternative that fits this stack better, the
+   trade-offs, and a recommendation. Then ask which approach to implement.
+   Start implementing only after they choose.
+5. **Record the decision.** Say in the change description and, where it
    applies, in the changelog which approach was chosen and why, including
-   when the reference approach was not used.
+   when the reference approach was not used and which best-practice sources
+   the choice follows.
 
 ## Comparison
 

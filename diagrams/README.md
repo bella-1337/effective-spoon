@@ -450,7 +450,7 @@ Source: [`14-stack-startup-flow.mmd`](14-stack-startup-flow.mmd)
 
 Grafana rule evaluation and notification routing.
 
-Grafana rule files stay the single source; Grafana evaluates them and sends critical alerts to Microsoft Teams when GRAFANA_TEAMS_WEBHOOK_URL is set.
+Grafana rule files stay the single source; Grafana evaluates PromQL rules against Prometheus and LogQL rules (error lines per service) against Loki, shows firing alerts on the Stack health home dashboard, and sends critical alerts to Microsoft Teams when GRAFANA_TEAMS_WEBHOOK_URL is set.
 
 ```mermaid
 --8<-- "diagrams/15-alerting-flow.mmd"

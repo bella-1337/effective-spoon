@@ -122,6 +122,8 @@ Coordinate with the notification recipient before triggering alerts.
    - LiteLLM PostgreSQL is unavailable
    - LiteLLM host disk space is low
    - Complete database backup is stale
+   - <span class="profile profile-prod">prod</span> Production provider error rate is high
+   - Service is logging errors
 2. <span class="profile profile-prod">prod</span> Stop `litellm-prod`, wait beyond the rule's five-minute `for` duration, and
    confirm the production-unavailable notification is delivered:
 
