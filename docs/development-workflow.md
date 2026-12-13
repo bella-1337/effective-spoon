@@ -8,9 +8,11 @@
 
 Before implementing a feature request, check how
 [BerriAI Inference Stack](https://github.com/BerriAI/inference-stack), the
-LiteLLM maintainers' reference deployment, does the same thing. Then give the
-requester the reference approach (or say that it has none), any approach that
-fits this stack better, and a recommendation, and ask which one to implement.
+LiteLLM maintainers' reference deployment, does the same thing, and research
+the current best practice from primary sources. Then give the requester the
+reference approach (or say that it has none), the best practice, any approach
+that fits this stack better, and a recommendation, and ask which one to
+implement.
 Implement only after they choose. The steps and a comparison of the two stacks
 are in [Reference stack: BerriAI Inference Stack](reference-inference-stack.md).
 

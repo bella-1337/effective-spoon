@@ -101,6 +101,15 @@ All notable changes to this stack are recorded here. The format follows
   decision. See [Feature requests](docs/reference-inference-stack.md#feature-requests)
   and `AGENTS.md`.
 
+- Every feature request now gets a best-practice check from primary sources
+  after the reference-stack comparison, not only when the BerriAI Inference
+  Stack lacks the capability; the requester then chooses between the
+  reference approach and the best practice. See
+  [Feature requests](docs/reference-inference-stack.md#feature-requests).
+- `AGENTS.md` lets a Claude Code session use the `opusplan` model setting
+  where an instruction calls for Claude Opus 5.5. The gateway's model names
+  are unchanged.
+
 ### Fixed
 
 - The documentation site's home and Dev environment banners, their request-path
