@@ -75,3 +75,10 @@ dist/
 # Downloaded Xberg deny lists (maintenance.py xberg denylist update): local state.
 security/xberg-denylists/*
 !security/xberg-denylists/.gitkeep
+
+# Upstream Grafana dashboards downloaded by ./scripts/maintenance.py generate
+# dashboards (pinned revisions and checksums in scripts/commands/fetch_dashboards.py).
+/grafana/dashboards/traefik/
+/grafana/dashboards/postgres/
+/grafana/dashboards/node/
+/grafana/dashboards/litellm-official/
