@@ -5,11 +5,17 @@
 Follow [SKILL.md](SKILL.md) for every change to this stack.
 
 Before implementing a feature request, compare it with
-[BerriAI Inference Stack](https://github.com/BerriAI/inference-stack). If the
-reference has no such capability, research the current best practice from
-primary sources (upstream documentation, OWASP, CIS, SRE guidance) instead.
-Then ask the user which approach to implement, following
+[BerriAI Inference Stack](https://github.com/BerriAI/inference-stack). Then,
+whether or not the reference has such a capability, research the current best
+practice from primary sources (upstream documentation, OWASP, CIS, SRE
+guidance). Then ask the user which approach to implement, following
 [Reference stack](docs/reference-inference-stack.md#feature-requests).
+
+Where an instruction for working on this repository calls for Claude Opus 5.5,
+a Claude Code session may use the `opusplan` model setting instead: Opus while
+planning, Sonnet while carrying out the plan. This applies to the agent's own
+model only, not to the gateway's model names, such as `BEDROCK_MODELS` or
+`MODEL_EFFORT_VARIANTS`.
 
 Release only with `./scripts/maintenance.py release`, as in
 [Cut a release](docs/development-workflow.md#cut-a-release): run
