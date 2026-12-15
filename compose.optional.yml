@@ -334,7 +334,7 @@ services:
   openwebui-xberg:
     logging: *default-logging
     profiles: [openwebui]
-    image: ghcr.io/xberg-io/xberg:1.4.2-core@sha256:9c09c5a7027e102653433bce458f05b88eaaf6d9c37e65583b9831bc47988935
+    image: ghcr.io/xberg-io/xberg:1.5.5-core@sha256:f82b6dad83926591487c1a865abc0b49d0d721b8e8811bf62f9c9f9cf8dbd99f
     command:
       - serve
       - --host
