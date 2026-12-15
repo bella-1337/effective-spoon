@@ -231,6 +231,8 @@ nav:
           - PII masking policy: docs/dev/pii-policy.md
           - Retrieval and caching: docs/dev/retrieval-and-caching.md
           - On-host BGE-M3: docs/dev/bge-m3-on-host.md
+          - Add an agent: docs/dev/add-an-agent.md
+          - Example weather agent: docs/dev/agents.md
       - Reference:
           - Dev diagrams: docs/dev/diagrams.md
           - Dev-to-prod promotion register: docs/dev-to-prod-promotion-register.md

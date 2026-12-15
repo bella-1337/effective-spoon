@@ -93,3 +93,17 @@ device id is invalid.
 | `BGE_M3_MEMORY_LIMIT` | `8g`; Docker size | Host memory cap of `bge-m3`. |
 
 See [On-host BGE-M3](bge-m3-on-host.md) for the operating guide.
+
+## Optional agents profile
+
+<span class="profile profile-agents">agents</span>
+
+Used only by the optional `agents` profile, which runs the example
+`weather-agent` behind `litellm-dev`'s agent gateway. Set them in
+`.env.optional`. The agent refuses to start while any of them is empty.
+
+| Variable | Default / format | Description and guidance |
+| --- | --- | --- |
+| `WEATHER_AGENT_LITELLM_KEY` | Required. Secret. A `litellm-dev` virtual key | The agent's own key for its model calls. Limit it to `WEATHER_AGENT_MODEL` and give it a budget; never use the master key. Recreate `weather-agent` after a change. |
+| `WEATHER_AGENT_MODEL` | Required. A model name on `litellm-dev` | The model the agent asks to call its weather tool; it must support tool calls. |
+| `WEATHER_AGENT_SHARED_SECRET` | Required. Secret. 32-512 characters, for example `openssl rand -hex 32` | Bearer secret the gateway must send on every call. Register the same value as the agent's `litellm_params.api_key`; see [Agents](agents.md#start-the-profile). |

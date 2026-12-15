@@ -384,6 +384,10 @@ class PolicyContractTests(unittest.TestCase):
             self.source.replace("    default: true\n", ""),
             self.source.replace('models: ["pii-assist"]', 'models: ["gpt-4o"]'),
             self.source.replace("      add: []", "      add: [presidio-pii]"),
+            # A tag alone, which any caller can set, must never exempt a request.
+            self.source.replace('    keys: ["weather-agent"]\n', ""),
+            self.source.replace('keys: ["weather-agent"]', 'keys: ["weather-agent*"]'),
+            self.source.replace('"a2a_agent/Weather Agent"', '"a2a_agent/*"'),
         ):
             with self.subTest(changed=changed[-80:]):
                 self.assertEqual(len(self.contracts.data_protection_policy_failures(changed)), 1)

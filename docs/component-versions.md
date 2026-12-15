@@ -102,6 +102,19 @@ The image selects kernels for Turing through Blackwell GPUs at start-up.
 and `bge-m3-preflight` the `postgres:17.12` image listed under
 [Data stores](#data-stores). See [On-host BGE-M3](dev/bge-m3-on-host.md).
 
+## Agents
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-agents">agents</span>
+
+| Component | Version | Image | Used by (profile) |
+| --- | --- | --- | --- |
+| Example weather agent (local build) | `0.1.0` | `litellm-weather-agent` | `weather-agent` (agents) |
+| A2A Python SDK | `1.4.1` | Python package in `litellm-weather-agent` | `weather-agent` (agents) |
+
+`agents/weather/requirements.txt` pins every package with its hashes; update
+it from `requirements.in` with the command at the top of that file. See
+[Agents](dev/agents.md).
+
 ## Image security
 
 | Component | Version | Image | Used by (profile) |
@@ -122,7 +135,7 @@ and `bge-m3-preflight` the `postgres:17.12` image listed under
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile` and `gpu-host/decider/Dockerfile` |
+| Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile`, `agents/weather/Dockerfile`, and `gpu-host/decider/Dockerfile` |
 | Presidio analyzer (upstream) | `2.2.362` | `mcr.microsoft.com/presidio-analyzer` | Base of `presidio/Dockerfile` |
 | uv with Python 3.13 | `0.9.30-python3.13-bookworm-slim` | `ghcr.io/astral-sh/uv` | Base of `security/image-monitor.Dockerfile` and `docs-site/Dockerfile` |
 

@@ -1,0 +1,35 @@
+---
+title: Optional agents profile
+---
+flowchart LR
+
+  subgraph CL["Clients — outside the stack"]
+    UI["Open WebUI · A2A agents pipe<br/>or an API client · own virtual key<br/>X-OpenWebUI-User-Id / -Email"]:::frontend
+  end
+
+  subgraph ST["LiteLLM stack — Docker Compose host"]
+    subgraph INT["internal network"]
+      LD["litellm-dev<br/>agent grant · spend log · user_header_mappings<br/>PII policy: masked by default<br/>agent-pii-exempt: agent model names, or tag + agent key alias"]:::backend
+      subgraph AP["agents profile — compose.optional.yml"]
+        WA["weather-agent<br/>A2A JSON-RPC · bearer secret<br/>own virtual key · no route, no port"]:::backend
+      end
+    end
+    DB[("litellm_dev<br/>LiteLLM_SpendLogs · end_user · session_id")]:::database
+  end
+
+  subgraph EX["External services — outside the stack"]
+    OM["Open-Meteo<br/>geocoding + forecast · fixed URLs"]:::external
+  end
+
+  UI ==>|"POST /a2a/weather-agent · user key"| LD
+  LD ==>|"api_key secret · X-LiteLLM-Trace-Id<br/>X-OpenWebUI-User-Email (extra_headers)"| WA
+  WA ==>|"/v1/chat/completions · agent key (alias weather-agent, tag agent-pii-exempt)<br/>same trace ID and email"| LD
+  WA -->|"HTTPS"| OM
+  LD -->|"both calls: same person, same trace"| DB
+
+  classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0
+  classDef cloud fill:#78350f,stroke:#fbbf24,color:#e2e8f0
+  classDef database fill:#4c1d95,stroke:#a78bfa,color:#e2e8f0
+  classDef external fill:#1e293b,stroke:#94a3b8,color:#e2e8f0
+  classDef frontend fill:#083344,stroke:#22d3ee,color:#e2e8f0
+  classDef security fill:#881337,stroke:#fb7185,color:#e2e8f0

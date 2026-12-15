@@ -62,7 +62,7 @@ class XbergAccessContractTests(unittest.TestCase):
         self.assertLessEqual(set(verify.XBERG_TOOLS_WITH_RESULT), set(verify.XBERG_TOOL_ARGUMENTS))
 
     def test_identity_headers_are_the_ones_the_gateway_maps(self) -> None:
-        config = yaml.safe_load((SCRIPTS.parent / "litellm" / "config.prod.yaml").read_text())
+        config = yaml.safe_load((SCRIPTS.parent / "litellm" / "config.base.yaml").read_text())
         mapped = {item["header_name"] for item in config["general_settings"]["user_header_mappings"]}
         self.assertEqual(set(verify.OPENWEBUI_USER_HEADERS), mapped)
 

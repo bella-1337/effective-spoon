@@ -2,6 +2,10 @@
 !pgvector/
 !pgvector/Dockerfile
 !pgvector/requirements-overrides.txt
+!agents/
+!agents/weather/
+!agents/weather/requirements.txt
+!agents/weather/weather_agent.py
 !scripts/
 !scripts/maintenance_common.py
 !scripts/commands/

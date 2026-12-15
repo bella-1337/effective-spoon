@@ -130,7 +130,7 @@ commands pass it after `.env`.
 | <span class="profile profile-security">security</span> `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
 
 The `dev` profile and the profiles that serve only it (`semantic-cache`,
-`vector-store`, and `bge-m3`) are described in
+`vector-store`, `bge-m3`, and `agents`) are described in
 [Dev architecture](docs/dev/architecture.md).
 
 `postgres-init` is a required one-shot service, not redundant: it creates the

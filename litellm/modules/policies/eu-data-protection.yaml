@@ -17,14 +17,34 @@ policies:
     description: No masking for the on-host pii-assist detection model.
     guardrails:
       add: []
+  # The example A2A agent (agents profile, docs/dev/agents.md): the request
+  # into the agent and the agent's own model calls stay unmasked, so the agent
+  # can act on what the user wrote. Every other request is still masked.
+  agent-pii-exempt:
+    description: No masking for calls into the weather agent and for the agent's own model calls.
+    guardrails:
+      add: []
 
 policy_attachments:
   # default: true makes this the policy for every request that no other
-  # attachment matches. The only other attachment allowed is the pii-assist
-  # model's below; a repository contract rejects any other, because it would
-  # silently replace this masking for the requests it matches.
+  # attachment matches. The only other attachments allowed are the pii-assist
+  # model's and the weather agent's below; a repository contract rejects any
+  # other, because it would silently replace this masking for the requests it
+  # matches.
   - policy: eu-data-protection
     scope: "*"
     default: true
   - policy: local-pii-assist
     models: ["pii-assist"]
+  # Calls into the agent: on its model route LiteLLM matches the requested
+  # model (a2a/weather-agent); on its /a2a route it names the call after the
+  # registered card name (a2a_agent/Weather Agent).
+  - policy: agent-pii-exempt
+    models: ["a2a/weather-agent", "a2a_agent/Weather Agent"]
+  # The agent's own model calls: the tag AND the agent's exact key alias must
+  # both match. Callers can add any tag to a request, so the tag alone would
+  # let anyone skip masking; key aliases are unique and set by the admin who
+  # creates the agent's key.
+  - policy: agent-pii-exempt
+    keys: ["weather-agent"]
+    tags: ["agent-pii-exempt"]

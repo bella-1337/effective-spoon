@@ -105,3 +105,9 @@ setup you plan to run:
     | Profiles | Result |
     | --- | --- |
     | <span class="profile profile-bge-m3">bge-m3</span> `bge-m3`, with `dev` | Needs Linux with an NVIDIA GPU and the NVIDIA Container Toolkit; not tested, and its image has no arm64 build for macOS. Its preflight refuses to start unless `BGE_M3_API_BASE=http://bge-m3:8080/v1`; see [On-host BGE-M3](bge-m3-on-host.md) |
+
+=== "Agents"
+
+    | Profiles | Result |
+    | --- | --- |
+    | <span class="profile profile-agents">agents</span> `dev` + `agents` | Works on macOS with Docker Desktop (arm64): `weather-agent` answers through `litellm-dev`'s `/a2a` and model routes. The agent refuses to start until its three settings are set; see [Agents](agents.md) |

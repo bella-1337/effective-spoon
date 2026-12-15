@@ -14,6 +14,7 @@ it fit into the stack. The production architecture is in
 | --- | --- | --- | --- |
 | `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
 | <span class="profile profile-bge-m3">bge-m3</span> `bge-m3` | `bge-m3`, `bge-m3-download`, `bge-m3-preflight` | Model weights (`bge-m3-models`) | Optional BGE-M3 on Text Embeddings Inference on this host's NVIDIA GPU, reached only by `litellm-dev` (and scraped by Prometheus) on the internal `bge-m3-local` network; see [On-host BGE-M3](bge-m3-on-host.md) |
+| <span class="profile profile-agents">agents</span> `agents` | `weather-agent` | None | Optional example A2A agent on the `internal` network, reached only through `litellm-dev`'s agent gateway, with its own key for its model calls; see [Agents](agents.md) |
 
 `litellm-dev` extends the shared `litellm-gateway` service like `litellm-prod`
 (see [Gateway Configuration](../../ARCHITECTURE.md#gateway-configuration)),

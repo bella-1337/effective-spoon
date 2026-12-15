@@ -763,7 +763,7 @@ class EdgeAndAbuseContractTests(unittest.TestCase):
         }
         self.assertIn(
             "X-OpenWebUI-User-Id",
-            contracts.gateway_identity_headers(configs["config.prod.yaml"]),
+            contracts.gateway_identity_headers(configs["config.base.yaml"]),
         )
         self.assertEqual(contracts.identity_header_strip_failures(traefik, configs), [])
 

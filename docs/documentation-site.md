@@ -244,7 +244,7 @@ at the start of the row's first cell.
 | Badge | Means |
 | --- | --- |
 | `prod`, `dev` | The production or development gateway profile. Both together: the whole stack, including the core services that run with either |
-| `lens`, `openwebui`, `bge-m3`, `security`, `docs` | The optional profile of that name; with `prod` or `dev`, the gateway it serves |
+| `lens`, `openwebui`, `bge-m3`, `agents`, `security`, `docs` | The optional profile of that name; with `prod` or `dev`, the gateway it serves |
 
 The development sub-profiles `semantic-cache` and `vector-store` are badged
 `dev`. Pages that do not describe a running profile, such as the changelog or
@@ -253,7 +253,7 @@ this guide, are badged `prod` and `dev`.
 - **Never put a badge inside a heading.** It would change the heading's link
   anchor.
 - **Write each profile once, in the order** `prod`, `dev`, `lens`,
-  `openwebui`, `bge-m3`, `security`, `docs`, with the class matching the
+  `openwebui`, `bge-m3`, `agents`, `security`, `docs`, with the class matching the
   label. The site styles the badges in `docs-site/assets/stylesheets/extra.css`;
   GitHub, GitLab, and **Copy for LLM** show them as plain words.
 - **Reader versions keep the badges** of their page: the same page badges, and

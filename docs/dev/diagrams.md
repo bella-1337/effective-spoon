@@ -108,6 +108,38 @@ Development embeddings on the stack host's own NVIDIA GPU, for litellm-dev's sem
 
 Source: [`27-bge-m3-profile.mmd`](../../diagrams/27-bge-m3-profile.mmd)
 
+### Agents profile
+
+<span class="profile profile-agents">agents</span>
+
+The optional `agents` profile: the example `weather-agent` behind `litellm-dev`'s agent gateway, and how one person and one trace follow a request through it.
+
+A caller reaches the agent only through the gateway; the agent's own model calls go back through the gateway under the same person and trace.
+
+**Calls into the agent**
+
+- Open WebUI's A2A agents pipe, or an API client, uses its own key on POST /a2a/weather-agent; LiteLLM checks the agent grant and logs the user and end user
+- Every user request is masked by the PII policy; calls into the agent are exempt by the agent's model names
+- LiteLLM sends the agent's api_key as a bearer secret, the trace ID, and the email header listed in extra_headers
+- The model route (a2a/weather-agent) sends neither the trace ID nor the email, so it breaks the trace
+
+**The agent's model calls**
+
+- weather-agent calls /v1/chat/completions with its own key and copies only the trace ID and email header
+- Those calls skip masking only because they carry the agent-pii-exempt tag and come from the key aliased weather-agent; a tag alone never matches
+- user_header_mappings record the same end user, and the spend log keeps the same session_id
+
+**Isolation**
+
+- weather-agent is on the internal network with no Traefik route and no host port
+- It fetches weather only from Open-Meteo's fixed URLs
+
+```mermaid
+--8<-- "diagrams/30-agents-profile.mmd"
+```
+
+Source: [`30-agents-profile.mmd`](../../diagrams/30-agents-profile.mmd)
+
 ## Flows
 
 ### Semantic cache

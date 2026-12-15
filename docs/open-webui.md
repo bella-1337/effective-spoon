@@ -67,7 +67,7 @@ search or MCP tools either, so the [tools](#tools) are this stack's own. See
 With `ENABLE_FORWARD_USER_INFO_HEADERS=true`, Open WebUI adds these headers to
 every model request:
 
-| Header | Value | LiteLLM use (`user_header_mappings` in `litellm/config.prod.yaml`) |
+| Header | Value | LiteLLM use (`user_header_mappings` in `litellm/config.base.yaml`, shared by both gateways) |
 | --- | --- | --- |
 | `X-OpenWebUI-User-Id` | Open WebUI user ID (a UUID) | `internal_user`: the request's `user` in `LiteLLM_SpendLogs` |
 | `X-OpenWebUI-User-Email` | The user's email address | `customer`: the request's `end_user`, created in `LiteLLM_EndUserTable` on first use |
@@ -407,7 +407,7 @@ docker compose --env-file .env --env-file .env.optional --profile openwebui stop
 Revoke `OPENWEBUI_LITELLM_API_KEY` on the gateway. The data stays in the
 `openwebui` database and the `openwebui-data` volume. To erase it, drop the
 database (`DROP DATABASE openwebui; DROP ROLE openwebui;`) and delete the
-volume. The header mappings in `config.prod.yaml` are harmless without Open
+volume. The header mappings in `config.base.yaml` are harmless without Open
 WebUI, because Traefik strips the headers.
 
 ## Branding
