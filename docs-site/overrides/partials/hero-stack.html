@@ -5,6 +5,10 @@
     component, its links (.hm-n-<key>), and its card; card styles are in
     docs-site/assets/stylesheets/extra.css. Keep the facts in the cards in step
     with the guides they name. -#}
+{#- Connectors are drawn before the components, so a filled shape over a
+    connector hides it: keep component fills off connector paths (filled
+    backgrounds such as the gateway header go before the connectors), as
+    test_build_docs.HeroDiagramTests checks. -#}
 <div class="hero-map">
 <svg class="hero-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 540" width="560" height="540" role="group" aria-labelledby="hm-title hm-desc">
   <title id="hm-title">How a request travels through the LiteLLM stack</title>
@@ -82,6 +86,7 @@
   <rect x=".5" y=".5" width="559" height="539" rx="16" fill="#020617" fill-opacity=".6" stroke="#22d3ee" stroke-opacity=".18"/>
   <rect width="560" height="540" rx="16" fill="url(#hm-grid)"/>
   <rect x="16" y="164" width="216" height="108" rx="10" fill="#081826" fill-opacity=".92"/>
+  <path d="M16 204V174a10 10 0 0 1 10-10h196a10 10 0 0 1 10 10V204Z" fill="#0a2633"/>
   <g>
     <path class="c flow hm-l hm-n-api hm-n-traefik" d="M160 66 V92" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
     <path class="c flow hm-l hm-n-traefik hm-n-ll hm-n-router" d="M160 134 V218" stroke="#22d3ee" marker-end="url(#hm-a-cyan)"/>
@@ -163,7 +168,7 @@
   </a>
   <a id="hm-c-ll" class="hm-c hm-n-alloy hm-n-owui hm-n-pg hm-n-prom hm-n-router hm-n-tools hm-n-traefik" href="{{ 'ARCHITECTURE/' | url }}" aria-describedby="hm-card-ll">
     <title>LiteLLM gateway: litellm-prod</title>
-    <path d="M16 204V174a10 10 0 0 1 10-10h196a10 10 0 0 1 10 10V204Z" fill="#0a2633"/>
+    <path d="M16 204V174a10 10 0 0 1 10-10h196a10 10 0 0 1 10 10V204Z" fill="#0a2633" fill-opacity="0"/>
     <rect class="box" x="16" y="164" width="216" height="108" rx="10" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
     <path d="M16 204H232" stroke="#22d3ee" stroke-opacity=".35"/>
     <text class="t" x="28" y="181">LiteLLM gateway</text>

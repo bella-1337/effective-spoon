@@ -8,11 +8,15 @@
     at the end of the <style> light a component, its links (.hd-n-<key>), and
     its card; card styles are in
     docs-site/assets/stylesheets/extra.css. Keep the facts in the cards in step
-    with litellm/config.dev.yaml, its modules, and the guides they name. -#}
+    with litellm/config.dev.yaml, its modules, and the guides they name.
+    Connectors are drawn before the components, so a filled shape over a
+    connector hides it: keep component fills off connector paths (filled
+    backgrounds such as the gateway header go before the connectors), as
+    test_build_docs.HeroDiagramTests checks. -#}
 <div class="hero-map">
 <svg class="hero-map__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 590" width="560" height="590" role="group" aria-labelledby="hd-title hd-desc">
   <title id="hd-title">How a request travels through the development gateway</title>
-  <desc id="hd-desc">API clients and coding agents reach Traefik over TLS at the development hostname, which routes them to the LiteLLM development gateway, litellm-dev. Its eu-data-protection policy masks personal data in every request: the optional pii-assist guardrail asks your own local model first, then presidio-pii masks the prompt with Presidio. A Claude router, with the optional Strands Decider on the remote GPU host, picks a tier, and the masked prompt goes to a region-locked cloud model. On the way back, presidio-pii masks the reply and the optional pii-restore guardrail puts the request's own values back. Six capability modules add the masking policy, embeddings from the optional on-host BGE-M3, an opt-in semantic cache in Qdrant, the pgvector vector store through litellm-pgvector, MCP tool filtering, and Xberg auto-indexing. litellm-dev keeps its data in the litellm_dev PostgreSQL database and sends metrics and OTLP spans to Prometheus, Alloy, and Loki, which Grafana shows. Dashed boxes are optional. Each component links to its guide.</desc>
+  <desc id="hd-desc">API clients and coding agents reach Traefik over TLS at the development hostname, which routes them to the LiteLLM development gateway, litellm-dev. Its eu-data-protection policy masks personal data in every request: the optional pii-assist guardrail asks your own local model first, then presidio-pii masks the prompt with Presidio. A Claude router, with the optional Strands Decider on the remote GPU host, picks a tier, and the masked prompt goes to a region-locked cloud model. On the way back, presidio-pii masks the reply and the optional pii-restore guardrail puts the request's own values back. In the optional agents profile, A2A agents sit behind litellm-dev's agent gateway: callers reach an agent on /a2a with their own key, and the agent calls models back through litellm-dev with its own key, carrying the caller's trace ID and email, so every call is logged against the same person. Six capability modules add the masking policy, embeddings from the optional on-host BGE-M3, an opt-in semantic cache in Qdrant, the pgvector vector store through litellm-pgvector, MCP tool filtering, and Xberg auto-indexing. litellm-dev keeps its data in the litellm_dev PostgreSQL database and sends metrics and OTLP spans to Prometheus, Alloy, and Loki, which Grafana shows. Dashed boxes are optional. Each component links to its guide.</desc>
   <defs>
     <marker id="hd-a-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="hd-a-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
@@ -90,11 +94,14 @@
     .hero-map:has(#hd-c-vec:is(:hover, :focus-visible), #hd-card-vec:is(:hover, :focus-within)) #hd-card-vec { visibility: visible; opacity: 1; transition-delay: 0s; }
     .hero-map:has(#hd-c-bge:is(:hover, :focus-visible), #hd-card-bge:is(:hover, :focus-within)) :is(#hd-c-bge, .hd-n-bge) { opacity: 1; }
     .hero-map:has(#hd-c-bge:is(:hover, :focus-visible), #hd-card-bge:is(:hover, :focus-within)) #hd-card-bge { visibility: visible; opacity: 1; transition-delay: 0s; }
+    .hero-map:has(#hd-c-agents:is(:hover, :focus-visible), #hd-card-agents:is(:hover, :focus-within)) :is(#hd-c-agents, .hd-n-agents) { opacity: 1; }
+    .hero-map:has(#hd-c-agents:is(:hover, :focus-visible), #hd-card-agents:is(:hover, :focus-within)) #hd-card-agents { visibility: visible; opacity: 1; transition-delay: 0s; }
   </style>
   <rect x=".5" y=".5" width="559" height="589" rx="16" fill="#020617" fill-opacity=".6" stroke="#22d3ee" stroke-opacity=".18"/>
   <rect width="560" height="590" rx="16" fill="url(#hd-grid)"/>
   <rect x="16" y="144" width="366" height="216" rx="10" fill="#081826" fill-opacity=".92"/>
   <rect x="26" y="188" width="346" height="70" rx="8" fill="#2a0d18" fill-opacity=".85"/>
+  <path d="M16 180V154a10 10 0 0 1 10-10h346a10 10 0 0 1 10 10V180Z" fill="#0a2633"/>
   <g>
     <path class="c flow hd-l hd-n-api hd-n-traefik" d="M326 62 V82" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
     <path class="c flow hd-l hd-n-traefik hd-n-ll hd-n-policy hd-n-assist" d="M326 120 V192" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
@@ -106,6 +113,8 @@
     <path class="c flow hd-l hd-n-restore hd-n-traefik hd-n-ll hd-n-policy" d="M268 196 V124" stroke="#34d399" marker-end="url(#hd-a-green)"/>
     <path class="c flow hd-l hd-n-traefik hd-n-api" d="M268 86 V66" stroke="#34d399" marker-end="url(#hd-a-green)"/>
     <path class="c opt hd-l hd-n-assist hd-n-vllm" d="M364 206 H390" stroke="#fb7185" marker-end="url(#hd-a-rose)"/>
+    <path class="c opt hd-l hd-n-ll hd-n-agents" d="M364 149 H390" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
+    <path class="c opt hd-l hd-n-agents hd-n-ll" d="M394 165 H368" stroke="#fda4af" marker-end="url(#hd-a-pink)"/>
     <path class="c flow hd-l hd-n-mask hd-n-presidio" d="M250 250 V352 H340 V446 H208 V452" stroke="#fb7185" marker-end="url(#hd-a-rose)"/>
     <path class="c opt hd-l hd-n-router hd-n-decider" d="M373 280 H390" stroke="#a78bfa" marker-end="url(#hd-a-violet)"/>
     <path class="c flow hd-l hd-n-caps hd-n-qdrant" d="M62 342 V384" stroke="#34d399" marker-end="url(#hd-a-green)"/>
@@ -150,9 +159,9 @@
     <text class="s" x="26" y="114">TLS · routes LITELLM_DEV_HOST to litellm-dev</text>
     <rect class="ring" x="13" y="83" width="372" height="40" rx="11"/>
   </a>
-  <a id="hd-c-ll" class="hd-c hd-n-assist hd-n-caps hd-n-mask hd-n-pg hd-n-policy hd-n-restore hd-n-router hd-n-tele hd-n-traefik" href="{{ 'docs/dev/architecture/' | url }}" aria-describedby="hd-card-ll">
+  <a id="hd-c-ll" class="hd-c hd-n-agents hd-n-assist hd-n-caps hd-n-mask hd-n-pg hd-n-policy hd-n-restore hd-n-router hd-n-tele hd-n-traefik" href="{{ 'docs/dev/architecture/' | url }}" aria-describedby="hd-card-ll">
     <title>LiteLLM development gateway: litellm-dev</title>
-    <path d="M16 180V154a10 10 0 0 1 10-10h346a10 10 0 0 1 10 10V180Z" fill="#0a2633"/>
+    <path d="M16 180V154a10 10 0 0 1 10-10h346a10 10 0 0 1 10 10V180Z" fill="#0a2633" fill-opacity="0"/>
     <rect class="box" x="16" y="144" width="366" height="216" rx="10" fill="none" stroke="#22d3ee" stroke-width="1.5"/>
     <path d="M16 180H382" stroke="#22d3ee" stroke-opacity=".35"/>
     <text class="t" x="28" y="160">LiteLLM dev gateway</text>
@@ -208,6 +217,15 @@
     <text class="mod" x="34" y="335">xberg-index</text>
     <text class="mod" x="124" y="335">pii-policy</text>
     <rect class="ring" x="23" y="265" width="188" height="80" rx="9"/>
+  </a>
+  <a id="hd-c-agents" class="hd-c hd-n-ll" href="{{ 'docs/dev/add-an-agent/' | url }}" aria-describedby="hd-card-agents">
+    <title>A2A agents: behind the agent gateway, traced per user (optional agents profile)</title>
+    <rect class="box optn" x="394" y="132" width="150" height="40" rx="8" fill="#2a0d18" stroke="#fda4af" stroke-width="1.3"/>
+    <text class="t" x="404" y="149">A2A agents</text>
+    <text class="s" x="404" y="161">/a2a · own key · traced</text>
+    <rect x="486" y="126" width="50" height="12" rx="6" fill="#0b1120" stroke="#fda4af" stroke-width="1"/>
+    <text class="badge" x="511.0" y="134.7" text-anchor="middle" fill="#fda4af">OPTIONAL</text>
+    <rect class="ring" x="391" y="129" width="156" height="46" rx="11"/>
   </a>
   <a id="hd-c-vllm" class="hd-c hd-n-assist" href="{{ 'docs/presidio-guardrails/' | url }}#local-model-assist" aria-describedby="hd-card-vllm">
     <title>pii-assist model: your own vLLM server, outside the stack</title>
@@ -326,7 +344,7 @@
 </div>
 <div class="hero-card" id="hd-card-policy" style="left:4.6%;top:44.4%">
   <p class="hero-card__title">eu-data-protection policy <span class="hero-card__tag">capability pii-policy</span></p>
-  <p>The default policy attachment: it runs <code>pii-assist</code>, <code>presidio-pii</code>, and <code>pii-restore</code> on every request, so personal data is masked before and after each model call. Only the local <code>pii-assist</code> model’s own requests are exempt. Production attaches no policy.</p>
+  <p>The default policy attachment: it runs <code>pii-assist</code>, <code>presidio-pii</code>, and <code>pii-restore</code> on every request, so personal data is masked before and after each model call. Only the local <code>pii-assist</code> model’s own requests and the A2A agents’ traffic are exempt; an agent’s own calls need its tag and its key alias, so a user cannot claim the exemption. Production attaches no policy.</p>
   <p class="hero-card__meta"><code>litellm/modules/policies/eu-data-protection.yaml</code> · register entry D2P-023</p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/pii-policy/' | url }}">Guide: Dev PII masking policy →</a></p>
 </div>
@@ -419,5 +437,11 @@
   <p><code>BAAI/bge-m3</code> on Text Embeddings Inference, on this host’s NVIDIA GPU, using about 4 GiB at worst. It embeds for the semantic cache, the vector store, MCP tool filtering, and Xberg indexing. Only <code>litellm-dev</code> and Prometheus reach it, on the internal <code>bge-m3-local</code> network.</p>
   <p class="hero-card__meta"><code>BGE_M3_API_BASE=http://bge-m3:8080/v1</code> · bearer <code>BGE_M3_API_KEY</code></p>
   <p class="hero-card__guide"><a href="{{ 'docs/dev/bge-m3-on-host/' | url }}">Guide: On-host BGE-M3 →</a></p>
+</div>
+<div class="hero-card" id="hd-card-agents" style="right:2.9%;top:29.8%">
+  <p class="hero-card__title">A2A agents <span class="hero-card__tag">optional · profile agents</span></p>
+  <p>Agents such as the example <code>weather-agent</code> sit behind <code>litellm-dev</code>’s agent gateway, on the internal network only. A caller with an agent grant reaches one at <code>/a2a/&lt;agent&gt;</code>; the agent calls models back through the gateway with its own key, carrying the caller’s trace ID and email, so the spend log ties every call to one person. Open WebUI offers them through the A2A agents pipe.</p>
+  <p class="hero-card__meta"><code>compose.optional.yml</code> profile <code>agents</code> · register entry D2P-024</p>
+  <p class="hero-card__guide"><a href="{{ 'docs/dev/add-an-agent/' | url }}">Guide: Add an agent →</a></p>
 </div>
 </div>

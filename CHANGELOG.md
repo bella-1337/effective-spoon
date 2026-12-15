@@ -36,6 +36,10 @@ All notable changes to this stack are recorded here. The format follows
 - The Open WebUI `user_header_mappings` moved from `config.prod.yaml` to
   `config.base.yaml`, so `litellm-dev` records the forwarded user too.
   Traefik already strips those headers on every public host.
+- The documentation site's hero diagrams no longer hide connectors: the
+  gateway header was drawn over the arrows that enter the gateway. A test now
+  fails when a component covers a connector. The dev hero also shows the
+  optional A2A agents.
 
 ## [v0.12.0] - 2026-12-13
 
