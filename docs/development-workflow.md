@@ -71,6 +71,7 @@ workflow of the same name:
 | `release.yml` | `release.yml` | Release publication |
 | `docs.yml` | `docs.yml` | Documentation site build and Pages publication |
 | `scorecard.yml` | None (GitHub only) | OpenSSF Scorecard |
+| `dependabot-registers.yml` | None (GitHub only) | Updates the image registers on Dependabot image pull requests ([Dependabot image updates](#dependabot-image-updates)) |
 
 The root `.gitlab-ci.yml` only includes these files and defines the pipeline
 rules, stages, and defaults. `.gitlab/ci/images.yml` holds every digest-pinned
@@ -219,10 +220,50 @@ For the Compose files:
 - The two Presidio images move in one pull request, because the pair must
   run the same version.
 - A digest-only update passes CI unchanged. A pull request that moves a tag
-  fails validation until you update its row in the
-  [component versions](component-versions.md) table and the
-  [third-party licence register](third-party-licences.md) on the same branch;
-  review the upstream release notes and licence while you do.
+  gets a register update commit, as described below.
+
+### Dependabot image updates
+
+The [component versions](component-versions.md) table and the
+[third-party licence register](third-party-licences.md) name every image with
+its exact tag, and validation fails when they do not match the pins.
+Dependabot changes only the pin, so `.github/workflows/dependabot-registers.yml`
+completes its pull requests:
+
+1. On a Dependabot pull request that changes a Compose file, a Dockerfile, or
+   the Trivy pin, it runs `./scripts/maintenance.py generate image-registers`.
+   The command rewrites a row's tag when exactly one pinned image of that
+   repository replaced exactly one listed one.
+2. It pushes the change as one commit to the Dependabot branch, with the job's
+   own token (`contents: write` for this job only, no stored secret). It
+   pushes only those two files, only to a `dependabot/` branch, and only as a
+   fast-forward.
+3. GitHub starts no checks for a commit pushed with the job token until a
+   maintainer selects **Approve workflows to run** on the pull request. Do
+   that, then review as usual.
+
+When you review the pull request:
+
+- Read the upstream release notes and check the licence still applies.
+- The command changes only the image cell. If a licence row's notes name the
+  old version, update them on the same branch.
+- The command adds and removes no rows. A new image, an image the stack no
+  longer uses, or two tags of one repository that changed together still
+  fail validation; the job summary lists them under `REVIEW`. Update those
+  rows by hand.
+
+The commit message carries `[dependabot skip]`, so Dependabot keeps
+rebasing its pull request as usual: it force-pushes over the register commit,
+and the workflow adds it again. Without that marker, Dependabot stops
+rebasing a pull request once another commit is on its branch.
+
+To check or update the registers yourself, for example after changing a pin
+by hand:
+
+```sh
+./scripts/maintenance.py generate image-registers --check
+./scripts/maintenance.py generate image-registers
+```
 
 ## Continuous delivery
 

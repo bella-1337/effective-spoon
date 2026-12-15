@@ -30,6 +30,12 @@ All notable changes to this stack are recorded here. The format follows
   route as the signed-in user, so the spend log ties the agent's model calls
   to that person. The new [Add an agent](docs/dev/add-an-agent.md) guide
   covers adding any agent and offering it in Open WebUI.
+- `./scripts/maintenance.py generate image-registers` rewrites the image tags
+  in the licence register and the version table from the pins, and the
+  `dependabot-registers.yml` workflow runs it on Dependabot image pull
+  requests and pushes the update, so they no longer fail validation for a
+  moved tag. See
+  [Dependabot image updates](docs/development-workflow.md#dependabot-image-updates).
 
 ### Changed
 

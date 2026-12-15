@@ -60,7 +60,7 @@ GROUPS: tuple[Group, ...] = (
     Group("security", "Scan running images, generate SBOMs, and schedule both."),
     Group("xberg", "Manage Xberg's outbound policy and deny lists."),
     Group("check", "Check one integration or readiness area end to end."),
-    Group("generate", "Write files the stack reads: dashboards and CA bundles."),
+    Group("generate", "Write generated files: dashboards, CA bundles, and image registers."),
 )
 
 COMMANDS: tuple[Command, ...] = (
@@ -254,6 +254,12 @@ COMMANDS: tuple[Command, ...] = (
         "fetch_dashboards",
         "Fetch the pinned upstream Grafana dashboards into grafana/dashboards.",
         aliases=("fetch-dashboards",),
+    ),
+    Command(
+        "generate image-registers",
+        "sync_image_registers",
+        "Update image tags in the licence register and version table from the pins.",
+        "[--check]",
     ),
     Command(
         "generate gpu-ca-bundle",

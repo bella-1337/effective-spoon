@@ -1,0 +1,102 @@
+name: Dependabot registers
+
+# A Dependabot image update changes a pin in a Compose file or Dockerfile, but
+# not docs/third-party-licences.md or docs/component-versions.md, which must
+# name every image with its exact tag, so CI fails. This job rewrites the
+# stale tags (`maintenance.py generate image-registers`) and pushes the change
+# to the Dependabot branch. It never adds or removes a row: a new image still
+# fails CI until someone reviews its licence.
+#
+# The push uses the job's own GITHUB_TOKEN, so no secret is stored. GitHub
+# starts no run for a commit pushed with that token without approval: the
+# pull request's checks wait until a maintainer selects "Approve workflows to
+# run". See docs/development-workflow.md#dependabot-image-updates.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - docker-compose.yml
+      - compose.optional.yml
+      - gpu-host/compose.yml
+      - "**/Dockerfile"
+      - "**/*.Dockerfile"
+      - scripts/commands/monitor_image_vulnerabilities.py
+
+permissions: {}
+
+concurrency:
+  group: dependabot-registers-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    # Only Dependabot's own pull requests from this repository: never a fork,
+    # and never a pull request someone else opened from a dependabot/ branch.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the Dependabot branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Install PyYAML
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends python3-yaml
+
+      - name: Update the image registers
+        env:
+          MAINTENANCE_FILE_LOGGING: "false"
+        run: |
+          set -euo pipefail
+          python3 scripts/maintenance.py generate image-registers | tee "$RUNNER_TEMP/registers.txt"
+          {
+            echo "### Image registers"
+            echo
+            sed 's/^/    /' "$RUNNER_TEMP/registers.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push the register update
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          REPOSITORY: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          registers=(docs/third-party-licences.md docs/component-versions.md)
+          if git diff --quiet -- "${registers[@]}"; then
+            echo "The registers already name every pinned image."
+            exit 0
+          fi
+          if [[ ! "$BRANCH" =~ ^dependabot/[A-Za-z0-9._/@+-]+$ ]]; then
+            echo "::error::Refusing to push to a branch that is not a Dependabot branch"
+            exit 1
+          fi
+          if [[ -n "$(git status --porcelain -- . ':!docs/third-party-licences.md' ':!docs/component-versions.md')" ]]; then
+            echo "::error::The register update changed files other than the two registers"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898297+github-actions[bot]@users.noreply.github.com"
+          git add -- "${registers[@]}"
+          # [dependabot skip] keeps Dependabot rebasing its pull request: it
+          # force-pushes over this commit, and this workflow then runs again.
+          git commit --quiet --message "Update the image registers for ${BRANCH#dependabot/}" \
+            --message "[dependabot skip]"
+          # A fast-forward push only: if Dependabot moved the branch meanwhile,
+          # the push fails and the run for the new commit updates it instead.
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 --wrap=0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push "https://github.com/$REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
+          {
+            echo
+            echo "Pushed the register update. Select **Approve workflows to run** on the pull request to run CI on it."
+          } >> "$GITHUB_STEP_SUMMARY"
