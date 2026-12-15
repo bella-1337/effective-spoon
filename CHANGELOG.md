@@ -10,6 +10,8 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-15
+
 ### Added
 
 - <span class="profile profile-dev">dev</span> Optional `agents` profile with an example A2A agent,
@@ -1747,7 +1749,8 @@ Initial release of the self-hosted LiteLLM gateway stack.
   versioned documentation site built with Zensical and published to GitHub
   Pages or GitLab Pages.
 
-[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/bella-1337/effective-spoon/compare/v0.13.0...HEAD
+[v0.13.0]: https://github.com/bella-1337/effective-spoon/compare/v0.12.0...v0.13.0
 [v0.12.0]: https://github.com/bella-1337/effective-spoon/compare/v0.11.0...v0.12.0
 [v0.11.0]: https://github.com/bella-1337/effective-spoon/compare/v0.10.0...v0.11.0
 [v0.10.0]: https://github.com/bella-1337/effective-spoon/compare/v0.9.1...v0.10.0
