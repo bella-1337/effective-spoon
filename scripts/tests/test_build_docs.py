@@ -27,7 +27,7 @@ sys.modules[SPEC.name] = build_docs
 SPEC.loader.exec_module(build_docs)
 
 
-PROFILES = ("prod", "dev", "lens", "openwebui", "bge-m3", "security", "docs")
+PROFILES = ("prod", "dev", "lens", "openwebui", "bge-m3", "agents", "security", "docs")
 BADGE = re.compile(r'<span class="profile profile-([a-z0-9-]+)">([a-z0-9-]+)</span>')
 
 
@@ -1035,6 +1035,103 @@ class BrandingParityTests(unittest.TestCase):
             for setting in ("BRAND_COMPANY_NAME", "BRAND_ASSETS_DIR", "DOCS_THEME"):
                 with self.subTest(path=path.name, setting=setting):
                     self.assertNotIn(setting, text)
+
+
+class HeroDiagramTests(unittest.TestCase):
+    """Connectors in the hero diagrams must stay visible.
+
+    The connector group is drawn before the components, so a filled shape
+    drawn after it hides any connector segment under it, or an arrowhead that
+    ends inside it.
+    """
+
+    PARTIALS = ("hero-stack.html", "hero-dev-stack.html")
+    NS = "{http://www.w3.org/2000/svg}"
+    TOKEN = re.compile(r"[A-Za-z]|-?\d*\.?\d+")
+
+    def path_points(self, d: str) -> list[list[tuple[float, float]]]:
+        tokens, subpaths, i, cmd, x, y = self.TOKEN.findall(d), [], 0, "", 0.0, 0.0
+        while i < len(tokens):
+            if tokens[i].isalpha():
+                cmd = tokens[i]
+                i += 1
+                if cmd in "Zz":
+                    continue
+            arity = {"M": 2, "L": 2, "H": 1, "V": 1, "A": 7}[cmd.upper()]
+            values = [float(token) for token in tokens[i:i + arity]]
+            i += arity
+            relative = cmd.islower()
+            if cmd.upper() in "ML":
+                x, y = (x + values[0], y + values[1]) if relative else values
+            elif cmd.upper() == "H":
+                x = x + values[0] if relative else values[0]
+            elif cmd.upper() == "V":
+                y = y + values[0] if relative else values[0]
+            else:
+                x, y = (x + values[5], y + values[6]) if relative else (values[5], values[6])
+            if cmd.upper() == "M":
+                subpaths.append([(x, y)])
+                cmd = "l" if relative else "L"
+            else:
+                subpaths[-1].append((x, y))
+        return subpaths
+
+    def covering_shapes(self, svg, connectors) -> list[tuple[float, float, float, float, str]]:
+        shapes, after = [], False
+        for element in svg.iter():
+            if element is connectors:
+                after = True
+                continue
+            fill = element.get("fill")
+            if (not after or "ring" in (element.get("class") or "").split() or fill in (None, "none")
+                    or element.get("fill-opacity") == "0" or element.get("opacity") == "0"):
+                continue
+            if element.tag == self.NS + "rect":
+                x, y = float(element.get("x", 0)), float(element.get("y", 0))
+                shapes.append((x, y, x + float(element.get("width")), y + float(element.get("height")), element.get("owner", "")))
+            elif element.tag == self.NS + "path":
+                points = [point for sub in self.path_points(element.get("d")) for point in sub]
+                xs, ys = [point[0] for point in points], [point[1] for point in points]
+                shapes.append((min(xs), min(ys), max(xs), max(ys), element.get("owner", "")))
+        return shapes
+
+    @staticmethod
+    def inside(point, box, margin=0.75) -> bool:
+        return box[0] + margin < point[0] < box[2] - margin and box[1] + margin < point[1] < box[3] - margin
+
+    def covered(self, start, end, box, margin=0.75) -> bool:
+        (x1, y1), (x2, y2) = start, end
+        if x1 == x2:
+            return box[0] + margin < x1 < box[2] - margin and max(min(y1, y2), box[1] + margin) < min(max(y1, y2), box[3] - margin)
+        if y1 == y2:
+            return box[1] + margin < y1 < box[3] - margin and max(min(x1, x2), box[0] + margin) < min(max(x1, x2), box[2] - margin)
+        return any(self.inside((x1 + (x2 - x1) * k / 50, y1 + (y2 - y1) * k / 50), box, margin) for k in range(1, 50))
+
+    def test_no_connector_is_hidden_behind_a_component(self) -> None:
+        import xml.etree.ElementTree as ET
+
+        for name in self.PARTIALS:
+            source = (ROOT / "docs-site" / "overrides" / "partials" / name).read_text(encoding="utf-8")
+            source = re.sub(r"\{\{.*?\}\}", "x", re.sub(r"\{#.*?#\}", "", source, flags=re.S))
+            svg = ET.fromstring(source[source.index("<svg"):source.index("</svg>") + len("</svg>")])
+            for anchor in svg.iter(self.NS + "a"):
+                for element in anchor.iter():
+                    element.set("owner", anchor.get("id", ""))
+            connectors = next(group for group in svg.iter(self.NS + "g")
+                              if any("c" in (path.get("class") or "").split() for path in group.iter(self.NS + "path")))
+            shapes = self.covering_shapes(svg, connectors)
+            problems = []
+            for path in connectors.iter(self.NS + "path"):
+                for points in self.path_points(path.get("d")):
+                    for index, (start, end) in enumerate(zip(points, points[1:])):
+                        for box in shapes:
+                            if index == 0 and self.inside(points[0], box, -1):
+                                continue  # a connector may leave its own component
+                            if self.covered(start, end, box):
+                                problems.append(f"{path.get('d')} runs under {box[4] or 'a shape'}")
+                    problems += [f"{path.get('d')} ends inside {box[4] or 'a shape'}" for box in shapes if self.inside(points[-1], box)]
+            with self.subTest(partial=name):
+                self.assertEqual(problems, [])
 
 
 if __name__ == "__main__":

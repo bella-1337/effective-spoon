@@ -10,6 +10,37 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- <span class="profile profile-dev">dev</span> Optional `agents` profile with an example A2A agent,
+  `weather-agent`, behind `litellm-dev`'s agent gateway. Callers reach it only
+  through the gateway with their own key. The agent calls models with its own
+  key and copies the caller's trace ID and email header, so on the `/a2a`
+  route both spend log rows record the same person and trace. The guide
+  records what `v1.114.0-dev.2` does on each route: the model route drops
+  the trace and the person, and a key with no agent list can call every
+  agent. See [Agents](docs/dev/agents.md) and register entry `D2P-024`.
+- <span class="profile profile-dev">dev</span> The `agent-pii-exempt` policy: every user request is still masked,
+  but calls into `weather-agent` and the agent's own model calls are not.
+  The agent's calls match by the `agent-pii-exempt` tag together with its
+  exact key alias, because LiteLLM lets callers set request tags; a contract
+  rejects a tag-only or wildcard exemption.
+- <span class="profile profile-dev">dev</span> An Open WebUI Pipe function, `agents/openwebui/a2a_agents_pipe.py`,
+  that offers each configured agent as a model and calls it on the `/a2a`
+  route as the signed-in user, so the spend log ties the agent's model calls
+  to that person. The new [Add an agent](docs/dev/add-an-agent.md) guide
+  covers adding any agent and offering it in Open WebUI.
+
+### Changed
+
+- The Open WebUI `user_header_mappings` moved from `config.prod.yaml` to
+  `config.base.yaml`, so `litellm-dev` records the forwarded user too.
+  Traefik already strips those headers on every public host.
+- The documentation site's hero diagrams no longer hide connectors: the
+  gateway header was drawn over the arrows that enter the gateway. A test now
+  fails when a component covers a connector. The dev hero also shows the
+  optional A2A agents.
+
 ## [v0.12.0] - 2026-12-13
 
 ### Added

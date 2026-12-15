@@ -157,6 +157,13 @@ def creation_default_failures(root: Path) -> list[str]:
 
 PII_ASSIST_MODEL = "pii-assist"
 
+# The example A2A agent (agents profile): its two inbound model names, and the
+# tag that exempts its own model calls only together with its exact key alias
+# (callers can set any tag, but not another key's alias).
+AGENT_PII_EXEMPT_MODELS = ["a2a/weather-agent", "a2a_agent/Weather Agent"]
+AGENT_PII_EXEMPT_KEYS = ["weather-agent"]
+AGENT_PII_EXEMPT_TAGS = ["agent-pii-exempt"]
+
 
 # The only allowed content of litellm/modules/policies/eu-data-protection.yaml,
 # apart from the description texts, which must be present.
@@ -164,23 +171,28 @@ DATA_PROTECTION_POLICY: Mapping[str, Any] = {
     "policies": {
         "eu-data-protection": {"guardrails": {"add": ["pii-assist", "presidio-pii", "pii-restore"]}},
         "local-pii-assist": {"guardrails": {"add": []}},
+        "agent-pii-exempt": {"guardrails": {"add": []}},
     },
     "policy_attachments": [
         {"policy": "eu-data-protection", "scope": "*", "default": True},
         {"policy": "local-pii-assist", "models": [PII_ASSIST_MODEL]},
+        {"policy": "agent-pii-exempt", "models": AGENT_PII_EXEMPT_MODELS},
+        {"policy": "agent-pii-exempt", "keys": AGENT_PII_EXEMPT_KEYS, "tags": AGENT_PII_EXEMPT_TAGS},
     ],
 }
 
 
 def data_protection_policy_failures(source: str) -> list[str]:
-    """Keep Presidio masking on every request except the local pii-assist model's.
+    """Keep Presidio masking on every request except two reviewed exemptions.
 
     The global attachment is a default (it applies when nothing else matches), so
     any other attachment would silently remove masking from the requests it
-    matches. The only other one allowed exempts the on-host detection model,
-    which must see text unmasked; pii-assist must run before presidio-pii, and
-    pii-restore (which puts reversibly masked values back into the response)
-    after it.
+    matches. Only these are allowed: the on-host detection model, which must
+    see text unmasked, and the example weather agent, whose inbound calls match
+    by model name and whose own model calls match only by its tag together with
+    its exact key alias, never by a tag alone. pii-assist must run before
+    presidio-pii, and pii-restore (which puts reversibly masked values back
+    into the response) after it.
     """
     try:
         parsed = stack_yaml.loads(source)
@@ -207,6 +219,6 @@ def data_protection_policy_failures(source: str) -> list[str]:
     return [
         "litellm/modules/policies/eu-data-protection.yaml must attach eu-data-protection "
         "(pii-assist, presidio-pii, then pii-restore) as the global default and exempt only the "
-        f"{PII_ASSIST_MODEL} model; any other attachment would remove masking from the "
-        "requests it matches"
+        f"{PII_ASSIST_MODEL} model and the weather agent (its inbound models, and its key alias "
+        "together with its tag); any other attachment would remove masking from the requests it matches"
     ]

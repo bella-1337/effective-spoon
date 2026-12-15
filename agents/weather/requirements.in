@@ -1,0 +1,8 @@
+# Direct dependencies of the weather agent. Lock with:
+#   uv pip compile --generate-hashes --universal --python-version 3.11 agents/weather/requirements.in -o agents/weather/requirements.txt
+a2a-sdk[http-server]==1.4.1
+httpx==0.29.0
+openai==3.69.1
+pydantic==2.14.4
+starlette==1.10.0
+uvicorn==0.57.0

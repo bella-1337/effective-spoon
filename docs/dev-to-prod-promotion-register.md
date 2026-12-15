@@ -11,9 +11,9 @@ development configuration into production.
 
 | Field | Value |
 | --- | --- |
-| Register tag | `dev-to-prod-register/v1.1.0` |
-| Snapshot date | `2026-11-16` |
-| Repository baseline | `b231bf4` |
+| Register tag | `dev-to-prod-register/v1.2.0` |
+| Snapshot date | `2026-12-15` |
+| Repository baseline | `9fac170` |
 | Production LiteLLM image | `v1.108.9@sha256:d817e8e4d6698aad9f3d40b6ccbcaa1cde6c8256cb59867553f07383da3d6608` |
 | Development LiteLLM image | `v1.114.0-dev.2@sha256:5ff80ba4740ce68e56c176fb85498f73a26d7250d859a185df31d01c4ae243de` (nightly) |
 
@@ -107,6 +107,7 @@ module without a register entry and a config that lists an unknown module.
 | `D2P-021` | Upgrade compatibility assertions | `dev-only` | not version-gated | tooling |
 | `D2P-022` | Multi-service rollback coverage | `dev-only` | not version-gated | tooling |
 | <span class="profile profile-dev">dev</span> `D2P-023` | PII masking policy | `dev-only` | not version-gated | config |
+| <span class="profile profile-dev">dev</span> <span class="profile profile-agents">agents</span> `D2P-024` | A2A agents behind the agent gateway | `dev-only` | `unverified` | service |
 
 ## Capability plans
 
@@ -537,6 +538,49 @@ Promotion plan:
    `litellm-prod`.
 4. Run `./scripts/maintenance.py upgrade verify --only presidio`, with its
    expected prod result changed to the three guardrails.
+
+### D2P-024 - A2A agents behind the agent gateway
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-agents">agents</span>
+
+Tags: `register-added:v1.2.0`, `state:dev-only`,
+`stable-support:unverified`, `activation:service`.
+
+The optional `agents` profile runs the example `weather-agent`, registered on
+`litellm-dev` through `/v1/agents` and reached only through the gateway. The
+agent calls models with its own key and copies the caller's trace ID and
+email header, so both spend log rows carry the same person and trace on the
+`/a2a` route. Verified on `v1.114.0-dev.2`:
+
+- The agent grant (`object_permission.agents`) applies on both the `/a2a`
+  and the model route. An empty list allows every agent.
+- `presidio-pii` runs on every user request. The `agent-pii-exempt` policy
+  skips it for calls into the agent (matched by model name) and for the
+  agent's own model calls (matched by tag together with the agent's exact key
+  alias; callers can set tags, so a tag alone never matches).
+- The model route (`a2a/<agent>` on `/v1/chat/completions`) sends the agent
+  no trace ID, no agent ID, and no `extra_headers`, and no `static_headers`
+  either; `litellm_params.api_key` reaches the agent on both routes.
+- The `/a2a` caller's own spend log row (`asend_message`) was sometimes
+  missing, with no logged error; the agent's rows were unaffected.
+- Open WebUI reaches agents on `/a2a` through the Pipe function
+  `agents/openwebui/a2a_agents_pipe.py`; the caller row and the agent's rows
+  share the Open WebUI user, the email, and the trace.
+
+Promotion plan:
+
+1. Confirm that the production LiteLLM image has the agent gateway, the agent
+   grant, and the `/a2a` header forwarding listed above, and record the
+   stable version that has them.
+2. Install the [A2A agents pipe](dev/add-an-agent.md#install-the-a2a-agents-pipe)
+   on production Open WebUI against `litellm-prod`, and verify that both
+   spend log rows show the person.
+3. Review which agents may receive unmasked text in production (see
+   [Decide on personal data](dev/add-an-agent.md#decide-on-personal-data)).
+4. Route agent egress through a destination-filtering proxy.
+5. Give every key that must not call agents an explicit agent list, then
+   move the agent service to a production profile and register it on
+   `litellm-prod`.
 
 ## Recurring release workflow
 

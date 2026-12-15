@@ -98,9 +98,10 @@
         <p class="docs-hero__title">Try it in dev before it reaches production.</p>
         <p class="docs-hero__lead">
           A second LiteLLM gateway, litellm-dev, with its own hostname and
-          database. It masks personal data in every request and runs the
+          database. It masks personal data in every user request, runs the
           capability modules, such as embeddings, a semantic cache, and a vector
-          store, so you can try each one before it is promoted to production.
+          store, and puts A2A agents behind its agent gateway, so you can try
+          each one before it is promoted to production.
         </p>
         <div class="docs-hero__actions">
           <a href="{{ 'docs/dev/start/' | url }}" class="md-button md-button--primary">
@@ -115,7 +116,8 @@
         </div>
         <ul class="docs-hero__chips">
           <li><strong>6</strong> capability modules</li>
-          <li><strong>Every request</strong> masked</li>
+          <li><strong>Every user request</strong> masked</li>
+          <li><strong>A2A agents</strong> traced per user</li>
           <li><strong>Optional</strong> on-host GPU</li>
         </ul>
       </div>

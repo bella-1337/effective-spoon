@@ -764,6 +764,51 @@ services:
       start_period: 10m
 
   # ---------------------------------------------------------------------------
+  # agents profile: example A2A weather agent behind litellm-dev's agent gateway
+  # ---------------------------------------------------------------------------
+
+  # Reached only by litellm-dev at http://weather-agent:9999/ (no Traefik
+  # route, no host port). Every JSON-RPC call needs the shared secret, which
+  # the gateway sends from the agent's litellm_params.api_key; the agent card
+  # stays readable so the gateway can register it. Its own model calls go back through litellm-dev
+  # with its own virtual key. The agent refuses to start while a setting is
+  # missing. See docs/dev/agents.md.
+  weather-agent:
+    logging: *default-logging
+    profiles: [agents]
+    image: litellm-weather-agent:0.1.0
+    build:
+      context: .
+      dockerfile: agents/weather/Dockerfile
+      labels:
+        <<: *own-image-labels
+        org.opencontainers.image.title: litellm-weather-agent
+        org.opencontainers.image.description: Example A2A weather agent for the LiteLLM agent gateway
+        org.opencontainers.image.version: 0.1.0
+        org.opencontainers.image.base.name: python:3.11-slim-bookworm
+    environment:
+      LITELLM_API_BASE: http://litellm-dev:4000/v1
+      WEATHER_AGENT_LITELLM_KEY: ${WEATHER_AGENT_LITELLM_KEY:-}
+      WEATHER_AGENT_MODEL: ${WEATHER_AGENT_MODEL:-}
+      WEATHER_AGENT_SHARED_SECRET: ${WEATHER_AGENT_SHARED_SECRET:-}
+      WEATHER_AGENT_PUBLIC_URL: http://weather-agent:9999/
+    networks: [internal]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777
+    restart: unless-stopped
+    deploy: *resources-small
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9999/.well-known/agent-card.json', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
   # security profile: scheduled image scanning
   # ---------------------------------------------------------------------------
 

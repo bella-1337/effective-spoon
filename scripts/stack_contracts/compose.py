@@ -30,6 +30,7 @@ COMPOSE_PROFILES = (
     "docs",
     "semantic-cache",
     "vector-store",
+    "agents",
 )
 
 

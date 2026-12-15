@@ -43,6 +43,13 @@ masked it.
   only the `pii-assist` model, which must see text unmasked. A repository
   contract rejects any other policy attachment, because a default attachment
   stops applying to requests another attachment matches.
+- **The example agent's traffic is not masked.** The `agent-pii-exempt`
+  policy exempts calls into the `weather-agent` (by its model names) and the
+  agent's own model calls. Those match only when the request carries the
+  `agent-pii-exempt` tag **and** comes from the key aliased `weather-agent`.
+  Callers can add any tag to a request (the `x-litellm-tags` header or
+  `metadata.tags`), so a tag alone never exempts anything; a user's request
+  with that tag is still masked. See [Agents](agents.md#personal-data).
 
 ## Turn the policy off
 
