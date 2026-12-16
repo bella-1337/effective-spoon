@@ -170,6 +170,166 @@ Open WebUI stores these settings in its database, so the Admin Panel is the
 source of truth after the first start. Changing the administrator variables
 later has no effect; they only matter on an empty database.
 
+## Single sign-on with Microsoft Entra ID
+
+Open WebUI can sign people in with Microsoft Entra ID (OAuth 2.0 and OpenID
+Connect) instead of, or next to, its own passwords. This is separate from
+LiteLLM's [Entra SSO and group sync](entra-sso-and-scim.md): it needs its own
+app registration and no LiteLLM Enterprise licence. Sign-in through Entra
+also makes the email that Open WebUI forwards as the
+[LiteLLM customer ID](#user-forwarding) the one Entra holds for the person,
+rather than an address someone typed at sign-up.
+
+SSO is off until you set the three `OPENWEBUI_MICROSOFT_*` values in
+`.env.optional`: Open WebUI offers the **Microsoft** button only when the
+client ID, secret, and tenant ID are all set. The settings and defaults below
+were checked against Open WebUI's
+[SSO guide](https://docs.openwebui.com/features/authentication-access/auth/sso#microsoft)
+and the source of the pinned image (`v0.13.5`); check them again when you
+upgrade Open WebUI.
+
+### 1. Register Open WebUI in Entra
+
+1. In the Entra admin centre, open **App registrations → New registration**.
+   Choose **Accounts in this organizational directory only**: Open WebUI
+   supports a single tenant.
+2. Add a **Web** platform with the redirect URI
+   `https://$OPENWEBUI_HOST/oauth/microsoft/callback`. The stack sets
+   `MICROSOFT_REDIRECT_URI` to exactly this, so it changes with
+   `OPENWEBUI_HOST`; register the new address before you change the host.
+3. Under **Certificates & secrets**, create a client secret and copy its
+   **Value**, not its **Secret ID**. Record its expiry: sign-in fails once
+   it expires, so rotate it before then.
+4. Note the **Application (client) ID** and the **Directory (tenant) ID**.
+5. For [role](#roles-from-entra-app-roles) or
+   [group](#groups-from-entra-groups) sync, add app roles or the groups claim
+   (**Token configuration → Add groups claim**) now.
+
+### 2. Set the variables
+
+Set these in `.env.optional`. `openwebui-preflight` refuses to start the
+profile when they are invalid: the three Entra values must be all set or all
+empty, the IDs must be GUIDs, the tenant must not be the personal Microsoft
+accounts tenant (`9188040d-6c67-4c5b-b112-36a304b66dad`), and each switch
+must be `true` or `false`.
+
+| `.env.optional` | Open WebUI setting | Value | Stack default |
+| --- | --- | --- | --- |
+| `OPENWEBUI_MICROSOFT_CLIENT_ID` | `MICROSOFT_CLIENT_ID` | Application (client) ID | Empty: SSO off |
+| `OPENWEBUI_MICROSOFT_CLIENT_SECRET` | `MICROSOFT_CLIENT_SECRET` | The client secret's **Value** | Empty: SSO off |
+| `OPENWEBUI_MICROSOFT_TENANT_ID` | `MICROSOFT_CLIENT_TENANT_ID` | Directory (tenant) ID | Empty: SSO off |
+| `OPENWEBUI_OAUTH_SIGNUP` | `ENABLE_OAUTH_SIGNUP` | `true` creates a `pending` account on a person's first Entra sign-in | `false` |
+| `OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL` | `OAUTH_MERGE_ACCOUNTS_BY_EMAIL` | `true` links a sign-in to an existing account with the same email; see the warning below | `false` |
+| `OPENWEBUI_OAUTH_ROLE_MANAGEMENT`, `OPENWEBUI_OAUTH_ALLOWED_ROLES`, `OPENWEBUI_OAUTH_ADMIN_ROLES` | `ENABLE_OAUTH_ROLE_MANAGEMENT`, `OAUTH_ALLOWED_ROLES`, `OAUTH_ADMIN_ROLES` | See [Roles from Entra app roles](#roles-from-entra-app-roles) | `false`, `user,admin`, `admin` |
+| `OPENWEBUI_OAUTH_GROUP_MANAGEMENT`, `OPENWEBUI_OAUTH_GROUP_CREATION` | `ENABLE_OAUTH_GROUP_MANAGEMENT`, `ENABLE_OAUTH_GROUP_CREATION` | See [Groups from Entra groups](#groups-from-entra-groups) | `false`, `false` |
+
+Then validate and recreate Open WebUI:
+
+```sh
+docker compose --env-file .env --env-file .env.optional \
+  --profile prod --profile openwebui config --quiet
+./scripts/maintenance.py up --profile prod --profile openwebui -d --wait
+```
+
+`compose.optional.yml` also sets these fixed values, which the repository
+contracts check:
+
+| Open WebUI setting | Value | Why |
+| --- | --- | --- |
+| `MICROSOFT_REDIRECT_URI` | `https://$OPENWEBUI_HOST/oauth/microsoft/callback` | The callback stays on the public HTTPS host |
+| `MICROSOFT_OAUTH_SCOPE` | `openid email profile offline_access` | Open WebUI's default omits `offline_access`, so it would get no refresh token |
+| `ENABLE_OAUTH_PERSISTENT_CONFIG` | `false` | Compose, not the database, stays the source of truth for OAuth |
+| `ENABLE_OAUTH_ID_TOKEN_COOKIE` | `false` | Open WebUI recommends turning off this legacy cookie |
+
+The stack already sets the two values every OAuth sign-in needs:
+`WEBUI_URL` (`https://$OPENWEBUI_HOST`), which brings the browser back after
+the callback, and `WEBUI_SECRET_KEY` (`OPENWEBUI_SECRET_KEY`), which
+signs sessions and, through `OAUTH_SESSION_TOKEN_ENCRYPTION_KEY`, encrypts the
+OAuth tokens Open WebUI stores. Keep `OPENWEBUI_SECRET_KEY` unchanged: a new
+value signs everyone out and the stored tokens can no longer be read.
+
+`OPENID_PROVIDER_URL` is not needed for Microsoft: Open WebUI builds the
+discovery address from the tenant ID. Entra access tokens last about an
+hour; without `offline_access` features that use the person's provider token
+stop working after that hour. Entra needs no extra configuration for
+`offline_access`. Keep `JWT_EXPIRES_IN`, Open WebUI's own session lifetime,
+shorter than Entra's refresh-token idle lifetime.
+
+Unlike the [settings owned by the database](#settings-owned-by-the-database),
+the OAuth settings come from the environment while
+`ENABLE_OAUTH_PERSISTENT_CONFIG` is `false`, and **Admin Panel → Settings →
+Authentication** shows them read-only. Change them in `.env.optional` and
+recreate `openwebui`.
+
+**Egress.** Open WebUI's own calls to Entra (discovery, the token exchange)
+leave through `HTTPS_PROXY`, the Xberg egress proxy, like its page fetches.
+In the default `denylist` mode of the [egress policy](xberg-egress-policy.md)
+they need no change. In `allowlist` mode, add `login.microsoftonline.com` as
+a `[[destination]]`, and `graph.microsoft.com` if you want profile pictures;
+Xberg may then fetch those hosts too. The person's browser talks to Entra
+directly.
+
+### New accounts and existing accounts
+
+With `ENABLE_OAUTH_SIGNUP=true`, a person's first Entra sign-in creates their
+account with the **Default User Role**, which this stack leaves at `pending`,
+so an administrator still approves each account under **Admin Panel →
+Users**. `ENABLE_OAUTH_SIGNUP` is separate from **Enable New Sign Ups**,
+which governs password sign-up only.
+
+`OAUTH_MERGE_ACCOUNTS_BY_EMAIL=true` links an Entra sign-in to an existing
+account with the same email, including the administrator created from
+`OPENWEBUI_ADMIN_EMAIL`. Open WebUI warns that this is unsafe when the
+provider does not verify emails. Turn it on only for a single-tenant
+registration whose email addresses your own Entra administrators control,
+and only for as long as accounts created before SSO still need linking.
+
+The password form stays on, so the administrator from
+`OPENWEBUI_ADMIN_EMAIL` can always sign in. To make Entra the only way in,
+add `ENABLE_LOGIN_FORM=false` to the `openwebui` service as a reviewed change;
+with that and exactly one provider, `OAUTH_AUTO_REDIRECT=true` skips the
+sign-in button. Before you hide the form, make sure an administrator can
+sign in through Entra.
+
+### Roles from Entra app roles
+
+With `OPENWEBUI_OAUTH_ROLE_MANAGEMENT=true` (`ENABLE_OAUTH_ROLE_MANAGEMENT`),
+Open WebUI sets each person's role from the token's `roles` claim on every
+sign-in:
+
+| `.env.optional` | Open WebUI setting | Meaning | Default |
+| --- | --- | --- | --- |
+| `OPENWEBUI_OAUTH_ALLOWED_ROLES` | `OAUTH_ALLOWED_ROLES` | Comma-separated roles that may sign in as a user; `*` allows any | `user,admin` |
+| `OPENWEBUI_OAUTH_ADMIN_ROLES` | `OAUTH_ADMIN_ROLES` | Roles that make a person an administrator; admin wins over user | `admin` |
+
+Define matching app roles in the registration and assign people or groups to
+them in **Enterprise applications → Users and groups**. Make
+`OAUTH_ALLOWED_ROLES` and `OAUTH_ADMIN_ROLES` match the app roles' **Value**
+fields. A person whose roles match neither list is refused with HTTP 403; a
+token with no roles claim leaves the person's role unchanged. A changed role
+takes effect at the next sign-in.
+
+### Groups from Entra groups
+
+With `OPENWEBUI_OAUTH_GROUP_MANAGEMENT=true` (`ENABLE_OAUTH_GROUP_MANAGEMENT`),
+Open WebUI makes a person's groups match the token's `groups` claim on every
+sign-in, so Entra decides which Open WebUI groups, and so which models,
+people get. `OPENWEBUI_OAUTH_GROUP_CREATION=true`
+(`ENABLE_OAUTH_GROUP_CREATION`) creates a group that does not exist yet.
+Open WebUI also offers `OAUTH_BLOCKED_GROUPS`, groups that sync never adds or
+removes; the stack does not set it.
+
+The sync is strict: when the claim is present and not empty, groups added by
+hand in Open WebUI are removed unless they are blocked. An absent or empty
+claim leaves memberships unchanged.
+
+Entra puts group object IDs, not names, in the `groups` claim of a
+cloud-only group, so name the Open WebUI groups after those IDs or leave
+`ENABLE_OAUTH_GROUP_CREATION` off and create them yourself. Limit the claim
+to **Groups assigned to the application**: a person in more groups than a
+token can carry gets no `groups` claim at all, and sync then changes nothing
+for them.
+
 ## Tools
 
 Open WebUI offers two of the stack's tools to every approved user. Both are
@@ -452,6 +612,11 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | Symptom | Check and action |
 | --- | --- |
 | `openwebui-preflight` exits with code 64 | Its log names the missing or invalid variable in `.env.optional` |
+| No **Microsoft** button on the sign-in page | One of `OPENWEBUI_MICROSOFT_CLIENT_ID`, `_CLIENT_SECRET`, or `_TENANT_ID` is empty in the running container: set all three and recreate `openwebui` |
+| Entra shows `AADSTS50011` (redirect URI mismatch) | The app registration lacks `https://$OPENWEBUI_HOST/oauth/microsoft/callback` exactly, as a **Web** platform URI |
+| Entra sign-in fails after the Microsoft page, with `TCP_DENIED` for `login.microsoftonline.com` in `docker compose logs xberg-egress-proxy` | The egress policy is in `allowlist` mode: add `login.microsoftonline.com` as a `[[destination]]`; see [Egress](#2-set-the-variables) |
+| Entra sign-in works but no account is created | `OPENWEBUI_OAUTH_SIGNUP` is `false`, and no account with that email exists |
+| A person gets HTTP 403 after signing in | Role management is on and their app roles match neither `OPENWEBUI_OAUTH_ALLOWED_ROLES` nor `OPENWEBUI_OAUTH_ADMIN_ROLES` |
 | No models in Open WebUI | `litellm-prod` is unhealthy, or the key has no models: check `GET /key/info` for `OPENWEBUI_LITELLM_API_KEY` |
 | Spend shows no `end_user` | `litellm-prod` still runs a config without `user_header_mappings`: recreate it |
 | A user cannot chat after signing up | Their account is `pending`: approve it under **Admin Panel → Users** |

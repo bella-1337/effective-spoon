@@ -48,23 +48,25 @@ Build the documentation site with the hash-locked Zensical toolchain from
 docs-site/requirements.txt, installed with uv into .docs-cache/.
 
 Commands:
-  serve [--dev-addr HOST:PORT] [--all-versions | --site DIR]
+  serve [--dev-addr HOST:PORT] [--all-versions [--releases N] | --site DIR]
       Preview the working tree with live reload (default 127.0.0.1:8000).
-      With --all-versions, build every release the site command builds plus
+      With --all-versions, build the releases the site command builds plus
       the working tree as "dev", and serve them with the version selector;
       edits rebuild dev, and you reload the page to see them. With --site,
       serve a site that `site` built into DIR (the docs profile does this).
   build
       Build the working tree once in strict mode into site/.
   site [--output DIR] [--dev-ref REF | --working-tree [--dev-commit SHA]] [--site-url URL]
+       [--releases N]
       Build the versioned site (default: public/): "dev" from the default
       branch, one version per release tag vMAJOR.MINOR.PATCH newer than v0.1.0
-      that contains mkdocs.yml, a "latest" copy of the newest release,
+      that contains mkdocs.yml, up to the newest N of them (--releases), a
+      "latest" copy of the newest release,
       versions.json for the version selector, and a root page that redirects
       to latest (or dev). --working-tree builds "dev" from the working tree,
       uncommitted changes included; its pages name --dev-commit (an empty
       value means unknown), else HEAD.
-  versions [--dev-ref REF]
+  versions [--dev-ref REF] [--releases N]
       Print the versions the site command would build, as JSON.
   verify-private URL
       Fail when URL serves content to an anonymous visitor.
@@ -91,8 +93,13 @@ Options for build, site, and versions:
   --repo-kind KIND      github or gitlab (default: from CI, else github)
   --default-branch NAME Default branch (default: from CI or origin/HEAD, else master)
 
+Option for site, versions, and serve --all-versions:
+  --releases N          Build only the newest N releases, plus dev; 0 builds
+                        every release (default: DOCS_RELEASES, else 5)
+
 Environment:
   DOCS_ALLOW_PUBLIC_PAGES=true  let verify-private accept a public site
+  DOCS_RELEASES=N               default for --releases
 
 Branding: every build, local or CI, and the docs image read the site's name,
 brand directory, and colour theme from docs-site/branding.toml, so they all
@@ -114,6 +121,11 @@ HTTP_TIMEOUT_SECONDS = 20
 # Pages of releases up to and including this one carry no warranty disclaimer
 # or licence notice, so those releases are no longer published.
 LAST_UNPUBLISHED_RELEASE = (0, 1, 0)
+# How many releases the versioned site keeps, newest first, when neither
+# --releases nor DOCS_RELEASES says otherwise; 0 keeps every release.
+DEFAULT_RELEASES = 5
+MAX_RELEASES = 999
+RELEASES_ENV = "DOCS_RELEASES"
 # Reader versions of pages, at the same relative path as the page.
 HUMAN_DIR = PurePosixPath("docs-site") / "human"
 # Each page's own Markdown is published at llm/<page URL>index.md.txt; .txt
@@ -300,7 +312,22 @@ def release_tags() -> list[str]:
     return sorted(names, key=release_number, reverse=True)
 
 
-def plan_versions(dev_ref: str, default_branch: str) -> list[Version]:
+def release_limit(raw: str | None) -> int:
+    """How many releases to build: --releases, else DOCS_RELEASES, else DEFAULT_RELEASES.
+
+    0 means every release.
+    """
+    source = "--releases"
+    if raw is None:
+        raw, source = os.environ.get(RELEASES_ENV, "").strip(), RELEASES_ENV
+        if not raw:
+            return DEFAULT_RELEASES
+    if not raw.isascii() or not raw.isdigit() or int(raw) > MAX_RELEASES:
+        fail(f"{source} must be a whole number from 0 (every release) to {MAX_RELEASES}: {raw!r}", exit_code=2)
+    return int(raw)
+
+
+def plan_versions(dev_ref: str, default_branch: str, *, releases: int = 0) -> list[Version]:
     dev = Version(
         name=DEV,
         ref=dev_ref,
@@ -308,13 +335,20 @@ def plan_versions(dev_ref: str, default_branch: str) -> list[Version]:
         kind="dev",
         source_ref=default_branch,
     )
-    return [dev, *release_versions()]
+    return [dev, *release_versions(releases)]
 
 
-def release_versions() -> list[Version]:
-    """The published release versions, newest first."""
+def release_versions(limit: int = 0) -> list[Version]:
+    """The published release versions, newest first; only the newest limit when limit > 0."""
     versions: list[Version] = []
-    for tag in release_tags():
+    tags = release_tags()
+    for index, tag in enumerate(tags):
+        if limit and len(versions) == limit:
+            LOG.info(
+                f"Skipping {len(tags) - index} older release tag(s) from {tag} down: "
+                f"the site keeps the newest {limit} (--releases)."
+            )
+            break
         if release_number(tag) <= LAST_UNPUBLISHED_RELEASE:
             LOG.info(f"Skipping {tag}: it predates the warranty and licence notice.")
             continue
@@ -1215,17 +1249,19 @@ def assemble_site(
     dev_ref: str | None,
     dev_commit: str | None,
     site_url: str = "",
+    releases: int = 0,
 ) -> tuple[list[Version], tuple[Path, Path, dict[str, str]] | None]:
     """Build every version into output; dev from dev_ref, or the working tree when None.
 
     Returns the versions and, for a working-tree dev, what rebuilding it needs.
+    releases > 0 builds only that many of the newest releases.
     """
     if dev_ref is None:
         commit = working_tree_commit(dev_commit)
         dev = Version(name=DEV, ref="the working tree", commit=commit, kind="dev", source_ref=context.default_branch)
-        versions = [dev, *release_versions()]
+        versions = [dev, *release_versions(releases)]
     else:
-        versions = plan_versions(dev_ref, context.default_branch)
+        versions = plan_versions(dev_ref, context.default_branch, releases=releases)
     releases = [version for version in versions if version.kind == "release"]
     latest = releases[0].name if releases else ""
     for version in releases:
@@ -1251,11 +1287,13 @@ def build_site(args: argparse.Namespace) -> None:
         fail("--working-tree and --dev-ref are mutually exclusive", exit_code=2)
     if args.dev_commit is not None and not args.working_tree:
         fail("--dev-commit needs --working-tree", exit_code=2)
+    releases = release_limit(args.releases)
     dev_ref = None if args.working_tree else resolve_dev_ref(args.dev_ref, context.default_branch)
     output = prepare_output(args.output or "public")
     with tempfile.TemporaryDirectory(prefix="litellm-docs-") as work:
         versions, _ = assemble_site(
-            context, output, Path(work), dev_ref=dev_ref, dev_commit=args.dev_commit, site_url=args.site_url
+            context, output, Path(work), dev_ref=dev_ref, dev_commit=args.dev_commit, site_url=args.site_url,
+            releases=releases,
         )
     latest = next((version.name for version in versions if version.kind == "release"), "")
     LOG.info(
@@ -1387,10 +1425,13 @@ def serve_all_versions(args: argparse.Namespace) -> None:
     """Build every release plus the working tree as dev, and serve them together."""
     context = detect_context(args)
     parse_dev_addr(args.dev_addr)  # fail before the long build, not after it
+    releases = release_limit(args.releases)
     with tempfile.TemporaryDirectory(prefix="litellm-docs-") as work:
         output = Path(work) / "public"
         output.mkdir()
-        _, rebuild = assemble_site(context, output, Path(work), dev_ref=None, dev_commit=None)
+        _, rebuild = assemble_site(
+            context, output, Path(work), dev_ref=None, dev_commit=None, releases=releases
+        )
         serve_directory(output, args.dev_addr, watch=rebuild)
 
 
@@ -1405,6 +1446,8 @@ def serve_built_site(args: argparse.Namespace) -> None:
 def serve(args: argparse.Namespace) -> None:
     if args.site and args.all_versions:
         fail("--site and --all-versions are mutually exclusive", exit_code=2)
+    if args.releases is not None and not args.all_versions:
+        fail("--releases needs --all-versions", exit_code=2)
     if args.site:
         serve_built_site(args)
         return
@@ -1479,7 +1522,11 @@ def human_stamp_command(args: argparse.Namespace) -> None:
 
 def print_versions(args: argparse.Namespace) -> None:
     context = detect_context(args)
-    versions = plan_versions(resolve_dev_ref(args.dev_ref, context.default_branch), context.default_branch)
+    versions = plan_versions(
+        resolve_dev_ref(args.dev_ref, context.default_branch),
+        context.default_branch,
+        releases=release_limit(args.releases),
+    )
     print(json.dumps(versions_manifest(versions), indent=2))
 
 
@@ -1546,6 +1593,7 @@ def parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--dev-addr", default="127.0.0.1:8000")
     serve_parser.add_argument("--all-versions", action="store_true")
     serve_parser.add_argument("--site")
+    serve_parser.add_argument("--releases")
     with_context(commands.add_parser("build", add_help=False))
     site = with_context(commands.add_parser("site", add_help=False))
     site.add_argument("--output")
@@ -1553,7 +1601,10 @@ def parser() -> argparse.ArgumentParser:
     site.add_argument("--site-url", default="")
     site.add_argument("--working-tree", action="store_true")
     site.add_argument("--dev-commit")
-    with_context(commands.add_parser("versions", add_help=False)).add_argument("--dev-ref")
+    site.add_argument("--releases")
+    versions_parser = with_context(commands.add_parser("versions", add_help=False))
+    versions_parser.add_argument("--dev-ref")
+    versions_parser.add_argument("--releases")
     commands.add_parser("verify-private", add_help=False).add_argument("url")
     commands.add_parser("stage", add_help=False).add_argument("--output", required=True)
     commands.add_parser("human-status", add_help=False)

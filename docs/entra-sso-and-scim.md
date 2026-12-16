@@ -224,9 +224,11 @@ against that key, not against a person's teams. LiteLLM teams and their budgets
 therefore do not limit Open WebUI. Control Open WebUI with its own groups for
 model access and with LiteLLM customer budgets by email; see
 [Open WebUI](open-webui.md#user-forwarding). Open WebUI can sign in with Entra
-too, and can keep its groups in step with the token's group claim
-(`ENABLE_OAUTH_GROUP_MANAGEMENT`); set `OAUTH_MERGE_ACCOUNTS_BY_EMAIL=true` so
-existing accounts are kept.
+too, through an app registration of its own, and can keep its roles and
+groups in step with the token's claims; see
+[Single sign-on with Microsoft Entra ID](open-webui.md#single-sign-on-with-microsoft-entra-id),
+including when `OAUTH_MERGE_ACCOUNTS_BY_EMAIL=true` is safe for keeping
+accounts created before SSO.
 
 ## Limits
 

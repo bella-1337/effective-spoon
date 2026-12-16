@@ -1,8 +1,9 @@
 # Documentation site for the optional docs profile (compose.optional.yml).
 #
 # The image serves the same versioned site as `maintenance.py docs serve
-# --all-versions`: every published release, a "latest" copy of the newest one,
-# and the checked-out tree as "dev", with the version selector. Traefik routes
+# --all-versions`: the newest DOCS_RELEASES published releases (empty: the
+# script's default of 5; 0 keeps every release), a "latest" copy of the newest
+# one, and the checked-out tree as "dev", with the version selector. Traefik routes
 # DOCS_HOST to it and adds the security headers.
 #
 # The build stage runs `maintenance.py docs site --working-tree`. It reads the
@@ -37,6 +38,9 @@ RUN apt-get update \
 # STACK_REPOSITORY_REVISION; anything but a commit SHA is refused, and an
 # empty value makes the banner say that the revision is unknown.
 ARG STACK_REPOSITORY_REVISION=
+# How many releases the site keeps, newest first. `docs site` reads it from
+# the environment of the build step, applies its default, and validates it.
+ARG DOCS_RELEASES=
 RUN rev="$STACK_REPOSITORY_REVISION"; \
     case "$rev" in \
       "") ;; \

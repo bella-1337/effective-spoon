@@ -21,6 +21,8 @@
         - docs-site/requirements.txt
     paths:
       - .docs-cache/
+  # A project CI/CD variable DOCS_RELEASES sets how many releases the site
+  # keeps (unset: the docs script's default of 5; 0 keeps every release).
   before_script:
     # The site has "dev" from the default branch and one version per release
     # tag; a pipeline checkout fetches neither by default.

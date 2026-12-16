@@ -57,6 +57,10 @@ OPENWEBUI_REQUIRED_ENVIRONMENT = {
     "OFFLINE_MODE": "true",
     "ENABLE_COMMUNITY_SHARING": "false",
     "DEFAULT_USER_ROLE": "pending",
+    # Entra SSO settings come from Compose, never the database, and the
+    # legacy ID-token cookie stays off.
+    "ENABLE_OAUTH_PERSISTENT_CONFIG": "false",
+    "ENABLE_OAUTH_ID_TOKEN_COOKIE": "false",
     "WEBUI_SESSION_COOKIE_SECURE": "true",
     "WEBUI_AUTH_COOKIE_SECURE": "true",
     # Web search uses the stack's SearXNG and its snippets only; Open WebUI
@@ -507,6 +511,7 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
         "postgresql://openwebui:"
     ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
         failures.append("Open WebUI must use its own openwebui role and database in postgres")
+    failures.extend(openwebui_sso_failures(environment))
     failures.extend(openwebui_tool_server_failures(environment.get("TOOL_SERVER_CONNECTIONS")))
     failures.extend(openwebui_web_fetch_failures(environment))
     failures.extend(openwebui_xberg_failures(services))
@@ -584,6 +589,24 @@ def _filter_entry_blocks(entry: str, blocked: str) -> bool:
         except ValueError:
             return False
     return entry == blocked or entry.endswith("." + blocked)
+
+
+def openwebui_sso_failures(environment: Mapping[str, Any]) -> list[str]:
+    """Keep Entra sign-in on the public HTTPS host and its account rules explicit."""
+    if "MICROSOFT_CLIENT_ID" not in environment:
+        return []
+    failures: list[str] = []
+    expected = str(environment.get("WEBUI_URL", "")).rstrip("/") + "/oauth/microsoft/callback"
+    if str(environment.get("MICROSOFT_REDIRECT_URI", "")) != expected:
+        failures.append(f"Open WebUI MICROSOFT_REDIRECT_URI must be {expected}")
+    if "offline_access" not in str(environment.get("MICROSOFT_OAUTH_SCOPE", "")).split():
+        failures.append(
+            "Open WebUI MICROSOFT_OAUTH_SCOPE must include offline_access, or provider tokens expire after an hour"
+        )
+    for key in ("ENABLE_OAUTH_SIGNUP", "OAUTH_MERGE_ACCOUNTS_BY_EMAIL"):
+        if key not in environment:
+            failures.append(f"Open WebUI must set {key} explicitly when Entra sign-in is wired")
+    return failures
 
 
 def openwebui_web_fetch_failures(environment: Mapping[str, Any]) -> list[str]:

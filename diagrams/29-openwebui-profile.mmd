@@ -29,6 +29,7 @@ flowchart TD
     PROV["Regional model providers<br/>region-locked"]:::external
     SE["Public search engines"]:::external
     WEB["Web pages and documents"]:::external
+    ENTRA["Microsoft Entra ID<br/>login.microsoftonline.com<br/>optional SSO"]:::external
   end
 
   US ==>|"HTTPS"| TR
@@ -42,6 +43,9 @@ flowchart TD
   SX --> SE
   XB --> WEB
   OW -->|"fetch_url · # · Attach Webpage<br/>through Xberg egress policy · bypasses LiteLLM"| XB
+  US -.->|"optional Entra sign-in · browser redirect"| ENTRA
+  OW -.->|"OIDC discovery · token exchange<br/>through the Xberg egress proxy"| XB
+  XB -.-> ENTRA
   OW --> PG
   OW -.->|"OTLP metrics and spans"| AL
   AL -.->|"remote write"| PM

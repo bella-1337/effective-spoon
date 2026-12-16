@@ -10,7 +10,7 @@ flowchart TD
     SRC["Checked-out tree<br/>Markdown · diagrams · build scripts"]:::bus
     GIT["Git history — STACK_GIT_DIR<br/>release tags · read-only build context"]:::bus
     BRD["docs-site/branding.toml + branding/<br/>name · logo · favicon · theme.css · same files as Pages"]:::bus
-    BLD["build stage — docs site --working-tree<br/>every release + dev · own toolchain each · strict builds"]:::security
+    BLD["build stage — docs site --working-tree<br/>newest DOCS_RELEASES releases (default 5) + dev · own toolchain each · strict builds"]:::security
     IMG[("litellm-stack-docs image<br/>built site of every version · versions.json · stdlib server")]:::database
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
