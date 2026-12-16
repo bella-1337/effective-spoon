@@ -195,7 +195,7 @@ class VersionPlanTests(unittest.TestCase):
         for path in ("scripts/ci/docs.sh", "docs-site/Dockerfile", ".gitlab/ci/docs.yml", "compose.optional.yml"):
             with self.subTest(path=path):
                 text = (build_docs.ROOT / path).read_text(encoding="utf-8")
-                self.assertNotRegex(text, r"DOCS_RELEASES(:-|=|: \")?)5")
+                self.assertNotRegex(text, r"DOCS_RELEASES(?::-|=|: \")5")
 
 
 class OutputSafetyTests(unittest.TestCase):
