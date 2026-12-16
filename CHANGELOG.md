@@ -10,6 +10,29 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- <span class="profile profile-prod">prod</span> Optional single sign-on with Microsoft Entra ID for
+  [Open WebUI](docs/open-webui.md#single-sign-on-with-microsoft-entra-id).
+  Set `OPENWEBUI_MICROSOFT_CLIENT_ID`, `OPENWEBUI_MICROSOFT_CLIENT_SECRET`, and
+  `OPENWEBUI_MICROSOFT_TENANT_ID` in `.env.optional` to turn it on; empty, the
+  profile keeps password sign-in only. New accounts still wait as `pending`.
+  Switches in `.env.optional` turn on account creation, linking by email,
+  and role and group sync from Entra; all are off by default. The redirect
+  URI, the `offline_access` scope, and Compose-owned OAuth settings are
+  fixed, and `openwebui-preflight` refuses incomplete or malformed values and
+  the personal Microsoft accounts tenant. In the egress policy's `allowlist`
+  mode, add `login.microsoftonline.com` as a destination.
+
+### Changed
+
+- The versioned documentation site builds `dev` and only the newest five
+  releases. `./scripts/maintenance.py docs site`, `versions`, and
+  `serve --all-versions` take `--releases N` (`0` builds every release), and
+  GitHub Actions, GitLab CI, `scripts/ci/docs.sh`, and the `docs` profile
+  image read `DOCS_RELEASES`. See
+  [How many releases are built](docs/documentation-site.md#how-many-releases-are-built).
+
 ## [v0.13.0] - 2026-12-15
 
 ### Added

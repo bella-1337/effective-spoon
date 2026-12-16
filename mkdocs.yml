@@ -248,4 +248,11 @@ nav:
       - Dev-to-prod delta prompt: docs/prompts/create-dev-to-prod-delta.md
   - Reports:
       - Security probe 2026-11-01: docs/security-probe-2026-11-01.md
+      - Stack review 2026-12-15:
+          - Overview: docs/stack-review-2026-12-15/README.md
+          - Collisions: docs/stack-review-2026-12-15/collisions.md
+          - Cohesion: docs/stack-review-2026-12-15/cohesion.md
+          - Separation of concerns: docs/stack-review-2026-12-15/separation-of-concerns.md
+          - Interoperability: docs/stack-review-2026-12-15/interoperability.md
+          - Abstraction: docs/stack-review-2026-12-15/abstraction.md
       - Stack review 2026-10-26: STACK-REVIEW-2026-10-26-COMMIT-7f611c8.md

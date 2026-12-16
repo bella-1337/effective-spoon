@@ -105,6 +105,13 @@ class GameDayPreflightTests(unittest.TestCase):
                         "OFFLINE_MODE": "true",
                         "ENABLE_COMMUNITY_SHARING": "false",
                         "DEFAULT_USER_ROLE": "pending",
+                        "ENABLE_OAUTH_PERSISTENT_CONFIG": "false",
+                        "ENABLE_OAUTH_ID_TOKEN_COOKIE": "false",
+                        "MICROSOFT_CLIENT_ID": "",
+                        "MICROSOFT_REDIRECT_URI": "https://chat.example.test/oauth/microsoft/callback",
+                        "MICROSOFT_OAUTH_SCOPE": "openid email profile offline_access",
+                        "ENABLE_OAUTH_SIGNUP": "false",
+                        "OAUTH_MERGE_ACCOUNTS_BY_EMAIL": "false",
                         "WEBUI_SESSION_COOKIE_SECURE": "true",
                         "WEBUI_AUTH_COOKIE_SECURE": "true",
                         "WEB_SEARCH_ENGINE": "searxng",
@@ -438,6 +445,26 @@ class GameDayPreflightTests(unittest.TestCase):
         ):
             self.assertIn(expected, failures)
 
+    def test_openwebui_entra_sign_in_stays_on_its_public_host(self) -> None:
+        config = self.valid_config()
+        environment = config["services"]["openwebui"]["environment"]
+        environment["MICROSOFT_REDIRECT_URI"] = "http://chat.example.test/oauth/microsoft/callback"
+        environment["MICROSOFT_OAUTH_SCOPE"] = "openid email profile"
+        environment["ENABLE_OAUTH_PERSISTENT_CONFIG"] = "true"
+        environment["ENABLE_OAUTH_ID_TOKEN_COOKIE"] = "true"
+        del environment["OAUTH_MERGE_ACCOUNTS_BY_EMAIL"]
+
+        failures = self.module.validate_compose_contracts(config)
+
+        for expected in (
+            "Open WebUI MICROSOFT_REDIRECT_URI must be https://chat.example.test/oauth/microsoft/callback",
+            "Open WebUI MICROSOFT_OAUTH_SCOPE must include offline_access, or provider tokens expire after an hour",
+            "Open WebUI must set ENABLE_OAUTH_PERSISTENT_CONFIG=false",
+            "Open WebUI must set ENABLE_OAUTH_ID_TOKEN_COOKIE=false",
+            "Open WebUI must set OAUTH_MERGE_ACCOUNTS_BY_EMAIL explicitly when Entra sign-in is wired",
+        ):
+            self.assertIn(expected, failures)
+
     def test_openwebui_branding_stays_within_its_licence(self) -> None:
         config = self.valid_config()
         webui = config["services"]["openwebui"]
@@ -654,6 +681,97 @@ class GameDayPreflightTests(unittest.TestCase):
             ), patch.object(self.module, "load_compose_config") as load_config:
                 self.assertEqual(self.module.main(), 2)
                 load_config.assert_not_called()
+
+
+class OpenWebUiPreflightScriptTests(unittest.TestCase):
+    """Run the openwebui-preflight script from compose.optional.yml with sh."""
+
+    CLIENT_ID = "11111111-2222-3333-4444-555555555555"
+    TENANT_ID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        import shutil
+
+        import yaml
+
+        if shutil.which("sh") is None:
+            raise unittest.SkipTest("sh is not available")
+        compose = yaml.safe_load((SCRIPTS.parent / "compose.optional.yml").read_text(encoding="utf-8"))
+        service = compose["services"]["openwebui-preflight"]
+        # Compose turns $$ into a literal $ before the shell sees the script.
+        cls.script = service["command"][0].replace("$$", "$")
+        cls.defaults = {
+            key: str(value).split(":-", 1)[1].rstrip("}") if ":-" in str(value) else ""
+            for key, value in service["environment"].items()
+        }
+
+    def run_preflight(self, **overrides: str) -> tuple[int, str]:
+        import subprocess
+
+        env = {
+            **self.defaults,
+            "PATH": "/usr/bin:/bin",
+            "OPENWEBUI_SECRET_KEY": "s" * 32,
+            "OPENWEBUI_DATABASE_PASSWORD": "d" * 32,
+            "OPENWEBUI_LITELLM_API_KEY": "sk-openwebui",
+            "OPENWEBUI_ADMIN_EMAIL": "admin@example.test",
+            "OPENWEBUI_ADMIN_PASSWORD": "p" * 16,
+            "LITELLM_MASTER_KEY": "sk-master",
+            **overrides,
+        }
+        result = subprocess.run(
+            ["sh", "-ec", self.script], env=env, capture_output=True, text=True, check=False
+        )
+        return result.returncode, result.stderr
+
+    def entra(self, **overrides: str) -> dict[str, str]:
+        return {
+            "OPENWEBUI_MICROSOFT_CLIENT_ID": self.CLIENT_ID,
+            "OPENWEBUI_MICROSOFT_CLIENT_SECRET": "Abc8Q~x.y_z-0123456789",
+            "OPENWEBUI_MICROSOFT_TENANT_ID": self.TENANT_ID,
+            **overrides,
+        }
+
+    def test_defaults_without_sso_pass(self) -> None:
+        self.assertEqual(self.run_preflight(), (0, ""))
+
+    def test_complete_entra_settings_pass(self) -> None:
+        code, stderr = self.run_preflight(
+            **self.entra(),
+            OPENWEBUI_OAUTH_SIGNUP="true",
+            OPENWEBUI_OAUTH_ROLE_MANAGEMENT="true",
+            OPENWEBUI_OAUTH_ALLOWED_ROLES="Chat.User,Chat.Admin",
+            OPENWEBUI_OAUTH_ADMIN_ROLES="Chat.Admin",
+        )
+        self.assertEqual((code, stderr), (0, ""))
+
+    def test_bad_entra_settings_are_refused(self) -> None:
+        cases = {
+            "a missing secret": (self.entra(OPENWEBUI_MICROSOFT_CLIENT_SECRET=""), "or none of them"),
+            "a client ID that is not a GUID": (
+                self.entra(OPENWEBUI_MICROSOFT_CLIENT_ID="my-app"), "OPENWEBUI_MICROSOFT_CLIENT_ID must be an Entra GUID"
+            ),
+            "a tenant name instead of its ID": (
+                self.entra(OPENWEBUI_MICROSOFT_TENANT_ID="contoso.onmicrosoft.com"),
+                "OPENWEBUI_MICROSOFT_TENANT_ID must be an Entra GUID",
+            ),
+            "the personal accounts tenant": (
+                self.entra(OPENWEBUI_MICROSOFT_TENANT_ID="9188040d-6c67-4c5b-b112-36a304b66dad"),
+                "personal Microsoft accounts tenant",
+            ),
+            "a secret with a space": (
+                self.entra(OPENWEBUI_MICROSOFT_CLIENT_SECRET="abc def"), "client secret's Value"
+            ),
+            "a non-boolean switch": ({"OPENWEBUI_OAUTH_SIGNUP": "yes"}, "OPENWEBUI_OAUTH_SIGNUP in .env.optional to true or false"),
+            "an empty role list": ({"OPENWEBUI_OAUTH_ADMIN_ROLES": ""}, "OPENWEBUI_OAUTH_ADMIN_ROLES"),
+            "a role list with a quote": ({"OPENWEBUI_OAUTH_ALLOWED_ROLES": "user'"}, "OPENWEBUI_OAUTH_ALLOWED_ROLES"),
+        }
+        for name, (overrides, message) in cases.items():
+            with self.subTest(name):
+                code, stderr = self.run_preflight(**overrides)
+                self.assertEqual(code, 64, stderr)
+                self.assertIn(message, stderr)
 
 
 if __name__ == "__main__":

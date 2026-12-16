@@ -47,7 +47,7 @@ switch to. To preview every version with your uncommitted changes as `dev`:
 ./scripts/maintenance.py docs serve --all-versions   # http://127.0.0.1:8000
 ```
 
-It builds each release that `site` builds, then the working tree as `dev`,
+It builds the releases that `site` builds, then the working tree as `dev`,
 and serves them with the version selector. Building the releases takes a few
 minutes the first time each toolchain is installed. There is no live reload:
 an edit rebuilds `dev` in strict mode within a few seconds, and you reload
@@ -65,6 +65,35 @@ only:
 python3 -m http.server --directory public 8000      # browse it
 ```
 
+### How many releases are built
+
+`site`, `versions`, and `serve --all-versions` build `dev` and only the newest
+five releases, so the build time does not grow with every release. Pass
+`--releases N` to keep the newest `N` releases instead, or `--releases 0` to
+build every release back to the first published one:
+
+```sh
+./scripts/maintenance.py docs site --dev-ref HEAD --releases 3    # dev and the newest 3 releases
+./scripts/maintenance.py docs serve --all-versions --releases 0   # every release
+```
+
+Without `--releases`, the `DOCS_RELEASES` environment variable sets the
+number, and when it is unset or empty the default is `5`. The script is the
+one place that holds the default and validates the value; every other build
+only passes `DOCS_RELEASES` through:
+
+| Build | Where to change the number |
+| --- | --- |
+| GitHub Actions (`.github/workflows/docs.yml`) | Repository variable `DOCS_RELEASES` |
+| GitLab CI (`.gitlab/ci/docs.yml`) | Project CI/CD variable `DOCS_RELEASES` |
+| `scripts/ci/docs.sh` | Environment variable `DOCS_RELEASES` |
+| <span class="profile profile-docs">docs</span> profile image | `DOCS_RELEASES` in `.env.optional`, passed as a build argument |
+
+A release that drops out of the newest `N` leaves the version selector and
+the published site at the next deployment, and its links answer with the
+site's 404 page. Tags without the documentation site, and releases up to
+`v0.1.0`, do not count towards `N`.
+
 ## Versions and the dev switch
 
 The version selector next to the site title switches between:
@@ -72,7 +101,7 @@ The version selector next to the site title switches between:
 | Version | Built from | Notes |
 | --- | --- | --- |
 | `dev` | The default branch (`master`) | Unreleased changes. Every page shows a banner with the commit and a link to the latest release. |
-| `vMAJOR.MINOR.PATCH` | Each release tag that contains `mkdocs.yml` | Older releases show a banner that links to the latest release. |
+| `vMAJOR.MINOR.PATCH` | Each of the newest five release tags that contain `mkdocs.yml` ([`--releases`](#how-many-releases-are-built)) | Older releases show a banner that links to the latest release. |
 | `latest` | A copy of the newest release | The site root redirects here, or to `dev` until the first release exists. |
 
 `./scripts/maintenance.py docs site` builds each version from its own committed tree
@@ -81,8 +110,9 @@ renders as it did when it was tagged. It then writes `versions.json`, which
 the theme's version selector reads, the root redirect, a `404.html`, and a
 `robots.txt` that disallows crawling. Tags created before the documentation
 site existed are skipped, and so is `v0.1.0` and every earlier release, whose
-pages carry no warranty disclaimer or licence notice. Until a newer release
-exists, the site root redirects to `dev`.
+pages carry no warranty disclaimer or licence notice. Of the rest, it keeps
+the newest five; see [How many releases are built](#how-many-releases-are-built).
+Until a newer release exists, the site root redirects to `dev`.
 
 The selector keeps you on the same page when it exists in the other version.
 Each page's edit button opens the file on the default branch for `dev`, or the
@@ -270,8 +300,9 @@ its page.
 The optional `docs` profile serves this documentation from the stack itself,
 at `https://$DOCS_HOST`. `DOCS_HOST` is set in `.env.optional` and defaults to
 `gateway-deployment-docs.${STACK_DOMAIN}`. It serves the same versioned site
-as `docs serve --all-versions`: every published release, `latest`, and the
-checked-out tree the image was built from as `dev`, with the version selector.
+as `docs serve --all-versions`: the newest `DOCS_RELEASES` published releases
+(default 5), `latest`, and the checked-out tree the image was built from as
+`dev`, with the version selector.
 The `dev` banner names the commit, and its edit buttons open the file on the
 default branch.
 
@@ -302,8 +333,9 @@ what the image was built from.
 
 How it works:
 
-- `docs-site/Dockerfile` runs `docs site --working-tree` in a build stage:
-  every release from the Git history, then the build context as `dev`, each
+- `docs-site/Dockerfile` runs `docs site --working-tree` in a build stage,
+  with the `DOCS_RELEASES` build argument in its environment: the newest
+  releases from the Git history, then the build context as `dev`, each
   in strict mode with its own hash-locked toolchain, so a broken link fails the
   image build. Compose passes the Git history as the read-only `git-history`
   build context (`STACK_GIT_DIR`, default `.git`); it is mounted for that one

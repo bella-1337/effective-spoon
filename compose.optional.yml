@@ -269,6 +269,46 @@ services:
         esac
         length=$$(printf '%s' "$$OPENWEBUI_ADMIN_PASSWORD" | wc -c)
         [ "$$length" -ge 16 ] && [ "$$length" -le 512 ] || fail "Set OPENWEBUI_ADMIN_PASSWORD in .env.optional to 16-512 characters"
+        # Entra SSO: all three values or none of them.
+        guid() {
+          case "$$2" in
+            ????????-????-????-????-????????????) ;;
+            *) fail "$$1 must be an Entra GUID such as 00000000-0000-0000-0000-000000000000" ;;
+          esac
+          case "$$2" in
+            *[!0-9A-Fa-f-]*) fail "$$1 must be an Entra GUID such as 00000000-0000-0000-0000-000000000000" ;;
+          esac
+        }
+        boolean() {
+          case "$$2" in
+            true | false) ;;
+            *) fail "Set $$1 in .env.optional to true or false" ;;
+          esac
+        }
+        roles() {
+          case "$$2" in
+            "" | *[!A-Za-z0-9._,*-]*) fail "Set $$1 in .env.optional to a comma-separated list of Entra app role values" ;;
+          esac
+        }
+        if [ -n "$$OPENWEBUI_MICROSOFT_CLIENT_ID$$OPENWEBUI_MICROSOFT_CLIENT_SECRET$$OPENWEBUI_MICROSOFT_TENANT_ID" ]; then
+          [ -n "$$OPENWEBUI_MICROSOFT_CLIENT_ID" ] && [ -n "$$OPENWEBUI_MICROSOFT_CLIENT_SECRET" ] && [ -n "$$OPENWEBUI_MICROSOFT_TENANT_ID" ] || fail "Set all of OPENWEBUI_MICROSOFT_CLIENT_ID, OPENWEBUI_MICROSOFT_CLIENT_SECRET, and OPENWEBUI_MICROSOFT_TENANT_ID in .env.optional for Entra sign-in, or none of them"
+          guid OPENWEBUI_MICROSOFT_CLIENT_ID "$$OPENWEBUI_MICROSOFT_CLIENT_ID"
+          guid OPENWEBUI_MICROSOFT_TENANT_ID "$$OPENWEBUI_MICROSOFT_TENANT_ID"
+          # The fixed tenant of personal Microsoft accounts would let anyone with one sign in.
+          [ "$$OPENWEBUI_MICROSOFT_TENANT_ID" != "9188040d-6c67-4c5b-b112-36a304b66dad" ] || fail "OPENWEBUI_MICROSOFT_TENANT_ID must be your organisation's tenant, not the personal Microsoft accounts tenant"
+          length=$$(printf '%s' "$$OPENWEBUI_MICROSOFT_CLIENT_SECRET" | wc -c)
+          [ "$$length" -le 512 ] || fail "OPENWEBUI_MICROSOFT_CLIENT_SECRET must be at most 512 characters"
+          case "$$OPENWEBUI_MICROSOFT_CLIENT_SECRET" in
+            *[!A-Za-z0-9._~-]*) fail "OPENWEBUI_MICROSOFT_CLIENT_SECRET must be the client secret's Value from Entra (letters, digits, '.', '_', '~', '-')" ;;
+          esac
+        fi
+        boolean OPENWEBUI_OAUTH_SIGNUP "$$OPENWEBUI_OAUTH_SIGNUP"
+        boolean OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL "$$OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL"
+        boolean OPENWEBUI_OAUTH_ROLE_MANAGEMENT "$$OPENWEBUI_OAUTH_ROLE_MANAGEMENT"
+        boolean OPENWEBUI_OAUTH_GROUP_MANAGEMENT "$$OPENWEBUI_OAUTH_GROUP_MANAGEMENT"
+        boolean OPENWEBUI_OAUTH_GROUP_CREATION "$$OPENWEBUI_OAUTH_GROUP_CREATION"
+        roles OPENWEBUI_OAUTH_ALLOWED_ROLES "$$OPENWEBUI_OAUTH_ALLOWED_ROLES"
+        roles OPENWEBUI_OAUTH_ADMIN_ROLES "$$OPENWEBUI_OAUTH_ADMIN_ROLES"
     environment:
       OPENWEBUI_SECRET_KEY: ${OPENWEBUI_SECRET_KEY:-}
       OPENWEBUI_DATABASE_PASSWORD: ${OPENWEBUI_DATABASE_PASSWORD:-}
@@ -276,6 +316,16 @@ services:
       OPENWEBUI_ADMIN_EMAIL: ${OPENWEBUI_ADMIN_EMAIL:-}
       OPENWEBUI_ADMIN_PASSWORD: ${OPENWEBUI_ADMIN_PASSWORD:-}
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+      OPENWEBUI_MICROSOFT_CLIENT_ID: ${OPENWEBUI_MICROSOFT_CLIENT_ID:-}
+      OPENWEBUI_MICROSOFT_CLIENT_SECRET: ${OPENWEBUI_MICROSOFT_CLIENT_SECRET:-}
+      OPENWEBUI_MICROSOFT_TENANT_ID: ${OPENWEBUI_MICROSOFT_TENANT_ID:-}
+      OPENWEBUI_OAUTH_SIGNUP: ${OPENWEBUI_OAUTH_SIGNUP:-false}
+      OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL: ${OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL:-false}
+      OPENWEBUI_OAUTH_ROLE_MANAGEMENT: ${OPENWEBUI_OAUTH_ROLE_MANAGEMENT:-false}
+      OPENWEBUI_OAUTH_ALLOWED_ROLES: ${OPENWEBUI_OAUTH_ALLOWED_ROLES:-user,admin}
+      OPENWEBUI_OAUTH_ADMIN_ROLES: ${OPENWEBUI_OAUTH_ADMIN_ROLES:-admin}
+      OPENWEBUI_OAUTH_GROUP_MANAGEMENT: ${OPENWEBUI_OAUTH_GROUP_MANAGEMENT:-false}
+      OPENWEBUI_OAUTH_GROUP_CREATION: ${OPENWEBUI_OAUTH_GROUP_CREATION:-false}
     network_mode: none
     read_only: true
     tmpfs:
@@ -409,6 +459,27 @@ services:
       WEBUI_ADMIN_PASSWORD: ${OPENWEBUI_ADMIN_PASSWORD:-}
       WEBUI_ADMIN_NAME: ${OPENWEBUI_ADMIN_NAME:-Admin}
       DEFAULT_USER_ROLE: pending
+      # Single sign-on with Microsoft Entra ID. Open WebUI offers it only when
+      # the client ID, secret, and tenant ID are all set; empty, the profile
+      # keeps password sign-in only. The OAuth settings stay in this file
+      # (ENABLE_OAUTH_PERSISTENT_CONFIG=false), not the database. Accounts
+      # created on first sign-in still wait as pending. Sign-in reaches
+      # login.microsoftonline.com through the egress proxy below.
+      # See docs/open-webui.md#single-sign-on-with-microsoft-entra-id.
+      MICROSOFT_CLIENT_ID: ${OPENWEBUI_MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${OPENWEBUI_MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_TENANT_ID: ${OPENWEBUI_MICROSOFT_TENANT_ID:-}
+      MICROSOFT_REDIRECT_URI: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}/oauth/microsoft/callback
+      MICROSOFT_OAUTH_SCOPE: openid email profile offline_access
+      ENABLE_OAUTH_PERSISTENT_CONFIG: "false"
+      ENABLE_OAUTH_ID_TOKEN_COOKIE: "false"
+      ENABLE_OAUTH_SIGNUP: ${OPENWEBUI_OAUTH_SIGNUP:-false}
+      OAUTH_MERGE_ACCOUNTS_BY_EMAIL: ${OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL:-false}
+      ENABLE_OAUTH_ROLE_MANAGEMENT: ${OPENWEBUI_OAUTH_ROLE_MANAGEMENT:-false}
+      OAUTH_ALLOWED_ROLES: ${OPENWEBUI_OAUTH_ALLOWED_ROLES:-user,admin}
+      OAUTH_ADMIN_ROLES: ${OPENWEBUI_OAUTH_ADMIN_ROLES:-admin}
+      ENABLE_OAUTH_GROUP_MANAGEMENT: ${OPENWEBUI_OAUTH_GROUP_MANAGEMENT:-false}
+      ENABLE_OAUTH_GROUP_CREATION: ${OPENWEBUI_OAUTH_GROUP_CREATION:-false}
       # Models come only from the region-locked production gateway.
       ENABLE_OLLAMA_API: "false"
       ENABLE_OPENAI_API: "true"
@@ -563,10 +634,13 @@ services:
         git-history: ${STACK_GIT_DIR:-.git}
       args:
         STACK_REPOSITORY_REVISION: ${STACK_REPOSITORY_REVISION:-}
+        # The newest releases the site keeps; empty means the docs script's
+        # default (5), 0 keeps every release.
+        DOCS_RELEASES: ${DOCS_RELEASES:-}
       labels:
         <<: *own-image-labels
         org.opencontainers.image.title: litellm-stack-docs
-        org.opencontainers.image.description: Versioned documentation site of the LiteLLM stack, every release plus the revision it is deployed with as dev
+        org.opencontainers.image.description: Versioned documentation site of the LiteLLM stack, the newest releases plus the revision it is deployed with as dev
         org.opencontainers.image.version: "0.2.1"
         org.opencontainers.image.base.name: ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim
     networks: [edge]

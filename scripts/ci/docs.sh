@@ -9,6 +9,10 @@
 #   publish  Build every version with "dev" from the default branch, for a
 #            GitHub Pages or GitLab Pages deployment at SITE_URL.
 #
+# Both build "dev" and the newest DOCS_RELEASES releases: `maintenance.py docs
+# site` reads that variable, defaults to 5, and validates it (0 builds every
+# release), so the build time does not grow with each release.
+#
 # GitHub Actions runs this inside the pinned DOCS_IMAGE with `docker run`;
 # GitLab CI uses the same image as the job image. Both need the full Git
 # history with the default branch and every release tag fetched.

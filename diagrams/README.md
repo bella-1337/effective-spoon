@@ -158,7 +158,7 @@ Source: [`26-lens-profile.mmd`](26-lens-profile.mmd)
 
 <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span>
 
-The optional Open WebUI chat interface, its database in the shared PostgreSQL, and how it forwards each signed-in user to the production gateway.
+The optional Open WebUI chat interface, its database in the shared PostgreSQL, its optional Microsoft Entra ID sign-in, and how it forwards each signed-in user to the production gateway.
 
 A chat interface on litellm-prod whose requests are billed and logged to the person, not to its shared key.
 
@@ -201,7 +201,7 @@ Source: [`29-openwebui-profile.mmd`](29-openwebui-profile.mmd)
 
 <span class="profile profile-docs">docs</span>
 
-The optional `docs` profile: the versioned site, every release plus the deployed revision as `dev`, behind Traefik at `DOCS_HOST`, and how its image is built.
+The optional `docs` profile: the versioned site, the newest releases (`DOCS_RELEASES`, default 5) plus the deployed revision as `dev`, behind Traefik at `DOCS_HOST`, and how its image is built.
 
 The same site as docs serve --all-versions, built into the image and served as static files.
 

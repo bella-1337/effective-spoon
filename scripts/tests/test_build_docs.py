@@ -148,6 +148,55 @@ class VersionPlanTests(unittest.TestCase):
             versions = build_docs.plan_versions("refs/heads/master", "master")
         self.assertEqual([v.name for v in versions], ["dev", "v0.1.1"])
 
+    def test_plan_keeps_only_the_newest_releases(self) -> None:
+        tags = ["v0.9.0", "v0.8.0", "v0.7.0", "v0.6.0", "v0.5.0", "v0.4.0", "v0.3.0"]
+        with mock.patch.object(build_docs, "release_tags", return_value=tags), \
+                mock.patch.object(build_docs, "git", return_value="0" * 40), \
+                mock.patch.object(build_docs, "has_docs", side_effect=lambda ref: ref != "refs/tags/v0.8.0"):
+            limited = build_docs.plan_versions("refs/heads/master", "master", releases=5)
+            every = build_docs.plan_versions("refs/heads/master", "master", releases=0)
+        # A tag without the site does not count towards the limit.
+        self.assertEqual(
+            [v.name for v in limited], ["dev", "v0.9.0", "v0.7.0", "v0.6.0", "v0.5.0", "v0.4.0"]
+        )
+        self.assertEqual(len(every), 7)
+
+    def test_release_limit_reads_the_option_then_the_environment(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(build_docs.RELEASES_ENV, None)
+            self.assertEqual(build_docs.release_limit(None), build_docs.DEFAULT_RELEASES)
+            self.assertEqual(build_docs.DEFAULT_RELEASES, 5)
+            self.assertEqual(build_docs.release_limit("0"), 0)
+            self.assertEqual(build_docs.release_limit("3"), 3)
+        with mock.patch.dict(os.environ, {build_docs.RELEASES_ENV: "2"}):
+            self.assertEqual(build_docs.release_limit(None), 2)
+            self.assertEqual(build_docs.release_limit("7"), 7)
+        for raw in ("-1", "five", "1.5", "1000", "", "٣"):
+            with self.subTest(raw=raw), self.assertRaises(maintenance_common.ScriptError):
+                build_docs.release_limit(raw)
+
+    def test_releases_option_is_parsed_and_wired_into_every_build(self) -> None:
+        parse = build_docs.parser().parse_args
+        self.assertEqual(parse(["site", "--releases", "5"]).releases, "5")
+        self.assertEqual(parse(["versions", "--releases", "0"]).releases, "0")
+        self.assertEqual(parse(["serve", "--all-versions", "--releases", "3"]).releases, "3")
+        with self.assertRaises(maintenance_common.ScriptError):
+            build_docs.serve(types.SimpleNamespace(site=None, all_versions=False, releases="3", dev_addr="127.0.0.1:8000"))
+        with self.assertRaises(maintenance_common.ScriptError):
+            build_docs.serve(types.SimpleNamespace(site="/site", all_versions=True, releases=None, dev_addr="127.0.0.1:8000"))
+        # The default and the validation live in build_docs.py only; the
+        # other builds pass DOCS_RELEASES through without a default of their own.
+        dockerfile = (build_docs.ROOT / "docs-site" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("ARG DOCS_RELEASES=\n", dockerfile)
+        workflow = (build_docs.ROOT / ".github" / "workflows" / "docs.yml").read_text(encoding="utf-8")
+        self.assertIn("--env DOCS_RELEASES", workflow)
+        compose = yaml.safe_load((build_docs.ROOT / "compose.optional.yml").read_text(encoding="utf-8"))
+        self.assertEqual(compose["services"]["docs"]["build"]["args"]["DOCS_RELEASES"], "${DOCS_RELEASES:-}")
+        for path in ("scripts/ci/docs.sh", "docs-site/Dockerfile", ".gitlab/ci/docs.yml", "compose.optional.yml"):
+            with self.subTest(path=path):
+                text = (build_docs.ROOT / path).read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"DOCS_RELEASES(?::-|=|: \")5")
+
 
 class OutputSafetyTests(unittest.TestCase):
     def test_refuses_the_repository_root_and_its_parents(self) -> None:
@@ -1007,7 +1056,8 @@ class BrandingParityTests(unittest.TestCase):
                 self.assertNotIn(setting, dockerfile)
         compose = yaml.safe_load((ROOT / "compose.optional.yml").read_text(encoding="utf-8"))
         build = compose["services"]["docs"]["build"]
-        self.assertEqual(set(build.get("args", {})), {"STACK_REPOSITORY_REVISION"})
+        # No branding argument: only the revision and how many releases to keep.
+        self.assertEqual(set(build.get("args", {})), {"STACK_REPOSITORY_REVISION", "DOCS_RELEASES"})
         self.assertEqual(set(build.get("additional_contexts", {})), {"git-history"})
         # The build context must carry the branding file and the brand directory.
         allowlist = (ROOT / "docs-site" / "Dockerfile.dockerignore").read_text(encoding="utf-8").splitlines()
