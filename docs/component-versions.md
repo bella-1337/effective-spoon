@@ -83,7 +83,7 @@ newer `cgr.dev/chainguard/wolfi-base` digest in `compose.optional.yml`. See
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Open WebUI | `v0.13.5` | `ghcr.io/open-webui/open-webui` | `openwebui` (openwebui) |
+| Open WebUI | `v0.14.3` | `ghcr.io/open-webui/open-webui` | `openwebui` (openwebui) |
 
 `openwebui-preflight` and `openwebui-db-init` use the PostgreSQL 17 image
 listed under [Data stores](#data-stores). See
