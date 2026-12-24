@@ -199,6 +199,7 @@ nav:
       - Databases: docs/databases-and-pgvector.md
       - Search and extraction: docs/search-extraction-and-caching.md
       - Claude routers: docs/claude-routers.md
+      - Claude Code in VS Code: docs/claude-code-vscode.md
       - Xberg egress policy: docs/xberg-egress-policy.md
       - Presidio guardrails: docs/presidio-guardrails.md
   - Operations:

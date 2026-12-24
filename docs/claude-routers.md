@@ -185,6 +185,9 @@ can impersonate any server to LiteLLM; protect it as described in the
 
 ## Call a router
 
+To use the routers from the Claude Code extension, with a key per project
+folder, see [Claude Code in VS Code](claude-code-vscode.md).
+
 Start the stack and call the router through the normal LiteLLM hostname and
 credential:
 

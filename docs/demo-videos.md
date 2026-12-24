@@ -72,8 +72,10 @@ Each film runs 30 seconds and also opens the guide or section it explains.
 | Data Sovereignty | Setting `DATA_SOVEREIGNTY_REGION`, only in-region Bedrock, Azure OpenAI and Vertex AI locations wired in, and the gateway refusing to start on an out-of-region location | [Data sovereignty](data-sovereignty.md), `litellm/modules/sovereign_models.py`, `diagrams/01-system-context.mmd` | Paper cutter, Affinidi |
 | Claude Routers | The three `claude-router` tiers, D3-mini classifying each request, the model per tier, and the local fallback | [Claude routers](claude-routers.md), `diagrams/11-coding-router-flow.mmd`, `diagrams/23-coding-request-path.mmd` | Paper cutter, Affinidi |
 | Observability | One request becoming metrics, logs and a trace in Grafana, alerting, and the optional Lens | [Observability](observability.md), `diagrams/03-observability-pipeline.mmd`, `diagrams/15-alerting-flow.mmd`, `diagrams/26-lens-profile.mmd` | Paper cutter, Affinidi |
+| Claude Code in VS Code | A key per project folder, `.claude/settings.local.json`, the login prompt turned off, the three routers in the model picker as Haiku, Sonnet and Opus, and a check with `/status` | [Claude Code in VS Code](claude-code-vscode.md), [Claude routers](claude-routers.md), `diagrams/23-coding-request-path.mmd` | Paper cutter, Affinidi |
 
-Data Sovereignty, Claude Routers and Observability are not on the site yet;
+Data Sovereignty, Claude Routers, Observability and Claude Code in VS Code are
+not on the site yet;
 each is added as described in
 [Publish a film on the documentation site](#publish-a-film-on-the-documentation-site)
 once it is exported.
