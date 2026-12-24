@@ -363,7 +363,7 @@ A coding prompt is classified by the Strands Decider and completed by the model 
 
 - The client calls one of the three router models through Traefik, choosing how much capability and cost the task may use
 - LiteLLM authenticates, applies budgets and guardrails, then hands off to the Auto Router
-- The response returns in the normal OpenAI format
+- The response returns in the format the client called: OpenAI chat completions, or the Anthropic Messages API that Claude Code uses ([Claude Code in VS Code](../docs/claude-code-vscode.md))
 
 **Decision**
 

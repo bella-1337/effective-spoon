@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: ed293552c3aadf753e15869f9104aab93ecf6e477f3281081734b5d3eea32522 -->
+<!-- human-version-of: README.md sha256: f3c7fa3a2a1c3030b10847e88d15fce74d177c8bb625b22ca30e99da9f327fea -->
 
 # Sovereign LLM Gateway
 
@@ -162,6 +162,7 @@ See [Documentation site](docs/documentation-site.md).
 | [Search and document extraction](docs/search-extraction-and-caching.md) | SearXNG search and engine terms of use, Xberg MCP document extraction |
 | [Xberg egress policy](docs/xberg-egress-policy.md) | Which public sites Xberg may fetch: denylist and allowlist modes, the downloaded deny lists, manual deny entries, and applying a policy change |
 | [Claude routers](docs/claude-routers.md) | The three complexity routers, how each request is routed, effort variants, a cost-effective configuration, connecting the Strands Decider, and comparing classifiers on your prompts |
+| [Claude Code in VS Code](docs/claude-code-vscode.md) | Connecting the Claude Code extension to the gateway with a virtual key per project folder in `.claude/settings.local.json`, and the three Claude routers in place of Haiku, Sonnet, and Opus in the model picker |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |
 | [Edge and abuse protection](docs/edge-and-abuse-protection.md) | TLS policy, HSTS, per-client rate limits, per-key defaults, Xberg sandbox egress and DNS, prompt-injection screening, and residual risks |
 | [EU technical-control baseline](docs/eu-technical-controls.md) | Modular policy configuration, data minimisation and retention, integrity and transport, deployment decisions outside this repository |

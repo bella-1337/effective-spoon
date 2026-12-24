@@ -12,6 +12,16 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- [Claude Code in VS Code](docs/claude-code-vscode.md): connect the Claude
+  Code extension to the gateway with a virtual key per project folder, kept
+  in that folder's git-ignored `.claude/settings.local.json`, and map
+  `claude-router`, `claude-router-high-complexity`, and
+  `claude-router-max-complexity` to the Haiku, Sonnet, and Opus entries of
+  the model picker. The BerriAI Inference Stack (v0.4.2) has no Claude Code
+  setup; the mapping follows Claude Code's model-configuration and LLM
+  gateway documentation rather than gateway-side `claude-*` aliases, which
+  LiteLLM's documentation warns against. A demo film for it is listed in
+  [Demo videos](docs/demo-videos.md).
 - <span class="profile profile-prod">prod</span> Optional single sign-on with Microsoft Entra ID for
   [Open WebUI](docs/open-webui.md#single-sign-on-with-microsoft-entra-id).
   Set `OPENWEBUI_MICROSOFT_CLIENT_ID`, `OPENWEBUI_MICROSOFT_CLIENT_SECRET`, and
