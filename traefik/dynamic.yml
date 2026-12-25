@@ -66,6 +66,12 @@ http:
           X-OpenWebUI-Chat-Id: ""
           X-OpenWebUI-Message-Id: ""
 
+    # Answers 403 to everyone: no client has the broadcast address.
+    deny-all:
+      ipAllowList:
+        sourceRange:
+          - 255.255.255.255/32
+
     # LiteLLM's Admin UI links its bundled /favicon.ico (with sizes="48x48")
     # before /get_favicon, and browsers also request /favicon.ico on their own,
     # so they show the LiteLLM icon instead of LITELLM_FAVICON_URL. The

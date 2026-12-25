@@ -302,6 +302,14 @@ services:
             *[!A-Za-z0-9._~-]*) fail "OPENWEBUI_MICROSOFT_CLIENT_SECRET must be the client secret's Value from Entra (letters, digits, '.', '_', '~', '-')" ;;
           esac
         fi
+        # Forwarding each person's Entra token to the gateway.
+        if [ -n "$$OPENWEBUI_LITELLM_API_CLIENT_ID" ]; then
+          guid OPENWEBUI_LITELLM_API_CLIENT_ID "$$OPENWEBUI_LITELLM_API_CLIENT_ID"
+          [ -n "$$OPENWEBUI_MICROSOFT_CLIENT_ID" ] || fail "OPENWEBUI_LITELLM_API_CLIENT_ID needs Entra sign-in: set the OPENWEBUI_MICROSOFT_* values too"
+          # A shared registration would let Open WebUI's ID tokens pass as gateway tokens.
+          [ "$$OPENWEBUI_LITELLM_API_CLIENT_ID" != "$$OPENWEBUI_MICROSOFT_CLIENT_ID" ] || fail "OPENWEBUI_LITELLM_API_CLIENT_ID must be a separate app registration, not OPENWEBUI_MICROSOFT_CLIENT_ID"
+          [ -n "$$LITELLM_LICENSE" ] || echo "Warning: chats with Entra tokens are refused until LITELLM_LICENSE is set" >&2
+        fi
         boolean OPENWEBUI_OAUTH_SIGNUP "$$OPENWEBUI_OAUTH_SIGNUP"
         boolean OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL "$$OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL"
         boolean OPENWEBUI_OAUTH_ROLE_MANAGEMENT "$$OPENWEBUI_OAUTH_ROLE_MANAGEMENT"
@@ -319,6 +327,8 @@ services:
       OPENWEBUI_MICROSOFT_CLIENT_ID: ${OPENWEBUI_MICROSOFT_CLIENT_ID:-}
       OPENWEBUI_MICROSOFT_CLIENT_SECRET: ${OPENWEBUI_MICROSOFT_CLIENT_SECRET:-}
       OPENWEBUI_MICROSOFT_TENANT_ID: ${OPENWEBUI_MICROSOFT_TENANT_ID:-}
+      OPENWEBUI_LITELLM_API_CLIENT_ID: ${OPENWEBUI_LITELLM_API_CLIENT_ID:-}
+      LITELLM_LICENSE: ${LITELLM_LICENSE:-}
       OPENWEBUI_OAUTH_SIGNUP: ${OPENWEBUI_OAUTH_SIGNUP:-false}
       OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL: ${OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL:-false}
       OPENWEBUI_OAUTH_ROLE_MANAGEMENT: ${OPENWEBUI_OAUTH_ROLE_MANAGEMENT:-false}
@@ -470,7 +480,9 @@ services:
       MICROSOFT_CLIENT_SECRET: ${OPENWEBUI_MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_CLIENT_TENANT_ID: ${OPENWEBUI_MICROSOFT_TENANT_ID:-}
       MICROSOFT_REDIRECT_URI: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}/oauth/microsoft/callback
-      MICROSOFT_OAUTH_SCOPE: openid email profile offline_access
+      # With OPENWEBUI_LITELLM_API_CLIENT_ID set, the access token is issued
+      # for the gateway's own API registration instead of Microsoft Graph.
+      MICROSOFT_OAUTH_SCOPE: "openid email profile offline_access${OPENWEBUI_LITELLM_API_CLIENT_ID:+ api://${OPENWEBUI_LITELLM_API_CLIENT_ID:-}/access_as_user}"
       ENABLE_OAUTH_PERSISTENT_CONFIG: "false"
       ENABLE_OAUTH_ID_TOKEN_COOKIE: "false"
       ENABLE_OAUTH_SIGNUP: ${OPENWEBUI_OAUTH_SIGNUP:-false}
@@ -485,6 +497,10 @@ services:
       ENABLE_OPENAI_API: "true"
       OPENAI_API_BASE_URL: http://litellm-prod:4000/v1
       OPENAI_API_KEY: ${OPENWEBUI_LITELLM_API_KEY:-}
+      # system_oauth sends the signed-in person's Entra access token instead of
+      # the key. Read on the first start only; afterwards the Admin Panel owns
+      # it. See docs/open-webui.md#forward-each-persons-entra-token.
+      OPENAI_API_CONFIGS: '${OPENWEBUI_LITELLM_API_CLIENT_ID:+{"0":{"enable":true,"auth_type":"system_oauth"}}}'
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
       # Uploaded files are extracted by openwebui-xberg on the sandbox
       # network. Open WebUI requires a key for this engine and sends it as a
@@ -724,7 +740,7 @@ services:
   bge-m3-download:
     logging: *default-logging
     profiles: [bge-m3]
-    image: ghcr.io/berriai/litellm:v1.108.9@sha256:d817e8e4d6698aad9f3d40b6ccbcaa1cde6c8256cb59867553f07383da3d6608
+    image: ghcr.io/berriai/litellm:v1.108.35@sha256:131a01b2ca3ae85d279c5d99b5e97de4aceaee3167d15de8fd344baef80d3556
     user: "10001:10001"
     entrypoint: ["python3", "-I", "-c"]
     command:

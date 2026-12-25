@@ -36,7 +36,7 @@ flowchart TD
   EV -->|"HTTPS · headers removed"| TR
   TR ==> OW
   TR --> LL
-  OW ==>|"internal · virtual key<br/>X-OpenWebUI-User-Id · -Email"| LL
+  OW ==>|"internal · virtual key or, optional, the person's Entra token<br/>X-OpenWebUI-User-Id · -Email"| LL
   OW -->|"web search · bypasses LiteLLM"| SX
   OW -->|"MCP /xberg/mcp · same key + user headers"| LL
   LL -->|"key grant mcp_servers: xberg"| XB
@@ -46,6 +46,7 @@ flowchart TD
   US -.->|"optional Entra sign-in · browser redirect"| ENTRA
   OW -.->|"OIDC discovery · token exchange<br/>through the Xberg egress proxy"| XB
   XB -.-> ENTRA
+  LL -.->|"signing keys, when Entra tokens are accepted"| ENTRA
   OW --> PG
   OW -.->|"OTLP metrics and spans"| AL
   AL -.->|"remote write"| PM

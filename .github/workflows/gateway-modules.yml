@@ -1,7 +1,7 @@
 name: Gateway modules
 
 # Both gateways mount litellm/modules, but production runs a stable LiteLLM
-# image and development a nightly one. This imports every module and resolves
+# image and development a pre-release one. This imports every module and resolves
 # every configured modules.* reference in both pinned images whenever the
 # modules, the configs, or a gateway image pin change.
 

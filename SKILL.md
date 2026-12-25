@@ -133,6 +133,11 @@ of `scripts/maintenance.py` and relock `scripts/maintenance.py.lock`. Runtime
 state a tool writes goes under `var/` (`runtime_dir()` in
 `scripts/maintenance_common.py`).
 
+The exception is `tools/`: standalone scripts that configure client machines,
+not the stack. They run with plain `python3` and the standard library, and
+report on stderr. `tools/claude_code_managed_settings.py` is the only one; its
+router names must match `ROUTERS` in `litellm/modules/sovereign_models.py`.
+
 Maintenance tools report through `LOG` from `scripts/maintenance_common.py`,
 not `print()`, so their output reaches both the console and the private
 `var/logs/<module>.log` file; keep the existing `PASS:`/`WARNING:`/`ERROR:`/`FAIL:`

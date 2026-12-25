@@ -1,4 +1,4 @@
-<!-- human-version-of: README.md sha256: f3c7fa3a2a1c3030b10847e88d15fce74d177c8bb625b22ca30e99da9f327fea -->
+<!-- human-version-of: README.md sha256: da484f7a5a0d4f00c4cf9eafb3ed1f0f9dfcaf2cb7f88776335d74ed3de175d7 -->
 
 # Sovereign LLM Gateway
 
@@ -155,7 +155,7 @@ See [Documentation site](docs/documentation-site.md).
 | [Documentation site](docs/documentation-site.md) | Local preview, versions and the dev switch, the optional `docs` profile that serves the deployed revision at `DOCS_HOST`, GitHub Pages and GitLab Pages publishing |
 | [Demo videos](docs/demo-videos.md) | Explainer films of the stack made with Claude Code's `/motion` command in parallel subagents, the series' settings and sources, MP4 export, and stitching the films into one reel with title cards |
 | [Corporate branding and virtual-key management](docs/branding-and-key-management.md) | Admin UI branding, Enterprise virtual-key rotation, key email notifications |
-| <span class="profile profile-prod">prod</span> [Microsoft Entra SSO and group sync](docs/entra-sso-and-scim.md) | With a LiteLLM Enterprise licence: Entra sign-in to the admin UI, and LiteLLM users and teams kept in step with Entra groups through SCIM and the on-premises provisioning agent, on a VPN-only host |
+| <span class="profile profile-prod">prod</span> [Microsoft Entra SSO and group sync](docs/entra-sso-and-scim.md) | Entra sign-in to LiteLLM for programmers, free for up to five users; with a LiteLLM Enterprise licence, LiteLLM users and teams kept in step with Entra groups through SCIM and the on-premises provisioning agent, on a VPN-only host |
 | [Observability](docs/observability.md) | Default Prometheus, Grafana, Loki, and Alloy: dashboards, logs, request traces, alerting and recovery; demonstration data and telemetry stores |
 | <span class="profile profile-lens">lens</span> [LiteLLM Lens](docs/lens.md) | Optional `lens` profile: AI review of agent traces in the LiteLLM dashboard, secrets, gateway connection, analysis models, data protection, backup, and upgrades |
 | <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> [Open WebUI](docs/open-webui.md) | Optional `openwebui` profile: chat interface on the production gateway, user forwarding to LiteLLM spend and customer budgets, accounts and sign-up approval, data protection, backup, and upgrades |
@@ -163,6 +163,7 @@ See [Documentation site](docs/documentation-site.md).
 | [Xberg egress policy](docs/xberg-egress-policy.md) | Which public sites Xberg may fetch: denylist and allowlist modes, the downloaded deny lists, manual deny entries, and applying a policy change |
 | [Claude routers](docs/claude-routers.md) | The three complexity routers, how each request is routed, effort variants, a cost-effective configuration, connecting the Strands Decider, and comparing classifiers on your prompts |
 | [Claude Code in VS Code](docs/claude-code-vscode.md) | Connecting the Claude Code extension to the gateway with a virtual key per project folder in `.claude/settings.local.json`, and the three Claude routers in place of Haiku, Sonnet, and Opus in the model picker |
+| [Claude Code managed settings](docs/claude-code-managed-settings.md) | Creating a `managed-settings.json` that holds every Claude Code session on a machine to the gateway and the Claude routers, and giving each project folder its own key, on Windows from KeePass |
 | [Presidio PII masking and guardrails](docs/presidio-guardrails.md) | Presidio masking in English, German, and French with UK formats, the optional local-model assist, checking what the guardrail masks, and changing, adding, disabling, and verifying LiteLLM guardrails |
 | [Edge and abuse protection](docs/edge-and-abuse-protection.md) | TLS policy, HSTS, per-client rate limits, per-key defaults, Xberg sandbox egress and DNS, prompt-injection screening, and residual risks |
 | [EU technical-control baseline](docs/eu-technical-controls.md) | Modular policy configuration, data minimisation and retention, integrity and transport, deployment decisions outside this repository |

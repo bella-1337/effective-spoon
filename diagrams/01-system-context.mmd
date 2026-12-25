@@ -26,6 +26,7 @@ flowchart TD
     DEC["Remote GPU host (optional)<br/>Strands Decider v2 E4B classifier"]:::external
     VLM["Your vLLM server<br/>Docker host or private network · pii-assist"]:::external
     SE["Public search engines<br/>scraped by SearXNG"]:::external
+    ENTRA["Microsoft Entra ID (optional)<br/>sign-in to LiteLLM and Open WebUI"]:::external
     WEB["Public websites<br/>not denied by security/xberg-destinations.toml"]:::external
   end
 
@@ -50,6 +51,8 @@ flowchart TD
   LL ==>|"HTTPS"| EUP
   LL -->|"TLS + bearer"| DEC
   LL -->|"pii-assist: language + personal data, API key"| VLM
+  BR -.->|"sign-in redirect"| ENTRA
+  LL -.->|"code exchange · profile"| ENTRA
   SX --> SE
   SQ --> WEB
 

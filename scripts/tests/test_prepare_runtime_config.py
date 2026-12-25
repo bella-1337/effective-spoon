@@ -414,6 +414,96 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             with self.subTest(arguments=arguments), patch("sys.stderr"):
                 self.assertEqual(self.module.main(arguments), 64)
 
+    ENTRA = {
+        "ENTRA_JWT_AUDIENCE": "33333333-3333-3333-3333-333333333333",
+        "ENTRA_JWT_TENANT_ID": "11111111-1111-1111-1111-111111111111",
+        "LITELLM_LICENSE": "placeholder",
+    }
+
+    def test_entra_tokens_are_scoped_to_the_tenant_and_audience(self) -> None:
+        mappings = [
+            {"header_name": "X-OpenWebUI-User-Id", "litellm_user_role": "internal_user"},
+            {"header_name": "X-OpenWebUI-User-Email", "litellm_user_role": "customer"},
+        ]
+        config: dict[str, Any] = {"general_settings": {"user_header_mappings": mappings}}
+        environ = dict(self.ENTRA)
+        self.assertTrue(self.module.with_entra_jwt(config, environ))
+        authority = f"https://login.microsoftonline.com/{self.ENTRA['ENTRA_JWT_TENANT_ID']}"
+        self.assertEqual(environ["JWT_PUBLIC_KEY_URL"], f"{authority}/discovery/v2.0/keys")
+        self.assertEqual(environ["JWT_ISSUER"], f"{authority}/v2.0")
+        self.assertEqual(environ["JWT_AUDIENCE"], self.ENTRA["ENTRA_JWT_AUDIENCE"])
+        settings = config["general_settings"]
+        self.assertIs(settings["enable_jwt_auth"], True)
+        self.assertEqual(settings["litellm_jwtauth"]["user_id_jwt_field"], "oid")
+        # Anyone without a mapped key is refused, never given open access.
+        self.assertEqual(settings["litellm_jwtauth"]["virtual_key_claim_field"], "email")
+        self.assertEqual(settings["litellm_jwtauth"]["unregistered_jwt_client_behavior"], "reject")
+        # The header would replace the token's user, and with it the budget.
+        self.assertEqual(settings["user_header_mappings"], mappings[1:])
+
+    def test_entra_tokens_are_off_without_an_audience(self) -> None:
+        config: dict[str, Any] = {"general_settings": {}}
+        environ = {**self.ENTRA, "ENTRA_JWT_AUDIENCE": "", "JWT_PUBLIC_KEY_URL": "https://stray.example.test"}
+        self.assertFalse(self.module.with_entra_jwt(config, environ))
+        self.assertEqual(config, {"general_settings": {}})
+        self.assertNotIn("JWT_PUBLIC_KEY_URL", environ)
+
+    def test_the_licence_can_be_added_last(self) -> None:
+        config: dict[str, Any] = {}
+        environ = {**self.ENTRA, "LITELLM_LICENSE": " "}
+        self.assertTrue(self.module.with_entra_jwt(config, environ))
+        self.assertNotIn("LITELLM_LICENSE", environ)
+        # Never half on: the checks are in place before the licence arrives.
+        self.assertIn("JWT_AUDIENCE", environ)
+        self.assertEqual(config["general_settings"]["litellm_jwtauth"]["unregistered_jwt_client_behavior"], "reject")
+        self.assertIn("until LITELLM_LICENSE is set", self.module.entra_jwt_status(True, environ))
+
+    def test_incomplete_entra_token_settings_stop_the_gateway(self) -> None:
+        for name, value in (
+            ("ENTRA_JWT_AUDIENCE", "my-api"),
+            ("ENTRA_JWT_TENANT_ID", "common"),
+            ("ENTRA_JWT_TENANT_ID", self.module.PERSONAL_ACCOUNTS_TENANT),
+        ):
+            with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                self.module.with_entra_jwt({}, {**self.ENTRA, name: value})
+
+    SSO = {
+        "MICROSOFT_CLIENT_ID": "44444444-4444-4444-4444-444444444444",
+        "MICROSOFT_CLIENT_SECRET": "Abc8Q~x.y_z-0123456789",
+        "MICROSOFT_TENANT": "11111111-1111-1111-1111-111111111111",
+        "MICROSOFT_USER_EMAIL_ATTRIBUTE": "",
+    }
+
+    def test_entra_sign_in_leaves_keys_to_administrators(self) -> None:
+        config: dict[str, Any] = {"litellm_settings": {"default_internal_user_params": {"user_role": "internal_user", "max_budget": 50}}}
+        environ = dict(self.SSO)
+        self.assertTrue(self.module.with_entra_sso(config, environ))
+        settings = config["litellm_settings"]
+        self.assertEqual(settings["default_internal_user_params"], {"user_role": "internal_user_viewer", "max_budget": 50})
+        self.assertEqual(settings["key_generation_settings"]["personal_key_generation"]["allowed_user_roles"], ["proxy_admin"])
+        self.assertEqual(settings["key_generation_settings"]["team_key_generation"]["allowed_team_member_roles"], [])
+        self.assertEqual(environ["MICROSOFT_USER_EMAIL_ATTRIBUTE"], "userPrincipalName")
+
+    def test_entra_sign_in_is_off_when_empty(self) -> None:
+        config: dict[str, Any] = {}
+        environ = {name: "" for name in self.SSO} | {"MICROSOFT_USER_EMAIL_ATTRIBUTE": "mail"}
+        self.assertFalse(self.module.with_entra_sso(config, environ))
+        # LiteLLM treats an empty client ID as configured sign-in.
+        self.assertEqual((config, environ), ({}, {}))
+
+    def test_bad_entra_sign_in_settings_stop_the_gateway(self) -> None:
+        for name, value in (
+            ("MICROSOFT_CLIENT_SECRET", ""),
+            ("MICROSOFT_CLIENT_SECRET", "has space"),
+            ("MICROSOFT_CLIENT_ID", "litellm"),
+            ("MICROSOFT_TENANT", "common"),
+            ("MICROSOFT_TENANT", self.module.PERSONAL_ACCOUNTS_TENANT),
+            ("MICROSOFT_USER_EMAIL_ATTRIBUTE", "displayName"),
+            ("ENTRA_JWT_AUDIENCE", self.SSO["MICROSOFT_CLIENT_ID"]),
+        ):
+            with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                self.module.with_entra_sso({}, {**self.SSO, name: value})
+
 
 if __name__ == "__main__":
     unittest.main()

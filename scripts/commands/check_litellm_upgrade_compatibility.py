@@ -508,6 +508,9 @@ def docker_run_validation(image: str, config: Path, network: str, extra_environm
         # loads. The root filesystem is read-only, so the prepared config lives
         # in /tmp and needs the modules beside it, as /app/modules is in Compose.
         "-v", f"{MODULES}:{PurePosixPath(PREPARED_CONFIG).parent / 'modules'}:ro",
+        # The success line goes to a pipe; buffered, it may never reach the log
+        # while the validator keeps running, and the check then times out.
+        "-e", "PYTHONUNBUFFERED=1",
         "-e", "DATABASE_URL=postgresql://upgrade-check-placeholder@127.0.0.1:5432/upgrade-check",
         "-e", "LITELLM_MASTER_KEY=sk-upgrade-check-placeholder",
         # As compose.gateway.yml sets them; the guardrail reads them at start.

@@ -12,6 +12,42 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- Open WebUI can forward each signed-in person's Entra access token to the
+  production gateway instead of the shared key, and LiteLLM uses the
+  virtual key mapped to the person's email, with that key's models, budget, and
+  rate limits. People without a mapped key are refused. Off until
+  `OPENWEBUI_LITELLM_API_CLIENT_ID` is set, and it needs a LiteLLM Enterprise
+  licence (`LITELLM_LICENSE`). The gateway always checks the token's issuer and
+  audience and refuses to start with malformed settings. The licence can be
+  added last: until then tokens are refused and virtual keys keep working. This combines
+  LiteLLM's Open WebUI for Organizations guide with its JWT to virtual key
+  mapping; the BerriAI Inference Stack has no Open WebUI. Access is per person
+  rather than by Entra group. See
+  [Forward each person's Entra token](docs/open-webui.md#forward-each-persons-entra-token).
+- Programmers can sign in to the production gateway's own pages with Entra, once
+  the `LITELLM_MICROSOFT_*` values are set. They see their keys and spend, and
+  only administrators create keys: new people get the role
+  `internal_user_viewer`, and Traefik refuses `lite login` (`/sso/cli`) on the
+  production host, whether or not sign-in is on. This is LiteLLM's standard
+  sign-in; the BerriAI Inference Stack documents none. Chosen over
+  self-service keys and command-line sign-in. See
+  [Microsoft Entra SSO](docs/entra-sso-and-scim.md#what-programmers-can-do).
+- [Claude Code managed settings](docs/claude-code-managed-settings.md):
+  `tools/claude_code_managed_settings.py`, a standalone Python script, creates
+  a `managed-settings.json` that holds Claude Code to the gateway and the
+  enabled Claude routers, and holds no key. With `--folder`, it adds the
+  command that fetches a project folder's own key to that folder's
+  `.claude/settings.local.json`, on Windows from KeePass through KPScript.
+  Without `--output`, managed settings go to the system's own path. The file
+  also blocks reading secrets and bypassing permissions, asks before hard to
+  undo commands, and keeps transcripts for 14 days; `--strict` allows only
+  administrator-approved hooks, MCP servers, and plugins. It registers the
+  gateway's LiteLLM plugin marketplace, or another with `--marketplace`. These follow Claude
+  Code's administrator guide and OWASP's AI Agent Security Cheat Sheet.
+  The BerriAI Inference Stack documents no
+  Claude Code setup, so the settings follow Claude Code's managed-settings and
+  LLM gateway rollout documentation. It is a separate script rather than a
+  `maintenance.py` command because it configures client machines, not the stack.
 - [Claude Code in VS Code](docs/claude-code-vscode.md): connect the Claude
   Code extension to the gateway with a virtual key per project folder, kept
   in that folder's git-ignored `.claude/settings.local.json`, and map
@@ -36,6 +72,20 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- Production LiteLLM, and the `bge-m3-download` job, move from `v1.108.9` to
+  the `v1.108.35` LTS patch release, still pinned by digest. From 1.108.32,
+  exact response cache entries are kept per caller, and from 1.108.33 MCP OAuth
+  and OpenAPI tools reach internal addresses only when allowlisted; the stack's
+  Xberg MCP server uses neither.
+- Development LiteLLM moves from `v1.114.0-dev.2` to `v1.116.0-rc.1`, still
+  pinned by digest. It takes the release candidate rather than the newest
+  nightly, `v1.116.0-dev.1`, because only the candidate has the upstream fix for
+  Claude Code requests on `/v1/messages`: with a masking guardrail,
+  `v1.114.0-dev.2` also sent the last system block unmasked and dropped Claude
+  Code's billing header. Production's `v1.108.9` did not have this bug.
+- `upgrade check` runs the candidate's validator with unbuffered output. The
+  success line could stay in Python's buffer, so a compatible image failed
+  with a timeout on the production config.
 - The versioned documentation site builds `dev` and only the newest five
   releases. `./scripts/maintenance.py docs site`, `versions`, and
   `serve --all-versions` take `--releases N` (`0` builds every release), and

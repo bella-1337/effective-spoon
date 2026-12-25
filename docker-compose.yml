@@ -178,7 +178,7 @@ services:
       service: litellm-gateway
     logging: *default-logging
     profiles: [prod]
-    image: ghcr.io/berriai/litellm:v1.108.9@sha256:d817e8e4d6698aad9f3d40b6ccbcaa1cde6c8256cb59867553f07383da3d6608
+    image: ghcr.io/berriai/litellm:v1.108.35@sha256:131a01b2ca3ae85d279c5d99b5e97de4aceaee3167d15de8fd344baef80d3556
     volumes:
       - ./litellm/config.prod.yaml:/app/config.yaml:ro
     environment:
@@ -186,6 +186,18 @@ services:
       OTEL_SERVICE_NAME: litellm-prod
       OTEL_ENVIRONMENT_NAME: production
       PROXY_BASE_URL: https://${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}
+      LITELLM_LICENSE: ${LITELLM_LICENSE:-}
+      # Entra access tokens forwarded by Open WebUI, off while the audience is
+      # empty. prepare_runtime_config.py derives the issuer and key addresses.
+      # See docs/open-webui.md#forward-each-persons-entra-token.
+      ENTRA_JWT_AUDIENCE: ${OPENWEBUI_LITELLM_API_CLIENT_ID:-}
+      ENTRA_JWT_TENANT_ID: ${OPENWEBUI_MICROSOFT_TENANT_ID:-}
+      # Entra sign-in to LiteLLM's own pages, off while these are empty. See
+      # docs/entra-sso-and-scim.md.
+      MICROSOFT_CLIENT_ID: ${LITELLM_MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${LITELLM_MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT: ${LITELLM_MICROSOFT_TENANT_ID:-}
+      MICROSOFT_USER_EMAIL_ATTRIBUTE: ${LITELLM_MICROSOFT_EMAIL_ATTRIBUTE:-userPrincipalName}
     deploy: *resources-litellm
     labels:
       - traefik.enable=true
@@ -199,6 +211,13 @@ services:
       - traefik.http.routers.litellm-prod-favicon.tls=true
       - traefik.http.routers.litellm-prod-favicon.middlewares=litellm-favicon@file
       - traefik.http.routers.litellm-prod-favicon.service=litellm-prod
+      # "lite login" hands every signed-in person a credential, but only
+      # administrators issue keys. LiteLLM has no setting that turns it off.
+      - traefik.http.routers.litellm-prod-cli-login.rule=Host(`${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}`) && PathPrefix(`/sso/cli`)
+      - traefik.http.routers.litellm-prod-cli-login.entrypoints=websecure
+      - traefik.http.routers.litellm-prod-cli-login.tls=true
+      - traefik.http.routers.litellm-prod-cli-login.middlewares=deny-all@file
+      - traefik.http.routers.litellm-prod-cli-login.service=litellm-prod
       - traefik.http.services.litellm-prod.loadbalancer.server.port=4000
 
   litellm-demo-data-prod:
@@ -231,7 +250,7 @@ services:
       service: litellm-gateway
     logging: *default-logging
     profiles: [dev]
-    image: ghcr.io/berriai/litellm:v1.114.0-dev.2@sha256:5ff80ba4740ce68e56c176fb85498f73a26d7250d859a185df31d01c4ae243de
+    image: ghcr.io/berriai/litellm:v1.116.0-rc.1@sha256:08554e79785746ff0f35963caa1d0ec3e9b400cdef0b09c9976de8a3dd2b3e5d
     volumes:
       - ./litellm/config.dev.yaml:/app/config.yaml:ro
     environment:

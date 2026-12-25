@@ -176,7 +176,7 @@ and they are gone when the request ends. As a result:
   cannot be matched to find the same person across requests.
 
 `litellm/modules/pii_vault.py` implements it. It wraps two methods of
-LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.114.0-dev.2); if an
+LiteLLM's Presidio guardrail (checked with 1.108.35 and 1.116.0-rc.1); if an
 upgrade changes them, the wrapper is not installed, a warning is logged, and
 masking stays one-way. `pii-restore` is defined right after `presidio-pii` in
 `litellm/modules/guardrails/presidio.yaml` and listed after it in the policy,
