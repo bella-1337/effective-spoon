@@ -106,6 +106,11 @@ grep -qxF '.claude/settings.local.json' .gitignore 2>/dev/null \
   || echo '.claude/settings.local.json' >> .gitignore
 ```
 
+On a machine with [managed settings](claude-code-managed-settings.md), the
+gateway and routers are already set. Do not store the key in this file there:
+[give the folder a key command](claude-code-managed-settings.md#3-give-a-folder-its-key)
+instead, which reads the key from KeePass on Windows.
+
 What each setting does:
 
 - `ANTHROPIC_BASE_URL` sends every request to the gateway's `/v1/messages`.

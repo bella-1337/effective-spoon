@@ -12,6 +12,22 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- [Claude Code managed settings](docs/claude-code-managed-settings.md):
+  `tools/claude_code_managed_settings.py`, a standalone Python script, creates
+  a `managed-settings.json` that holds Claude Code to the gateway and the
+  enabled Claude routers, and holds no key. With `--folder`, it adds the
+  command that fetches a project folder's own key to that folder's
+  `.claude/settings.local.json`, on Windows from KeePass through KPScript.
+  Without `--output`, managed settings go to the system's own path. The file
+  also blocks reading secrets and bypassing permissions, asks before hard to
+  undo commands, and keeps transcripts for 14 days; `--strict` allows only
+  administrator-approved hooks, MCP servers, and plugins. It registers the
+  gateway's LiteLLM plugin marketplace, or another with `--marketplace`. These follow Claude
+  Code's administrator guide and OWASP's AI Agent Security Cheat Sheet.
+  The BerriAI Inference Stack documents no
+  Claude Code setup, so the settings follow Claude Code's managed-settings and
+  LLM gateway rollout documentation. It is a separate script rather than a
+  `maintenance.py` command because it configures client machines, not the stack.
 - [Claude Code in VS Code](docs/claude-code-vscode.md): connect the Claude
   Code extension to the gateway with a virtual key per project folder, kept
   in that folder's git-ignored `.claude/settings.local.json`, and map
