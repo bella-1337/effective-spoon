@@ -36,6 +36,20 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- Production LiteLLM, and the `bge-m3-download` job, move from `v1.108.9` to
+  the `v1.108.35` LTS patch release, still pinned by digest. From 1.108.32,
+  exact response cache entries are kept per caller, and from 1.108.33 MCP OAuth
+  and OpenAPI tools reach internal addresses only when allowlisted; the stack's
+  Xberg MCP server uses neither.
+- Development LiteLLM moves from `v1.114.0-dev.2` to `v1.116.0-rc.1`, still
+  pinned by digest. It takes the release candidate rather than the newest
+  nightly, `v1.116.0-dev.1`, because only the candidate has the upstream fix for
+  Claude Code requests on `/v1/messages`: with a masking guardrail,
+  `v1.114.0-dev.2` also sent the last system block unmasked and dropped Claude
+  Code's billing header. Production's `v1.108.9` did not have this bug.
+- `upgrade check` runs the candidate's validator with unbuffered output. The
+  success line could stay in Python's buffer, so a compatible image failed
+  with a timeout on the production config.
 - The versioned documentation site builds `dev` and only the newest five
   releases. `./scripts/maintenance.py docs site`, `versions`, and
   `serve --all-versions` take `--releases N` (`0` builds every release), and

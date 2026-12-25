@@ -22,8 +22,8 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| <span class="profile profile-prod">prod</span> LiteLLM (production, LTS) | `v1.108.9` | `ghcr.io/berriai/litellm` | `litellm-prod` (prod); `bge-m3-download` (bge-m3) |
-| <span class="profile profile-dev">dev</span> LiteLLM (development, nightly) | `v1.114.0-dev.2` | `ghcr.io/berriai/litellm` | `litellm-dev` (dev) |
+| <span class="profile profile-prod">prod</span> LiteLLM (production, LTS) | `v1.108.35` | `ghcr.io/berriai/litellm` | `litellm-prod` (prod); `bge-m3-download` (bge-m3) |
+| <span class="profile profile-dev">dev</span> LiteLLM (development, pre-release) | `v1.116.0-rc.1` | `ghcr.io/berriai/litellm` | `litellm-dev` (dev) |
 | Traefik | `v3.7.19` | `traefik` | `traefik` (core) |
 | Docker socket proxy | `v0.5.0` | `ghcr.io/tecnativa/docker-socket-proxy` | `traefik-docker-proxy`, `alloy-docker-proxy` (core); `image-security-docker-proxy` (security) |
 

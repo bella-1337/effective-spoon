@@ -32,7 +32,7 @@ updates:
       - dependencies
       - containers
     ignore:
-      # LiteLLM follows the LTS (prod) and nightly (dev) channels through
+      # LiteLLM follows the LTS (prod) and pre-release (dev) channels through
       # docs/upgrades-and-rollback.md, and the litellm-* images are built
       # locally, so there is nothing upstream to compare them with.
       - dependency-name: "*litellm*"

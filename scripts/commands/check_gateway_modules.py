@@ -1,7 +1,7 @@
 """Import the gateway modules in every pinned LiteLLM gateway image.
 
 Both gateways mount the same litellm/modules, but production runs a stable
-LiteLLM image and development a nightly one. The modules subclass LiteLLM's
+LiteLLM image and development a pre-release one. The modules subclass LiteLLM's
 CustomGuardrail and CustomLogger and use some of its internal paths, so a
 change to them must work on both images. This check imports every module and
 resolves every `modules.*` reference in the effective prod and dev configs and

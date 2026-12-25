@@ -14,8 +14,8 @@ development configuration into production.
 | Register tag | `dev-to-prod-register/v1.2.0` |
 | Snapshot date | `2026-12-15` |
 | Repository baseline | `9fac170` |
-| Production LiteLLM image | `v1.108.9@sha256:d817e8e4d6698aad9f3d40b6ccbcaa1cde6c8256cb59867553f07383da3d6608` |
-| Development LiteLLM image | `v1.114.0-dev.2@sha256:5ff80ba4740ce68e56c176fb85498f73a26d7250d859a185df31d01c4ae243de` (nightly) |
+| Production LiteLLM image | `v1.108.35@sha256:131a01b2ca3ae85d279c5d99b5e97de4aceaee3167d15de8fd344baef80d3556` |
+| Development LiteLLM image | `v1.116.0-rc.1@sha256:08554e79785746ff0f35963caa1d0ec3e9b400cdef0b09c9976de8a3dd2b3e5d` (release candidate) |
 
 Increment the register tag when the inventory, status model, or promotion
 requirements change:

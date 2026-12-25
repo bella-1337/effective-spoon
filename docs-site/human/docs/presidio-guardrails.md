@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 6ed80d200491263d830fca46e8b38947b3d9861240522371c8a9ceec872541b4 -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 47a3be68c613fe9b52d1fc22324fb00c58cbd7973a8d37daa94a5ae79324709c -->
 
 # Presidio PII masking and guardrails
 
@@ -219,7 +219,7 @@ What that means:
   can't be matched up to spot the same person across requests.
 
 `litellm/modules/pii_vault.py` implements it. It wraps two methods of
-LiteLLM's Presidio guardrail (checked with 1.108.9 and 1.114.0-dev.2). If an
+LiteLLM's Presidio guardrail (checked with 1.108.35 and 1.116.0-rc.1). If an
 upgrade changes them, the wrapper is not installed, a warning is logged, and
 masking stays one-way. `pii-restore` is defined right after `presidio-pii` in
 `litellm/modules/guardrails/presidio.yaml` and listed after it in the policy,
