@@ -54,7 +54,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | --- | --- | --- | --- |
 | Prometheus | `v3.16.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core) |
 | Grafana Alloy | `v1.23.0` | `grafana/alloy` | `alloy` (core) |
-| Blackbox exporter | `v0.29.1` | `prom/blackbox-exporter` | `blackbox` (core) |
+| Blackbox exporter | `v0.30.0` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
 | cAdvisor | `v0.55.1` | `gcr.io/cadvisor/cadvisor` | `cadvisor` (core) |
 | PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter` (core); `pgvector-exporter` (dev) |

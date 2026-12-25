@@ -64,7 +64,7 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 | `grafana/alloy:v1.23.0` | `alloy` (core) | Apache-2.0 | Permissive | None. |
 | `prom/prometheus:v3.16.0` | `prometheus`, `prometheus-secrets-init` (core) | Apache-2.0 | Permissive | None. |
 | `prom/node-exporter:v1.12.1` | `node-exporter` (core) | Apache-2.0 | Permissive | None. |
-| `prom/blackbox-exporter:v0.29.1` | `blackbox` (core) | Apache-2.0 | Permissive | None. |
+| `prom/blackbox-exporter:v0.30.0` | `blackbox` (core) | Apache-2.0 | Permissive | None. |
 | `prometheuscommunity/postgres-exporter:v0.20.1` | `postgres-exporter` (core); `pgvector-exporter` (dev) | Apache-2.0 | Permissive | None. |
 | `gcr.io/cadvisor/cadvisor:v0.55.1` | `cadvisor` (core) | Apache-2.0 | Permissive | None. |
 | `ghcr.io/tecnativa/docker-socket-proxy:v0.5.0` | `traefik-docker-proxy`, `alloy-docker-proxy` (core); `image-security-docker-proxy` (security) | Apache-2.0; bundles HAProxy (GPL-2.0-or-later) | Permissive, with GPL component | Unmodified internal use creates no GPL obligation. |
