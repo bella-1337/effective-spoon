@@ -324,6 +324,127 @@ def with_pii_assist(config: dict[str, Any], environ: Mapping[str, str]) -> str |
     return model
 
 
+ENTRA_JWT_TENANT_ENV = "ENTRA_JWT_TENANT_ID"
+ENTRA_JWT_AUDIENCE_ENV = "ENTRA_JWT_AUDIENCE"
+LICENSE_ENV = "LITELLM_LICENSE"
+# LiteLLM reads its token checks from these; only this launcher sets them.
+JWT_ENV = ("JWT_PUBLIC_KEY_URL", "JWT_ISSUER", "JWT_AUDIENCE")
+GUID_RE = re.compile(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}")
+# Any personal Microsoft account can get a token from this tenant.
+PERSONAL_ACCOUNTS_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad"
+
+
+def with_entra_jwt(config: dict[str, Any], environ: MutableMapping[str, str]) -> bool:
+    """Accept the Entra access tokens Open WebUI forwards; return whether that is on.
+
+    Off while ENTRA_JWT_AUDIENCE is empty. The issuer and audience checks are
+    always set together with the signing keys: without them LiteLLM would accept
+    any token the tenant signs, including ones issued for other applications.
+
+    The licence may be added last. Until then LiteLLM itself refuses every token
+    with HTTP 403, while virtual keys keep working.
+    """
+    for name in JWT_ENV:
+        environ.pop(name, None)
+    if not environ.get(LICENSE_ENV, "").strip():
+        environ.pop(LICENSE_ENV, None)
+    audience = environ.get(ENTRA_JWT_AUDIENCE_ENV, "").strip().lower()
+    if not audience:
+        return False
+    tenant = environ.get(ENTRA_JWT_TENANT_ENV, "").strip().lower()
+    for name, value in (
+        ("OPENWEBUI_LITELLM_API_CLIENT_ID", audience),
+        ("OPENWEBUI_MICROSOFT_TENANT_ID", tenant),
+    ):
+        if not GUID_RE.fullmatch(value):
+            raise ValueError(f"{name} must be an Entra GUID to accept Entra access tokens")
+    if tenant == PERSONAL_ACCOUNTS_TENANT:
+        raise ValueError("OPENWEBUI_MICROSOFT_TENANT_ID must not be the personal Microsoft accounts tenant")
+    authority = f"https://login.microsoftonline.com/{tenant}"
+    environ["JWT_PUBLIC_KEY_URL"] = f"{authority}/discovery/v2.0/keys"
+    environ["JWT_ISSUER"] = f"{authority}/v2.0"
+    environ["JWT_AUDIENCE"] = audience
+    settings = general_settings(config)
+    settings["enable_jwt_auth"] = True
+    settings["litellm_jwtauth"] = {
+        # The Entra object ID, which LiteLLM's own Entra sign-in uses as well.
+        "user_id_jwt_field": "oid",
+        "user_email_jwt_field": "email",
+        # The token's email selects the person's own virtual key, whose models,
+        # budget, and rate limits then apply. Without a mapping the request is
+        # refused: LiteLLM's default would let the person call every model, and
+        # keys it registers by itself carry no limits.
+        "virtual_key_claim_field": "email",
+        "unregistered_jwt_client_behavior": "reject",
+    }
+    # LiteLLM lets this header replace the user of an authenticated request, so
+    # spend would go to Open WebUI's user ID instead of the key's owner.
+    settings["user_header_mappings"] = [
+        item for item in settings.get("user_header_mappings") or [] if item.get("litellm_user_role") != "internal_user"
+    ]
+    return True
+
+
+SSO_ID_ENV = "MICROSOFT_CLIENT_ID"
+SSO_SECRET_ENV = "MICROSOFT_CLIENT_SECRET"
+SSO_TENANT_ENV = "MICROSOFT_TENANT"
+SSO_EMAIL_ENV = "MICROSOFT_USER_EMAIL_ATTRIBUTE"
+SSO_ENV = (SSO_ID_ENV, SSO_SECRET_ENV, SSO_TENANT_ENV, SSO_EMAIL_ENV)
+SSO_SECRET_RE = re.compile(r"[A-Za-z0-9._~-]{1,512}")
+SSO_EMAIL_ATTRIBUTES = ("userPrincipalName", "mail")
+
+
+def with_entra_sso(config: dict[str, Any], environ: MutableMapping[str, str]) -> bool:
+    """Let people sign in to LiteLLM's own pages with Entra; return whether that is on.
+
+    People can see their keys and spend, but only administrators create keys.
+    """
+    values = {name: environ.pop(name, "").strip() for name in SSO_ENV}
+    # LiteLLM counts even an empty client ID as configured, so off means absent.
+    required = [values[name] for name in SSO_ENV[:3]]
+    if not any(required):
+        return False
+    if not all(required):
+        raise ValueError(
+            "set all of LITELLM_MICROSOFT_CLIENT_ID, LITELLM_MICROSOFT_CLIENT_SECRET, and "
+            "LITELLM_MICROSOFT_TENANT_ID, or none of them"
+        )
+    for label, name in (("CLIENT", SSO_ID_ENV), ("TENANT", SSO_TENANT_ENV)):
+        if not GUID_RE.fullmatch(values[name]):
+            raise ValueError(f"LITELLM_MICROSOFT_{label}_ID must be an Entra GUID")
+    if values[SSO_TENANT_ENV].lower() == PERSONAL_ACCOUNTS_TENANT:
+        raise ValueError("LITELLM_MICROSOFT_TENANT_ID must not be the personal Microsoft accounts tenant")
+    if values[SSO_ID_ENV].lower() == environ.get(ENTRA_JWT_AUDIENCE_ENV, "").strip().lower():
+        raise ValueError(
+            "LITELLM_MICROSOFT_CLIENT_ID and OPENWEBUI_LITELLM_API_CLIENT_ID must be separate app registrations"
+        )
+    if not SSO_SECRET_RE.fullmatch(values[SSO_SECRET_ENV]):
+        raise ValueError("LITELLM_MICROSOFT_CLIENT_SECRET must be the client secret's Value from Entra")
+    values[SSO_EMAIL_ENV] = values[SSO_EMAIL_ENV] or SSO_EMAIL_ATTRIBUTES[0]
+    if values[SSO_EMAIL_ENV] not in SSO_EMAIL_ATTRIBUTES:
+        raise ValueError("LITELLM_MICROSOFT_EMAIL_ATTRIBUTE must be " + " or ".join(SSO_EMAIL_ATTRIBUTES))
+    environ.update(values)
+    settings = config.setdefault("litellm_settings", {})
+    # This role reads its own keys and spend and may use its keys, no more.
+    settings["default_internal_user_params"] = {
+        **(settings.get("default_internal_user_params") or {}), "user_role": "internal_user_viewer",
+    }
+    # Holds for people whose role an administrator or an Entra app role raised.
+    settings["key_generation_settings"] = {
+        "team_key_generation": {"allowed_team_member_roles": []},
+        "personal_key_generation": {"allowed_user_roles": ["proxy_admin"]},
+    }
+    return True
+
+
+def entra_jwt_status(enabled: bool, environ: Mapping[str, str]) -> str:
+    if not enabled:
+        return "not accepted"
+    if LICENSE_ENV not in environ:
+        return f"configured, but refused until {LICENSE_ENV} is set"
+    return "accepted if the licence is valid"
+
+
 def _enable_lens(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
     validate_lens_environment(environ)
     with_lens_tracing(config)
@@ -376,6 +497,8 @@ def prepare_config(
         without_decider(config)
     region, models = with_sovereign_models(config, current)
     assist_model = with_pii_assist(config, current)
+    entra_jwt = with_entra_jwt(config, current)
+    entra_sso = with_entra_sso(config, current)
     states = {state.name: state for state in apply_integrations(INTEGRATIONS, config, current)}
 
     with destination.open("w", encoding="utf-8") as stream:
@@ -398,6 +521,8 @@ def prepare_config(
         + "; GPU host CA bundle: "
         + ("trusted" if gpu_host_trusted else "not in use")
     )
+    print("Entra sign-in to LiteLLM: " + ("on" if entra_sso else "off"))
+    print("Entra access tokens: " + entra_jwt_status(entra_jwt, current))
     print("Integration switches: " + "; ".join(f"{state.name} ({state.reason})" for state in states.values()))
     return states["Lens"].enabled
 

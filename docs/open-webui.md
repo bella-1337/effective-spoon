@@ -73,7 +73,8 @@ every model request:
 | `X-OpenWebUI-User-Email` | The user's email address | `customer`: the request's `end_user`, created in `LiteLLM_EndUserTable` on first use |
 | `X-OpenWebUI-User-Name`, `-Role` | Display name and Open WebUI role | Not mapped |
 
-The key still decides what a request may do. Its model list, budget, and rate
+Unless you [forward each person's Entra token](#forward-each-persons-entra-token),
+the key still decides what a request may do. Its model list, budget, and rate
 limits apply to every Open WebUI user. The forwarded user only changes how
 LiteLLM attributes and logs the request.
 
@@ -268,6 +269,114 @@ they need no change. In `allowlist` mode, add `login.microsoftonline.com` as
 a `[[destination]]`, and `graph.microsoft.com` if you want profile pictures;
 Xberg may then fetch those hosts too. The person's browser talks to Entra
 directly.
+
+### Forward each person's Entra token
+
+By default Open WebUI calls LiteLLM with one shared key. It can instead send
+each signed-in person's Entra access token, which LiteLLM checks itself. The
+email in the token then selects that person's **own virtual key**, whose models,
+budget, and rate limits apply. A person without a mapped key is refused. This
+combines LiteLLM's
+[Open WebUI for Organizations](https://docs.litellm.ai/docs/tutorials/openwebui_org_rollout)
+guide with its
+[JWT to virtual key mapping](https://docs.litellm.ai/docs/proxy/jwt_key_mapping).
+The BerriAI Inference Stack has no Open WebUI and no token sign-in.
+
+It needs the Entra sign-in set up above and a **LiteLLM Enterprise licence**.
+The licence can come last: everything else can be set up and running first, and
+LiteLLM refuses every token with HTTP 403 until the licence is there. Chats do
+not fall back to the shared key, so nobody can chat in the meantime. On an
+Open WebUI that people already use, leave steps 5 to 7 until you have it.
+
+1. In Entra, create a **second** app registration for the gateway's API, for
+   example `LiteLLM API`, for this organisation only. A separate registration
+   keeps tokens meant for Open WebUI itself from being accepted by the gateway.
+   - **Expose an API:** accept the default Application ID URI
+     `api://<client ID>`, and add a scope named exactly `access_as_user`.
+   - **Authorized client applications:** add Open WebUI's client ID with that
+     scope, so people are not asked to consent.
+   - **Manifest:** set `api.requestedAccessTokenVersion` to `2`. With
+     version 1 tokens the issuer differs and LiteLLM refuses them.
+   - **Token configuration:** add the optional claim `email` to the **access**
+     token.
+   - Under **Enterprise applications**, turn on **Assignment required** and
+     assign the people or groups who may use the gateway.
+2. In `.env.optional`, set `OPENWEBUI_LITELLM_API_CLIENT_ID` to the new
+   registration's application (client) ID.
+3. Give every person a key, as in [Add a person](#add-a-person). This works
+   before the switch, so nobody is locked out by it.
+4. Recreate both services:
+
+   ```sh
+   ./scripts/maintenance.py up --profile prod --profile openwebui -d --wait
+   ```
+
+   Without the licence, `litellm-prod` logs that tokens are `configured, but
+   refused until LITELLM_LICENSE is set`. Its virtual keys keep working.
+5. If Open WebUI has started before, its database still says to use the shared
+   key. Open **Admin Panel → Settings → Connections**, edit the
+   `http://litellm-prod:4000/v1` connection, change **Auth** from **Bearer** to
+   **OAuth**, and save.
+6. Everyone signs out and in again with Microsoft: a session from before the
+   change holds a token for Microsoft Graph, which LiteLLM refuses.
+7. Add the licence: set `LITELLM_LICENSE` in `.env`, and run the command from
+   step 4 again. `litellm-prod` then logs `accepted if the licence is valid`.
+   To keep the licence out of `.env`, let your secrets manager put it in the
+   environment of that command instead, on every later `up` too: a run without
+   it recreates the gateway without the licence.
+
+What changes for people:
+
+- **Own key.** Chats use the person's key, so its model list, budget, and rate
+  limits apply, and so does the budget of the LiteLLM user who owns it. The
+  shared key's model list no longer applies to chats.
+- **No key, no access.** Without a mapping, or without an email in the token,
+  LiteLLM answers HTTP 403. The person sees no gateway models.
+- **Email selects the key,** so only your Entra administrators may be able to
+  change people's email addresses. When an address changes, or passes to
+  someone else, delete the old mapping.
+- **Password accounts** have no Entra token, so they can sign in but cannot
+  chat, the first administrator included.
+- **Xberg extraction** still uses `OPENWEBUI_LITELLM_API_KEY`, so keep the key.
+- **Spend dashboards** still work: the email stays the request's `end_user`.
+  The `X-OpenWebUI-User-Id` mapping is removed while tokens are accepted,
+  because LiteLLM would otherwise charge that ID instead of the key's owner.
+- **Profile pictures** from Microsoft Graph no longer load.
+
+The gateway also accepts these tokens on its public address, from anyone
+assigned to the API registration. `litellm-prod` needs outbound HTTPS to
+`login.microsoftonline.com` for the signing keys.
+
+To go back, empty `OPENWEBUI_LITELLM_API_CLIENT_ID`, recreate both services,
+and set the connection back to **Bearer** with the shared key.
+
+Checked with Open WebUI `v0.13.5` and LiteLLM `v1.108.35` against a mock Entra:
+sign-in, token forwarding, refusal of tokens with the wrong audience, issuer,
+or expiry, and the email selecting the right key. A chat through a licensed
+gateway and a real Entra tenant has not been tested.
+
+#### Add a person
+
+This creates a LiteLLM user with a key and maps the person's email to that key.
+Set the models and budget you want. It never prints the key:
+
+```sh
+GW=https://llm.example.test
+EMAIL='person@example.test'
+curl --fail -sS "$GW/user/new" -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
+  -d "{\"user_email\": \"$EMAIL\", \"key_alias\": \"openwebui-$EMAIL\", \"models\": [\"MODEL_NAME\"], \"max_budget\": 50, \"budget_duration\": \"30d\", \"send_invite_email\": false}" |
+python3 -c 'import json, sys; print(json.dumps({"jwt_claim_name": "email", "jwt_claim_value": sys.argv[1], "key": json.load(sys.stdin)["key"]}))' "$EMAIL" |
+curl --fail -sS "$GW/jwt/key/mapping/new" -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' -d @-
+```
+
+- **The email must match the token exactly, capitals included.** If someone is
+  refused, the error names the address LiteLLM received; map that one.
+- **Someone who already has a LiteLLM user:** `/user/new` refuses a second user
+  with the same email. Create a key for the existing user in the LiteLLM Admin
+  UI, then send only the last request with `jwt_claim_name`,
+  `jwt_claim_value`, and that `key`.
+- **Remove access:** block the person's key in the Admin UI, and remove their
+  assignment in Entra.
 
 ### New accounts and existing accounts
 
@@ -501,7 +610,7 @@ them in the Admin Panel:
 | --- | --- |
 | Web search engine and SearXNG URL | **Settings → Web Search** |
 | Xberg tool server, its key, and who may use it | **Settings → Integrations → Tools** |
-| Gateway key for models | **Settings → Connections** |
+| Gateway key for models, or each person's Entra token | **Settings → Connections** |
 | Content extraction engine and its URL | **Settings → Documents** |
 
 To rotate `OPENWEBUI_LITELLM_API_KEY`, generate a new key with the same models

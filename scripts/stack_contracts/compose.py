@@ -219,6 +219,7 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
 
     failures.extend(lens_compose_failures(services))
     failures.extend(openwebui_compose_failures(services))
+    failures.extend(litellm_sso_failures(services))
     failures.extend(bge_m3_compose_failures(services))
     failures.extend(docs_compose_failures(services))
 
@@ -512,6 +513,7 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
     ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
         failures.append("Open WebUI must use its own openwebui role and database in postgres")
     failures.extend(openwebui_sso_failures(environment))
+    failures.extend(openwebui_token_failures(services))
     failures.extend(openwebui_tool_server_failures(environment.get("TOOL_SERVER_CONNECTIONS")))
     failures.extend(openwebui_web_fetch_failures(environment))
     failures.extend(openwebui_xberg_failures(services))
@@ -606,6 +608,42 @@ def openwebui_sso_failures(environment: Mapping[str, Any]) -> list[str]:
     for key in ("ENABLE_OAUTH_SIGNUP", "OAUTH_MERGE_ACCOUNTS_BY_EMAIL"):
         if key not in environment:
             failures.append(f"Open WebUI must set {key} explicitly when Entra sign-in is wired")
+    return failures
+
+
+def litellm_sso_failures(services: Mapping[str, Any]) -> list[str]:
+    """Signed-in people must not get a gateway credential around the administrators."""
+    gateway = services.get("litellm-prod")
+    if not isinstance(gateway, dict):
+        return []
+    labels = gateway.get("labels") or {}
+    if not isinstance(labels, dict):
+        labels = dict(str(item).partition("=")[::2] for item in labels)
+    router = "traefik.http.routers.litellm-prod-cli-login."
+    if "PathPrefix(`/sso/cli`)" not in str(labels.get(router + "rule", "")) or labels.get(
+        router + "middlewares"
+    ) != "deny-all@file":
+        return ["litellm-prod must refuse /sso/cli at Traefik: it hands out credentials to anyone who signs in"]
+    return []
+
+
+def openwebui_token_failures(services: Mapping[str, Any]) -> list[str]:
+    """Open WebUI and the gateway must agree on whether Entra access tokens are forwarded."""
+    gateway = services.get("litellm-prod")
+    webui = services.get("openwebui")
+    if not isinstance(gateway, dict) or not isinstance(webui, dict):
+        return []
+    accepted = gateway.get("environment") or {}
+    sent = webui.get("environment") or {}
+    audience = str(accepted.get("ENTRA_JWT_AUDIENCE") or "")
+    failures: list[str] = []
+    api_scopes = [item for item in str(sent.get("MICROSOFT_OAUTH_SCOPE", "")).split() if item.startswith("api://")]
+    if api_scopes != ([f"api://{audience}/access_as_user"] if audience else []):
+        failures.append("Open WebUI must request an access token for exactly the audience litellm-prod accepts")
+    if ("system_oauth" in str(sent.get("OPENAI_API_CONFIGS") or "")) != bool(audience):
+        failures.append("Open WebUI must forward Entra tokens (system_oauth) only while litellm-prod accepts them")
+    if audience and accepted.get("ENTRA_JWT_TENANT_ID") != sent.get("MICROSOFT_CLIENT_TENANT_ID"):
+        failures.append("litellm-prod and Open WebUI must use the same Entra tenant")
     return failures
 
 

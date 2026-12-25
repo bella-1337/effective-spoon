@@ -38,7 +38,7 @@ licence requires above 50 users. See [Open WebUI](open-webui.md#branding).
 
 LiteLLM 1.104 exposes per-key auto-rotation settings in the UI, but key
 regeneration and scheduled rotation require a LiteLLM Enterprise license. The
-current stack has no `LITELLM_LICENSE`, so the background worker is intentionally
+stack sets no `LITELLM_LICENSE` by default, so the background worker is intentionally
 disabled. Enabling only the UI toggle or worker would leave due rotations
 failing with an Enterprise-feature error.
 

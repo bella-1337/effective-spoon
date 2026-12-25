@@ -12,6 +12,26 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- Open WebUI can forward each signed-in person's Entra access token to the
+  production gateway instead of the shared key, and LiteLLM uses the
+  virtual key mapped to the person's email, with that key's models, budget, and
+  rate limits. People without a mapped key are refused. Off until
+  `OPENWEBUI_LITELLM_API_CLIENT_ID` is set, and it needs a LiteLLM Enterprise
+  licence (`LITELLM_LICENSE`). The gateway always checks the token's issuer and
+  audience and refuses to start with malformed settings. The licence can be
+  added last: until then tokens are refused and virtual keys keep working. This combines
+  LiteLLM's Open WebUI for Organizations guide with its JWT to virtual key
+  mapping; the BerriAI Inference Stack has no Open WebUI. Access is per person
+  rather than by Entra group. See
+  [Forward each person's Entra token](docs/open-webui.md#forward-each-persons-entra-token).
+- Programmers can sign in to the production gateway's own pages with Entra, once
+  the `LITELLM_MICROSOFT_*` values are set. They see their keys and spend, and
+  only administrators create keys: new people get the role
+  `internal_user_viewer`, and Traefik refuses `lite login` (`/sso/cli`) on the
+  production host, whether or not sign-in is on. This is LiteLLM's standard
+  sign-in; the BerriAI Inference Stack documents none. Chosen over
+  self-service keys and command-line sign-in. See
+  [Microsoft Entra SSO](docs/entra-sso-and-scim.md#what-programmers-can-do).
 - [Claude Code managed settings](docs/claude-code-managed-settings.md):
   `tools/claude_code_managed_settings.py`, a standalone Python script, creates
   a `managed-settings.json` that holds Claude Code to the gateway and the

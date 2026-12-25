@@ -9,13 +9,39 @@ Microsoft Entra ID and keeps LiteLLM users and teams in step with Entra groups.
 It is written for a host that is reachable only from the company network or
 VPN, Traefik included, so nothing on the host may be opened to the internet.
 
-It assumes a **LiteLLM Enterprise licence**. Without one, LiteLLM allows SSO
-for at most five users and refuses SCIM. The stack does not configure SSO or
-SCIM today: [Wire the settings into the stack](#2-wire-the-settings-into-the-stack)
-lists the change it needs.
+Sign-in and group sync are separate. **Sign-in** alone needs steps 1 and 2. It
+works without a licence while LiteLLM has at most five users, counting every
+LiteLLM user and not only those who sign in; beyond that it needs a **LiteLLM
+Enterprise licence**. **Group sync** always needs the licence, and steps 3 and
+4.
 
-The behaviour described here was checked in the source of LiteLLM v1.108.9,
-the version in `docker-compose.yml`, and in Microsoft Learn's
+### What programmers can do
+
+A programmer signs in at `https://<LITELLM_PROD_HOST>/ui` and gets the LiteLLM
+role `internal_user_viewer`, with the default budget of 50 USD per 30 days.
+
+| Action | Programmer | Administrator |
+| --- | --- | --- |
+| See their own keys, models, and spend | Yes | Yes |
+| Use a key an administrator made for them | Yes | Yes |
+| Create, change, regenerate, or delete keys | No | Yes |
+| Sign in with the `lite login` command | No | No |
+
+- **Give a programmer a key:** in the Admin UI, open **Virtual Keys → Create
+  New Key**, choose the person as the owner, and set the models and budget. The
+  secret is shown once; pass it on through your password manager. The person
+  sees the key's details, never its secret.
+- **Key creation stays with administrators** even for someone whose role is
+  raised to `internal_user`, and for team members and team administrators.
+- **`lite login` is blocked** because it gives anyone who signs in a credential
+  without an administrator. LiteLLM has no switch for it, so Traefik answers
+  HTTP 403 on `/sso/cli`.
+- **The built-in Chat works without a key.** A signed-in person can use it with
+  every gateway model, within their own budget. To limit it, set the `models`
+  of their LiteLLM user.
+
+The behaviour described here was checked in the source of LiteLLM v1.108.9, an
+earlier patch of the LTS line in `docker-compose.yml`, and in Microsoft Learn's
 [on-premises SCIM provisioning](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/on-premises-scim-provisioning)
 guide. Re-check it when you upgrade LiteLLM.
 
@@ -23,7 +49,7 @@ guide. Re-check it when you upgrade LiteLLM.
 
 | Requirement | Why |
 | --- | --- |
-| LiteLLM Enterprise licence (`LITELLM_LICENSE`) | SSO for more than five users, and the SCIM API |
+| LiteLLM Enterprise licence (`LITELLM_LICENSE`) | Sign-in with more than five LiteLLM users, and the SCIM API |
 | Microsoft Entra ID P1, or P2 or EMS E3/E5 | The on-premises provisioning agent. Microsoft 365 E3, E5, F1, F3, and Business Premium include P1; Office 365 plans and Microsoft 365 Business Basic and Standard do not |
 | A Windows Server 2016 or later VM with at least 3 GB of RAM, inside the company network | Runs the Microsoft Entra provisioning agent. Microsoft documents no Linux agent |
 | Entra roles: Application Administrator; Hybrid Identity Administrator | Creating the applications; installing the agent |
@@ -65,7 +91,7 @@ Traefik (internal) → litellm-prod /scim/v2 → LiteLLM users and teams
 | Role | Set from the person's Entra app role, when they have one | Not set |
 
 Traefik already routes every path of `LITELLM_PROD_HOST` to `litellm-prod`, so
-`/sso/*` and `/scim/v2` need no new route.
+sign-in and `/scim/v2` need no new route. Only `/sso/cli` is refused.
 
 ## 1. Register LiteLLM in Entra
 
@@ -74,7 +100,9 @@ In the Microsoft Entra admin center:
 1. **App registrations → New registration.** Name it after the gateway, for
    example `LiteLLM`. Add a **Web** redirect URI
    `https://<LITELLM_PROD_HOST>/sso/callback`. An internal HTTPS hostname is
-   accepted.
+   accepted. Then, under **Enterprise applications**, turn on **Assignment
+   required** and assign the programmers' group, or everyone in the
+   organisation can sign in and gets the default budget.
 2. **Certificates & secrets:** create a client secret. Note it with the
    application (client) ID and the directory (tenant) ID.
 3. **API permissions:** grant Microsoft Graph delegated permissions to read
@@ -84,34 +112,27 @@ In the Microsoft Entra admin center:
 4. **App roles (optional):** to set LiteLLM roles from Entra, create app roles
    whose values are LiteLLM role names, such as `proxy_admin`,
    `proxy_admin_viewer`, `internal_user`, and `internal_user_viewer`, and
-   assign them in the matching enterprise application. A person with several
+   assign them in the matching enterprise application. At least your
+   administrators need `proxy_admin`. A person with several
    roles gets the highest. Without an app role, an existing user keeps their
    role, and a new user gets `default_internal_user_params`.
 
 ## 2. Wire the settings into the stack
 
-`litellm-prod` receives only the variables its Compose service lists, so the
-SSO settings must be added in three places:
+Set the values from step 1 in `.env`, all three or none:
 
-- `.env`, with the values from step 1;
-- the `environment:` of `litellm-prod` in `docker-compose.yml`, not
-  `compose.gateway.yml`, so the development gateway stays without SSO;
-- `.env.example` and [Environment variables](environment-variables.md), so the
-  settings are documented.
-
-```yaml
-# docker-compose.yml, litellm-prod
-environment:
-  LITELLM_LICENSE: ${LITELLM_LICENSE:-}
-  MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
-  MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
-  MICROSOFT_TENANT: ${MICROSOFT_TENANT:-}
-  # The sign-in email is userPrincipalName unless this names another field.
-  MICROSOFT_USER_EMAIL_ATTRIBUTE: ${MICROSOFT_USER_EMAIL_ATTRIBUTE:-userPrincipalName}
+```sh
+LITELLM_MICROSOFT_CLIENT_ID=<application (client) ID>
+LITELLM_MICROSOFT_CLIENT_SECRET=<the secret's Value>
+LITELLM_MICROSOFT_TENANT_ID=<directory (tenant) ID>
 ```
 
-Set `MICROSOFT_USER_EMAIL_ATTRIBUTE=mail` when people's user principal name is
-not their real email address. The email is how LiteLLM finds users that
+They apply to the production gateway only. `litellm-prod` refuses to start when
+one is missing or malformed. This registration must differ from the ones
+[Open WebUI](open-webui.md#forward-each-persons-entra-token) uses.
+
+Set `LITELLM_MICROSOFT_EMAIL_ATTRIBUTE=mail` when people's user principal name
+is not their real email address. The email is how LiteLLM finds users that
 existed before SSO, and it should match the email Open WebUI forwards.
 
 Leave `MICROSOFT_SERVICE_PRINCIPAL_ID` unset. It makes LiteLLM create teams
@@ -120,8 +141,10 @@ from the application's assigned groups at sign-in, which SCIM already does.
 Apply the change:
 
 ```sh
-docker compose up -d --force-recreate litellm-prod
+./scripts/maintenance.py up --profile prod -d --wait
 ```
+
+`litellm-prod` logs `Entra sign-in to LiteLLM: on`.
 
 Open `https://<LITELLM_PROD_HOST>/sso/debug/login` and sign in. It shows what
 LiteLLM received: the email, the user ID (the Entra object ID by default),
@@ -137,7 +160,7 @@ At each sign-in, LiteLLM looks for the user in this order:
 3. a user whose `user_email` equals the sign-in email, ignoring case. LiteLLM
    then stores the Entra ID as that user's `sso_user_id`.
 
-A user it finds keeps their `user_id`, keys, spend, budget, models, and teams.
+A user it finds keeps their role, `user_id`, keys, spend, budget, models, and teams.
 LiteLLM updates only the email, an empty display name, and the role when an
 app role supplies one. A sign-in that matches no user creates a new one, and
 the old user stays separate with its keys still working.
@@ -201,7 +224,7 @@ for local testing only; see [Getting started](getting-started.md).
 
 | Entra change | LiteLLM result |
 | --- | --- |
-| User assigned to the application | User created with `default_internal_user_params`: role `internal_user`, `max_budget` 50 USD per 30 days |
+| User assigned to the application | User created with the default role, `internal_user_viewer` while sign-in is on, and `max_budget` 50 USD per 30 days |
 | Group assigned | Team created; team ID is the group's SCIM `id` or `externalId`, team name its display name; `default_team_params`: `max_budget` 500 USD per 30 days, 6,000 requests per minute |
 | Member added to or removed from a group | Added to or removed from the team |
 | Group deleted | Team deleted, and removed from its members' team lists |
@@ -219,7 +242,7 @@ and SCIM alone manages membership.
 
 ## Open WebUI is not affected
 
-Open WebUI calls `litellm-prod` with its own virtual key, and every chat counts
+By default, Open WebUI calls `litellm-prod` with its own virtual key, and every chat counts
 against that key, not against a person's teams. LiteLLM teams and their budgets
 therefore do not limit Open WebUI. Control Open WebUI with its own groups for
 model access and with LiteLLM customer budgets by email; see
@@ -229,6 +252,11 @@ groups in step with the token's claims; see
 [Single sign-on with Microsoft Entra ID](open-webui.md#single-sign-on-with-microsoft-entra-id),
 including when `OAUTH_MERGE_ACCOUNTS_BY_EMAIL=true` is safe for keeping
 accounts created before SSO.
+
+With the Enterprise licence, Open WebUI can also
+[forward each person's Entra token](open-webui.md#forward-each-persons-entra-token).
+Chats then use the virtual key mapped to the person's email, with that key's
+models and limits. They count against a team only if the key belongs to one.
 
 ## Limits
 
@@ -256,6 +284,8 @@ accounts created before SSO.
 | Symptom | Check |
 | --- | --- |
 | Sign-in says SSO needs Enterprise for more than five users | `LITELLM_LICENSE` is unset or invalid in `litellm-prod` (`docker compose exec litellm-prod printenv LITELLM_LICENSE`) |
+| `litellm-prod` does not start after the change | Its log names the setting that is missing or malformed |
+| `lite login` answers `Forbidden` | Intended: administrators issue keys |
 | Sign-in creates a second user for someone | Their old user's `user_email` differs from the email on `/sso/debug/login`; fix the email and remove the duplicate |
 | `graph_api_user_groups` is empty | The application lacks the group permission or admin consent |
 | **Test Connection** fails | From the VM, `LITELLM_PROD_HOST` resolution and the certificate chain; the SCIM key's validity; the agent's assignment to the application |

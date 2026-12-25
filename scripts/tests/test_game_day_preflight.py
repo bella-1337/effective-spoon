@@ -40,6 +40,10 @@ class GameDayPreflightTests(unittest.TestCase):
         return {
             "services": {
                 "litellm-prod": {
+                    "labels": {
+                        "traefik.http.routers.litellm-prod-cli-login.rule": "PathPrefix(`/sso/cli`)",
+                        "traefik.http.routers.litellm-prod-cli-login.middlewares": "deny-all@file",
+                    },
                     "depends_on": {
                         "postgres": {"condition": "service_healthy"},
                         "presidio-analyzer": {"condition": "service_healthy"},
@@ -746,8 +750,29 @@ class OpenWebUiPreflightScriptTests(unittest.TestCase):
         )
         self.assertEqual((code, stderr), (0, ""))
 
+    def test_token_forwarding_settings_pass(self) -> None:
+        self.assertEqual(self.run_preflight(**self.forwarding()), (0, ""))
+        # The licence may be added last; until then the preflight only warns.
+        code, stderr = self.run_preflight(**self.forwarding(LITELLM_LICENSE=""))
+        self.assertEqual(code, 0)
+        self.assertIn("refused until LITELLM_LICENSE is set", stderr)
+
+    def forwarding(self, **overrides: str) -> dict[str, str]:
+        api = "33333333-3333-3333-3333-333333333333"
+        return self.entra(**{"OPENWEBUI_LITELLM_API_CLIENT_ID": api, "LITELLM_LICENSE": "placeholder", **overrides})
+
     def test_bad_entra_settings_are_refused(self) -> None:
         cases = {
+            "token forwarding without Entra sign-in": (
+                {"OPENWEBUI_LITELLM_API_CLIENT_ID": self.TENANT_ID, "LITELLM_LICENSE": "placeholder"},
+                "needs Entra sign-in",
+            ),
+            "one registration for both": (
+                self.forwarding(OPENWEBUI_LITELLM_API_CLIENT_ID=self.CLIENT_ID), "separate app registration"
+            ),
+            "a gateway API ID that is not a GUID": (
+                self.forwarding(OPENWEBUI_LITELLM_API_CLIENT_ID="api"), "OPENWEBUI_LITELLM_API_CLIENT_ID must be an Entra GUID"
+            ),
             "a missing secret": (self.entra(OPENWEBUI_MICROSOFT_CLIENT_SECRET=""), "or none of them"),
             "a client ID that is not a GUID": (
                 self.entra(OPENWEBUI_MICROSOFT_CLIENT_ID="my-app"), "OPENWEBUI_MICROSOFT_CLIENT_ID must be an Entra GUID"
@@ -772,6 +797,41 @@ class OpenWebUiPreflightScriptTests(unittest.TestCase):
                 code, stderr = self.run_preflight(**overrides)
                 self.assertEqual(code, 64, stderr)
                 self.assertIn(message, stderr)
+
+
+class LiteLLMSignInContractTests(unittest.TestCase):
+    def test_command_line_sign_in_stays_blocked(self) -> None:
+        from stack_contracts.compose import litellm_sso_failures
+
+        router = "traefik.http.routers.litellm-prod-cli-login."
+        labels = {router + "rule": "Host(`llm.example.test`) && PathPrefix(`/sso/cli`)", router + "middlewares": "deny-all@file"}
+        self.assertEqual(litellm_sso_failures({"litellm-prod": {"labels": labels}}), [])
+        self.assertEqual(litellm_sso_failures({"litellm-prod": {"labels": [f"{k}={v}" for k, v in labels.items()]}}), [])
+        self.assertEqual(len(litellm_sso_failures({"litellm-prod": {"labels": {}}})), 1)
+
+
+class OpenWebUITokenContractTests(unittest.TestCase):
+    AUDIENCE = "33333333-3333-3333-3333-333333333333"
+
+    def failures(self, gateway: dict[str, str], webui: dict[str, str]) -> list[str]:
+        from stack_contracts.compose import openwebui_token_failures
+
+        return openwebui_token_failures(
+            {"litellm-prod": {"environment": gateway}, "openwebui": {"environment": webui}}
+        )
+
+    def test_both_sides_must_agree(self) -> None:
+        gateway = {"ENTRA_JWT_AUDIENCE": self.AUDIENCE, "ENTRA_JWT_TENANT_ID": "t"}
+        webui = {
+            "MICROSOFT_OAUTH_SCOPE": f"openid offline_access api://{self.AUDIENCE}/access_as_user",
+            "OPENAI_API_CONFIGS": '{"0":{"auth_type":"system_oauth"}}',
+            "MICROSOFT_CLIENT_TENANT_ID": "t",
+        }
+        off = {"MICROSOFT_OAUTH_SCOPE": "openid offline_access", "OPENAI_API_CONFIGS": ""}
+        self.assertEqual(self.failures(gateway, webui), [])
+        self.assertEqual(self.failures({"ENTRA_JWT_AUDIENCE": ""}, off), [])
+        self.assertEqual(len(self.failures(gateway, off)), 3)
+        self.assertEqual(len(self.failures({"ENTRA_JWT_AUDIENCE": ""}, webui)), 2)
 
 
 if __name__ == "__main__":
