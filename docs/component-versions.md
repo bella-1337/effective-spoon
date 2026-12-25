@@ -46,7 +46,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | <span class="profile profile-dev">dev</span> PostgreSQL 16 + pgvector | `0.8.7-pg16` | `pgvector/pgvector` | `vector-postgres` (`dev` profile) |
 | PostgreSQL 17 | `17.12` | `postgres` | `grafana-db-init` (core); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `bge-m3-preflight` (bge-m3) |
 | <span class="profile profile-dev">dev</span> LiteLLM pgvector connector (local build) | `5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24` | `litellm-pgvector` | `litellm-pgvector` (dev) |
-| <span class="profile profile-dev">dev</span> Qdrant | `v1.20.1` | `qdrant/qdrant` | `qdrant` (dev) |
+| <span class="profile profile-dev">dev</span> Qdrant | `v1.20.4` | `qdrant/qdrant` | `qdrant` (dev) |
 
 ## Observability
 
