@@ -61,9 +61,8 @@ services:
     networks: [download]
     restart: "no"
 
-  # Serves POST /v1/systemone from the cached checkpoint, offline. Strands
-  # recommends a 40 GB GPU for E4B; the host's single 48 GB card is dedicated
-  # to it.
+  # Serves POST /v1/systemone from the cached checkpoint, offline, on a
+  # GPU of its own. See docs/hardware-sizing.md#gpu-recommendations.
   decider:
     <<: [*hardening, *decider-image]
     logging: *logging

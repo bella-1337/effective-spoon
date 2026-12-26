@@ -108,12 +108,12 @@ containers must resolve through DNS.
 
 ## Check the records
 
-From a client machine, every stack name must resolve to the stack host:
+From a Linux client machine, every stack name must resolve to the stack host:
 
 ```sh
 eval "$(python3 scripts/maintenance.py env)"
 for name in "$LITELLM_PROD_HOST" "$LITELLM_DEV_HOST" "$GRAFANA_HOST"; do
-  getent hosts "$name" 2>/dev/null || dscacheutil -q host -a name "$name"
+  getent hosts "$name"
 done
 ```
 

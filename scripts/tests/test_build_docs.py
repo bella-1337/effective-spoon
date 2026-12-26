@@ -338,7 +338,7 @@ class RepositoryContractTests(unittest.TestCase):
         # directories; one missing from nav is reachable only by search.
         config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
         navigation = config[config.index("\nnav:") :]
-        excluded = {"site", "public", "dist", "logs", "backups", "node_modules", "upgrade-state"}
+        excluded = {"site", "public", "dist", "logs", "backups", "node_modules", "upgrade-state", "var"}
         for directory, subdirectories, files in os.walk(ROOT):
             subdirectories[:] = [
                 name for name in subdirectories if not name.startswith(".") and name not in excluded

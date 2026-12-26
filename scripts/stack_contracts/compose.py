@@ -221,6 +221,7 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
     failures.extend(openwebui_compose_failures(services))
     failures.extend(litellm_sso_failures(services))
     failures.extend(bge_m3_compose_failures(services))
+    failures.extend(secret_environment_failures(services))
     failures.extend(docs_compose_failures(services))
 
     for name in ("image-security-docker-proxy", "image-security-monitor"):
@@ -508,9 +509,8 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
                 f"Open WebUI must not mount over its built-in branding ({target}); "
                 "its licence forbids replacing the logo or favicon above 50 users"
             )
-    if not str(environment.get("DATABASE_URL", "")).startswith(
-        "postgresql://openwebui:"
-    ) or not str(environment.get("DATABASE_URL", "")).endswith("@postgres:5432/openwebui"):
+    # The start command adds the password from its secret file.
+    if environment.get("DATABASE_URL") != "postgresql://openwebui@postgres:5432/openwebui":
         failures.append("Open WebUI must use its own openwebui role and database in postgres")
     failures.extend(openwebui_sso_failures(environment))
     failures.extend(openwebui_token_failures(services))
@@ -637,11 +637,15 @@ def openwebui_token_failures(services: Mapping[str, Any]) -> list[str]:
     sent = webui.get("environment") or {}
     audience = str(accepted.get("ENTRA_JWT_AUDIENCE") or "")
     failures: list[str] = []
+    if str(sent.get("BYPASS_MODEL_ACCESS_CONTROL", "")).lower() != "true":
+        failures.append("Open WebUI must set BYPASS_MODEL_ACCESS_CONTROL=true: only LiteLLM decides model access")
     api_scopes = [item for item in str(sent.get("MICROSOFT_OAUTH_SCOPE", "")).split() if item.startswith("api://")]
     if api_scopes != ([f"api://{audience}/access_as_user"] if audience else []):
         failures.append("Open WebUI must request an access token for exactly the audience litellm-prod accepts")
     if ("system_oauth" in str(sent.get("OPENAI_API_CONFIGS") or "")) != bool(audience):
         failures.append("Open WebUI must forward Entra tokens (system_oauth) only while litellm-prod accepts them")
+    if audience and "per_user_models.py" not in str(webui.get("command") or ""):
+        failures.append("Open WebUI must run openwebui/per_user_models.py while it forwards Entra tokens")
     if audience and accepted.get("ENTRA_JWT_TENANT_ID") != sent.get("MICROSOFT_CLIENT_TENANT_ID"):
         failures.append("litellm-prod and Open WebUI must use the same Entra tenant")
     return failures
@@ -881,8 +885,44 @@ GATEWAY_BASE = {"file": "compose.gateway.yml", "service": "litellm-gateway"}
 # Compose adds a gateway's own networks to the shared ones (litellm-dev joins
 # bge-m3-local); the network contracts decide who may join which.
 GATEWAY_OWN_KEYS = frozenset(
-    {"extends", "logging", "profiles", "image", "volumes", "environment", "depends_on", "deploy", "labels", "networks"}
+    {"extends", "logging", "profiles", "image", "volumes", "environment", "depends_on", "deploy", "labels", "networks",
+     "secrets"}
 )
+
+
+# Services read credentials from files (Compose secrets), because `docker
+# inspect` and every Docker API client can read a container's environment.
+# These two optional dev profiles still use their environment.
+SECRET_ENVIRONMENT_SERVICES = ("bge-m3", "bge-m3-preflight", "weather-agent")
+SECRET_ENVIRONMENT_NAME = re.compile(
+    r".*(?:PASSWORD|PASSWD|SECRET|SECRET_KEY|API_KEY|MASTER_KEY|ACCESS_KEY|ACCESS_KEY_ID|TOKEN|LICENSE|WEBHOOK_URL)"
+)
+# Open WebUI requires a key for its extraction server, which has no authentication.
+PLACEHOLDER_CREDENTIALS = frozenset({"xberg-api-has-no-authentication"})
+URL_WITH_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^/@\s:]*:[^/@\s]+@")
+
+
+def secret_environment_failures(services: Mapping[str, Any]) -> list[str]:
+    """No service may hold a credential in its environment."""
+    failures: list[str] = []
+    for name, service in services.items():
+        if name in SECRET_ENVIRONMENT_SERVICES or not isinstance(service, dict):
+            continue
+        environment = service.get("environment")
+        if not isinstance(environment, dict):
+            continue
+        exposed = sorted(
+            key
+            for key, value in environment.items()
+            if value
+            and value not in PLACEHOLDER_CREDENTIALS
+            and (SECRET_ENVIRONMENT_NAME.fullmatch(key) or URL_WITH_PASSWORD.search(str(value)))
+        )
+        if exposed:
+            failures.append(
+                f"{name} must read credentials from Compose secrets, not its environment: " + ", ".join(exposed)
+            )
+    return failures
 
 
 def gateway_extension_failures(core_source: str, gateway_source: str) -> list[str]:

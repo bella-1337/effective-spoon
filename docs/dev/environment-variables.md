@@ -8,10 +8,8 @@ Recreate) are those of the
 which lists every variable the production deployment uses.
 
 These variables are used only by the development gateway (`litellm-dev`) and
-the services that run beside it. Compose renders every profile, so the
-required ones below must still hold a value on a production-only host: the
-`.env.example` defaults and the generated `replace_with_` secrets work as they
-are.
+the services that run beside it. A production-only host can leave the
+credentials below empty, but keep the lines.
 
 ## Hostname
 
@@ -27,6 +25,30 @@ are.
 | `PG_VECTOR_EXPORTER_PASSWORD` | Secret; URL-safe random string | Password for the read-only `vector_exporter` monitoring role. Rotate through `pgvector-access-init` and recreate `pgvector-exporter`. |
 | `PG_VECTOR_API_KEY` | Secret; at least 32 random bytes | Shared authentication key between LiteLLM development and the internal pgvector service. Rotate both services together. |
 | `QDRANT_API_KEY` | Secret; at least 32 random bytes | API key protecting the development Qdrant service. Rotate Qdrant and LiteLLM development together. |
+
+### Secret files
+
+The development services read their credentials from files in `/run/secrets`, as
+described in [Secret files](../environment-variables.md#secret-files):
+
+| Service | How it reads the files |
+| --- | --- |
+| `litellm-dev` | The launcher (`prepare_runtime_config.py`), like `litellm-prod` |
+| `vector-postgres`, `pgvector-exporter` | Their images' own `POSTGRES_PASSWORD_FILE` and `DATA_SOURCE_PASS_FILE` settings |
+| `qdrant`, `pgvector-migrate`, `pgvector-access-init`, `litellm-demo-data-dev` | A start command that reads the file |
+| `litellm-pgvector` | The `pgvector-secrets` volume, filled by `pgvector-secrets-init` |
+
+After changing one of these credentials, recreate its services:
+
+```sh
+./scripts/maintenance.py up --profile dev -d --force-recreate \
+  litellm-dev qdrant vector-postgres pgvector-secrets-init litellm-pgvector \
+  pgvector-access-init pgvector-exporter
+```
+
+The optional `bge-m3` and `agents` profiles still use environment variables, so
+`BGE_M3_API_KEY` and the weather agent's two credentials remain visible in
+`docker inspect`.
 
 ## Gateway capabilities
 
@@ -87,7 +109,7 @@ device id is invalid.
 | Variable | Default / format | Description and guidance |
 | --- | --- | --- |
 | `BGE_M3_GPU_DEVICE_ID` | `0`; one `nvidia-smi` index or GPU UUID | The GPU that Docker passes to `bge-m3`. |
-| `BGE_M3_MAX_BATCH_TOKENS` | `16384`; whole number | Tokens Text Embeddings Inference batches at once. GPU memory grows roughly in proportion; 16384 peaks near 4 GiB. |
+| `BGE_M3_MAX_BATCH_TOKENS` | `16384`; whole number | Tokens Text Embeddings Inference batches at once. GPU memory grows roughly in proportion; see [GPU sizing](bge-m3-on-host.md#gpu-sizing). |
 | `BGE_M3_MAX_CLIENT_BATCH_SIZE` | `64`; whole number | Most inputs one embedding request may carry. |
 | `BGE_M3_CPU_LIMIT` | `2`; positive decimal CPUs | CPU cap of `bge-m3`. |
 | `BGE_M3_MEMORY_LIMIT` | `8g`; Docker size | Host memory cap of `bge-m3`. |

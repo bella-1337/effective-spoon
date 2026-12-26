@@ -1,0 +1,15 @@
+<!--
+  ClickHouse 26.11 hides every path it does not need, including the shell, at
+  startup (filesystem_isolation). The container's health check needs a shell,
+  clickhouse-client, their libraries, and the password file, all read-only.
+-->
+<clickhouse>
+    <filesystem_isolation_paths>
+        <read_only>/bin</read_only>
+        <read_only>/usr/bin</read_only>
+        <read_only>/lib</read_only>
+        <read_only>/lib64</read_only>
+        <read_only>/usr/lib</read_only>
+        <read_only>/run/secrets</read_only>
+    </filesystem_isolation_paths>
+</clickhouse>

@@ -8,13 +8,8 @@ cd "$ROOT"
 
 created_env=0
 created_optional_env=0
-created_secret=0
 
 cleanup() {
-  if ((created_secret)); then
-    rm -f -- litellm/secrets/litellm-master-key
-    rmdir -- litellm/secrets 2>/dev/null || true
-  fi
   if ((created_env)); then
     rm -f -- .env
   fi
@@ -60,14 +55,6 @@ if [[ ! -f .env.optional ]]; then
   cp -- .env.optional.example .env.optional
   chmod 600 .env.optional
   created_optional_env=1
-fi
-
-if [[ ! -f litellm/secrets/litellm-master-key ]]; then
-  mkdir -p -- litellm/secrets
-  printf '%s\n' 'sk-local-validation-placeholder' \
-    > litellm/secrets/litellm-master-key
-  chmod 600 litellm/secrets/litellm-master-key
-  created_secret=1
 fi
 
 echo "==> Validating Python syntax and hermetic unit tests"

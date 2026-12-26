@@ -39,6 +39,7 @@ With the profile running, Prometheus also scrapes Text Embeddings Inference's
 | Volume | Owner | Contents |
 | --- | --- | --- |
 | `pgvector-data` | PostgreSQL + pgvector | Development shared knowledge chunks and embeddings |
+| `pgvector-secrets` | `litellm-pgvector` | Copies of the connector's three credentials, readable only by its user; see [Secret files](environment-variables.md#secret-files) |
 | Qdrant tmpfs | Qdrant | Ephemeral development semantic-cache entries, capped at 1 GiB |
 
 ## Capability modules

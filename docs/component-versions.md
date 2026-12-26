@@ -52,7 +52,7 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Prometheus | `v3.17.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core) |
+| Prometheus | `v3.17.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core); `pgvector-secrets-init` (dev) |
 | Grafana Alloy | `v1.23.0` | `grafana/alloy` | `alloy` (core) |
 | Blackbox exporter | `v0.30.0` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
@@ -97,7 +97,7 @@ listed under [Data stores](#data-stores). See
 | --- | --- | --- | --- |
 | Text Embeddings Inference (CUDA) | `cuda-1.9.4` | `ghcr.io/huggingface/text-embeddings-inference` | `bge-m3` (bge-m3) |
 
-The image selects kernels for Turing through Blackwell GPUs at start-up.
+The image selects kernels for the installed NVIDIA GPU at start-up.
 `bge-m3-download` reuses the prod LiteLLM image for its Hugging Face client,
 and `bge-m3-preflight` the `postgres:17.12` image listed under
 [Data stores](#data-stores). See [On-host BGE-M3](dev/bge-m3-on-host.md).
@@ -167,7 +167,7 @@ publishes no image.
 
 | Tool | Version | Needed for |
 | --- | --- | --- |
-| Docker Engine or Docker Desktop with Compose v2 | Compose `v2.20.0` or newer | Running the stack |
+| Docker Engine on Linux, with Compose v2 | Compose `v2.20.0` or newer | Running the stack |
 | Python | `3.11` or newer | `scripts/ci/validate.sh` and the maintenance scripts |
 | uv | See [Maintenance runtime](maintenance-runtime.md) | Maintenance scripts with pinned dependencies |
 | mkcert | Any current release | Local TLS certificates only |

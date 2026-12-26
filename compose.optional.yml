@@ -70,10 +70,30 @@ networks:
 
 volumes:
   lens-clickhouse-data: {}
+  # /run/secrets of lens, written by lens-preflight.
+  lens-secrets: {}
   bge-m3-models: {}
   # Open WebUI uploads, its Chroma vector index, and the embedding and speech
   # models bundled in the image (copied into the volume on first start).
   openwebui-data: {}
+
+# Credentials read from /run/secrets/<NAME>; see docker-compose.yml. The first
+# five are shared with its services and defined here for the same reason as the
+# shared networks.
+secrets:
+  PG_PASSWORD: {environment: PG_PASSWORD}
+  LITELLM_MASTER_KEY: {environment: LITELLM_MASTER_KEY}
+  LITELLM_LICENSE: {environment: LITELLM_LICENSE}
+  LITELLM_LENS_SERVICE_TOKEN: {environment: LITELLM_LENS_SERVICE_TOKEN}
+  LENS_GATEWAY_SECRET: {environment: LENS_GATEWAY_SECRET}
+  LENS_ADMIN_TOKEN: {environment: LENS_ADMIN_TOKEN}
+  LENS_CLICKHOUSE_PASSWORD: {environment: LENS_CLICKHOUSE_PASSWORD}
+  LENS_GATEWAY_API_KEY: {environment: LENS_GATEWAY_API_KEY}
+  OPENWEBUI_SECRET_KEY: {environment: OPENWEBUI_SECRET_KEY}
+  OPENWEBUI_DATABASE_PASSWORD: {environment: OPENWEBUI_DATABASE_PASSWORD}
+  OPENWEBUI_LITELLM_API_KEY: {environment: OPENWEBUI_LITELLM_API_KEY}
+  OPENWEBUI_ADMIN_PASSWORD: {environment: OPENWEBUI_ADMIN_PASSWORD}
+  OPENWEBUI_MICROSOFT_CLIENT_SECRET: {environment: OPENWEBUI_MICROSOFT_CLIENT_SECRET}
 
 services:
   # ---------------------------------------------------------------------------
@@ -87,6 +107,9 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
+        for name in LENS_ADMIN_TOKEN LENS_CLICKHOUSE_PASSWORD LITELLM_LENS_SERVICE_TOKEN LENS_GATEWAY_SECRET LENS_GATEWAY_API_KEY; do
+          if [ -f "/run/secrets/$$name" ]; then export "$$name=$$(cat "/run/secrets/$$name")"; fi
+        done
         require_secret() {
           length=$$(printf '%s' "$$2" | wc -c)
           [ "$$length" -ge 32 ] && [ "$$length" -le 512 ] || { echo "Set $$1 in $$3 to 32-512 characters, for example with 'openssl rand -hex 32', to use the lens profile" >&2; exit 64; }
@@ -99,17 +122,23 @@ services:
         if [ -n "$$LENS_GATEWAY_API_BASE$$LENS_GATEWAY_API_KEY" ]; then
           [ -n "$$LENS_GATEWAY_API_BASE" ] && [ -n "$$LENS_GATEWAY_API_KEY" ] || { echo "Set both LENS_GATEWAY_API_BASE and LENS_GATEWAY_API_KEY in .env.optional, or neither" >&2; exit 64; }
         fi
+        # Lens is read-only and Compose cannot copy secrets into it, so it reads
+        # them from this volume, which nothing else mounts.
+        for name in LENS_ADMIN_TOKEN LITELLM_LENS_SERVICE_TOKEN LENS_GATEWAY_SECRET LENS_GATEWAY_API_KEY; do
+          install -m 0444 "/run/secrets/$$name" "/target/$$name"
+        done
+        install -m 0444 /run/secrets/LENS_CLICKHOUSE_PASSWORD /target/CLICKHOUSE_PASSWORD
     environment:
-      LENS_ADMIN_TOKEN: ${LENS_ADMIN_TOKEN:-}
-      LENS_CLICKHOUSE_PASSWORD: ${LENS_CLICKHOUSE_PASSWORD:-}
-      LITELLM_LENS_SERVICE_TOKEN: ${LITELLM_LENS_SERVICE_TOKEN:-}
-      LENS_GATEWAY_SECRET: ${LENS_GATEWAY_SECRET:-}
       LENS_GATEWAY_API_BASE: ${LENS_GATEWAY_API_BASE:-}
-      LENS_GATEWAY_API_KEY: ${LENS_GATEWAY_API_KEY:-}
+    secrets:
+      - LENS_ADMIN_TOKEN
+      - LENS_CLICKHOUSE_PASSWORD
+      - LITELLM_LENS_SERVICE_TOKEN
+      - LENS_GATEWAY_SECRET
+      - LENS_GATEWAY_API_KEY
+    volumes:
+      - lens-secrets:/target
     network_mode: none
-    read_only: true
-    tmpfs:
-      - /tmp:mode=1777
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -123,11 +152,13 @@ services:
     environment:
       CLICKHOUSE_DB: lens
       CLICKHOUSE_USER: lens
-      CLICKHOUSE_PASSWORD: ${LENS_CLICKHOUSE_PASSWORD:-}
+      CLICKHOUSE_PASSWORD_FILE: /run/secrets/LENS_CLICKHOUSE_PASSWORD
       # Lens creates its own bounded read-only users for ad-hoc SQL.
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    secrets: [LENS_CLICKHOUSE_PASSWORD]
     volumes:
       - ./lens/clickhouse/config.d/keeper.xml:/etc/clickhouse-server/config.d/lens-keeper.xml:ro
+      - ./lens/clickhouse/config.d/isolation.xml:/etc/clickhouse-server/config.d/lens-isolation.xml:ro
       - ./lens/clickhouse/config.d/logging.xml:/etc/clickhouse-server/config.d/lens-logging.xml:ro
       - lens-clickhouse-data:/var/lib/clickhouse
     networks: [lens-storage]
@@ -140,7 +171,7 @@ services:
     restart: unless-stopped
     deploy: *resources-database
     healthcheck:
-      test: ["CMD-SHELL", "clickhouse-client --user lens --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1' >/dev/null"]
+      test: ["CMD-SHELL", "clickhouse-client --user lens --password \"$$(cat /run/secrets/LENS_CLICKHOUSE_PASSWORD)\" --query 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -175,24 +206,29 @@ services:
         org.opencontainers.image.licenses: MIT
         # The Wolfi base would otherwise name Chainguard as the author.
         org.opencontainers.image.authors: BerriAI
+    # The image's entrypoint, after loading the credentials. LiteLLM
+    # authenticates to Lens with the service token and signs each dashboard
+    # user's identity with the gateway secret.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for file in /run/secrets/*; do
+          export "$${file##*/}=$$(cat "$$file")"
+        done
+        exec /usr/local/bin/node /app/agent-chat/dist/supervisor.js
+    volumes:
+      - lens-secrets:/run/secrets:ro
     environment:
       LENS_MODE: standalone
-      LENS_ADMIN_TOKEN: ${LENS_ADMIN_TOKEN:-}
       LENS_PUBLIC_URL: https://${LENS_HOST:?Set LENS_HOST in .env.optional}
       CLICKHOUSE_HOST: lens-clickhouse
       CLICKHOUSE_USER: lens
-      CLICKHOUSE_PASSWORD: ${LENS_CLICKHOUSE_PASSWORD:-}
       CLICKHOUSE_DATABASE: lens
       AGENT_TRACING_RETENTION_DAYS: "${LENS_TRACE_RETENTION_DAYS:-14}"
-      # Gateway connection: LiteLLM authenticates to Lens with the service
-      # token and signs each dashboard user's identity with the gateway secret.
-      LITELLM_LENS_SERVICE_TOKEN: ${LITELLM_LENS_SERVICE_TOKEN:-}
-      LENS_GATEWAY_SECRET: ${LENS_GATEWAY_SECRET:-}
       # Optional analysis models through a LiteLLM gateway. Calls to that
       # origin carry a signed Lens identity so the gateway keeps their message
       # content out of its logs and out of Lens.
       LENS_GATEWAY_API_BASE: ${LENS_GATEWAY_API_BASE:-}
-      LENS_GATEWAY_API_KEY: ${LENS_GATEWAY_API_KEY:-}
       LENS_GATEWAY_URL: ${LENS_GATEWAY_API_BASE:-}
     depends_on:
       lens-preflight:
@@ -242,6 +278,9 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
+        for name in OPENWEBUI_SECRET_KEY OPENWEBUI_DATABASE_PASSWORD OPENWEBUI_LITELLM_API_KEY OPENWEBUI_ADMIN_PASSWORD OPENWEBUI_MICROSOFT_CLIENT_SECRET LITELLM_MASTER_KEY LITELLM_LICENSE; do
+          if [ -f "/run/secrets/$$name" ]; then export "$$name=$$(cat "/run/secrets/$$name")"; fi
+        done
         fail() { echo "$$1" >&2; exit 64; }
         require_secret() {
           length=$$(printf '%s' "$$2" | wc -c)
@@ -318,17 +357,10 @@ services:
         roles OPENWEBUI_OAUTH_ALLOWED_ROLES "$$OPENWEBUI_OAUTH_ALLOWED_ROLES"
         roles OPENWEBUI_OAUTH_ADMIN_ROLES "$$OPENWEBUI_OAUTH_ADMIN_ROLES"
     environment:
-      OPENWEBUI_SECRET_KEY: ${OPENWEBUI_SECRET_KEY:-}
-      OPENWEBUI_DATABASE_PASSWORD: ${OPENWEBUI_DATABASE_PASSWORD:-}
-      OPENWEBUI_LITELLM_API_KEY: ${OPENWEBUI_LITELLM_API_KEY:-}
       OPENWEBUI_ADMIN_EMAIL: ${OPENWEBUI_ADMIN_EMAIL:-}
-      OPENWEBUI_ADMIN_PASSWORD: ${OPENWEBUI_ADMIN_PASSWORD:-}
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
       OPENWEBUI_MICROSOFT_CLIENT_ID: ${OPENWEBUI_MICROSOFT_CLIENT_ID:-}
-      OPENWEBUI_MICROSOFT_CLIENT_SECRET: ${OPENWEBUI_MICROSOFT_CLIENT_SECRET:-}
       OPENWEBUI_MICROSOFT_TENANT_ID: ${OPENWEBUI_MICROSOFT_TENANT_ID:-}
       OPENWEBUI_LITELLM_API_CLIENT_ID: ${OPENWEBUI_LITELLM_API_CLIENT_ID:-}
-      LITELLM_LICENSE: ${LITELLM_LICENSE:-}
       OPENWEBUI_OAUTH_SIGNUP: ${OPENWEBUI_OAUTH_SIGNUP:-false}
       OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL: ${OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL:-false}
       OPENWEBUI_OAUTH_ROLE_MANAGEMENT: ${OPENWEBUI_OAUTH_ROLE_MANAGEMENT:-false}
@@ -336,10 +368,16 @@ services:
       OPENWEBUI_OAUTH_ADMIN_ROLES: ${OPENWEBUI_OAUTH_ADMIN_ROLES:-admin}
       OPENWEBUI_OAUTH_GROUP_MANAGEMENT: ${OPENWEBUI_OAUTH_GROUP_MANAGEMENT:-false}
       OPENWEBUI_OAUTH_GROUP_CREATION: ${OPENWEBUI_OAUTH_GROUP_CREATION:-false}
+    # Not read_only: Compose cannot copy secrets into a read-only container.
+    secrets:
+      - OPENWEBUI_SECRET_KEY
+      - OPENWEBUI_DATABASE_PASSWORD
+      - OPENWEBUI_LITELLM_API_KEY
+      - OPENWEBUI_ADMIN_PASSWORD
+      - OPENWEBUI_MICROSOFT_CLIENT_SECRET
+      - LITELLM_MASTER_KEY
+      - LITELLM_LICENSE
     network_mode: none
-    read_only: true
-    tmpfs:
-      - /tmp:mode=1777
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -355,6 +393,9 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
+        PGPASSWORD="$$(cat /run/secrets/PG_PASSWORD)"
+        OPENWEBUI_DATABASE_PASSWORD="$$(cat /run/secrets/OPENWEBUI_DATABASE_PASSWORD)"
+        export PGPASSWORD OPENWEBUI_DATABASE_PASSWORD
         psql --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
         \getenv openwebui_password OPENWEBUI_DATABASE_PASSWORD
         SELECT format('CREATE ROLE openwebui LOGIN PASSWORD %L', :'openwebui_password')
@@ -368,17 +409,14 @@ services:
     environment:
       PGHOST: postgres
       PGUSER: ${PG_USER:-litellm}
-      PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
-      OPENWEBUI_DATABASE_PASSWORD: ${OPENWEBUI_DATABASE_PASSWORD:-}
+    # Not read_only: Compose cannot copy secrets into a read-only container.
+    secrets: [PG_PASSWORD, OPENWEBUI_DATABASE_PASSWORD]
     depends_on:
       openwebui-preflight:
         condition: service_completed_successfully
       postgres-init:
         condition: service_completed_successfully
     networks: [internal]
-    read_only: true
-    tmpfs:
-      - /tmp:mode=1777
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -449,6 +487,29 @@ services:
     logging: *default-logging
     profiles: [openwebui]
     image: ghcr.io/open-webui/open-webui:v0.14.3@sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076
+    # The image's start command, after loading the credentials. The preflight
+    # allows only characters that are safe in the URL and the JSON below.
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        secret() { cat "/run/secrets/$$1"; }
+        key="$$(secret OPENWEBUI_LITELLM_API_KEY)"
+        export WEBUI_SECRET_KEY="$$(secret OPENWEBUI_SECRET_KEY)"
+        export WEBUI_ADMIN_PASSWORD="$$(secret OPENWEBUI_ADMIN_PASSWORD)"
+        export MICROSOFT_CLIENT_SECRET="$$(secret OPENWEBUI_MICROSOFT_CLIENT_SECRET)"
+        export OPENAI_API_KEY="$$key"
+        export DATABASE_URL="postgresql://openwebui:$$(secret OPENWEBUI_DATABASE_PASSWORD)@$${DATABASE_URL#*@}"
+        export TOOL_SERVER_CONNECTIONS="$${TOOL_SERVER_CONNECTIONS//@OPENWEBUI_LITELLM_API_KEY@/$$key}"
+        case "$$OPENAI_API_CONFIGS" in
+          *system_oauth*) python /opt/stack/per_user_models.py ;;
+        esac
+        exec bash start.sh
+    secrets:
+      - OPENWEBUI_SECRET_KEY
+      - OPENWEBUI_DATABASE_PASSWORD
+      - OPENWEBUI_LITELLM_API_KEY
+      - OPENWEBUI_ADMIN_PASSWORD
+      - OPENWEBUI_MICROSOFT_CLIENT_SECRET
     environment:
       WEBUI_URL: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}
       # Branding: Open WebUI's own name setting only. It shows as
@@ -457,16 +518,14 @@ services:
       # them. See docs/open-webui.md#branding.
       WEBUI_NAME: ${BRAND_COMPANY_NAME:?Set BRAND_COMPANY_NAME in .env to use the openwebui profile} AI Chat
       CORS_ALLOW_ORIGIN: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}
-      WEBUI_SECRET_KEY: ${OPENWEBUI_SECRET_KEY:-}
       WEBUI_SESSION_COOKIE_SECURE: "true"
       WEBUI_AUTH_COOKIE_SECURE: "true"
-      DATABASE_URL: postgresql://openwebui:${OPENWEBUI_DATABASE_PASSWORD:-}@postgres:5432/openwebui
+      DATABASE_URL: postgresql://openwebui@postgres:5432/openwebui
       # Creates the first administrator on the first start, so nobody can claim
       # the instance by signing up first. Open WebUI then turns sign-up off;
       # an administrator turns it back on in the Admin Panel, and new accounts
       # wait as pending until approved (DEFAULT_USER_ROLE).
       WEBUI_ADMIN_EMAIL: ${OPENWEBUI_ADMIN_EMAIL:-}
-      WEBUI_ADMIN_PASSWORD: ${OPENWEBUI_ADMIN_PASSWORD:-}
       WEBUI_ADMIN_NAME: ${OPENWEBUI_ADMIN_NAME:-Admin}
       DEFAULT_USER_ROLE: pending
       # Single sign-on with Microsoft Entra ID. Open WebUI offers it only when
@@ -477,7 +536,6 @@ services:
       # login.microsoftonline.com through the egress proxy below.
       # See docs/open-webui.md#single-sign-on-with-microsoft-entra-id.
       MICROSOFT_CLIENT_ID: ${OPENWEBUI_MICROSOFT_CLIENT_ID:-}
-      MICROSOFT_CLIENT_SECRET: ${OPENWEBUI_MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_CLIENT_TENANT_ID: ${OPENWEBUI_MICROSOFT_TENANT_ID:-}
       MICROSOFT_REDIRECT_URI: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}/oauth/microsoft/callback
       # With OPENWEBUI_LITELLM_API_CLIENT_ID set, the access token is issued
@@ -496,12 +554,14 @@ services:
       ENABLE_OLLAMA_API: "false"
       ENABLE_OPENAI_API: "true"
       OPENAI_API_BASE_URL: http://litellm-prod:4000/v1
-      OPENAI_API_KEY: ${OPENWEBUI_LITELLM_API_KEY:-}
       # system_oauth sends the signed-in person's Entra access token instead of
       # the key. Read on the first start only; afterwards the Admin Panel owns
       # it. See docs/open-webui.md#forward-each-persons-entra-token.
       OPENAI_API_CONFIGS: '${OPENWEBUI_LITELLM_API_CLIENT_ID:+{"0":{"enable":true,"auth_type":"system_oauth"}}}'
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      # LiteLLM alone decides who may use which model. Open WebUI's own model
+      # permissions, a second place to maintain, are off.
+      BYPASS_MODEL_ACCESS_CONTROL: "true"
       # Uploaded files are extracted by openwebui-xberg on the sandbox
       # network. Open WebUI requires a key for this engine and sends it as a
       # bearer token; Xberg's API has no authentication and ignores it, so
@@ -543,7 +603,7 @@ services:
       # principal "*" lets every approved user turn the tool on.
       TOOL_SERVER_CONNECTIONS: >-
         [{"type": "mcp", "url": "http://litellm-prod:4000/xberg/mcp", "path": "",
-        "auth_type": "bearer", "key": "${OPENWEBUI_LITELLM_API_KEY:-}",
+        "auth_type": "bearer", "key": "@OPENWEBUI_LITELLM_API_KEY@",
         "config": {"enable": true, "access_grants": [{"principal_type": "user",
         "principal_id": "*", "permission": "read"}]},
         "info": {"id": "xberg", "name": "Xberg extraction",
@@ -572,6 +632,7 @@ services:
       SCARF_NO_ANALYTICS: "true"
     volumes:
       - openwebui-data:/app/backend/data
+      - ./openwebui/per_user_models.py:/opt/stack/per_user_models.py:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=${OPENWEBUI_TMP_SIZE:-1g}
     depends_on:

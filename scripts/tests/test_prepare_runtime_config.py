@@ -435,9 +435,27 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         settings = config["general_settings"]
         self.assertIs(settings["enable_jwt_auth"], True)
         self.assertEqual(settings["litellm_jwtauth"]["user_id_jwt_field"], "oid")
-        # Anyone without a mapped key is refused, never given open access.
-        self.assertEqual(settings["litellm_jwtauth"]["virtual_key_claim_field"], "email")
-        self.assertEqual(settings["litellm_jwtauth"]["unregistered_jwt_client_behavior"], "reject")
+        # A person's own key, else their teams in LiteLLM, else nothing.
+        jwt_settings = settings["litellm_jwtauth"]
+        self.assertEqual(jwt_settings["virtual_key_claim_field"], "email")
+        self.assertEqual(jwt_settings["unregistered_jwt_client_behavior"], "fallback_team_mapping")
+        self.assertIs(jwt_settings["fallback_to_db_teams"], True)
+        self.assertIs(jwt_settings["enforce_team_based_model_access"], True)
+        # Nothing in the token may grant access.
+        self.assertEqual({name for name in jwt_settings if name.endswith("_jwt_field")},
+                         {"user_id_jwt_field", "user_email_jwt_field"})
+        # LiteLLM's default would make a token claiming it a proxy administrator.
+        second: dict[str, Any] = {}
+        self.module.with_entra_jwt(second, dict(self.ENTRA))
+        admin_scope = jwt_settings["admin_jwt_scope"]
+        self.assertGreaterEqual(len(admin_scope), 40)
+        self.assertNotEqual(admin_scope, second["general_settings"]["litellm_jwtauth"]["admin_jwt_scope"])
+        defaults = config["litellm_settings"]
+        self.assertEqual(defaults["default_team_params"]["models"], ["no-default-models"])
+        self.assertEqual(defaults["default_internal_user_params"],
+                         {"user_role": "internal_user_viewer", "models": ["no-default-models"]})
+        self.assertEqual(defaults["key_generation_settings"]["personal_key_generation"],
+                         {"allowed_user_roles": ["proxy_admin"]})
         # The header would replace the token's user, and with it the budget.
         self.assertEqual(settings["user_header_mappings"], mappings[1:])
 
@@ -455,7 +473,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         self.assertNotIn("LITELLM_LICENSE", environ)
         # Never half on: the checks are in place before the licence arrives.
         self.assertIn("JWT_AUDIENCE", environ)
-        self.assertEqual(config["general_settings"]["litellm_jwtauth"]["unregistered_jwt_client_behavior"], "reject")
+        self.assertIs(config["general_settings"]["litellm_jwtauth"]["enforce_team_based_model_access"], True)
         self.assertIn("until LITELLM_LICENSE is set", self.module.entra_jwt_status(True, environ))
 
     def test_incomplete_entra_token_settings_stop_the_gateway(self) -> None:
@@ -479,7 +497,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         environ = dict(self.SSO)
         self.assertTrue(self.module.with_entra_sso(config, environ))
         settings = config["litellm_settings"]
-        self.assertEqual(settings["default_internal_user_params"], {"user_role": "internal_user_viewer", "max_budget": 50})
+        self.assertEqual(settings["default_internal_user_params"], {"user_role": "internal_user_viewer", "models": ["no-default-models"], "max_budget": 50})
         self.assertEqual(settings["key_generation_settings"]["personal_key_generation"]["allowed_user_roles"], ["proxy_admin"])
         self.assertEqual(settings["key_generation_settings"]["team_key_generation"]["allowed_team_member_roles"], [])
         self.assertEqual(environ["MICROSOFT_USER_EMAIL_ATTRIBUTE"], "userPrincipalName")
@@ -503,6 +521,43 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         ):
             with self.subTest(name=name, value=value), self.assertRaises(ValueError):
                 self.module.with_entra_sso({}, {**self.SSO, name: value})
+
+
+
+class SecretFileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.module = load_module()
+
+    def setUp(self) -> None:
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, value in {"LITELLM_MASTER_KEY": "sk-file\n", "PG_PASSWORD": "p@ss/1", "AZURE_OPENAI_API_KEY": ""}.items():
+            (self.directory / name).write_text(value, encoding="utf-8")
+
+    def test_files_become_variables_and_complete_the_database_url(self) -> None:
+        environ = {"GATEWAY_SECRETS_DIR": str(self.directory), "DATABASE_URL": "postgresql://litellm@postgres:5432/db"}
+        self.module.load_secret_files(environ)
+        self.assertEqual(environ["LITELLM_MASTER_KEY"], "sk-file")
+        self.assertEqual(environ["AZURE_OPENAI_API_KEY"], "")
+        self.assertEqual(environ["DATABASE_URL"], "postgresql://litellm:p%40ss%2F1@postgres:5432/db")
+        self.assertNotIn("PG_PASSWORD", environ)
+
+    def test_nothing_changes_without_the_setting(self) -> None:
+        environ = {"LITELLM_MASTER_KEY": "sk-env"}
+        self.module.load_secret_files(environ)
+        self.assertEqual(environ, {"LITELLM_MASTER_KEY": "sk-env"})
+
+    def test_empty_required_files_stop_the_gateway(self) -> None:
+        (self.directory / "LITELLM_MASTER_KEY").write_text("\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "LITELLM_MASTER_KEY") as raised:
+            self.module.load_secret_files({"GATEWAY_SECRETS_DIR": str(self.directory)})
+        self.assertNotIn("p@ss", str(raised.exception))
+
+    def test_a_url_with_its_own_password_is_refused_without_showing_it(self) -> None:
+        environ = {"GATEWAY_SECRETS_DIR": str(self.directory), "DATABASE_URL": "postgresql://u:hidden@postgres/db"}
+        with self.assertRaisesRegex(ValueError, "no password") as raised:
+            self.module.load_secret_files(environ)
+        self.assertNotIn("hidden", str(raised.exception))
 
 
 if __name__ == "__main__":

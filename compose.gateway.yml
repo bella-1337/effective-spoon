@@ -31,7 +31,22 @@ services:
       # public roots apply.
       - ${GPU_HOST_CA_BUNDLE:-./litellm/no-gpu-host-ca-bundle.pem}:/etc/ssl/certs/gpu-host-ca-bundle.pem:ro
       - ${PROVIDER_SECRETS_DIR:-./litellm/provider-secrets}:/app/secrets:ro
+    # Credentials both gateways use, mounted as files so `docker inspect` does
+    # not show them. Defined in docker-compose.yml and compose.optional.yml.
+    secrets:
+      - PG_PASSWORD
+      - LITELLM_MASTER_KEY
+      - BEDROCK_ACCESS_KEY_ID
+      - BEDROCK_SECRET_ACCESS_KEY
+      - AZURE_OPENAI_API_KEY
+      - STRANDS_DECIDER_API_KEY
+      - PII_ASSIST_API_KEY
+      - LITELLM_LENS_SERVICE_TOKEN
+      - LENS_GATEWAY_SECRET
     environment:
+      # prepare_runtime_config.py reads the credentials from this directory and
+      # adds the passwords to the database URLs.
+      GATEWAY_SECRETS_DIR: /run/secrets
       # LiteLLM-native branding. Logo and favicon accept a local PNG/JPEG/WEBP/ICO
       # path under /app/branding or an https:// URL; the rest are LiteLLM
       # Enterprise options and are passed only when set in .env.
@@ -48,7 +63,6 @@ services:
       EMAIL_SUBJECT_KEY_ROTATED:
       STORE_MODEL_IN_DB: "${LITELLM_STORE_MODEL_IN_DB:-True}"
       USE_V2_MIGRATION_RESOLVER: "${LITELLM_USE_V2_MIGRATION_RESOLVER:-false}"
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
       # Data sovereignty: the region every model must stay in, and the optional
       # provider models that prepare_runtime_config.py wires into LiteLLM at
       # startup. A provider is enabled only when its model list is set; see
@@ -56,12 +70,9 @@ services:
       DATA_SOVEREIGNTY_REGION: ${DATA_SOVEREIGNTY_REGION:?Set DATA_SOVEREIGNTY_REGION in .env}
       BEDROCK_MODELS: ${BEDROCK_MODELS:-}
       BEDROCK_AWS_REGION: ${BEDROCK_AWS_REGION:-}
-      BEDROCK_ACCESS_KEY_ID: ${BEDROCK_ACCESS_KEY_ID:-}
-      BEDROCK_SECRET_ACCESS_KEY: ${BEDROCK_SECRET_ACCESS_KEY:-}
       AZURE_OPENAI_DEPLOYMENTS: ${AZURE_OPENAI_DEPLOYMENTS:-}
       AZURE_OPENAI_REGION: ${AZURE_OPENAI_REGION:-}
       AZURE_OPENAI_API_BASE: ${AZURE_OPENAI_API_BASE:-}
-      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
       AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-}
       VERTEX_MODELS: ${VERTEX_MODELS:-}
       VERTEX_LOCATION: ${VERTEX_LOCATION:-}
@@ -98,7 +109,6 @@ services:
       # Optional Strands Decider on the remote GPU host (gpu-host/); empty runs
       # without it (the claude-router routers use the local heuristic).
       STRANDS_DECIDER_API_BASE: ${STRANDS_DECIDER_API_BASE:-}
-      STRANDS_DECIDER_API_KEY: ${STRANDS_DECIDER_API_KEY:-}
       # D3-mini was removed; passed only so a leftover value stops the gateway
       # with a message instead of silently dropping the classifier.
       D3_DECISION_API_BASE: ${D3_DECISION_API_BASE:-}
@@ -106,7 +116,6 @@ services:
       # personal-data detection before Presidio (pii-assist guardrail); empty
       # disables it. Never a cloud API. The key is required when it is set.
       PII_ASSIST_API_BASE: ${PII_ASSIST_API_BASE:-}
-      PII_ASSIST_API_KEY: ${PII_ASSIST_API_KEY:-}
       PII_ASSIST_VLLM_MODEL: ${PII_ASSIST_VLLM_MODEL:-gemma4}
       PII_ASSIST_MAX_CHUNK_CHARS: "${PII_ASSIST_MAX_CHUNK_CHARS:-4000}"
       PII_ASSIST_MAX_CALLS: "${PII_ASSIST_MAX_CALLS:-3}"
@@ -141,8 +150,6 @@ services:
       # launcher removes these while Lens is off.
       LITELLM_LENS_URL: http://lens:4318
       LITELLM_LENS_PUBLIC_URL: https://${LENS_HOST:-}
-      LITELLM_LENS_SERVICE_TOKEN: ${LITELLM_LENS_SERVICE_TOKEN:-}
-      LENS_GATEWAY_SECRET: ${LENS_GATEWAY_SECRET:-}
       FORWARDED_ALLOW_IPS: "${LITELLM_FORWARDED_ALLOW_IPS:-*}"
     depends_on:
       postgres-init:

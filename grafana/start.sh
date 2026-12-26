@@ -14,6 +14,14 @@ marker=/var/lib/grafana/.litellm-teams-provisioned
 
 cp "$stack"/alerting/*.yml "$target"/
 
+# The provisioning files read these two from the environment. Compose mounts
+# them as files; an empty one is unset.
+for name in GRAFANA_DATABASE_PASSWORD GRAFANA_TEAMS_WEBHOOK_URL; do
+  if [ -s "/run/secrets/$name" ]; then
+    export "$name=$(cat "/run/secrets/$name")"
+  fi
+done
+
 url="${GRAFANA_TEAMS_WEBHOOK_URL:-}"
 if [ -n "$url" ]; then
   case "$url" in
