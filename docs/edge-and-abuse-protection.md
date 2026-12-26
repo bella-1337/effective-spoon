@@ -25,10 +25,13 @@ Lens trace uploads share the uploading client's budget; agents that batch their 
 | `edge-security-headers` | HSTS for one day, `nosniff`, referrer policy | Daily users' browsers refuse to downgrade to HTTP; an expired or replaced private certificate locks browsers out for at most a day |
 | `edge-strip-identity-headers` | Removes every `X-OpenWebUI-*` user, role, auth-type, chat, and message header from incoming requests | A client with a virtual key cannot make the production gateway bill or log a request as another person; only Open WebUI, which calls `litellm-prod` on the internal network, sets these headers. The contracts fail when a gateway trusts an identity header that this middleware does not remove. See [Open WebUI](open-webui.md#why-a-client-cannot-claim-another-person) |
 | `edge-rate-limit` | 500 requests/s per client, burst 2,000 | Runaway scripts receive cheap `429` responses from Traefik instead of reaching LiteLLM |
-| `edge-in-flight` | 1,024 concurrent requests per client | Caps connections held by one runaway client while allowing many long streaming requests |
+| `edge-in-flight` | 1,024 concurrent requests per public hostname | Caps the open requests to each service while allowing many long streaming requests. All clients of a hostname share the limit, so one runaway client can use it up |
 
-The client is the TCP peer. Traefik discards client-supplied `X-Forwarded-For`
-headers because no trusted forwarders are configured. Everyone behind one VPN,
+`edge-in-flight` sets no `sourceCriterion`, and Traefik then counts by request
+host ([InFlightReq](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/inflightreq/)).
+
+For `edge-rate-limit`, the client is the TCP peer. Traefik discards
+client-supplied `X-Forwarded-For` headers because no trusted forwarders are configured. Everyone behind one VPN,
 NAT, or corporate load balancer therefore
 shares a single budget, which is why the limits are generous. In the
 2026-11-02 check, 200 concurrent clients at about 300 requests/s received no
@@ -47,8 +50,9 @@ requests with an invalid key raised `litellm-prod` from 1.04 to 2.6 GiB until
 they completed.
 
 This risk is accepted for a company-internal deployment of about 200 users:
-the endpoint is not reachable from the Internet, and the rate and in-flight
-limits still bound how many such requests one source can hold. A body cap was
+the endpoint is not reachable from the Internet, the rate limit still bounds how
+fast one source can send such requests, and the in-flight limit bounds how many
+each hostname can hold. A body cap was
 evaluated and removed. Traefik's `buffering` middleware also buffers responses,
 so it needed a second router per LiteLLM service to keep streaming, which added
 more configuration than the risk justifies.

@@ -10,6 +10,12 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- [Edge and abuse protection](docs/edge-and-abuse-protection.md) now says that
+  the 1,024 in-flight limit applies per public hostname, shared by all its
+  clients, not per client. The limit itself is unchanged.
+
 ## [v0.15.0] - 2026-12-26
 
 ### Security

@@ -188,7 +188,7 @@ SSO is off until you set the three `OPENWEBUI_MICROSOFT_*` values in
 client ID, secret, and tenant ID are all set. The settings and defaults below
 were checked against Open WebUI's
 [SSO guide](https://docs.openwebui.com/features/authentication-access/auth/sso#microsoft)
-and the source of the pinned image (`v0.13.5`); check them again when you
+and the source of the pinned image (`v0.14.3`); check them again when you
 upgrade Open WebUI.
 
 ### 1. Register Open WebUI in Entra
