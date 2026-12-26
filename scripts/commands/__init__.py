@@ -270,6 +270,12 @@ COMMANDS: tuple[Command, ...] = (
     ),
     # Profiles, documentation, and releases: these tools take their own action.
     Command(
+        "secrets",
+        "stack_secrets",
+        "Keep the stack's credentials in a SOPS-encrypted file instead of .env.",
+        "status|encrypt|edit|run [OPTIONS]",
+    ),
+    Command(
         "lens",
         "lens",
         "Operate the optional LiteLLM Lens profile.",

@@ -102,7 +102,8 @@ class GameDayPreflightTests(unittest.TestCase):
                     "environment": {
                         "WEBUI_URL": "https://chat.example.test",
                         "WEBUI_NAME": "Foo-Bar AI Chat",
-                        "DATABASE_URL": "postgresql://openwebui:secret@postgres:5432/openwebui",
+                        "DATABASE_URL": "postgresql://openwebui@postgres:5432/openwebui",
+                        "BYPASS_MODEL_ACCESS_CONTROL": "true",
                         "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
                         "ENABLE_OLLAMA_API": "false",
                         "ENABLE_FORWARD_USER_INFO_HEADERS": "true",
@@ -813,12 +814,19 @@ class LiteLLMSignInContractTests(unittest.TestCase):
 class OpenWebUITokenContractTests(unittest.TestCase):
     AUDIENCE = "33333333-3333-3333-3333-333333333333"
 
-    def failures(self, gateway: dict[str, str], webui: dict[str, str]) -> list[str]:
+    def failures(
+        self, gateway: dict[str, str], webui: dict[str, str], command: str = "python /opt/stack/per_user_models.py"
+    ) -> list[str]:
         from stack_contracts.compose import openwebui_token_failures
 
-        return openwebui_token_failures(
-            {"litellm-prod": {"environment": gateway}, "openwebui": {"environment": webui}}
-        )
+        return openwebui_token_failures({
+            "litellm-prod": {"environment": gateway},
+            "openwebui": {"environment": {"BYPASS_MODEL_ACCESS_CONTROL": "true", **webui}, "command": [command]},
+        })
+
+    def test_open_webui_keeps_no_model_permissions_of_its_own(self) -> None:
+        self.assertEqual(self.failures({}, {}), [])
+        self.assertIn("only LiteLLM", self.failures({}, {"BYPASS_MODEL_ACCESS_CONTROL": "false"})[0])
 
     def test_both_sides_must_agree(self) -> None:
         gateway = {"ENTRA_JWT_AUDIENCE": self.AUDIENCE, "ENTRA_JWT_TENANT_ID": "t"}
@@ -832,6 +840,8 @@ class OpenWebUITokenContractTests(unittest.TestCase):
         self.assertEqual(self.failures({"ENTRA_JWT_AUDIENCE": ""}, off), [])
         self.assertEqual(len(self.failures(gateway, off)), 3)
         self.assertEqual(len(self.failures({"ENTRA_JWT_AUDIENCE": ""}, webui)), 2)
+        self.assertIn("per_user_models.py", self.failures(gateway, webui, "bash start.sh")[0])
+        self.assertEqual(self.failures({}, off, "bash start.sh"), [])
 
 
 if __name__ == "__main__":

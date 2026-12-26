@@ -14,6 +14,9 @@ integration fails closed when its credentials are missing, and an enabled
 capability when its environment is. LiteLLM enables its Lens exporter whenever
 LITELLM_LENS_URL is set, so with a COMMAND the launcher replaces itself with
 that command after removing the Lens connection variables when Lens is off.
+
+With GATEWAY_SECRETS_DIR set, credentials come from the files in that directory
+(Compose secrets), so they never appear in the container's configuration.
 """
 
 from __future__ import annotations
@@ -21,11 +24,12 @@ from __future__ import annotations
 import ipaddress
 import os
 import re
+import secrets
 import socket
 import sys
 from pathlib import Path
 from typing import Any, Mapping, MutableMapping, Sequence
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import yaml
 from config_layers import declared_capabilities, layered, with_capabilities
@@ -68,6 +72,43 @@ BGE_M3_LOCAL_API_BASE = "http://bge-m3:8080/v1"
 # would break every HTTPS call, cloud providers included.
 GPU_HOST_CA_PATH = "/etc/ssl/certs/gpu-host-ca-bundle.pem"
 PEM_CERTIFICATE = "-----BEGIN CERTIFICATE-----"
+SECRETS_DIR_ENV = "GATEWAY_SECRETS_DIR"
+REQUIRED_SECRET_FILES = ("LITELLM_MASTER_KEY", "PG_PASSWORD")
+# Database URL -> secret file with its password. The URL in Compose has none.
+DATABASE_URL_PASSWORDS = {"DATABASE_URL": "PG_PASSWORD", "VECTOR_DATABASE_URL": "PG_VECTOR_PASSWORD"}
+
+
+def with_database_password(url: str, password: str) -> str:
+    """Add the password to a database URL that names a user but no password."""
+    parts = urlsplit(url)
+    if not parts.username or parts.password is not None:
+        raise ValueError("a database URL used with secret files must name a user and no password")
+    user, _, host = parts.netloc.rpartition("@")
+    return parts._replace(netloc=f"{user}:{quote(password, safe='')}@{host}").geturl()
+
+
+def load_secret_files(environ: MutableMapping[str, str]) -> None:
+    """Read each file of GATEWAY_SECRETS_DIR into the variable it is named after.
+
+    An empty file is an unset optional credential. Does nothing without the
+    setting. Errors name the secret, never its value.
+    """
+    raw = environ.get(SECRETS_DIR_ENV, "").strip()
+    if not raw:
+        return
+    values: dict[str, str] = {}
+    for path in sorted(Path(raw).iterdir()):
+        if path.is_file():
+            values[path.name] = path.read_text(encoding="utf-8").rstrip("\r\n")
+    missing = [name for name in REQUIRED_SECRET_FILES if not values.get(name)]
+    if missing:
+        raise ValueError(f"empty or missing secret files in {raw}: " + ", ".join(missing))
+    for url_name, secret_name in DATABASE_URL_PASSWORDS.items():
+        # The gateway needs the URL only, not the password beside it.
+        password = values.pop(secret_name, "")
+        if password and environ.get(url_name):
+            environ[url_name] = with_database_password(environ[url_name], password)
+    environ.update(values)
 
 
 def service_resolves(host: str, port: int) -> bool:
@@ -370,12 +411,28 @@ def with_entra_jwt(config: dict[str, Any], environ: MutableMapping[str, str]) ->
         # The Entra object ID, which LiteLLM's own Entra sign-in uses as well.
         "user_id_jwt_field": "oid",
         "user_email_jwt_field": "email",
-        # The token's email selects the person's own virtual key, whose models,
-        # budget, and rate limits then apply. Without a mapping the request is
-        # refused: LiteLLM's default would let the person call every model, and
-        # keys it registers by itself carry no limits.
+        # Entra only identifies people; LiteLLM alone decides their models. A
+        # person's own virtual key, mapped to their email, comes first.
         "virtual_key_claim_field": "email",
-        "unregistered_jwt_client_behavior": "reject",
+        "unregistered_jwt_client_behavior": "fallback_team_mapping",
+        # Everyone else gets the models of the teams they are in, as stored in
+        # LiteLLM, and is refused without one. No *_jwt_field for teams, roles,
+        # or scopes may be set here: it would let the token grant access.
+        "fallback_to_db_teams": True,
+        "enforce_team_based_model_access": True,
+        # LiteLLM makes any token with this value in its "scope" claim a proxy
+        # administrator, and the setting cannot be switched off. A value no
+        # token can carry replaces the public default, litellm_proxy_admin.
+        "admin_jwt_scope": secrets.token_urlsafe(32),
+        # Adds people on first use, so administrators can put them in a team.
+        "user_id_upsert": True,
+    }
+    _restrict_new_users(config)
+    # LiteLLM reads an empty model list as every model. A team that group sync
+    # creates must not grant any until an administrator chooses them.
+    litellm_settings = config.setdefault("litellm_settings", {})
+    litellm_settings["default_team_params"] = {
+        **(litellm_settings.get("default_team_params") or {}), "models": ["no-default-models"],
     }
     # LiteLLM lets this header replace the user of an authenticated request, so
     # spend would go to Open WebUI's user ID instead of the key's owner.
@@ -392,6 +449,24 @@ SSO_EMAIL_ENV = "MICROSOFT_USER_EMAIL_ATTRIBUTE"
 SSO_ENV = (SSO_ID_ENV, SSO_SECRET_ENV, SSO_TENANT_ENV, SSO_EMAIL_ENV)
 SSO_SECRET_RE = re.compile(r"[A-Za-z0-9._~-]{1,512}")
 SSO_EMAIL_ATTRIBUTES = ("userPrincipalName", "mail")
+
+
+def _restrict_new_users(config: dict[str, Any]) -> None:
+    """People from Entra start without models or the right to create keys."""
+    settings = config.setdefault("litellm_settings", {})
+    # This role reads its own keys and spend and may use its keys, no more.
+    # LiteLLM reads an empty model list as every model, which its own Chat page
+    # would offer to anyone who signs in. Team models are not affected.
+    settings["default_internal_user_params"] = {
+        **(settings.get("default_internal_user_params") or {}),
+        "user_role": "internal_user_viewer",
+        "models": ["no-default-models"],
+    }
+    # Holds for people whose role an administrator or an Entra app role raised.
+    settings["key_generation_settings"] = {
+        "team_key_generation": {"allowed_team_member_roles": []},
+        "personal_key_generation": {"allowed_user_roles": ["proxy_admin"]},
+    }
 
 
 def with_entra_sso(config: dict[str, Any], environ: MutableMapping[str, str]) -> bool:
@@ -424,16 +499,7 @@ def with_entra_sso(config: dict[str, Any], environ: MutableMapping[str, str]) ->
     if values[SSO_EMAIL_ENV] not in SSO_EMAIL_ATTRIBUTES:
         raise ValueError("LITELLM_MICROSOFT_EMAIL_ATTRIBUTE must be " + " or ".join(SSO_EMAIL_ATTRIBUTES))
     environ.update(values)
-    settings = config.setdefault("litellm_settings", {})
-    # This role reads its own keys and spend and may use its keys, no more.
-    settings["default_internal_user_params"] = {
-        **(settings.get("default_internal_user_params") or {}), "user_role": "internal_user_viewer",
-    }
-    # Holds for people whose role an administrator or an Entra app role raised.
-    settings["key_generation_settings"] = {
-        "team_key_generation": {"allowed_team_member_roles": []},
-        "personal_key_generation": {"allowed_user_roles": ["proxy_admin"]},
-    }
+    _restrict_new_users(config)
     return True
 
 
@@ -550,6 +616,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     source, destination, command = parsed
     environment = dict(os.environ)
     try:
+        load_secret_files(environment)
         lens_enabled = prepare_config(source, destination, environment)
     except (OSError, ValueError, yaml.YAMLError) as error:
         print(f"Could not prepare LiteLLM runtime config: {error}", file=sys.stderr)

@@ -140,7 +140,8 @@ Grafana values are required in `.env`: Grafana is part of the default stack.
 Preflight checks refuse to start an optional profile while a required value is
 empty.
 `GRAFANA_DATABASE_USER` has a fixed compatibility default. Recreate every
-consumer after a rotation. For production, inject values from a secrets manager
+consumer after a rotation. [Encrypted secrets](encrypted-secrets.md) keeps these
+values out of `.env`. For production, use it or inject values from a secrets manager
 rather than persisting them in developer-managed environment files. Write that
 output to `.env` and `.env.optional` as private regular files, for example
 `install -m 600 /run/secrets/litellm.env .env`. Do not symlink them: the
@@ -261,11 +262,11 @@ See [LiteLLM Lens](lens.md) for the operating guide.
 | --- | --- | --- |
 | `OPENWEBUI_ADMIN_NAME` | `Admin`; display name | Display name of the first administrator, used only when that account is created. |
 | `OPENWEBUI_MICROSOFT_CLIENT_ID`, `OPENWEBUI_MICROSOFT_TENANT_ID` | Empty; Entra GUIDs | Application (client) ID and directory (tenant) ID of Open WebUI's Entra app registration. With the client secret, they turn on Entra sign-in; all three or none. The personal Microsoft accounts tenant is refused. See [Open WebUI SSO](open-webui.md#single-sign-on-with-microsoft-entra-id). |
-| `OPENWEBUI_LITELLM_API_CLIENT_ID` | Empty; an Entra GUID | Application (client) ID of the app registration for the gateway's API. Set, Open WebUI sends each person's Entra access token to `litellm-prod` instead of the shared key, and the gateway accepts those tokens. Needs Entra sign-in and `LITELLM_LICENSE`. See [Forward each person's Entra token](open-webui.md#forward-each-persons-entra-token). |
+| `OPENWEBUI_LITELLM_API_CLIENT_ID` | Empty; an Entra GUID | Application (client) ID of the app registration for the gateway's API. Set, Open WebUI sends each person's Entra access token to `litellm-prod` instead of the shared key, and the gateway accepts those tokens. The person's LiteLLM team or own key then decides their models. Needs Entra sign-in and `LITELLM_LICENSE`. See [Forward each person's Entra token](open-webui.md#forward-each-persons-entra-token). |
 | `OPENWEBUI_OAUTH_SIGNUP` | `false`; `true` or `false` | Create a `pending` Open WebUI account on a person's first Entra sign-in (`ENABLE_OAUTH_SIGNUP`). |
 | `OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL` | `false`; `true` or `false` | Link an Entra sign-in to an existing account with the same email, the administrator included (`OAUTH_MERGE_ACCOUNTS_BY_EMAIL`). Turn on only while linking accounts created before SSO. |
 | `OPENWEBUI_OAUTH_ROLE_MANAGEMENT`, `OPENWEBUI_OAUTH_ALLOWED_ROLES`, `OPENWEBUI_OAUTH_ADMIN_ROLES` | `false`, `user,admin`, `admin`; comma-separated Entra app role values | Set each person's Open WebUI role from the token's `roles` claim on every sign-in. |
-| `OPENWEBUI_OAUTH_GROUP_MANAGEMENT`, `OPENWEBUI_OAUTH_GROUP_CREATION` | `false`, `false`; `true` or `false` | Make each person's Open WebUI groups match the token's `groups` claim on every sign-in, and create missing groups. |
+| `OPENWEBUI_OAUTH_GROUP_MANAGEMENT`, `OPENWEBUI_OAUTH_GROUP_CREATION` | `false`, `false`; `true` or `false` | Make each person's Open WebUI groups match the token's `groups` claim on every sign-in, and create missing groups. They do not affect models, which only LiteLLM assigns. |
 | `OPENWEBUI_CPU_LIMIT` | `2`; positive decimal CPUs | CPU cap of Open WebUI. Document uploads embed text on the CPU with the bundled model. |
 | `OPENWEBUI_MEMORY_LIMIT` | `4g`; Docker size | Memory cap of Open WebUI, which loads its embedding and speech-to-text models into memory. |
 | `OPENWEBUI_PIDS_LIMIT` | `512`; positive integer | Process and thread limit of Open WebUI. |
@@ -431,6 +432,44 @@ override reviewed values.
 - If a secret was committed, rotate it immediately and remove it from history
   using the organization's incident process; deleting the current line is not
   sufficient.
+
+### Secret files
+
+Services read their credentials from files in `/run/secrets`, not from
+environment variables. `docker inspect`, and any service that reads the Docker
+API, shows a container's environment but not these files. You still set the
+values in `.env`, `.env.optional`, [`secrets.enc.env`](encrypted-secrets.md), or
+the shell; Compose copies each one into the containers that need it.
+`./scripts/maintenance.py doctor` fails when a service holds a credential in its
+environment again.
+
+| Service | How it reads the files |
+| --- | --- |
+| `litellm-prod` | The launcher (`prepare_runtime_config.py`) loads each file into the variable of the same name and adds the password to the database URL |
+| `postgres`, `postgres-exporter`, `lens-clickhouse` | Their images' own `_FILE` settings |
+| `grafana` | Grafana's `__FILE` settings; `grafana/start.sh` loads the database password and the Teams URL |
+| `postgres-init`, `grafana-db-init`, `openwebui-db-init`, `litellm-demo-data-prod`, `searxng`, `openwebui`, `lens-preflight`, `openwebui-preflight` | A start command that reads the files |
+| `prometheus`, `lens` | A volume (`prometheus-secrets`, `lens-secrets`), because Compose cannot copy secrets into a read-only container. `prometheus-secrets-init` and `lens-preflight` fill them |
+
+Keep these limits in mind:
+
+- **Changed values need a recreate.** Compose does not notice a new secret
+  value, so a plain `up` keeps the old one. Name every service that uses it. For
+  example, after changing `LITELLM_MASTER_KEY`:
+
+    ```sh
+    ./scripts/maintenance.py up --profile prod -d --force-recreate \
+      litellm-prod prometheus-secrets-init prometheus
+    ```
+
+    For a Lens credential, include `lens-preflight` as well as `lens`.
+
+- **Every line must exist.** Compose refuses to create a container when a
+  variable is missing. Leave an unused credential empty (`LITELLM_LICENSE=`), as
+  in the `.example` files. After an upgrade, `doctor` names the missing lines.
+- **Docker access still gives access.** Anyone who can run `docker exec` or read
+  Docker's data directory (`/var/lib/docker`) can read the files. Some programs,
+  including LiteLLM, also hold the values in their own process environment.
 
 ### Values intentionally kept out of environment files
 

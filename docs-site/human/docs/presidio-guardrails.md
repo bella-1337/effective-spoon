@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/presidio-guardrails.md sha256: 47a3be68c613fe9b52d1fc22324fb00c58cbd7973a8d37daa94a5ae79324709c -->
+<!-- human-version-of: docs/presidio-guardrails.md sha256: 5d181895844049f477dd2babdafa9d3d7f3ce530e953924be1ee5a2d025a87fa -->
 
 # Presidio PII masking and guardrails
 
@@ -299,8 +299,8 @@ How the gateways treat the settings:
   URL-safe characters.
 - The key is read from the environment and not written into the runtime
   config.
-- The gateways reach the Docker host through `host.docker.internal` (built
-  into Docker Desktop, added by `extra_hosts` on Linux).
+- The gateways reach the Docker host through `host.docker.internal`,
+  which Compose adds with `extra_hosts`.
 - For an `https` base, the gateways must trust the server's certificate: it
   must come from a public CA, or from a CA in `GPU_HOST_CA_BUNDLE`. The
   gateways use that bundle as `SSL_CERT_FILE` only while it holds

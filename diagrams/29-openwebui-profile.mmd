@@ -9,7 +9,7 @@ flowchart TD
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>OPENWEBUI_HOST · LITELLM_PROD_HOST<br/>edge-strip-identity-headers"]:::security
-    LL["litellm-prod<br/>user_header_mappings<br/>Id → user · Email → customer"]:::backend
+    LL["litellm-prod<br/>user_header_mappings<br/>Id → user · Email → customer<br/>decides every person's models"]:::backend
     PG[("postgres<br/>litellm_prod · openwebui")]:::database
     AL["alloy<br/>OTLP :4317 · server spans only"]:::backend
     PM[("prometheus<br/>job open-webui")]:::database

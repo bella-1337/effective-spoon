@@ -36,9 +36,10 @@ role `internal_user_viewer`, with the default budget of 50 USD per 30 days.
 - **`lite login` is blocked** because it gives anyone who signs in a credential
   without an administrator. LiteLLM has no switch for it, so Traefik answers
   HTTP 403 on `/sso/cli`.
-- **The built-in Chat works without a key.** A signed-in person can use it with
-  every gateway model, within their own budget. To limit it, set the `models`
-  of their LiteLLM user.
+- **The built-in Chat works without a key,** with the models set on the person's
+  LiteLLM user. New people start with none (`no-default-models`). A person whose
+  user was created earlier with an empty list can use every gateway model there:
+  set their models under **Internal Users**. It applies from their next sign-in.
 
 The behaviour described here was checked in the source of LiteLLM v1.108.9, an
 earlier patch of the LTS line in `docker-compose.yml`, and in Microsoft Learn's
@@ -224,7 +225,7 @@ for local testing only; see [Getting started](getting-started.md).
 
 | Entra change | LiteLLM result |
 | --- | --- |
-| User assigned to the application | User created with the default role, `internal_user_viewer` while sign-in is on, and `max_budget` 50 USD per 30 days |
+| User assigned to the application | User created with the default role, `internal_user_viewer` and no models while sign-in is on, and `max_budget` 50 USD per 30 days |
 | Group assigned | Team created; team ID is the group's SCIM `id` or `externalId`, team name its display name; `default_team_params`: `max_budget` 500 USD per 30 days, 6,000 requests per minute |
 | Member added to or removed from a group | Added to or removed from the team |
 | Group deleted | Team deleted, and removed from its members' team lists |
@@ -240,13 +241,13 @@ compare a SCIM-created team's ID with `graph_api_user_groups` on
 `/sso/debug/login`. If they differ, sign-in cannot add anyone to those teams,
 and SCIM alone manages membership.
 
-## Open WebUI is not affected
+## Open WebUI and model access
 
 By default, Open WebUI calls `litellm-prod` with its own virtual key, and every chat counts
 against that key, not against a person's teams. LiteLLM teams and their budgets
-therefore do not limit Open WebUI. Control Open WebUI with its own groups for
-model access and with LiteLLM customer budgets by email; see
-[Open WebUI](open-webui.md#user-forwarding). Open WebUI can sign in with Entra
+therefore do not limit Open WebUI. Limit a person's models and budget on their
+LiteLLM customer record, by email; see
+[Give people models](open-webui.md#give-people-models). Open WebUI can sign in with Entra
 too, through an app registration of its own, and can keep its roles and
 groups in step with the token's claims; see
 [Single sign-on with Microsoft Entra ID](open-webui.md#single-sign-on-with-microsoft-entra-id),
@@ -255,8 +256,14 @@ accounts created before SSO.
 
 With the Enterprise licence, Open WebUI can also
 [forward each person's Entra token](open-webui.md#forward-each-persons-entra-token).
-Chats then use the virtual key mapped to the person's email, with that key's
-models and limits. They count against a team only if the key belongs to one.
+Chats then use the models and limits of the person's own key or, without one, of
+their LiteLLM team.
+
+**To assign models only in LiteLLM, do not set up group sync** (steps 3 and 4).
+It makes Entra groups decide who is in which team, and so who gets which models.
+Create the teams in LiteLLM instead: sign-in never adds anyone to them, because
+their IDs are not Entra group IDs. While token forwarding is on, a team that
+group sync creates starts with no models.
 
 ## Limits
 
@@ -283,7 +290,7 @@ models and limits. They count against a team only if the key belongs to one.
 
 | Symptom | Check |
 | --- | --- |
-| Sign-in says SSO needs Enterprise for more than five users | `LITELLM_LICENSE` is unset or invalid in `litellm-prod` (`docker compose exec litellm-prod printenv LITELLM_LICENSE`) |
+| Sign-in says SSO needs Enterprise for more than five users | `LITELLM_LICENSE` is unset or invalid in `litellm-prod` (`docker compose exec litellm-prod test -s /run/secrets/LITELLM_LICENSE && echo set`) |
 | `litellm-prod` does not start after the change | Its log names the setting that is missing or malformed |
 | `lite login` answers `Forbidden` | Intended: administrators issue keys |
 | Sign-in creates a second user for someone | Their old user's `user_email` differs from the email on `/sso/debug/login`; fix the email and remove the duplicate |

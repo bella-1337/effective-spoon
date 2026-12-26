@@ -50,11 +50,11 @@ D3-mini is no longer deployed anywhere.
   before forwarding. The model server listens only on an internal Docker network
   that the proxy alone joins.
 
-## GPU memory on the 48 GB card
+## GPU memory
 
-Strands recommends a 40 GB GPU for E4B; its median latency is 78 ms per
-question on an H100. The model loads in bfloat16 and takes the whole card on
-this host; nothing else shares it. `DECIDER_MAX_CONCURRENCY` (default 1) caps
+To choose a GPU, see the
+[GPU recommendations](../docs/hardware-sizing.md#gpu-recommendations). The model
+loads in bfloat16; run nothing else on its GPU. `DECIDER_MAX_CONCURRENCY` (default 1) caps
 the requests that run on the GPU at once, and the rest queue for up to
 `DECIDER_QUEUE_TIMEOUT` seconds before an HTTP 503. Raise the concurrency only
 after watching `nvidia-smi` under real traffic: each running request holds its

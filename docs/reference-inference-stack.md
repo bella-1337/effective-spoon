@@ -66,7 +66,7 @@ Update this section when a later release changes a row.
 | Tools | SearXNG search, Xberg MCP extraction, Qdrant semantic cache in development, pgvector | None |
 | Chat interface | LiteLLM Chat; optional Open WebUI on the production gateway, forwarding each signed-in user as the LiteLLM user and customer, with SearXNG web search and Xberg MCP extraction as tools | LiteLLM Chat only; no end-user forwarding (checked against v0.4.2, commit `7fe86fc`) |
 | Admin interface | LiteLLM admin UI | A FastAPI launcher that searches Hugging Face, estimates GPU memory, deploys and removes models, and tunes llm-d; it controls the Docker socket or the Kubernetes namespace |
-| Secrets | Required values in `.env`; the gateway refuses to start without them | The installer generates `.env` values, and PostgreSQL refuses short or example passwords |
+| Secrets | Required values in `.env` or, optionally, a [SOPS-encrypted file](encrypted-secrets.md); the gateway refuses to start without them. Development services read them from mounted files | The installer generates `.env` values, and PostgreSQL refuses short or example passwords; no secret manager (checked against v0.4.2, commit `7fe86fc`) |
 | Releases | Tagged source bundle with `SHA256SUMS` | `install.sh`, which checks the release checksum before installing |
 
 ### Worth considering here

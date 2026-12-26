@@ -9,7 +9,7 @@ production hosts are sized in [Hardware sizing](../hardware-sizing.md).
 
 | Host | Runs | CPU | RAM | Disk | GPU |
 | --- | --- | --- | --- | --- | --- |
-| **Dev** | Shared services, `prod` and `dev`, all optional profiles | 12 cores / 24 threads (8 / 16 minimum) | 64 GB (48 GB minimum) | 2 × 1 TB NVMe, RAID 1 | 1 × 16 GB (RTX PRO 2000 Blackwell) for the optional `bge-m3` profile, about 4 GiB used |
+| **Dev** | Shared services, `prod` and `dev`, all optional profiles | 12 cores / 24 threads (8 / 16 minimum) | 64 GB (48 GB minimum) | 2 × 1 TB NVMe, RAID 1 | Only for the optional `bge-m3` profile: one NVIDIA GPU; see [GPU sizing](bge-m3-on-host.md#gpu-sizing) |
 
 Cloud equivalent: `m7i.4xlarge` (16 vCPU, 64 GB).
 
@@ -37,8 +37,9 @@ BGE-M3 runs on the dev host's GPU in the optional `bge-m3` profile (see
 embed are skipped. The optional local `pii-assist` model runs outside the
 stack, in your own vLLM server on the Docker host or a private network. vLLM
 needs a GPU, sized for the chosen model's weights plus its KV cache; on the
-stack host it shares the card with BGE-M3, which takes about 4 GiB at worst,
-so set vLLM's `--gpu-memory-utilization` to leave that free.
+stack host it may share the GPU with BGE-M3, so set vLLM's
+`--gpu-memory-utilization` to leave BGE-M3's
+[recommended memory](bge-m3-on-host.md#gpu-sizing) free.
 
 ## Shared Strands Decider
 

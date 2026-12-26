@@ -76,6 +76,45 @@ volumes:
   alloy-data: {}
   grafana-data: {}
   loki-data: {}
+  # /run/secrets of litellm-pgvector, written by pgvector-secrets-init.
+  pgvector-secrets: {}
+
+# Secrets the services read from /run/secrets/<NAME> instead of their
+# environment, which `docker inspect` and every Docker API client can read.
+# Compose takes each value from the variable of the same name and copies it into
+# the container when it creates it, so a new value needs `up --force-recreate`.
+# compose.optional.yml defines the ones its services share with this file. See
+# docs/environment-variables.md#secret-files.
+secrets:
+  PG_EXPORTER_PASSWORD: {environment: PG_EXPORTER_PASSWORD}
+  PG_VECTOR_PASSWORD: {environment: PG_VECTOR_PASSWORD}
+  PG_VECTOR_EXPORTER_PASSWORD: {environment: PG_VECTOR_EXPORTER_PASSWORD}
+  PG_VECTOR_API_KEY: {environment: PG_VECTOR_API_KEY}
+  QDRANT_API_KEY: {environment: QDRANT_API_KEY}
+  BEDROCK_ACCESS_KEY_ID: {environment: BEDROCK_ACCESS_KEY_ID}
+  BEDROCK_SECRET_ACCESS_KEY: {environment: BEDROCK_SECRET_ACCESS_KEY}
+  AZURE_OPENAI_API_KEY: {environment: AZURE_OPENAI_API_KEY}
+  STRANDS_DECIDER_API_KEY: {environment: STRANDS_DECIDER_API_KEY}
+  PII_ASSIST_API_KEY: {environment: PII_ASSIST_API_KEY}
+  BGE_M3_API_KEY: {environment: BGE_M3_API_KEY}
+  LITELLM_MICROSOFT_CLIENT_SECRET: {environment: LITELLM_MICROSOFT_CLIENT_SECRET}
+  GRAFANA_ADMIN_PASSWORD: {environment: GRAFANA_ADMIN_PASSWORD}
+  GRAFANA_SECURITY_SECRET_KEY: {environment: GRAFANA_SECURITY_SECRET_KEY}
+  GRAFANA_DATABASE_PASSWORD: {environment: GRAFANA_DATABASE_PASSWORD}
+  GRAFANA_TEAMS_WEBHOOK_URL: {environment: GRAFANA_TEAMS_WEBHOOK_URL}
+  SEARXNG_SECRET: {environment: SEARXNG_SECRET}
+
+# Compose accepts an empty secret, so this list, which reaches no container,
+# makes every command refuse to run without the values the stack always needs.
+# It also stops a plain `docker compose` when they are in secrets.enc.env.
+x-required-credentials:
+  - ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+  - ${PG_EXPORTER_PASSWORD:?Set PG_EXPORTER_PASSWORD in .env}
+  - ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+  - ${SEARXNG_SECRET:?Set SEARXNG_SECRET in .env}
+  - ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+  - ${GRAFANA_SECURITY_SECRET_KEY:?Set GRAFANA_SECURITY_SECRET_KEY in .env}
+  - ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
 
 services:
   # Services are grouped along the request path: edge, LiteLLM, guardrails and
@@ -182,11 +221,10 @@ services:
     volumes:
       - ./litellm/config.prod.yaml:/app/config.yaml:ro
     environment:
-      DATABASE_URL: postgresql://${PG_USER:-litellm}:${PG_PASSWORD:?Set PG_PASSWORD in .env}@postgres:5432/litellm_prod
+      DATABASE_URL: postgresql://${PG_USER:-litellm}@postgres:5432/litellm_prod
       OTEL_SERVICE_NAME: litellm-prod
       OTEL_ENVIRONMENT_NAME: production
       PROXY_BASE_URL: https://${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}
-      LITELLM_LICENSE: ${LITELLM_LICENSE:-}
       # Entra access tokens forwarded by Open WebUI, off while the audience is
       # empty. prepare_runtime_config.py derives the issuer and key addresses.
       # See docs/open-webui.md#forward-each-persons-entra-token.
@@ -195,9 +233,12 @@ services:
       # Entra sign-in to LiteLLM's own pages, off while these are empty. See
       # docs/entra-sso-and-scim.md.
       MICROSOFT_CLIENT_ID: ${LITELLM_MICROSOFT_CLIENT_ID:-}
-      MICROSOFT_CLIENT_SECRET: ${LITELLM_MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_TENANT: ${LITELLM_MICROSOFT_TENANT_ID:-}
       MICROSOFT_USER_EMAIL_ATTRIBUTE: ${LITELLM_MICROSOFT_EMAIL_ATTRIBUTE:-userPrincipalName}
+    secrets:
+      - LITELLM_LICENSE
+      - source: LITELLM_MICROSOFT_CLIENT_SECRET
+        target: MICROSOFT_CLIENT_SECRET
     deploy: *resources-litellm
     labels:
       - traefik.enable=true
@@ -228,14 +269,13 @@ services:
       PGHOST: postgres
       PGDATABASE: litellm_prod
       PGUSER: ${PG_USER:-litellm}
-      PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "-ec"]
     command:
-      - psql
-      - --no-psqlrc
-      - --set
-      - ON_ERROR_STOP=1
-      - --file
-      - /seed/demo-data.sql
+      - |
+        PGPASSWORD="$$(cat /run/secrets/PG_PASSWORD)"
+        export PGPASSWORD
+        exec psql --no-psqlrc --set ON_ERROR_STOP=1 --file /seed/demo-data.sql
+    secrets: [PG_PASSWORD]
     volumes:
       - ./litellm/demo-data.sql:/seed/demo-data.sql:ro
     depends_on:
@@ -254,7 +294,7 @@ services:
     volumes:
       - ./litellm/config.dev.yaml:/app/config.yaml:ro
     environment:
-      DATABASE_URL: postgresql://${PG_USER:-litellm}:${PG_PASSWORD:?Set PG_PASSWORD in .env}@postgres:5432/litellm_dev
+      DATABASE_URL: postgresql://${PG_USER:-litellm}@postgres:5432/litellm_dev
       OTEL_SERVICE_NAME: litellm-dev
       OTEL_ENVIRONMENT_NAME: development
       PROXY_BASE_URL: https://${LITELLM_DEV_HOST:?Set LITELLM_DEV_HOST in .env}
@@ -262,19 +302,22 @@ services:
       # none); empty keeps them all. It cannot add a capability.
       LITELLM_CAPABILITIES: ${LITELLM_DEV_CAPABILITIES:-}
       PG_VECTOR_API_BASE: http://litellm-pgvector:8000
-      PG_VECTOR_API_KEY: ${PG_VECTOR_API_KEY:?Set PG_VECTOR_API_KEY in .env}
-      VECTOR_DATABASE_URL: postgresql://vector:${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}@vector-postgres:5432/vector_store
+      VECTOR_DATABASE_URL: postgresql://vector@vector-postgres:5432/vector_store
       QDRANT_API_BASE: http://qdrant:6333
-      QDRANT_API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in .env}
       # BGE-M3 runs in the optional on-host bge-m3 profile
       # (http://bge-m3:8080/v1). Empty: the embeddings capability and the ones
       # built on it are skipped.
       BGE_M3_API_BASE: ${BGE_M3_API_BASE:-}
-      BGE_M3_API_KEY: ${BGE_M3_API_KEY:-}
       XBERG_INDEX_EMBEDDING_MODEL: ${XBERG_INDEX_EMBEDDING_MODEL:-hosted_vllm/bge-m3}
       XBERG_INDEX_EMBEDDING_API_BASE: ${BGE_M3_API_BASE:-}
-      XBERG_INDEX_EMBEDDING_API_KEY: ${BGE_M3_API_KEY:-}
       XBERG_AUTO_INDEX_ENABLED: ${XBERG_AUTO_INDEX_ENABLED:-false}
+    secrets:
+      - PG_VECTOR_PASSWORD
+      - PG_VECTOR_API_KEY
+      - QDRANT_API_KEY
+      - BGE_M3_API_KEY
+      - source: BGE_M3_API_KEY
+        target: XBERG_INDEX_EMBEDDING_API_KEY
     depends_on:
       # Dev starts without waiting for a healthy Presidio and needs its
       # feature services.
@@ -313,14 +356,13 @@ services:
       PGHOST: postgres
       PGDATABASE: litellm_dev
       PGUSER: ${PG_USER:-litellm}
-      PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "-ec"]
     command:
-      - psql
-      - --no-psqlrc
-      - --set
-      - ON_ERROR_STOP=1
-      - --file
-      - /seed/demo-data.sql
+      - |
+        PGPASSWORD="$$(cat /run/secrets/PG_PASSWORD)"
+        export PGPASSWORD
+        exec psql --no-psqlrc --set ON_ERROR_STOP=1 --file /seed/demo-data.sql
+    secrets: [PG_PASSWORD]
     volumes:
       - ./litellm/demo-data.sql:/seed/demo-data.sql:ro
     depends_on:
@@ -400,11 +442,17 @@ services:
   searxng:
     logging: *default-logging
     image: searxng/searxng:2026.11.15-2d500cb6b@sha256:932f69dca010db9880bddebb2171f05d8e1a25d04a59149ff65409993d680024
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        SEARXNG_SECRET="$$(cat /run/secrets/SEARXNG_SECRET)"
+        export SEARXNG_SECRET
+        exec /usr/local/searxng/entrypoint.sh
     volumes:
       - ./searxng:/etc/searxng:rw
     environment:
       SEARXNG_BASE_URL: http://searxng:8080/
-      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET in .env}
+    secrets: [SEARXNG_SECRET]
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID]
     # Internal-only: reachable by LiteLLM's searxng-search tool and monitoring,
@@ -571,7 +619,8 @@ services:
     environment:
       POSTGRES_DB: litellm_prod
       POSTGRES_USER: ${PG_USER:-litellm}
-      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
+      POSTGRES_PASSWORD_FILE: /run/secrets/PG_PASSWORD
+    secrets: [PG_PASSWORD]
     volumes:
       - pg-data:/var/lib/postgresql/data
     networks: [internal]
@@ -591,8 +640,6 @@ services:
     environment:
       PGHOST: postgres
       PGUSER: ${PG_USER:-litellm}
-      PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
-      PG_EXPORTER_PASSWORD: ${PG_EXPORTER_PASSWORD:?Set PG_EXPORTER_PASSWORD in .env}
       ROI_MINUTES_SAVED_PER_REQUEST: "${ROI_MINUTES_SAVED_PER_REQUEST:-15}"
       ROI_MINUTES_SAVED_PER_SESSION: "${ROI_MINUTES_SAVED_PER_SESSION:-0}"
       ROI_LOADED_HOURLY_COST: "${ROI_LOADED_HOURLY_COST:-75}"
@@ -602,6 +649,9 @@ services:
       - /bin/sh
       - -ec
       - |
+        PGPASSWORD="$$(cat /run/secrets/PG_PASSWORD)"
+        PG_EXPORTER_PASSWORD="$$(cat /run/secrets/PG_EXPORTER_PASSWORD)"
+        export PGPASSWORD PG_EXPORTER_PASSWORD
         psql --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
         \getenv exporter_password PG_EXPORTER_PASSWORD
         -- The retired opensearch profile's read-only role: no longer created,
@@ -663,6 +713,7 @@ services:
           updated_at = EXCLUDED.updated_at;
         SQL
         done
+    secrets: [PG_PASSWORD, PG_EXPORTER_PASSWORD]
     depends_on:
       postgres:
         condition: service_healthy
@@ -677,7 +728,8 @@ services:
     environment:
       POSTGRES_DB: vector_store
       POSTGRES_USER: vector
-      POSTGRES_PASSWORD: ${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}
+      POSTGRES_PASSWORD_FILE: /run/secrets/PG_VECTOR_PASSWORD
+    secrets: [PG_VECTOR_PASSWORD]
     volumes:
       - pgvector-data:/var/lib/postgresql/data
       - ./pgvector/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
@@ -701,14 +753,13 @@ services:
       PGHOST: vector-postgres
       PGDATABASE: vector_store
       PGUSER: vector
-      PGPASSWORD: ${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}
+    entrypoint: ["/bin/sh", "-ec"]
     command:
-      - psql
-      - --no-psqlrc
-      - --set
-      - ON_ERROR_STOP=1
-      - --file
-      - /migrations/20-litellm-pgvector.sql
+      - |
+        PGPASSWORD="$$(cat /run/secrets/PG_VECTOR_PASSWORD)"
+        export PGPASSWORD
+        exec psql --no-psqlrc --set ON_ERROR_STOP=1 --file /migrations/20-litellm-pgvector.sql
+    secrets: [PG_VECTOR_PASSWORD]
     volumes:
       - ./pgvector/migrate.sql:/migrations/20-litellm-pgvector.sql:ro
     depends_on:
@@ -726,12 +777,15 @@ services:
       PGHOST: vector-postgres
       PGDATABASE: vector_store
       PGUSER: vector
-      PGPASSWORD: ${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}
-      PG_VECTOR_EXPORTER_PASSWORD: ${PG_VECTOR_EXPORTER_PASSWORD:?Set PG_VECTOR_EXPORTER_PASSWORD in .env}
+    secrets: [PG_VECTOR_PASSWORD, PG_VECTOR_EXPORTER_PASSWORD]
     command:
       - /bin/sh
       - -ec
       - |
+        PGPASSWORD="$$(cat /run/secrets/PG_VECTOR_PASSWORD)"
+        PG_VECTOR_EXPORTER_PASSWORD="$$(cat /run/secrets/PG_VECTOR_EXPORTER_PASSWORD)"
+        if [ -z "$$PG_VECTOR_EXPORTER_PASSWORD" ]; then echo "Set PG_VECTOR_EXPORTER_PASSWORD in .env" >&2; exit 64; fi
+        export PGPASSWORD PG_VECTOR_EXPORTER_PASSWORD
         psql --set ON_ERROR_STOP=1 <<'SQL'
         \getenv exporter_password PG_VECTOR_EXPORTER_PASSWORD
         SELECT format('CREATE ROLE vector_exporter LOGIN PASSWORD %L', :'exporter_password')
@@ -755,9 +809,17 @@ services:
     logging: *default-logging
     profiles: [dev, semantic-cache]
     image: qdrant/qdrant:v1.20.4@sha256:82ffd84c4e2fff9634e7d2ef1e48c17f397585e0f96e6d90362b95c89d8e6439
+    # Without a key Qdrant would accept every request, so refuse to start.
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        QDRANT__SERVICE__API_KEY="$$(cat /run/secrets/QDRANT_API_KEY)"
+        if [ -z "$$QDRANT__SERVICE__API_KEY" ]; then echo "Set QDRANT_API_KEY in .env" >&2; exit 64; fi
+        export QDRANT__SERVICE__API_KEY
+        exec ./entrypoint.sh
     environment:
-      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY in .env}
       QDRANT__TELEMETRY_DISABLED: "true"
+    secrets: [QDRANT_API_KEY]
     tmpfs:
       - /qdrant/storage:rw,noexec,nosuid,size=${QDRANT_STORAGE_SIZE:-1g}
     cap_drop: [ALL]
@@ -776,6 +838,31 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+
+  # Compose cannot copy secrets into a read-only container, so this job hands
+  # litellm-pgvector its three through a volume only that container mounts.
+  pgvector-secrets-init:
+    logging: *default-logging
+    profiles: [dev, vector-store]
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for name in PG_VECTOR_PASSWORD PG_VECTOR_API_KEY LITELLM_MASTER_KEY; do
+          if [ ! -s "/run/secrets/$$name" ]; then echo "Set $$name in .env" >&2; exit 64; fi
+          install -m 0400 -o 65532 -g 65532 "/run/secrets/$$name" "/target/$$name"
+        done
+    volumes:
+      - pgvector-secrets:/target
+    secrets: [PG_VECTOR_PASSWORD, PG_VECTOR_API_KEY, LITELLM_MASTER_KEY]
+    cap_drop: [ALL]
+    # As in prometheus-secrets-init: FOWNER sets the mode after the hand-over.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt:
+      - no-new-privileges:true
+    networks: [internal]
+    restart: "no"
 
   litellm-pgvector:
     logging: *default-logging
@@ -796,16 +883,25 @@ services:
         org.opencontainers.image.url: https://github.com/BerriAI/litellm-pgvector
         org.opencontainers.image.revision: 5bd8f3ab1fa9129e758a2c4b17ba1c6f3047ba24
         org.opencontainers.image.licenses: MIT
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        DATABASE_URL="postgresql://vector:$$(cat /run/secrets/PG_VECTOR_PASSWORD)@vector-postgres:5432/vector_store?schema=public"
+        SERVER_API_KEY="$$(cat /run/secrets/PG_VECTOR_API_KEY)"
+        EMBEDDING__API_KEY="$$(cat /run/secrets/LITELLM_MASTER_KEY)"
+        export DATABASE_URL SERVER_API_KEY EMBEDDING__API_KEY
+        exec uvicorn main:app --host 0.0.0.0 --port 8000
+    volumes:
+      - pgvector-secrets:/run/secrets:ro
     environment:
-      DATABASE_URL: postgresql://vector:${PG_VECTOR_PASSWORD:?Set PG_VECTOR_PASSWORD in .env}@vector-postgres:5432/vector_store?schema=public
-      SERVER_API_KEY: ${PG_VECTOR_API_KEY:?Set PG_VECTOR_API_KEY in .env}
       HOST: 0.0.0.0
       PORT: "8000"
       EMBEDDING__MODEL: ${PGVECTOR_EMBEDDING_MODEL:-openai/bge-m3}
       EMBEDDING__BASE_URL: http://litellm-dev:4000
-      EMBEDDING__API_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
       EMBEDDING__DIMENSIONS: "${PGVECTOR_EMBEDDING_DIMENSIONS:-1024}"
     depends_on:
+      pgvector-secrets-init:
+        condition: service_completed_successfully
       pgvector-migrate:
         condition: service_completed_successfully
       litellm-dev:
@@ -853,6 +949,7 @@ services:
     restart: unless-stopped
     deploy: *resources-medium
 
+  # Compose cannot copy secrets into a read-only container, so this one is not.
   prometheus-secrets-init:
     logging: *default-logging
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
@@ -860,18 +957,18 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
+        if [ ! -s /run/secrets/LITELLM_MASTER_KEY ]; then echo "Set LITELLM_MASTER_KEY in .env" >&2; exit 64; fi
         install -m 0400 -o 65534 -g 65534 \
-          /source/litellm-master-key \
+          /run/secrets/LITELLM_MASTER_KEY \
           /target/litellm-master-key
     volumes:
-      - ./litellm/secrets/litellm-master-key:/source/litellm-master-key:ro
       - prometheus-secrets:/target
+    secrets: [LITELLM_MASTER_KEY]
     cap_drop: [ALL]
     # FOWNER lets install(1) set the mode after handing ownership to nobody.
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt:
       - no-new-privileges:true
-    read_only: true
     networks: [internal]
     restart: "no"
 
@@ -879,7 +976,10 @@ services:
     logging: *default-logging
     image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
     environment:
-      DATA_SOURCE_NAME: postgresql://litellm_exporter:${PG_EXPORTER_PASSWORD:?Set PG_EXPORTER_PASSWORD in .env}@postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: litellm_exporter
+      DATA_SOURCE_PASS_FILE: /run/secrets/PG_EXPORTER_PASSWORD
+    secrets: [PG_EXPORTER_PASSWORD]
     depends_on:
       postgres-init:
         condition: service_completed_successfully
@@ -893,7 +993,10 @@ services:
     profiles: [dev, vector-store]
     image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
     environment:
-      DATA_SOURCE_NAME: postgresql://vector_exporter:${PG_VECTOR_EXPORTER_PASSWORD:?Set PG_VECTOR_EXPORTER_PASSWORD in .env}@vector-postgres:5432/vector_store?sslmode=disable
+      DATA_SOURCE_URI: vector-postgres:5432/vector_store?sslmode=disable
+      DATA_SOURCE_USER: vector_exporter
+      DATA_SOURCE_PASS_FILE: /run/secrets/PG_VECTOR_EXPORTER_PASSWORD
+    secrets: [PG_VECTOR_EXPORTER_PASSWORD]
     depends_on:
       pgvector-access-init:
         condition: service_completed_successfully
@@ -1030,6 +1133,9 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
+        PGPASSWORD="$$(cat /run/secrets/PG_PASSWORD)"
+        GRAFANA_DATABASE_PASSWORD="$$(cat /run/secrets/GRAFANA_DATABASE_PASSWORD)"
+        export PGPASSWORD GRAFANA_DATABASE_PASSWORD
         psql --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
         \getenv grafana_password GRAFANA_DATABASE_PASSWORD
         SELECT format('CREATE ROLE grafana_ro LOGIN PASSWORD %L', :'grafana_password')
@@ -1047,15 +1153,12 @@ services:
     environment:
       PGHOST: postgres
       PGUSER: ${PG_USER:-litellm}
-      PGPASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD in .env}
-      GRAFANA_DATABASE_PASSWORD: ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
+    # Not read_only: Compose cannot copy secrets into a read-only container.
+    secrets: [PG_PASSWORD, GRAFANA_DATABASE_PASSWORD]
     depends_on:
       postgres-init:
         condition: service_completed_successfully
     networks: [internal]
-    read_only: true
-    tmpfs:
-      - /tmp:mode=1777
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -1068,17 +1171,21 @@ services:
     # channel while GRAFANA_TEAMS_WEBHOOK_URL is set), then runs /run.sh.
     entrypoint: ["/bin/sh", "/etc/grafana/stack/start.sh"]
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
-      GF_SECURITY_SECRET_KEY: ${GRAFANA_SECURITY_SECRET_KEY:?Set GRAFANA_SECURITY_SECRET_KEY in .env}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/GRAFANA_ADMIN_PASSWORD
+      GF_SECURITY_SECRET_KEY__FILE: /run/secrets/GRAFANA_SECURITY_SECRET_KEY
       GF_SERVER_ROOT_URL: https://${GRAFANA_HOST:?Set GRAFANA_HOST in .env}
       GF_USERS_ALLOW_SIGN_UP: "${GRAFANA_ALLOW_SIGN_UP:-false}"
       # The Stack health dashboard is everyone's home page (a user's own
       # home-dashboard preference still wins).
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/stack-health/stack-health.json
       GRAFANA_DATABASE_USER: ${GRAFANA_DATABASE_USER:-grafana_ro}
-      GRAFANA_DATABASE_PASSWORD: ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
+    secrets:
+      - GRAFANA_ADMIN_PASSWORD
+      - GRAFANA_SECURITY_SECRET_KEY
+      # start.sh exports these two for the provisioning files.
+      - GRAFANA_DATABASE_PASSWORD
       # Optional Microsoft Teams Workflows URL; critical alerts notify it.
-      GRAFANA_TEAMS_WEBHOOK_URL: ${GRAFANA_TEAMS_WEBHOOK_URL:-}
+      - GRAFANA_TEAMS_WEBHOOK_URL
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro

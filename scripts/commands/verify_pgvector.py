@@ -13,6 +13,7 @@ from maintenance_common import (
     compose,
     compose_capture,
     container_http_request,
+    container_secret,
     fail,
     http_request,
     public_host,
@@ -82,7 +83,7 @@ def main() -> None:
     if connector not in {401, 403}:
         fail(f"unauthenticated pgvector connector request returned HTTP {connector}")
     LOG.info(f"PASS: unauthenticated pgvector connector request returned HTTP {connector}")
-    master_key = compose_capture(["exec", "-T", "litellm-dev", "printenv", "LITELLM_MASTER_KEY"]).strip()
+    master_key = container_secret("litellm-dev", "LITELLM_MASTER_KEY")
     if not master_key:
         fail("LITELLM_MASTER_KEY is empty")
     headers = {"Authorization": f"Bearer {master_key}", "Content-Type": "application/json"}

@@ -27,7 +27,7 @@ services and their networks.
 | `bge-m3` | TEI serving `/v1/embeddings` on port 8080 from the local copy, offline (`HF_HUB_OFFLINE=1`) | `bge-m3-local` (internal) | `bge-m3-models`, read-only |
 
 - `bge-m3` runs the `text-embeddings-inference:cuda-1.9.4` image, pinned by
-  digest, which selects kernels for Turing through Blackwell GPUs at start-up.
+  digest, which selects kernels for the installed NVIDIA GPU at start-up.
   It requires `BGE_M3_API_KEY` as a bearer token on every model route; only
   `/health`, `/ping`, `/metrics`, and `/docs` answer without it.
 - `bge-m3-local` is an internal network shared only by `bge-m3`,
@@ -52,8 +52,8 @@ services and their networks.
 
 ## Requirements
 
-- An NVIDIA GPU with about 4 GiB free for BGE-M3. The stack host's 16 GB
-  NVIDIA RTX PRO 2000 Blackwell has ample room.
+- An NVIDIA GPU that TEI supports, with enough free memory; see
+  [GPU sizing](#gpu-sizing).
 - The NVIDIA driver and the
   [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html),
   so Docker can pass the GPU to the container.
@@ -71,24 +71,22 @@ docker run --rm --gpus all ubuntu:24.04 nvidia-smi
 
 ## GPU sizing
 
-BGE-M3 runs on one NVIDIA
-GPU in the dev stack host with Hugging Face Text Embeddings Inference. Only
-`litellm-dev` uses it. A single **NVIDIA RTX PRO 2000 Blackwell** (16 GB) has
-ample room.
+No particular GPU is required. These are recommendations:
 
-| Part | Estimate |
-| --- | --- |
-| BGE-M3 on TEI, typical | ~2–3 GiB |
-| BGE-M3 on TEI, worst case at `BGE_M3_MAX_BATCH_TOKENS=16384` | ~4 GiB |
+- **Memory.** Plan about 4 GiB of free GPU memory for BGE-M3 at the default
+  `BGE_M3_MAX_BATCH_TOKENS=16384`; typical use is 2–3 GiB. TEI reserves nothing
+  up front and grows to its working set. Raising `BGE_M3_MAX_BATCH_TOKENS`
+  raises the peak roughly in proportion.
+- **Sharing.** If another model, such as the optional `pii-assist` model, uses
+  the same GPU, add its weights and KV cache to that figure and leave headroom.
+- **Compatibility.** Check that TEI's
+  [Docker images table](https://github.com/huggingface/text-embeddings-inference#docker-images)
+  covers your GPU's architecture. The image has no arm64 build.
+- **Measure.** The memory figures come from an earlier deployment on the remote
+  GPU host. Watch `nvidia-smi` under your own load before you settle on a size.
 
-- **TEI reserves no memory up front**; it grows to its working set. Raising
-  `BGE_M3_MAX_BATCH_TOKENS` raises the peak roughly in proportion.
-- **The NVIDIA driver and the NVIDIA Container Toolkit** are required.
-- **Host additions:** up to `BGE_M3_MEMORY_LIMIT` (8 GB) of RAM,
-  `BGE_M3_CPU_LIMIT` (2) CPUs, and a few GB of disk for the image and the
-  weights.
-- **Not measured.** These figures come from the remote GPU host, where BGE-M3
-  ran before; nothing has run on an RTX PRO 2000 Blackwell yet.
+The host also needs up to `BGE_M3_MEMORY_LIMIT` (8 GB) of RAM,
+`BGE_M3_CPU_LIMIT` (2) CPUs, and a few GB of disk for the image and the weights.
 
 ## Set up
 
@@ -140,18 +138,18 @@ has the full reference.
 | `BGE_M3_CPU_LIMIT` | `2` | Docker CPU count |
 | `BGE_M3_MEMORY_LIMIT` | `8g` | Docker size |
 
-TEI does not reserve GPU memory up front; it grows to its working set, about
-2–3 GiB typically and about 4 GiB at worst with `BGE_M3_MAX_BATCH_TOKENS=16384`.
+[GPU sizing](#gpu-sizing) explains how `BGE_M3_MAX_BATCH_TOKENS` affects GPU
+memory.
 
 ## Verify
 
 ```sh
 docker compose --profile bge-m3 ps bge-m3
 docker compose --env-file .env --env-file .env.optional --profile dev \
-  exec litellm-dev python -c "import os, json, urllib.request; \
+  exec litellm-dev python -c "import json, urllib.request; \
 r = urllib.request.Request('http://bge-m3:8080/v1/embeddings', \
 data=json.dumps({'model': 'bge-m3', 'input': 'hello'}).encode(), \
-headers={'Authorization': 'Bearer ' + os.environ['BGE_M3_API_KEY'], 'Content-Type': 'application/json'}); \
+headers={'Authorization': 'Bearer ' + open('/run/secrets/BGE_M3_API_KEY').read().strip(), 'Content-Type': 'application/json'}); \
 print(len(json.load(urllib.request.urlopen(r))['data'][0]['embedding']))"
 ```
 
@@ -205,7 +203,7 @@ no NVIDIA DCGM exporter. Use `nvidia-smi` on the host.
 ## Not verified
 
 - No run on a GPU in this repository's checks: start-up, peak memory, and
-  latency on the RTX PRO 2000 Blackwell are unmeasured. The TEI image has no
+  latency are unmeasured. The TEI image has no
   arm64 build, so it was not started on the development machine either.
 - The file list of the pinned revision (`5617a9f61b028005a4858fdac845db406aefb181`)
   could not be re-checked, because huggingface.co was unreachable when the
