@@ -10,6 +10,8 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-26
+
 ### Security
 
 - The Strands Decider image on the [GPU host](gpu-host/README.md) moves from
@@ -19,8 +21,6 @@ All notable changes to this stack are recorded here. The format follows
   upgrading, check that the host has NVIDIA driver 580 or newer and a GPU newer
   than Volta. Pillow's CVE-2026-137940 (Medium) has no fixed release yet;
   upstream names 13.1.0 as the fix.
-
-## [v0.15.0] - 2026-12-26
 
 ### Added
 
