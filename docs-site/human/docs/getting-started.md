@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: 974615cbcaa9ceb0a13c3c47bcd9a0a6c1fdafc38e9da1abebbef9c25188084a -->
+<!-- human-version-of: docs/getting-started.md sha256: b5404e4e1d6caea43c73652eb70de6f7f2299c0f7f94bea09cc63514d18cddb8 -->
 
 # Getting started
 
@@ -234,8 +234,7 @@ Keep the names identical to `.env` and the certificate SANs.
 Check resolution before starting:
 
 ```sh
-getent hosts "$LITELLM_PROD_HOST" 2>/dev/null || \
-  dscacheutil -q host -a name "$LITELLM_PROD_HOST"
+getent hosts "$LITELLM_PROD_HOST"
 ```
 
 ## 4. Fetch Grafana dashboards
@@ -260,26 +259,22 @@ checksum.
 
 ## 5. Configure Prometheus metrics authentication
 
-LiteLLM protects its metrics endpoint with the master key. Before you start
-the stack, create the ignored file that Prometheus reads:
+LiteLLM protects its metrics endpoint with the master key. You do not need to
+create anything here. The one-shot `prometheus-secrets-init` service:
 
-```sh
-mkdir -p litellm/secrets
-grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2- \
-  > litellm/secrets/litellm-master-key
-chmod 600 litellm/secrets/litellm-master-key
-```
+- receives `LITELLM_MASTER_KEY` as a Compose secret; and
+- copies it into a named volume that only the non-root Prometheus process can
+  read.
 
-The one-shot `prometheus-secrets-init` service copies this host-private file
-into a named volume, with ownership and mode readable by the non-root
-Prometheus process.
-
-Whenever `LITELLM_MASTER_KEY` changes, recreate this file and restart
-`prometheus-secrets-init` and Prometheus:
+Whenever `LITELLM_MASTER_KEY` changes, recreate both services:
 
 ```sh
 ./scripts/maintenance.py up -d --wait --force-recreate prometheus-secrets-init prometheus
 ```
+
+If you upgraded from an older release, delete
+`litellm/secrets/litellm-master-key`. Older releases read the key from that
+file, so keep it only if you may roll back to one.
 
 ## 6. Validate configuration
 
@@ -444,7 +439,9 @@ the development proxy as well, see
 `prod` is the production gateway. Every other profile adds services to it. The shared core (PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy,
 SearXNG, Presidio, and Xberg) starts with any profile.
 
-How this was tested, on Docker Desktop for macOS with Compose 2.31:
+This was tested on a development workstation with Compose 2.31, not on a Linux
+server. Repeat the check for your combination on the deployment host. How it was
+tested:
 
 - each combination below was started with
   `./scripts/maintenance.py up ... -d --wait`;

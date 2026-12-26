@@ -144,7 +144,8 @@ Bedrock and Vertex AI set their own prices; check them for your region.
 
 Deploy the Decider on the separate NVIDIA GPU host before starting this stack,
 with the [`gpu-host/`](../gpu-host/README.md) Compose project. It needs Docker
-Compose, one CUDA-capable GPU with about 40 GB of memory, `mkcert`, a DNS name
+Compose, one CUDA-capable GPU that meets the
+[GPU recommendations](hardware-sizing.md#gpu-recommendations), `mkcert`, a DNS name
 that resolves to the host, a random API key of at least 32 characters, and the
 40-character model revision to pin:
 

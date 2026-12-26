@@ -13,7 +13,6 @@ if [[ ! -f .env ]]; then
 fi
 
 mkdir -p -- \
-  litellm/secrets \
   traefik/certs \
   var/backups \
   var/security-metrics \

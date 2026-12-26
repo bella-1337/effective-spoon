@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/backup-and-restore.md sha256: 72a2a7484639fa2a3b54d8062eae867a405b29280a101565c9217682934ae643 -->
+<!-- human-version-of: docs/backup-and-restore.md sha256: 2bb71acd69aa49902c3146f9598e58b4b4f1a82219908dfceb086b8df21b40d9 -->
 
 # Back up and restore the databases
 
@@ -125,14 +125,22 @@ cron job:
 
 ```cron
 CRON_TZ=UTC
+PATH=/usr/local/bin:/usr/bin:/bin
 15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py db backup >>/var/log/litellm-backup.log 2>&1
 ```
+
+If you use [encrypted secrets](encrypted-secrets.md), the backup also runs
+`sops`. Two things must then be true:
+
+- `PATH` includes the folder that holds `sops`;
+- the account that owns the job can use the decryption key.
 
 ## What the backup leaves out
 
 The script intentionally does not copy:
 
 - `.env`;
+- `secrets.enc.env` and its decryption key;
 - TLS private keys; or
 - live Grafana, Loki, and Prometheus volume files.
 

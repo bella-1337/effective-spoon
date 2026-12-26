@@ -24,9 +24,9 @@ these services, their networks, and the trace and gateway paths.
 
 | Service | Role | Networks | Data |
 | --- | --- | --- | --- |
-| `lens-preflight` | One-shot check that every Lens secret is set, 32-512 characters long, and distinct | none | None |
-| `lens-clickhouse` | ClickHouse 26.9 with a single-node Keeper for Lens traces, investigations, datasets, sessions, and coordination state | `lens-storage` (internal) | `lens-clickhouse-data` |
-| `lens` | Lens UI, API, OTLP trace ingestion, and investigation workers in one non-root, read-only container | `edge`, `internal`, `lens-storage` | None (tmpfs `/tmp` only) |
+| `lens-preflight` | One-shot check that every Lens secret is set, 32-512 characters long, and distinct; then copies them to the volume Lens reads | none | `lens-secrets` |
+| `lens-clickhouse` | ClickHouse 26.11 with a single-node Keeper for Lens traces, investigations, datasets, sessions, and coordination state | `lens-storage` (internal) | `lens-clickhouse-data` |
+| `lens` | Lens UI, API, OTLP trace ingestion, and investigation workers in one non-root, read-only container | `edge`, `internal`, `lens-storage` | None (tmpfs `/tmp`; `lens-secrets`, read-only) |
 
 - Traefik routes `https://$LENS_HOST` to Lens on port 4318: the standalone UI at
   `/ui/`, the API, and OTLP/HTTP trace uploads at `/v1/traces`.
@@ -309,8 +309,8 @@ Lens traces, investigations, and datasets.
 | `lens-preflight` exits with code 64 | Its log names the missing or invalid secret. Run `./scripts/maintenance.py lens secrets` and start again with both env files. |
 | A gateway exits with `Lens is running but LiteLLM is missing required environment variables` | The connection secrets are not in `.env`, or `LENS_HOST` is empty because `.env.optional` was not loaded. Start the gateway with `--env-file .env --env-file .env.optional`. |
 | The gateway's **Lens** page shows installation instructions | The gateway started before Lens. Recreate it with the `lens` profile; `./scripts/maintenance.py lens status` reports this case. |
-| **Lens** is configured but unavailable | Check `./scripts/maintenance.py lens status`, `lens` logs, and that Lens and the gateways use the same two secrets (recreate all three after changing them). |
+| **Lens** is configured but unavailable | Check `./scripts/maintenance.py lens status`, `lens` logs, and that Lens and the gateways use the same two secrets (after changing them, recreate all three and `lens-preflight`). |
 | Agents cannot upload traces | Use `https://$LENS_HOST/v1/traces` with a tracing key, not either connection secret or the admin token. Check that the agent trusts the stack's certificate and resolves `LENS_HOST`. |
-| `lens-clickhouse` is unhealthy | `docker compose logs --tail=100 lens-clickhouse`; check disk space and the mounted Keeper configuration. |
+| `lens-clickhouse` is unhealthy | `docker compose logs --tail=100 lens-clickhouse`; check disk space and the mounted Keeper configuration. If its health check reports `/bin/sh: no such file or directory`, `lens/clickhouse/config.d/isolation.xml` is not mounted: ClickHouse 26.11 hides the shell from itself without it. |
 | Investigations do not start | Configure an analysis model (`LENS_GATEWAY_API_*`) and check **Settings > Analysis**. Calculation steps need Linux Landlock ABI 3 and seccomp, provided by current Docker Engine hosts. |
 | The image build fails or is slow | The build fetches `github.com/BerriAI/lens` and the npm, crates.io, and Wolfi registries; allow these during the build, or build on a connected host and load the image. |

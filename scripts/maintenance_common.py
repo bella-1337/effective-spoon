@@ -25,7 +25,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Iterator, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
@@ -239,6 +239,84 @@ def command_exists(command: str) -> bool:
     return shutil.which(command) is not None
 
 
+# Credentials encrypted with SOPS (`maintenance.py secrets`). Optional: without
+# the file every value comes from the env files.
+ENCRYPTED_SECRETS_FILE = "secrets.enc.env"
+
+
+def encrypted_secret_names() -> set[str]:
+    """Names in the encrypted file. SOPS leaves names readable, so no key is needed."""
+    path = ROOT / ENCRYPTED_SECRETS_FILE
+    if not env_file_is_present(path):
+        return set()
+    names = {line.partition("=")[0] for line in path.read_text(encoding="utf-8").splitlines() if "=" in line}
+    return {name for name in names if _ENV_NAME_RE.fullmatch(name) and not name.startswith("sops_")}
+
+
+def decrypt_secrets(path: Path) -> dict[str, str]:
+    """Decrypt a SOPS dotenv file in memory. Plaintext never reaches the disk."""
+    if not command_exists("sops"):
+        fail(f"sops is required to read {path.name}; see docs/encrypted-secrets.md")
+    result = subprocess.run(
+        ["sops", "decrypt", "--input-type", "dotenv", "--output-type", "json", str(path)],
+        cwd=ROOT, capture_output=True, check=False, shell=False, text=True,
+    )
+    if result.returncode:
+        fail(
+            f"could not decrypt {path.name} (sops exit code {result.returncode}); check that this account can "
+            f"use its age key or KMS key: sops decrypt {path.name} >/dev/null"
+        )
+    try:
+        values = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        values = None
+    if not isinstance(values, dict):
+        fail(f"{path.name} did not decrypt to a list of settings")
+    return {str(name): str(value) for name, value in values.items()}
+
+
+@lru_cache(maxsize=None)
+def _encrypted_secrets(path: Path) -> dict[str, str]:
+    return decrypt_secrets(path) if env_file_is_present(path) else {}
+
+
+def encrypted_secrets() -> dict[str, str]:
+    """This stack's decrypted credentials; empty without an encrypted file."""
+    return _encrypted_secrets(ROOT / ENCRYPTED_SECRETS_FILE)
+
+
+def unset_secret_variables(config: Mapping[str, Any]) -> list[str]:
+    """Variables of the rendered Compose secrets that no env file, encrypted file, or shell sets.
+
+    Compose accepts an empty value but fails on a missing one while it is
+    already replacing containers. The optional services' variables count only
+    when .env.optional exists.
+    """
+    optional = ROOT / ".env.optional.example"
+    skipped: set[str] = set()
+    if not env_file_is_present(ROOT / ".env.optional") and optional.is_file():
+        skipped = {line.partition("=")[0] for line in optional.read_text(encoding="utf-8").splitlines() if "=" in line}
+    names = {str(secret["environment"]) for secret in (config.get("secrets") or {}).values() if secret.get("environment")}
+    assigned = encrypted_secret_names()
+    for path in (ROOT / ".env", ROOT / ".env.optional"):
+        if env_file_is_present(path):
+            assigned |= {line.partition("=")[0].strip() for line in path.read_text(encoding="utf-8").splitlines() if "=" in line}
+    return sorted(names - skipped - assigned - set(os.environ))
+
+
+def command_environment(command: Sequence[str]) -> dict[str, str] | None:
+    """Environment for a command: None (inherit) unless it is Compose with this stack's .env.
+
+    Compose prefers its environment to its env files, so the credentials
+    override .env. A run with other env files, such as the examples, must not
+    see them. A variable already exported in the shell still wins.
+    """
+    if list(command[:2]) != ["docker", "compose"] or str(ROOT / ".env") not in command:
+        return None
+    values = encrypted_secrets()
+    return {**values, **os.environ} if values else None
+
+
 def run(
     args: Sequence[str | os.PathLike[str]],
     *,
@@ -255,6 +333,7 @@ def run(
         result = subprocess.run(
             command,
             cwd=cwd,
+            env=command_environment(command),
             input=input_data,
             capture_output=capture,
             check=False,
@@ -337,7 +416,8 @@ def run_to_file(args: Sequence[str | os.PathLike[str]], destination: Path, *, cw
     try:
         fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as target:
-            result = subprocess.run(command, cwd=cwd, stdout=target, stderr=None, check=False, shell=False)
+            result = subprocess.run(command, cwd=cwd, env=command_environment(command), stdout=target,
+                                    stderr=None, check=False, shell=False)
     except FileNotFoundError:
         fail(f"{command[0]} is required")
     if result.returncode:
@@ -358,6 +438,7 @@ def run_from_file(
             result = subprocess.run(
                 command,
                 cwd=cwd,
+                env=command_environment(command),
                 stdin=input_file,
                 stdout=subprocess.DEVNULL,
                 check=False,
@@ -461,6 +542,14 @@ def container_environment(service: str, name: str) -> str:
     if not value or "\n" in value or "\r" in value:
         fail(f"service '{service}' has an invalid {name}")
     return value
+
+
+def container_secret(service: str, name: str) -> str:
+    """A credential of a running service: its secret file, else its environment; \"\" if neither."""
+    script = 'if [ -s "/run/secrets/$1" ]; then cat "/run/secrets/$1"; else printenv "$1"; fi'
+    result = compose(["exec", "-T", service, "sh", "-c", script, "sh", name], capture_output=True, check=False)
+    assert isinstance(result.stdout, str)
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def container_http_request(
@@ -734,6 +823,10 @@ def _resolve_env(name: str, seen: frozenset[str] = frozenset()) -> str | None:
     value = os.environ.get(name)
     if value:
         return value
+    if name in encrypted_secret_names():
+        value = encrypted_secrets().get(name)
+        if value:
+            return value
     raw = _dotenv_raw_value(name)
     if raw is None:
         return None

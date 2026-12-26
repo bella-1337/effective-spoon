@@ -29,7 +29,7 @@ Lens trace uploads share the uploading client's budget; agents that batch their 
 
 The client is the TCP peer. Traefik discards client-supplied `X-Forwarded-For`
 headers because no trusted forwarders are configured. Everyone behind one VPN,
-NAT, or corporate load balancer (and every client on Docker Desktop) therefore
+NAT, or corporate load balancer therefore
 shares a single budget, which is why the limits are generous. In the
 2026-11-02 check, 200 concurrent clients at about 300 requests/s received no
 `429` responses, while an unthrottled flood was still cut to its budget.

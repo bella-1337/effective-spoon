@@ -14,6 +14,7 @@ flowchart TD
     subgraph DEV["dev profile only"]
       QD[("Qdrant<br/>semantic cache · 1 GB tmpfs")]:::database
       CON["litellm-pgvector<br/>vector-store connector"]:::backend
+      SI["pgvector-secrets-init<br/>one-shot · copies three secret files"]:::security
     end
     subgraph BP["bge-m3 profile (optional) — bge-m3-local, internal"]
       BGE["bge-m3<br/>TEI on this host's GPU · offline"]:::backend
@@ -29,6 +30,7 @@ flowchart TD
   LD -->|"embed · http://bge-m3:8080/v1 · bearer"| BGE
   LD -->|"vector search"| CON
   CON --> VP
+  SI -.->|"pgvector-secrets volume"| CON
   LD -.-> PR
   LD -.-> VP
   LD ==> EUP

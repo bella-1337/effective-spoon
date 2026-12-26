@@ -505,5 +505,42 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
                 self.module.with_entra_sso({}, {**self.SSO, name: value})
 
 
+
+class SecretFileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.module = load_module()
+
+    def setUp(self) -> None:
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, value in {"LITELLM_MASTER_KEY": "sk-file\n", "PG_PASSWORD": "p@ss/1", "AZURE_OPENAI_API_KEY": ""}.items():
+            (self.directory / name).write_text(value, encoding="utf-8")
+
+    def test_files_become_variables_and_complete_the_database_url(self) -> None:
+        environ = {"GATEWAY_SECRETS_DIR": str(self.directory), "DATABASE_URL": "postgresql://litellm@postgres:5432/db"}
+        self.module.load_secret_files(environ)
+        self.assertEqual(environ["LITELLM_MASTER_KEY"], "sk-file")
+        self.assertEqual(environ["AZURE_OPENAI_API_KEY"], "")
+        self.assertEqual(environ["DATABASE_URL"], "postgresql://litellm:p%40ss%2F1@postgres:5432/db")
+        self.assertNotIn("PG_PASSWORD", environ)
+
+    def test_nothing_changes_without_the_setting(self) -> None:
+        environ = {"LITELLM_MASTER_KEY": "sk-env"}
+        self.module.load_secret_files(environ)
+        self.assertEqual(environ, {"LITELLM_MASTER_KEY": "sk-env"})
+
+    def test_empty_required_files_stop_the_gateway(self) -> None:
+        (self.directory / "LITELLM_MASTER_KEY").write_text("\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "LITELLM_MASTER_KEY") as raised:
+            self.module.load_secret_files({"GATEWAY_SECRETS_DIR": str(self.directory)})
+        self.assertNotIn("p@ss", str(raised.exception))
+
+    def test_a_url_with_its_own_password_is_refused_without_showing_it(self) -> None:
+        environ = {"GATEWAY_SECRETS_DIR": str(self.directory), "DATABASE_URL": "postgresql://u:hidden@postgres/db"}
+        with self.assertRaisesRegex(ValueError, "no password") as raised:
+            self.module.load_secret_files(environ)
+        self.assertNotIn("hidden", str(raised.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

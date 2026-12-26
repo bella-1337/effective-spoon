@@ -10,6 +10,7 @@ sequenceDiagram
   participant SVC as Long-running services
 
   OP->>DC: docker compose --profile prod up
+  Note over DC: copies each service's credentials to /run/secrets
   par logs, traces, and dashboards
     DC->>LK: start Loki
     LK-->>DC: healthy

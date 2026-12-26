@@ -77,7 +77,9 @@ method=$1
 path=$2
 auth=$3
 case "$auth" in
-  admin) printf 'Authorization: Bearer %s\n' "$LENS_ADMIN_TOKEN" > "$headers" ;;
+  admin)
+    if [ -f /run/secrets/LENS_ADMIN_TOKEN ]; then LENS_ADMIN_TOKEN=$(cat /run/secrets/LENS_ADMIN_TOKEN); fi
+    printf 'Authorization: Bearer %s\n' "$LENS_ADMIN_TOKEN" > "$headers" ;;
   key) IFS= read -r key; printf 'Authorization: Bearer %s\n' "$key" > "$headers" ;;
   none) : > "$headers" ;;
   *) exit 64 ;;
@@ -92,9 +94,14 @@ curl --silent --show-error --max-time 30 --request "$method" \
 # Runs inside a LiteLLM container and reads its own master key.
 GATEWAY_STATUS_PROGRAM = """
 import json, os, urllib.error, urllib.request
+try:
+    with open("/run/secrets/LITELLM_MASTER_KEY", encoding="utf-8") as stream:
+        key = stream.read().strip()
+except OSError:
+    key = os.environ.get("LITELLM_MASTER_KEY", "")
 request = urllib.request.Request(
     "http://127.0.0.1:4000/lens/service",
-    headers={"Authorization": "Bearer " + os.environ.get("LITELLM_MASTER_KEY", "")},
+    headers={"Authorization": "Bearer " + key},
 )
 try:
     with urllib.request.urlopen(request, timeout=30) as response:

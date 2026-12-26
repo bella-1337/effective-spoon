@@ -49,7 +49,7 @@ available only for a private workstation or trusted development network.
 
 ## Prerequisites
 
-- Docker Engine or Docker Desktop with Docker Compose v2.20.0 or newer
+- A Linux host with Docker Engine and Docker Compose v2.20.0 or newer
   (required for the top-level `include` model)
 - Python 3.11 or newer and [`uv`](https://docs.astral.sh/uv/) for the
   maintenance tools in `./scripts/maintenance.py`, which declares their
@@ -77,7 +77,8 @@ Run all commands from this repository's root.
 Run production on its own host. The Strands Decider runs on a separate
 remote GPU host, so the prod host needs no GPU. For about 100,000 production
 requests a day with every optional profile, plan on roughly 128 GB RAM for
-prod and one 48 GB GPU for the remote host.
+prod. For the remote host, see the
+[GPU recommendations](docs/hardware-sizing.md#gpu-recommendations).
 The [hardware sizing guide](docs/hardware-sizing.md) has the details:
 
 - [Host specifications](docs/hardware-sizing.md) and cloud equivalents
@@ -85,8 +86,8 @@ The [hardware sizing guide](docs/hardware-sizing.md) has the details:
   and disk
 - <span class="profile profile-prod">prod</span> [Resource limits](docs/hardware-sizing.md#resource-limits) to set on the
   prod host
-- [Remote GPU host](docs/hardware-sizing.md#remote-gpu-host) memory budget and
-  network placement
+- [Remote GPU host](docs/hardware-sizing.md#remote-gpu-host) network
+  placement and GPU recommendations
 
 ## Getting started
 

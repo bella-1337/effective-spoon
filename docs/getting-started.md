@@ -193,8 +193,7 @@ identical to `.env` and the certificate SANs.
 Check resolution before starting:
 
 ```sh
-getent hosts "$LITELLM_PROD_HOST" 2>/dev/null || \
-  dscacheutil -q host -a name "$LITELLM_PROD_HOST"
+getent hosts "$LITELLM_PROD_HOST"
 ```
 
 ## 4. Fetch Grafana dashboards
@@ -216,24 +215,19 @@ upstream change and updating both its immutable URL and expected checksum.
 
 ## 5. Configure Prometheus metrics authentication
 
-LiteLLM protects its metrics endpoint with the master key. Before starting the
-stack, create the ignored file that Prometheus reads:
+LiteLLM protects its metrics endpoint with the master key. There is nothing to
+create: the one-shot `prometheus-secrets-init` service receives
+`LITELLM_MASTER_KEY` as a Compose secret and copies it into a named volume that
+only the non-root Prometheus process can read.
 
-```sh
-mkdir -p litellm/secrets
-grep '^LITELLM_MASTER_KEY=' .env | cut -d= -f2- \
-  > litellm/secrets/litellm-master-key
-chmod 600 litellm/secrets/litellm-master-key
-```
-
-The one-shot `prometheus-secrets-init` service copies this host-private file into
-a named volume with ownership and mode readable by the non-root Prometheus
-process. Recreate this file and restart `prometheus-secrets-init` and Prometheus
-whenever `LITELLM_MASTER_KEY` changes:
+Whenever `LITELLM_MASTER_KEY` changes, recreate both services:
 
 ```sh
 ./scripts/maintenance.py up -d --wait --force-recreate prometheus-secrets-init prometheus
 ```
+
+Older releases read the key from `litellm/secrets/litellm-master-key`. Delete
+that file after upgrading, unless you may roll back to such a release.
 
 ## 6. Validate configuration
 
@@ -359,8 +353,9 @@ enabled. To run the development proxy as well, see
 
 `prod` is the production gateway; every other profile adds services. The
 shared core (PostgreSQL, Traefik, Prometheus, Grafana, Loki, Alloy, SearXNG,
-Presidio, and Xberg) starts with any profile. Tested on Docker Desktop for
-macOS with Compose 2.31: each combination below was started with
+Presidio, and Xberg) starts with any profile. Tested on a development
+workstation with Compose 2.31, not on a Linux server, so repeat the check for
+your combination on the deployment host. Each combination below was started with
 `./scripts/maintenance.py up ... -d --wait`, its gateways were checked over
 HTTPS, and it was removed with `./scripts/maintenance.py down`. All 1,023
 combinations were also rendered with `docker compose config`.

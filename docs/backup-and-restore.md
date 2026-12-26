@@ -92,8 +92,13 @@ Find the latter with `command -v uv` in the account that owns the cron job:
 
 ```cron
 CRON_TZ=UTC
+PATH=/usr/local/bin:/usr/bin:/bin
 15 2 * * * cd /absolute/path/to/litellm-stack && BACKUP_DIR=/secure/litellm-backups BACKUP_RETENTION_DAYS=30 /absolute/path/to/uv run --script ./scripts/maintenance.py db backup >>/var/log/litellm-backup.log 2>&1
 ```
+
+With [encrypted secrets](encrypted-secrets.md), the backup also runs `sops`.
+`PATH` must include its folder, and the account that owns the job must be able
+to use the decryption key.
 
 ## What the backup leaves out
 
@@ -105,7 +110,8 @@ The script covers PostgreSQL only:
   [Back up and restore](open-webui.md#back-up-and-restore) in the Open WebUI
   guide for its `openwebui-data` volume (uploads and the vector index).
 - **Secrets.** The script intentionally does not copy `.env` or TLS private
-  keys. Keep secrets in their existing secret-management system.
+  keys, nor `secrets.enc.env` and its decryption key. Keep secrets in their
+  existing secret-management system.
 - **Observability data.** The script does not copy live Grafana, Loki, and
   Prometheus volume files. Use storage-level snapshots designed for those
   volumes if their historical data must be retained.
