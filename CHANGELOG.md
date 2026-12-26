@@ -10,17 +10,6 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
-## [v0.14.1] - 2026-12-26
-
-### Fixed
-
-- `./scripts/maintenance.py release tag` copies the Git objects into the
-  temporary clone it checks instead of hard-linking them to the operator's
-  repository. With hard links, the documentation build in Docker could stop
-  with `loose object ... is corrupt` although the repository was sound.
-
-## [v0.14.0] - 2026-12-26
-
 ### Added
 
 - [Encrypted secrets](docs/encrypted-secrets.md): `./scripts/maintenance.py
@@ -40,18 +29,69 @@ All notable changes to this stack are recorded here. The format follows
   missing from `.env` or `.env.optional`, which must exist even if empty. The
   optional `bge-m3` and `agents` development profiles still use environment
   variables.
+
+### Changed
+
+- <span class="profile profile-openwebui">openwebui</span> LiteLLM is the only
+  place that decides [who may use which model](docs/open-webui.md#give-people-models).
+  Open WebUI's own model permissions no longer apply: after upgrading, everyone
+  sees every model the shared key allows, and every custom **Workspace** model.
+  Before upgrading, limit that key or set models on people's LiteLLM customer
+  records.
+- <span class="profile profile-lens">lens</span> ClickHouse 26.11 hides the
+  shell from itself at startup, which would fail the `lens-clickhouse` health
+  check and keep Lens from starting. The isolation stays on, with read-only
+  access to what the check needs (`lens/clickhouse/config.d/isolation.xml`).
+- Prometheus gets the master key as a Compose secret, so the plaintext file
+  `litellm/secrets/litellm-master-key` is no longer needed. `doctor` and `up`
+  warn while it exists: delete it after upgrading, unless you may roll back to an
+  older release, which needs it. After changing `LITELLM_MASTER_KEY`, recreate
+  `prometheus-secrets-init` and `prometheus` with `--force-recreate`.
+- The guides no longer name GPU models or assume a GPU size. How to choose one is
+  now in [GPU recommendations](docs/hardware-sizing.md#gpu-recommendations) and,
+  for BGE-M3, in [GPU sizing](docs/dev/bge-m3-on-host.md#gpu-sizing).
+- The deployment guides cover Linux hosts only: Docker Engine instead of Docker
+  Desktop, and `getent` for name checks. The profile combination results now
+  say that they come from a development workstation.
+- With [token forwarding](docs/open-webui.md#forward-each-persons-entra-token),
+  people no longer need a key of their own: without one, LiteLLM applies the
+  models, budget, and rate limits of their team as set in LiteLLM. People with
+  neither are refused, and claims in the token grant nothing, including
+  LiteLLM's default administrator scope. Teams and their members are managed in
+  LiteLLM rather than taken from Entra groups, unlike LiteLLM's Open WebUI for
+  Organizations guide; the BerriAI Inference Stack has no Open WebUI. Because
+  Open WebUI shares one model list between all users,
+  `openwebui/per_user_models.py` corrects it at start-up and stops the container
+  if a new image no longer matches.
+- People that Entra sign-in or token forwarding adds to LiteLLM start without
+  models, also on LiteLLM's built-in Chat page, and so do teams that group sync
+  creates. People and teams that already exist with an empty model list can use
+  every model: set their models after upgrading.
+
+## [v0.14.1] - 2026-12-26
+
+### Fixed
+
+- `./scripts/maintenance.py release tag` copies the Git objects into the
+  temporary clone it checks instead of hard-linking them to the operator's
+  repository. With hard links, the documentation build in Docker could stop
+  with `loose object ... is corrupt` although the repository was sound.
+
+## [v0.14.0] - 2026-12-26
+
+### Added
+
 - Open WebUI can forward each signed-in person's Entra access token to the
-  production gateway instead of the shared key. LiteLLM then applies the models,
-  budget, and rate limits of the key mapped to the person's email or, without
-  one, of their team as set in LiteLLM. People with neither are refused, and
-  claims in the token grant nothing. Off until
+  production gateway instead of the shared key, and LiteLLM uses the
+  virtual key mapped to the person's email, with that key's models, budget, and
+  rate limits. People without a mapped key are refused. Off until
   `OPENWEBUI_LITELLM_API_CLIENT_ID` is set, and it needs a LiteLLM Enterprise
   licence (`LITELLM_LICENSE`). The gateway always checks the token's issuer and
   audience and refuses to start with malformed settings. The licence can be
   added last: until then tokens are refused and virtual keys keep working. This combines
   LiteLLM's Open WebUI for Organizations guide with its JWT to virtual key
-  mapping; the BerriAI Inference Stack has no Open WebUI. Teams and their members
-  are managed in LiteLLM rather than taken from Entra groups. See
+  mapping; the BerriAI Inference Stack has no Open WebUI. Access is per person
+  rather than by Entra group. See
   [Forward each person's Entra token](docs/open-webui.md#forward-each-persons-entra-token).
 - Programmers can sign in to the production gateway's own pages with Entra, once
   the `LITELLM_MICROSOFT_*` values are set. They see their keys and spend, and
@@ -101,27 +141,6 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
-- <span class="profile profile-openwebui">openwebui</span> LiteLLM is the only
-  place that decides [who may use which model](docs/open-webui.md#give-people-models).
-  Open WebUI's own model permissions no longer apply: after upgrading, everyone
-  sees every model the shared key allows, and every custom **Workspace** model.
-  Before upgrading, limit that key or set models on people's LiteLLM customer
-  records.
-- <span class="profile profile-lens">lens</span> ClickHouse 26.11 hides the
-  shell from itself at startup, which would fail the `lens-clickhouse` health
-  check and keep Lens from starting. The isolation stays on, with read-only
-  access to what the check needs (`lens/clickhouse/config.d/isolation.xml`).
-- Prometheus gets the master key as a Compose secret, so the plaintext file
-  `litellm/secrets/litellm-master-key` is no longer needed. `doctor` and `up`
-  warn while it exists: delete it after upgrading, unless you may roll back to an
-  older release, which needs it. After changing `LITELLM_MASTER_KEY`, recreate
-  `prometheus-secrets-init` and `prometheus` with `--force-recreate`.
-- The guides no longer name GPU models or assume a GPU size. How to choose one is
-  now in [GPU recommendations](docs/hardware-sizing.md#gpu-recommendations) and,
-  for BGE-M3, in [GPU sizing](docs/dev/bge-m3-on-host.md#gpu-sizing).
-- The deployment guides cover Linux hosts only: Docker Engine instead of Docker
-  Desktop, and `getent` for name checks. The profile combination results now
-  say that they come from a development workstation.
 - Production LiteLLM, and the `bge-m3-download` job, move from `v1.108.9` to
   the `v1.108.35` LTS patch release, still pinned by digest. From 1.108.32,
   exact response cache entries are kept per caller, and from 1.108.33 MCP OAuth

@@ -644,6 +644,8 @@ def openwebui_token_failures(services: Mapping[str, Any]) -> list[str]:
         failures.append("Open WebUI must request an access token for exactly the audience litellm-prod accepts")
     if ("system_oauth" in str(sent.get("OPENAI_API_CONFIGS") or "")) != bool(audience):
         failures.append("Open WebUI must forward Entra tokens (system_oauth) only while litellm-prod accepts them")
+    if audience and "per_user_models.py" not in str(webui.get("command") or ""):
+        failures.append("Open WebUI must run openwebui/per_user_models.py while it forwards Entra tokens")
     if audience and accepted.get("ENTRA_JWT_TENANT_ID") != sent.get("MICROSOFT_CLIENT_TENANT_ID"):
         failures.append("litellm-prod and Open WebUI must use the same Entra tenant")
     return failures

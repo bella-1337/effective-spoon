@@ -500,6 +500,9 @@ services:
         export OPENAI_API_KEY="$$key"
         export DATABASE_URL="postgresql://openwebui:$$(secret OPENWEBUI_DATABASE_PASSWORD)@$${DATABASE_URL#*@}"
         export TOOL_SERVER_CONNECTIONS="$${TOOL_SERVER_CONNECTIONS//@OPENWEBUI_LITELLM_API_KEY@/$$key}"
+        case "$$OPENAI_API_CONFIGS" in
+          *system_oauth*) python /opt/stack/per_user_models.py ;;
+        esac
         exec bash start.sh
     secrets:
       - OPENWEBUI_SECRET_KEY
@@ -629,6 +632,7 @@ services:
       SCARF_NO_ANALYTICS: "true"
     volumes:
       - openwebui-data:/app/backend/data
+      - ./openwebui/per_user_models.py:/opt/stack/per_user_models.py:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=${OPENWEBUI_TMP_SIZE:-1g}
     depends_on:
