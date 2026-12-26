@@ -253,7 +253,9 @@ def run_release_checks(repo: Path, commit: str) -> None:
     image = docs_image(repo)
     with tempfile.TemporaryDirectory(prefix="litellm-stack-release-") as scratch:
         clone = Path(scratch) / "repo"
-        git(repo, "clone", "--quiet", "--no-checkout", str(common_dir), str(clone))
+        # Copy the objects: with Git's default hard links to the operator's
+        # repository, Git in the docs container reported a sound commit as corrupt.
+        git(repo, "clone", "--quiet", "--no-hardlinks", "--no-checkout", str(common_dir), str(clone))
         git(clone, "checkout", "--quiet", "-B", DEFAULT_BRANCH, commit)
         run_step(["./scripts/ci/validate.sh"], clone, "Hermetic validation (scripts/ci/validate.sh)")
         # docs.sh builds "dev" from the committed HEAD and needs every release tag.

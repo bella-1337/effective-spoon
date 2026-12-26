@@ -269,6 +269,21 @@ class ReleaseFlowTests(unittest.TestCase):
                 self.assertEqual(status, "")
         self.assertFalse(steps[0][1].exists(), "the temporary clone is removed")
 
+    def test_checks_clone_shares_no_git_files_with_the_repository(self) -> None:
+        # Hard-linked objects failed the documentation build in Docker.
+        linked = []
+
+        def record(command: list[str], cwd: Path, name: str) -> None:
+            files = [path for path in (cwd / ".git" / "objects").rglob("*") if path.is_file()]
+            self.assertTrue(files)
+            linked.extend(path for path in files if path.stat().st_nlink > 1)
+
+        with mock.patch.object(release, "docs_image", return_value="docs@sha256:" + "0" * 64), \
+                mock.patch.object(release, "run_step", side_effect=record):
+            release.run_release_checks(self.repo, git(self.repo, "rev-parse", "HEAD"))
+
+        self.assertEqual(linked, [])
+
     def test_prepare_refuses_unsafe_starts(self) -> None:
         (self.repo / "notes.txt").write_text("draft\n", encoding="utf-8")
         code, output = self.run_release("prepare", "--bump", "patch")
