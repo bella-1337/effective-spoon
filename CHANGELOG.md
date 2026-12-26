@@ -33,7 +33,10 @@ All notable changes to this stack are recorded here. The format follows
   production gateway instead of the shared key. LiteLLM then applies the models,
   budget, and rate limits of the key mapped to the person's email or, without
   one, of their team as set in LiteLLM. People with neither are refused, and
-  claims in the token grant nothing. Off until
+  claims in the token grant nothing, including LiteLLM's default administrator
+  scope. New people start without models. Because Open WebUI shares one model
+  list between all users, `openwebui/per_user_models.py` corrects it at start-up
+  and stops the container if a new image no longer matches. Off until
   `OPENWEBUI_LITELLM_API_CLIENT_ID` is set, and it needs a LiteLLM Enterprise
   licence (`LITELLM_LICENSE`). The gateway always checks the token's issuer and
   audience and refuses to start with malformed settings. The licence can be

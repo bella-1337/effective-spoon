@@ -36,9 +36,10 @@ role `internal_user_viewer`, with the default budget of 50 USD per 30 days.
 - **`lite login` is blocked** because it gives anyone who signs in a credential
   without an administrator. LiteLLM has no switch for it, so Traefik answers
   HTTP 403 on `/sso/cli`.
-- **The built-in Chat works without a key.** A signed-in person can use it with
-  every gateway model, within their own budget. To limit it, set the `models`
-  of their LiteLLM user.
+- **The built-in Chat works without a key,** with the models set on the person's
+  LiteLLM user. New people start with none (`no-default-models`). A person whose
+  user was created earlier with an empty list can use every gateway model there:
+  set their models under **Internal Users**. It applies from their next sign-in.
 
 The behaviour described here was checked in the source of LiteLLM v1.108.9, an
 earlier patch of the LTS line in `docker-compose.yml`, and in Microsoft Learn's
@@ -224,7 +225,7 @@ for local testing only; see [Getting started](getting-started.md).
 
 | Entra change | LiteLLM result |
 | --- | --- |
-| User assigned to the application | User created with the default role, `internal_user_viewer` while sign-in is on, and `max_budget` 50 USD per 30 days |
+| User assigned to the application | User created with the default role, `internal_user_viewer` and no models while sign-in is on, and `max_budget` 50 USD per 30 days |
 | Group assigned | Team created; team ID is the group's SCIM `id` or `externalId`, team name its display name; `default_team_params`: `max_budget` 500 USD per 30 days, 6,000 requests per minute |
 | Member added to or removed from a group | Added to or removed from the team |
 | Group deleted | Team deleted, and removed from its members' team lists |

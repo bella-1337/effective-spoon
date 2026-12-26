@@ -24,6 +24,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import re
+import secrets
 import socket
 import sys
 from pathlib import Path
@@ -419,6 +420,10 @@ def with_entra_jwt(config: dict[str, Any], environ: MutableMapping[str, str]) ->
         # or scopes may be set here: it would let the token grant access.
         "fallback_to_db_teams": True,
         "enforce_team_based_model_access": True,
+        # LiteLLM makes any token with this value in its "scope" claim a proxy
+        # administrator, and the setting cannot be switched off. A value no
+        # token can carry replaces the public default, litellm_proxy_admin.
+        "admin_jwt_scope": secrets.token_urlsafe(32),
         # Adds people on first use, so administrators can put them in a team.
         "user_id_upsert": True,
     }
@@ -447,11 +452,15 @@ SSO_EMAIL_ATTRIBUTES = ("userPrincipalName", "mail")
 
 
 def _restrict_new_users(config: dict[str, Any]) -> None:
-    """People from Entra may see their own keys and spend; only administrators create keys."""
+    """People from Entra start without models or the right to create keys."""
     settings = config.setdefault("litellm_settings", {})
     # This role reads its own keys and spend and may use its keys, no more.
+    # LiteLLM reads an empty model list as every model, which its own Chat page
+    # would offer to anyone who signs in. Team models are not affected.
     settings["default_internal_user_params"] = {
-        **(settings.get("default_internal_user_params") or {}), "user_role": "internal_user_viewer",
+        **(settings.get("default_internal_user_params") or {}),
+        "user_role": "internal_user_viewer",
+        "models": ["no-default-models"],
     }
     # Holds for people whose role an administrator or an Entra app role raised.
     settings["key_generation_settings"] = {

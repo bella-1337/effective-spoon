@@ -444,9 +444,16 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         # Nothing in the token may grant access.
         self.assertEqual({name for name in jwt_settings if name.endswith("_jwt_field")},
                          {"user_id_jwt_field", "user_email_jwt_field"})
+        # LiteLLM's default would make a token claiming it a proxy administrator.
+        second: dict[str, Any] = {}
+        self.module.with_entra_jwt(second, dict(self.ENTRA))
+        admin_scope = jwt_settings["admin_jwt_scope"]
+        self.assertGreaterEqual(len(admin_scope), 40)
+        self.assertNotEqual(admin_scope, second["general_settings"]["litellm_jwtauth"]["admin_jwt_scope"])
         defaults = config["litellm_settings"]
         self.assertEqual(defaults["default_team_params"]["models"], ["no-default-models"])
-        self.assertEqual(defaults["default_internal_user_params"]["user_role"], "internal_user_viewer")
+        self.assertEqual(defaults["default_internal_user_params"],
+                         {"user_role": "internal_user_viewer", "models": ["no-default-models"]})
         self.assertEqual(defaults["key_generation_settings"]["personal_key_generation"],
                          {"allowed_user_roles": ["proxy_admin"]})
         # The header would replace the token's user, and with it the budget.
@@ -490,7 +497,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         environ = dict(self.SSO)
         self.assertTrue(self.module.with_entra_sso(config, environ))
         settings = config["litellm_settings"]
-        self.assertEqual(settings["default_internal_user_params"], {"user_role": "internal_user_viewer", "max_budget": 50})
+        self.assertEqual(settings["default_internal_user_params"], {"user_role": "internal_user_viewer", "models": ["no-default-models"], "max_budget": 50})
         self.assertEqual(settings["key_generation_settings"]["personal_key_generation"]["allowed_user_roles"], ["proxy_admin"])
         self.assertEqual(settings["key_generation_settings"]["team_key_generation"]["allowed_team_member_roles"], [])
         self.assertEqual(environ["MICROSOFT_USER_EMAIL_ATTRIBUTE"], "userPrincipalName")

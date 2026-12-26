@@ -358,12 +358,10 @@ assigned to the API registration. `litellm-prod` needs outbound HTTPS to
 To go back, empty `OPENWEBUI_LITELLM_API_CLIENT_ID`, recreate both services,
 and set the connection back to **Bearer** with the shared key.
 
-Checked with LiteLLM `v1.108.35`, its database, and tokens from a mock Entra, by
-calling LiteLLM's token authorization directly: team access, own keys, removal
-from a team, and refusal of people without either, of group and role claims,
-and of the wrong audience. Sign-in and forwarding were checked with Open WebUI
-`v0.13.5`. A chat through a licensed gateway and a real Entra tenant has not
-been tested.
+Checked with a licensed LiteLLM `v1.108.35`, Open WebUI `v0.14.3`, a local model,
+and a mock Entra: sign-in, chat, team access, own keys, blocking and removal,
+token refresh, spend per person and team, and refusal of forged group, role, and
+administrator claims. A real Entra tenant has not been tested.
 
 ### Give people models
 
@@ -403,17 +401,29 @@ python3 -c 'import json, sys; print(json.dumps({"jwt_claim_name": "email", "jwt_
 curl --fail -sS "$GW/jwt/key/mapping/new" -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' -d @-
 ```
 
-- **Change someone's models** by editing their key under **Virtual Keys**.
+- **Change someone's models** in two places in the Admin UI: on their key under
+  **Virtual Keys**, and on the person under **Internal Users**. Both must allow a
+  model. A change on the person takes up to about a minute.
 - **The email must match the token exactly, capitals included.** Otherwise the
   mapping is ignored and the person's team applies.
 - **Someone who already has a LiteLLM user:** `/user/new` refuses a second user
-  with the same email. Create a key for the existing user in the LiteLLM Admin
-  UI, then send only the last request with `jwt_claim_name`,
-  `jwt_claim_value`, and that `key`.
+  with the same email. Set the models on the existing user and create a key for
+  them in the LiteLLM Admin UI, then send only the last request with
+  `jwt_claim_name`, `jwt_claim_value`, and that `key`.
+- **People start without models of their own** (`no-default-models`), so that
+  LiteLLM's built-in Chat page gives nothing away. Team models work regardless.
 
 **Remove access** by removing the person from their team, and blocking their own
 key if they have one. Do not delete only the key mapping: their team would then
-apply. Also remove their assignment in Entra when they leave.
+apply. Both take effect on the next chat. Also remove their assignment in Entra
+when they leave.
+
+**A fix at start-up.** Open WebUI keeps one model list for everybody. When people
+have different models, a chat could fail with "Model not found" after someone
+else loaded their list. While tokens are forwarded, `openwebui/per_user_models.py`
+corrects three lines before Open WebUI starts. If an Open WebUI upgrade changes
+those lines, the container stops and its log says `per-user model list`: update
+the script for the new version, or go back to the previous image.
 
 **Without a licence** Open WebUI uses the shared key, and everyone sees every
 model that key allows. To limit one person, set the models on their LiteLLM
@@ -776,6 +786,7 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | Entra sign-in works but no account is created | `OPENWEBUI_OAUTH_SIGNUP` is `false`, and no account with that email exists |
 | A person gets HTTP 403 after signing in | Role management is on and their app roles match neither `OPENWEBUI_OAUTH_ALLOWED_ROLES` nor `OPENWEBUI_OAUTH_ADMIN_ROLES` |
 | No models in Open WebUI | `litellm-prod` is unhealthy, or the key has no models: check `GET /key/info` for `OPENWEBUI_LITELLM_API_KEY`. With token forwarding, the person is in no LiteLLM team and has no key: see [Give people models](#give-people-models) |
+| Open WebUI restarts, and its log says `per-user model list: ... does not match` | The image changed the lines that `openwebui/per_user_models.py` corrects: see [Give people models](#give-people-models) |
 | A person sees only some of their models | They are in several LiteLLM teams, and only the first one is listed: see [Give people models](#give-people-models) |
 | Spend shows no `end_user` | `litellm-prod` still runs a config without `user_header_mappings`: recreate it |
 | A user cannot chat after signing up | Their account is `pending`: approve it under **Admin Panel → Users** |
