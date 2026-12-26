@@ -30,16 +30,17 @@ All notable changes to this stack are recorded here. The format follows
   optional `bge-m3` and `agents` development profiles still use environment
   variables.
 - Open WebUI can forward each signed-in person's Entra access token to the
-  production gateway instead of the shared key, and LiteLLM uses the
-  virtual key mapped to the person's email, with that key's models, budget, and
-  rate limits. People without a mapped key are refused. Off until
+  production gateway instead of the shared key. LiteLLM then applies the models,
+  budget, and rate limits of the key mapped to the person's email or, without
+  one, of their team as set in LiteLLM. People with neither are refused, and
+  claims in the token grant nothing. Off until
   `OPENWEBUI_LITELLM_API_CLIENT_ID` is set, and it needs a LiteLLM Enterprise
   licence (`LITELLM_LICENSE`). The gateway always checks the token's issuer and
   audience and refuses to start with malformed settings. The licence can be
   added last: until then tokens are refused and virtual keys keep working. This combines
   LiteLLM's Open WebUI for Organizations guide with its JWT to virtual key
-  mapping; the BerriAI Inference Stack has no Open WebUI. Access is per person
-  rather than by Entra group. See
+  mapping; the BerriAI Inference Stack has no Open WebUI. Teams and their members
+  are managed in LiteLLM rather than taken from Entra groups. See
   [Forward each person's Entra token](docs/open-webui.md#forward-each-persons-entra-token).
 - Programmers can sign in to the production gateway's own pages with Entra, once
   the `LITELLM_MICROSOFT_*` values are set. They see their keys and spend, and
@@ -89,6 +90,12 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- <span class="profile profile-openwebui">openwebui</span> LiteLLM is the only
+  place that decides [who may use which model](docs/open-webui.md#give-people-models).
+  Open WebUI's own model permissions no longer apply: after upgrading, everyone
+  sees every model the shared key allows, and every custom **Workspace** model.
+  Before upgrading, limit that key or set models on people's LiteLLM customer
+  records.
 - <span class="profile profile-lens">lens</span> ClickHouse 26.11 hides the
   shell from itself at startup, which would fail the `lens-clickhouse` health
   check and keep Lens from starting. The isolation stays on, with read-only
