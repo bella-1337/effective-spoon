@@ -60,7 +60,7 @@ GROUPS: tuple[Group, ...] = (
     Group("security", "Scan running images, generate SBOMs, and schedule both."),
     Group("xberg", "Manage Xberg's outbound policy and deny lists."),
     Group("check", "Check one integration or readiness area end to end."),
-    Group("generate", "Write generated files: dashboards, CA bundles, and image registers."),
+    Group("generate", "Write generated files: dashboards, CA bundles, image registers, and guide data."),
 )
 
 COMMANDS: tuple[Command, ...] = (
@@ -259,6 +259,12 @@ COMMANDS: tuple[Command, ...] = (
         "generate image-registers",
         "sync_image_registers",
         "Update image tags in the licence register and version table from the pins.",
+        "[--check]",
+    ),
+    Command(
+        "generate visual-guides",
+        "visual_guides",
+        "Update the inference map's service list and check the visual guides' sources.",
         "[--check]",
     ),
     Command(

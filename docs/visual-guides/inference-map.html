@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiteLLM stack: inference paths</title>
+<link rel="stylesheet" href="assets/map.css">
+</head>
+<body>
+<header><a id="back" href="./">← Visual guides</a><h1>LiteLLM stack: inference paths</h1><div class="tabs" role="tablist"><button role="tab" data-v="paths">Paths</button><button role="tab" data-v="services">Services by profile</button><button role="tab" data-v="nooks">Nooks</button></div><div class="sp"></div><button id="theme">Dark</button></header>
+<div id="prof"></div>
+<main><section id="paths" class="view"><nav id="list" aria-label="Paths"></nav><div id="stage"><div id="top"></div><div id="map" tabindex="0" aria-label="Service map"></div><div id="bar"><div id="now"><div class="btns"><button id="prev" aria-label="Previous step">←</button><button id="play">Play</button><button id="next" aria-label="Next step">→</button><button id="voice" aria-pressed="true">Voice: on</button><select id="rate" aria-label="Voice speed"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div id="hop" aria-live="polite"></div></div><div id="strip"></div><div class="key"><span><i style="color:var(--orange)"></i>Request</span><span><i style="color:var(--teal)"></i>Reply</span><span><i style="color:var(--cobalt)"></i>Background</span><span><i style="color:var(--ember)"></i>Refused or failed</span><span>Dashed box marked off: not running. Faded: not on this path</span></div></div></div></section>
+<section id="services" class="view page"></section><section id="nooks" class="view page"></section><aside id="drawer" hidden></aside></main>
+<script src="assets/narration.js"></script>
+<script src="assets/map-services.js"></script>
+<script src="assets/map-paths.js"></script>
+<script src="assets/map-notes.js"></script>
+<script src="assets/map.js"></script>
+</body>
+</html>

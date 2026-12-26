@@ -1,0 +1,13 @@
+/* The user guides: prod-user-guide.html and dev-user-guide.html. */
+:root{--bg:#f6f5f0;--panel:#fffefa;--ink:#23221f;--mute:#65625a;--line:#cfcabc;--fill:#fffefa;--shade:#e6e2d6;--orange:#c94a10;--cobalt:#2563eb;--ember:#d32f2f;--teal:#0b7d73;--sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+[data-theme=dark]{--bg:#111317;--panel:#1a1d23;--ink:#ecebe6;--mute:#a5a39b;--line:#4a4f5a;--fill:#23272f;--shade:#2e333d;--orange:#ff8a4c;--cobalt:#7aa5ff;--ember:#ff7070;--teal:#3cc9bb}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{background:var(--bg);color:var(--ink);font:17px/1.5 var(--sans)}main{max-width:1080px;margin:0 auto;padding:18px 24px 32px}
+header{display:flex;gap:12px;align-items:start}header>div{flex:1}h1{font-size:26px;line-height:1.2;margin:0}header p{margin:4px 0 0;color:var(--mute);max-width:86ch}
+button{font:15px var(--sans);color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:42px}button:hover{border-color:var(--ink)}:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+#back{color:var(--mute);font-size:14px;display:inline-block;margin-bottom:6px}
+#choice{border:0;padding:0;margin:12px 0 4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}#choice legend{float:left;margin-right:8px;color:var(--mute)}
+#pic svg{display:block;width:100%;height:auto;max-height:56vh}#pic .keep{opacity:.62}#voice[aria-pressed]{background:none;color:var(--ink);border-style:dashed;border-color:var(--mute)}#pic [data-part]{transition:opacity .35s}#pic .dim{opacity:.3}#pic text{font-family:var(--sans);fill:var(--ink)}
+#cap{min-height:112px;max-width:66ch;margin-top:8px}#cap h2{font-size:21px;margin:0 0 2px}#cap p{margin:0}.on{text-decoration:underline;text-decoration-color:var(--orange);text-decoration-thickness:2px;text-underline-offset:4px}
+nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}#dots{display:flex;gap:6px;margin:0 6px}#dots button{min-width:38px;padding:6px}
+details{margin-top:22px;color:var(--mute);font-size:14px}details li{overflow-wrap:anywhere}
+@media(max-width:640px){main{padding:16px 14px 28px}h1{font-size:20px}header p{font-size:15px;line-height:1.35}#choice{gap:6px}#choice button{padding:6px 10px;font-size:14px}#choice legend{width:100%;margin:0}#pic{overflow-x:auto}#pic svg{min-width:620px}#cap{min-height:150px}}

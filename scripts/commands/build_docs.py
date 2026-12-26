@@ -128,6 +128,7 @@ MAX_RELEASES = 999
 RELEASES_ENV = "DOCS_RELEASES"
 # Reader versions of pages, at the same relative path as the page.
 HUMAN_DIR = PurePosixPath("docs-site") / "human"
+VISUAL_GUIDES_DIR = PurePosixPath("docs") / "visual-guides"
 # Each page's own Markdown is published at llm/<page URL>index.md.txt; .txt
 # because Zensical turns every .md file into a page.
 LLM_DIR = "llm"
@@ -623,6 +624,9 @@ def is_staged(path: PurePosixPath) -> bool:
         return (len(parts) == 2 and path.suffix == ".mmd") or (
             parts[1:2] == ("assets",) and path.name in {"mermaid.min.js", "mermaid-LICENSE.txt"}
         )
+    if path.parent in {VISUAL_GUIDES_DIR, VISUAL_GUIDES_DIR / "assets"}:
+        # Standalone pages with their scripts and styles, published unchanged.
+        return path.suffix in {".html", ".js", ".css"}
     return parts[0] == "docs" and path.suffix in {".png", ".svg", ".mp4"}
 
 

@@ -35,9 +35,11 @@ http:
         referrerPolicy: strict-origin-when-cross-origin
 
     # Runaway-client guards, sized for an internal deployment of about 200
-    # users. The source is the TCP peer, and Traefik ignores client-supplied
-    # X-Forwarded-For, so everyone behind one VPN, NAT, or corporate load
-    # balancer (and every client on Docker Desktop) shares these budgets.
+    # users. The rate limit counts per TCP peer, and Traefik ignores
+    # client-supplied X-Forwarded-For, so everyone behind one VPN, NAT, or
+    # corporate load balancer (and every client on Docker Desktop) shares its
+    # budget. The in-flight limit sets no sourceCriterion, so Traefik counts it
+    # per request host: all clients of one hostname share it.
     # Normal use, including dashboards and parallel coding agents, stays far
     # below them.
     edge-rate-limit:
@@ -51,7 +53,7 @@ http:
 
     # The production gateway takes the LiteLLM user and customer of a request
     # from Open WebUI's user headers (user_header_mappings in
-    # litellm/config.prod.yaml). An empty value removes the header, so no
+    # litellm/config.base.yaml). An empty value removes the header, so no
     # client outside the Compose networks can claim another user's identity;
     # Open WebUI reaches litellm-prod directly, not through Traefik.
     edge-strip-identity-headers:

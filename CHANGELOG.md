@@ -10,6 +10,22 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- [Visual guides](docs/visual-guides/README.md): interactive pages on the
+  documentation site. One short guide is for people who use the production
+  gateway, one for people who use the development gateway, and a map shows every
+  request path. [Maintain the visual guides](docs/visual-guides/maintaining.md)
+  says what to update when a feature changes, and
+  `./scripts/maintenance.py generate visual-guides` keeps the map's service list
+  and the guides' sources in step with the repository.
+
+### Changed
+
+- [Edge and abuse protection](docs/edge-and-abuse-protection.md) now says that
+  the 1,024 in-flight limit applies per public hostname, shared by all its
+  clients, not per client. The limit itself is unchanged.
+
 ## [v0.15.0] - 2026-12-26
 
 ### Security
