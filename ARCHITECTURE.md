@@ -232,6 +232,7 @@ blackbox `/health` probes.
 | `prometheus-data` | Prometheus | Metrics time series |
 | `prometheus-secrets` | Prometheus | Non-root-readable copy of the LiteLLM metrics credential |
 | `loki-data` | Loki | Project-scoped Docker log history and request spans (`job="traces"`) |
+| <span class="profile profile-lens">lens</span> `lens-secrets` | Lens (optional) | Copies of the credentials Lens needs, written by `lens-preflight` |
 | <span class="profile profile-lens">lens</span> `lens-clickhouse-data` | Lens ClickHouse (optional) | Lens agent traces, investigations, findings, datasets, sessions, recorded gateway costs, and Keeper coordination state |
 | <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> `openwebui-data` | Open WebUI (optional) | Uploaded files, their Chroma vector index, and the bundled embedding and speech models; accounts and chats are in the `openwebui` database in `pg-data` |
 
@@ -340,15 +341,17 @@ it or collect every Docker project.
 
 Runtime secrets are intentionally ignored by Git:
 
-- `.env`;
+- `.env`, or the encrypted `secrets.enc.env`; and
 - the certificate and private-key paths configured by `TRAEFIK_TLS_CERT_FILE`
-  and `TRAEFIK_TLS_KEY_FILE`;
-- `litellm/secrets/litellm-master-key`.
+  and `TRAEFIK_TLS_KEY_FILE`.
 
 The on-prem certificate delivery process owns the host-side TLS files. Keep the
 hostnames in the delivered certificate, `.env`, DNS, and local name resolution
-consistent. `mkcert` is only a local-development fallback. The Prometheus
-credential file must contain only `LITELLM_MASTER_KEY`.
+consistent. `mkcert` is only a local-development fallback.
+
+Services receive credentials as Compose secrets, mounted as files rather than
+set in their environment; see
+[Secret files](docs/environment-variables.md#secret-files).
 
 ## Operational Checks
 

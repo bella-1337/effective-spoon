@@ -247,8 +247,8 @@ pii-assist (vLLM gemma4)`. Without `PII_ASSIST_API_BASE` the guardrail does
 nothing and Presidio runs alone, in English. With it, the gateways refuse to
 start unless `PII_ASSIST_API_KEY` is 32-512 URL-safe characters. The key is
 read from the environment and not written into the runtime config. The
-gateways reach the Docker host through `host.docker.internal` (built into
-Docker Desktop, added by `extra_hosts` on Linux). For an `https` base, the
+gateways reach the Docker host through `host.docker.internal`, which Compose
+adds with `extra_hosts`. For an `https` base, the
 server's certificate must be trusted by the gateways: issued by a public CA,
 or by a CA in `GPU_HOST_CA_BUNDLE`, which the gateways use as `SSL_CERT_FILE`
 only while it holds certificates.

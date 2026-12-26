@@ -31,7 +31,7 @@ flowchart TD
   LN ==> CH
   LN -->|"analysis (optional)"| LL
   LL --> PROV
-  PF -.->|"must succeed first"| LN
+  PF -.->|"must succeed first · copies the secrets"| LN
 
   classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0
   classDef cloud fill:#78350f,stroke:#fbbf24,color:#e2e8f0

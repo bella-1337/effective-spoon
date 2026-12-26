@@ -27,6 +27,7 @@ from maintenance_common import (
     compose_capture,
     container_http_request,
     container_environment,
+    container_secret,
     env_or_dotenv,
     verification_chat_model,
     fail,
@@ -328,8 +329,7 @@ WHERE vector_store_id = 'sme-knowledge'
         service = service or ("litellm-dev" if self.dev_running else "litellm-prod" if self.prod_running else "")
         if not service:
             return None
-        result = compose(["exec", "-T", service, "printenv", "LITELLM_MASTER_KEY"], capture_output=True, check=False)
-        return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else None
+        return container_secret(service, "LITELLM_MASTER_KEY") or None
 
     def auth_headers(self, service: str | None = None) -> dict[str, str] | None:
         key = self.master_key(service)
@@ -338,9 +338,7 @@ WHERE vector_store_id = 'sme-knowledge'
     def grafana_admin_password(self) -> str | None:
         if not service_is_running("grafana"):
             return None
-        result = compose(["exec", "-T", "grafana", "printenv", "GF_SECURITY_ADMIN_PASSWORD"],
-                         capture_output=True, check=False)
-        return result.stdout.strip() if result.returncode == 0 else None
+        return container_secret("grafana", "GRAFANA_ADMIN_PASSWORD") or None
 
     @staticmethod
     def basic_headers(password: str) -> dict[str, str]:
@@ -394,7 +392,7 @@ WHERE vector_store_id = 'sme-knowledge'
         bad = False
         shared = ["traefik", "postgres", "presidio-analyzer", "presidio-anonymizer", "searxng", "xberg",
                   *CORE_OBSERVABILITY_SERVICES]
-        jobs = ["postgres-init", "pgvector-migrate", "prometheus-secrets-init", "grafana-db-init", "lens-preflight"]
+        jobs = ["postgres-init", "pgvector-migrate", "pgvector-secrets-init", "prometheus-secrets-init", "grafana-db-init", "lens-preflight"]
         if states.get("lens") == "running":
             shared += ["lens-clickhouse", "lens"]
         for service in shared:

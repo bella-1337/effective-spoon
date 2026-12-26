@@ -4,6 +4,8 @@
 !.env.example
 !.env.*.example
 .envrc
+# SOPS-encrypted credentials of this host (maintenance.py secrets)
+/secrets.enc.env
 
 # Locally generated TLS material
 traefik/certs/*

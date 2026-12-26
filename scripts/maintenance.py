@@ -35,6 +35,7 @@ from maintenance_common import (
     runtime_dir,
     service_is_running,
     stack_env_exports,
+    unset_secret_variables,
 )
 from maintenance_contracts import (
     load_compose_config,
@@ -178,15 +179,18 @@ def doctor() -> None:
             + "); run ./scripts/maintenance.py migrate-layout to move it into var/"
         )
     prometheus_key = SCRIPTS_DIR.parent / "litellm" / "secrets" / "litellm-master-key"
-    if not prometheus_key.is_file() or prometheus_key.is_symlink():
-        fail("litellm/secrets/litellm-master-key is missing or unsafe")
-    if prometheus_key.stat().st_mode & 0o077:
-        fail("litellm/secrets/litellm-master-key must not be accessible to group or other users")
-    LOG.info("PASS: Prometheus credential source exists with private permissions")
+    if prometheus_key.is_file():
+        LOG.warning(
+            "WARNING: litellm/secrets/litellm-master-key is a plaintext copy of the master key that this release "
+            "no longer reads; delete it unless you may roll back to an older release"
+        )
     env_file = ROOT / ".env"
     if not env_file_is_present(env_file):
         fail(f"environment file is missing: {env_file}; copy .env.example to .env and set its values")
     config = load_compose_config(env_file)
+    unset = unset_secret_variables(config)
+    if unset:
+        fail("add these lines from the .env examples, empty if unused: " + ", ".join(f"{name}=" for name in unset))
     failures = [
         *validate_compose_contracts(config),
         *validate_repository_contracts(),

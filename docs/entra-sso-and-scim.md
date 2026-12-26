@@ -283,7 +283,7 @@ models and limits. They count against a team only if the key belongs to one.
 
 | Symptom | Check |
 | --- | --- |
-| Sign-in says SSO needs Enterprise for more than five users | `LITELLM_LICENSE` is unset or invalid in `litellm-prod` (`docker compose exec litellm-prod printenv LITELLM_LICENSE`) |
+| Sign-in says SSO needs Enterprise for more than five users | `LITELLM_LICENSE` is unset or invalid in `litellm-prod` (`docker compose exec litellm-prod test -s /run/secrets/LITELLM_LICENSE && echo set`) |
 | `litellm-prod` does not start after the change | Its log names the setting that is missing or malformed |
 | `lite login` answers `Forbidden` | Intended: administrators issue keys |
 | Sign-in creates a second user for someone | Their old user's `user_email` differs from the email on `/sso/debug/login`; fix the email and remove the duplicate |

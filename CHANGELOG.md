@@ -12,6 +12,23 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Added
 
+- [Encrypted secrets](docs/encrypted-secrets.md): `./scripts/maintenance.py
+  secrets` keeps the stack's credentials in `secrets.enc.env`, encrypted with
+  SOPS and an age or AWS KMS key, and decrypts them in memory for Compose.
+  Optional; without the file nothing changes. The BerriAI Inference Stack
+  (v0.4.2) keeps secrets in a generated `.env`. SOPS was chosen over Keyorix
+  (v0.97.0), which is before 1.0, has no declared support period, and would add
+  a server that must run before the stack.
+- Services in production and development, including Lens and Open WebUI, read
+  their credentials from [mounted files](docs/environment-variables.md#secret-files)
+  instead of environment variables, so `docker inspect` and services that read
+  the Docker API no longer see them, and `doctor` checks this. It follows
+  Docker's Compose secrets documentation and OWASP's Secrets Management Cheat
+  Sheet. After changing one of these credentials, recreate its services with
+  `--force-recreate`. Before upgrading, run `doctor`: it names credential lines
+  missing from `.env` or `.env.optional`, which must exist even if empty. The
+  optional `bge-m3` and `agents` development profiles still use environment
+  variables.
 - Open WebUI can forward each signed-in person's Entra access token to the
   production gateway instead of the shared key, and LiteLLM uses the
   virtual key mapped to the person's email, with that key's models, budget, and
@@ -72,6 +89,21 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- <span class="profile profile-lens">lens</span> ClickHouse 26.11 hides the
+  shell from itself at startup, which would fail the `lens-clickhouse` health
+  check and keep Lens from starting. The isolation stays on, with read-only
+  access to what the check needs (`lens/clickhouse/config.d/isolation.xml`).
+- Prometheus gets the master key as a Compose secret, so the plaintext file
+  `litellm/secrets/litellm-master-key` is no longer needed. `doctor` and `up`
+  warn while it exists: delete it after upgrading, unless you may roll back to an
+  older release, which needs it. After changing `LITELLM_MASTER_KEY`, recreate
+  `prometheus-secrets-init` and `prometheus` with `--force-recreate`.
+- The guides no longer name GPU models or assume a GPU size. How to choose one is
+  now in [GPU recommendations](docs/hardware-sizing.md#gpu-recommendations) and,
+  for BGE-M3, in [GPU sizing](docs/dev/bge-m3-on-host.md#gpu-sizing).
+- The deployment guides cover Linux hosts only: Docker Engine instead of Docker
+  Desktop, and `getent` for name checks. The profile combination results now
+  say that they come from a development workstation.
 - Production LiteLLM, and the `bge-m3-download` job, move from `v1.108.9` to
   the `v1.108.35` LTS patch release, still pinned by digest. From 1.108.32,
   exact response cache entries are kept per caller, and from 1.108.33 MCP OAuth

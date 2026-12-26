@@ -140,7 +140,8 @@ Grafana values are required in `.env`: Grafana is part of the default stack.
 Preflight checks refuse to start an optional profile while a required value is
 empty.
 `GRAFANA_DATABASE_USER` has a fixed compatibility default. Recreate every
-consumer after a rotation. For production, inject values from a secrets manager
+consumer after a rotation. [Encrypted secrets](encrypted-secrets.md) keeps these
+values out of `.env`. For production, use it or inject values from a secrets manager
 rather than persisting them in developer-managed environment files. Write that
 output to `.env` and `.env.optional` as private regular files, for example
 `install -m 600 /run/secrets/litellm.env .env`. Do not symlink them: the
@@ -431,6 +432,44 @@ override reviewed values.
 - If a secret was committed, rotate it immediately and remove it from history
   using the organization's incident process; deleting the current line is not
   sufficient.
+
+### Secret files
+
+Services read their credentials from files in `/run/secrets`, not from
+environment variables. `docker inspect`, and any service that reads the Docker
+API, shows a container's environment but not these files. You still set the
+values in `.env`, `.env.optional`, [`secrets.enc.env`](encrypted-secrets.md), or
+the shell; Compose copies each one into the containers that need it.
+`./scripts/maintenance.py doctor` fails when a service holds a credential in its
+environment again.
+
+| Service | How it reads the files |
+| --- | --- |
+| `litellm-prod` | The launcher (`prepare_runtime_config.py`) loads each file into the variable of the same name and adds the password to the database URL |
+| `postgres`, `postgres-exporter`, `lens-clickhouse` | Their images' own `_FILE` settings |
+| `grafana` | Grafana's `__FILE` settings; `grafana/start.sh` loads the database password and the Teams URL |
+| `postgres-init`, `grafana-db-init`, `openwebui-db-init`, `litellm-demo-data-prod`, `searxng`, `openwebui`, `lens-preflight`, `openwebui-preflight` | A start command that reads the files |
+| `prometheus`, `lens` | A volume (`prometheus-secrets`, `lens-secrets`), because Compose cannot copy secrets into a read-only container. `prometheus-secrets-init` and `lens-preflight` fill them |
+
+Keep these limits in mind:
+
+- **Changed values need a recreate.** Compose does not notice a new secret
+  value, so a plain `up` keeps the old one. Name every service that uses it. For
+  example, after changing `LITELLM_MASTER_KEY`:
+
+    ```sh
+    ./scripts/maintenance.py up --profile prod -d --force-recreate \
+      litellm-prod prometheus-secrets-init prometheus
+    ```
+
+    For a Lens credential, include `lens-preflight` as well as `lens`.
+
+- **Every line must exist.** Compose refuses to create a container when a
+  variable is missing. Leave an unused credential empty (`LITELLM_LICENSE=`), as
+  in the `.example` files. After an upgrade, `doctor` names the missing lines.
+- **Docker access still gives access.** Anyone who can run `docker exec` or read
+  Docker's data directory (`/var/lib/docker`) can read the files. Some programs,
+  including LiteLLM, also hold the values in their own process environment.
 
 ### Values intentionally kept out of environment files
 

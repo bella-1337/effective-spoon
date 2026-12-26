@@ -24,10 +24,11 @@ Validate these figures with a load test before purchasing.
 | Host | Runs | CPU | RAM | Disk | GPU |
 | --- | --- | --- | --- | --- | --- |
 | **Prod** | Shared services, `prod`, all optional profiles | 24 cores / 48 threads (16 / 32 minimum) | 128 GB (78 GB minimum) | 2 × 2 TB NVMe, RAID 1 | None |
-| **Remote GPU** | [`gpu-host/`](../gpu-host/README.md): the Strands Decider v2 E4B for both environments | 16 cores | 64 GB | 200 GB NVMe | 1 × 48 GB (L40S, RTX 6000 Ada, or A6000); Strands recommends 40 GB for E4B |
+| **Remote GPU** | [`gpu-host/`](../gpu-host/README.md): the Strands Decider v2 E4B for both environments | 16 cores | 64 GB | 200 GB NVMe | One NVIDIA GPU; see [GPU recommendations](#gpu-recommendations) |
 
-Cloud equivalents: prod `m7i.8xlarge` (32 vCPU, 128 GB) and `g6e.4xlarge` (one 48 GB L40S, 16 vCPU, 128 GB) for the
-GPU host.
+Cloud equivalents: prod `m7i.8xlarge` (32 vCPU, 128 GB). For the GPU host, choose
+an instance with one GPU that meets the
+[GPU recommendations](#gpu-recommendations).
 
 ## Prod host budget
 
@@ -95,12 +96,12 @@ The full list of which service uses which tier is in the
 
 ## Remote GPU host
 
-One 48 GB GPU serves the Strands Decider v2 E4B through the separate
+One NVIDIA GPU serves the Strands Decider v2 E4B through the separate
 [`gpu-host/`](../gpu-host/README.md) Compose project:
 
-| Model | Engine | Endpoint | GPU memory |
-| --- | --- | --- | --- |
-| Strands Decider v2 E4B | `strands-decider serve` in an image built on the host | HTTPS on 8443, for every gateway | The whole card; Strands recommends 40 GB |
+| Model | Engine | Endpoint |
+| --- | --- | --- |
+| Strands Decider v2 E4B | `strands-decider serve` in an image built on the host | HTTPS on 8443, for every gateway |
 
 One Nginx proxy terminates TLS with a certificate from the host's dedicated
 mkcert CA and checks the bearer key, which the Decider server itself does not;
@@ -117,5 +118,26 @@ the LiteLLM hosts trust that CA through `GPU_HOST_CA_BUNDLE`.
   [development gateway](dev/README.md), whose load tests can slow prod routing.
   `DECIDER_MAX_CONCURRENCY` (default 1) caps the requests on the GPU at once;
   the rest queue. Raise it only after watching `nvidia-smi` under real traffic.
-- **Not measured.** Nothing has run on the 48 GB card yet; the 40 GB figure is
-  Strands' recommendation.
+
+### GPU recommendations
+
+The stack does not require a particular GPU. Choose one by these criteria:
+
+- **Memory for the model.** Start from the model publisher's figure: Strands
+  recommends 40 GB for the Strands Decider v2 E4B. Leave headroom above it for
+  concurrent requests, because each running request keeps its own state on the
+  GPU.
+- **One model per GPU.** Give the Decider a GPU of its own. Another model on the
+  same GPU competes for memory and slows prod routing.
+- **Software support.** The GPU must work with the CUDA version of the
+  [Decider image](../gpu-host/README.md#engine-choice), with a matching NVIDIA
+  driver and the NVIDIA Container Toolkit.
+- **Speed.** The Decider must answer within
+  `CLAUDE_ROUTER_CLASSIFIER_TIMEOUT_MS` at your peak load; slower answers fall
+  back to local scoring.
+- **Measure before you buy.** This repository has not measured the Decider's
+  memory use or latency. Test on a rented GPU with real prompts, watch
+  `nvidia-smi`, and add margin to the peak you see.
+
+For embeddings on a development host, see the
+[BGE-M3 GPU sizing](dev/bge-m3-on-host.md#gpu-sizing).

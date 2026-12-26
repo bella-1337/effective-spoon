@@ -13,6 +13,7 @@ from maintenance_common import (
     LOG,
     compose_capture,
     container_http_request,
+    container_secret,
     fail,
     http_request,
     public_host,
@@ -55,9 +56,7 @@ def main() -> None:
             else f"unauthenticated Qdrant request returned HTTP {unauthenticated}"
         )
 
-    qdrant_key = compose_capture(
-        ["--profile", "dev", "exec", "-T", "litellm-dev", "printenv", "QDRANT_API_KEY"]
-    ).strip()
+    qdrant_key = container_secret("litellm-dev", "QDRANT_API_KEY")
     if not qdrant_key:
         fail("QDRANT_API_KEY is empty")
     qdrant_status, _ = container_http_request(
@@ -83,9 +82,7 @@ def main() -> None:
     else:
         fail(f"Qdrant semantic-cache collection returned HTTP {initial_status}")
 
-    master_key = compose_capture(
-        ["--profile", "dev", "exec", "-T", "litellm-dev", "printenv", "LITELLM_MASTER_KEY"]
-    ).strip()
+    master_key = container_secret("litellm-dev", "LITELLM_MASTER_KEY")
     if not master_key:
         fail("LITELLM_MASTER_KEY is empty")
 

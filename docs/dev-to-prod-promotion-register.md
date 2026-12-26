@@ -375,7 +375,8 @@ Promotion plan:
 1. Build the Strands Decider image and deploy it with the pinned model revision
    on the separate GPU host with the `gpu-host/` stack (`gpu-host/deploy.py`).
 2. Benchmark memory, latency, throughput, and thermal stability on the actual
-   GPU; Strands recommends 40 GB for E4B.
+   GPU, chosen by the
+   [GPU recommendations](hardware-sizing.md#gpu-recommendations).
 3. Evaluate the four coding tiers on a representative, labeled prompt set with
    `./scripts/maintenance.py coding-router-compare`.
 4. Test malformed requests, oversized input, concurrency, and model unavailability.

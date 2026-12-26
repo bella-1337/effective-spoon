@@ -102,7 +102,7 @@ class GameDayPreflightTests(unittest.TestCase):
                     "environment": {
                         "WEBUI_URL": "https://chat.example.test",
                         "WEBUI_NAME": "Foo-Bar AI Chat",
-                        "DATABASE_URL": "postgresql://openwebui:secret@postgres:5432/openwebui",
+                        "DATABASE_URL": "postgresql://openwebui@postgres:5432/openwebui",
                         "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
                         "ENABLE_OLLAMA_API": "false",
                         "ENABLE_FORWARD_USER_INFO_HEADERS": "true",

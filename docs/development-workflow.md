@@ -23,10 +23,10 @@ Container**. The versioned configuration in `.devcontainer/` provides Python
 3.15, `uv`, Docker Buildx, and Docker Compose while reusing the host Docker
 daemon. The host and development container must use the same CPU architecture.
 
-On Docker Desktop the container reaches the host daemon through a `socat`
-relay. `.devcontainer/post-start.sh` restarts that relay on every start so that
-`docker run` output printed after a pause is not cut off; Linux hosts that
-need no relay are unchanged.
+On some hosts the container reaches the host daemon through a `socat` relay.
+`.devcontainer/post-start.sh` restarts that relay on every start so that
+`docker run` output printed after a pause is not cut off; hosts that need no
+relay are unchanged.
 
 On first creation, the container copies `.env.example` to the ignored `.env`
 when one does not already exist and creates the ignored runtime directories. It
