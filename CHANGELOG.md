@@ -10,6 +10,15 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The Strands Decider image on the [GPU host](gpu-host/README.md) moves from
+  PyTorch 2.11 with CUDA 12.8 to PyTorch 2.14.1 with CUDA 13.0, and to
+  setuptools 84.2.1. This fixes CVE-2025-3000 (Low), CVE-2026-59890 (Medium), and
+  GHSA-xmj3-9gf7-h52w (Low); PyTorch has no fixed release for CUDA 12.8. Before
+  upgrading, check that the host has NVIDIA driver 580 or newer and a GPU newer
+  than Volta. Pillow's CVE-2026-137940 (Medium) has no fixed release yet.
+
 ## [v0.15.0] - 2026-12-26
 
 ### Added
