@@ -3,7 +3,7 @@
 # The pages are the repository's own Markdown files, published from where
 # they live: docs_dir is the repository root and exclude_docs keeps everything
 # except Markdown, the diagram sources with the self-hosted Mermaid.js that
-# draws them, and the site assets out of the site.
+# draws them, the visual guides, and the site assets out of the site.
 # Build and preview with scripts/maintenance.py docs, which installs the hash-locked
 # toolchain from docs-site/requirements.txt and builds a staged copy: it shows
 # the reader version of a page from docs-site/human/ when one is current, and
@@ -42,6 +42,9 @@ exclude_docs: |
   !/docs/**/*.png
   !/docs/**/*.svg
   !/docs/**/*.mp4
+  !/docs/visual-guides/*.html
+  !/docs/visual-guides/assets/*.js
+  !/docs/visual-guides/assets/*.css
   !/docs-site/assets/**
   !/llm/**
   /docs-site/human/**
@@ -185,6 +188,7 @@ markdown_extensions:
 
 nav:
   - Home: README.md
+  - Visual guides: docs/visual-guides/README.md
   - Get started:
       - First deployment: docs/getting-started.md
       - DNS entries: docs/dns-entries.md
@@ -237,6 +241,7 @@ nav:
           - Add an agent: docs/dev/add-an-agent.md
           - Example weather agent: docs/dev/agents.md
       - Reference:
+          - Dev visual guide: docs/dev/visual-guide.md
           - Dev diagrams: docs/dev/diagrams.md
           - Dev-to-prod promotion register: docs/dev-to-prod-promotion-register.md
   - Development:
@@ -246,6 +251,7 @@ nav:
       - Documentation site: docs/documentation-site.md
       - Company colours: docs/company-colours.md
       - Demo videos: docs/demo-videos.md
+      - Maintain the visual guides: docs/visual-guides/maintaining.md
       - Stack maintenance skill: SKILL.md
       - Agent instructions: AGENTS.md
       - Dev-to-prod delta prompt: docs/prompts/create-dev-to-prod-delta.md

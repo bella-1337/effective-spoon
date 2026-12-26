@@ -9,6 +9,9 @@
 !docs/**/*.png
 !docs/**/*.svg
 !docs/**/*.mp4
+!docs/visual-guides/*.html
+!docs/visual-guides/assets/*.js
+!docs/visual-guides/assets/*.css
 !docs-site/
 !branding/
 !scripts/commands/

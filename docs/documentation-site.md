@@ -139,7 +139,8 @@ published files, so always build through that script. `README.md` is the home pa
 index page of its directory. `exclude_docs` first excludes everything, then
 re-includes only Markdown, the rendered diagrams, their Mermaid sources and
 viewer pages, the self-hosted Mermaid.js in `diagrams/assets/`, images under
-`docs/`, the site assets, and the Markdown for AI models in `llm/`; hidden
+`docs/`, the pages of the [visual guides](visual-guides/maintaining.md) with their
+scripts and styles, the site assets, and the Markdown for AI models in `llm/`; hidden
 directories, build output, runtime state, and `docs-site/human/` stay
 excluded. Compose files, scripts, and other source
 files are not published, so a guide links to them only as code (for example
@@ -235,7 +236,7 @@ groups those pages in three sections:
 | --- | --- | --- |
 | **Set up** | [Start the dev profile](dev/start.md), [Dev environment variables](dev/environment-variables.md), [Dev host budget](dev/host-budget.md), [Back up the dev databases](dev/backups.md) | What an operator does to run and keep a development host |
 | **Capabilities** | [Dev architecture](dev/architecture.md), [Dev PII masking policy](dev/pii-policy.md), [Dev retrieval and caching](dev/retrieval-and-caching.md), [On-host BGE-M3](dev/bge-m3-on-host.md) | How the development gateway and its features work |
-| **Reference** | [Dev diagrams](dev/diagrams.md), [Dev-to-prod promotion register](dev-to-prod-promotion-register.md) | Material to look up while working on the dev profile |
+| **Reference** | [Dev visual guide](dev/visual-guide.md), [Dev diagrams](dev/diagrams.md), [Dev-to-prod promotion register](dev-to-prod-promotion-register.md) | Material to look up while working on the dev profile |
 
 - **Put a new dev page in one group.** Add it to that section of `nav:` and
   to the overview's **Where to go next** list, and start it with a link back

@@ -67,6 +67,8 @@ How the development gateway and its features work:
 
 Look these up as you work:
 
+- [Dev visual guide](visual-guide.md): a short picture guide for people who use
+  the development gateway but do not run it.
 - [Dev diagrams](diagrams.md): the development profile and its flows.
 - [Dev-to-prod promotion register](../dev-to-prod-promotion-register.md): the
   development-only capabilities and their production promotion status.

@@ -38,6 +38,11 @@ same change. Use standard Mermaid syntax: the documentation site draws the
 sources itself, and a new diagram also gets a section in `diagrams/README.md`,
 or in `docs/dev/diagrams.md` when it shows only the development profile.
 
+Keep the [visual guides](docs/visual-guides/README.md) current in the same way.
+When a feature adds a service, profile, or request path, or changes what an end
+user sees or should watch out for, follow
+[Maintain the visual guides](docs/visual-guides/maintaining.md).
+
 The documentation describes the production deployment. Put content that
 applies only to the `dev` profile or its sub-profiles in `docs/dev/` (the
 site's **Dev environment** tab), not in the production guides, as described

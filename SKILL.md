@@ -76,6 +76,9 @@ Map the change across these surfaces:
 - <span class="profile profile-dev">dev</span> <span class="profile profile-bge-m3">bge-m3</span> the optional on-host BGE-M3 (`bge-m3` profile in `compose.optional.yml`),
   whose TEI image and model revision the licence register must also cover;
 - the Mermaid diagram sources in `diagrams/*.mmd`;
+- the [visual guides](docs/visual-guides/maintaining.md#when-you-add-a-feature)
+  when a change adds a service, profile, or request path, or changes what an end
+  user sees or should watch out for;
 - the dev-only guides in `docs/dev/` when a change affects only the `dev`
   profile or its sub-profiles; production guides stay free of dev-only
   content ([Dev environment pages](docs/documentation-site.md#dev-environment-pages));
