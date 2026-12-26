@@ -27,7 +27,7 @@ D3-mini is no longer deployed anywhere.
   [`decider/Dockerfile`](decider/Dockerfile) installs it on a digest-pinned
   `python:3.11-slim-bookworm` from the hash-locked
   [`decider/requirements.txt`](decider/requirements.txt): `strands-decider[cuda]`
-  0.4.0 with CUDA 12.8 PyTorch wheels. Only wheels are accepted, so no compiler
+  0.4.0 with CUDA 13.0 PyTorch wheels. Only wheels are accepted, so no compiler
   runs or stays in the image, and pip refuses any file whose hash is not in the
   lock. Compose builds it (`pull_policy: build`), so the image name is never
   pulled from a registry.
@@ -64,8 +64,13 @@ own state, up to 32,768 tokens, on the GPU.
 load before moving to the GPU.
 
 Host sizing: 16 CPU cores, 64 GB RAM, 200 GB NVMe for the image and model
-cache, the NVIDIA driver, Docker Engine with the Compose plugin, and the NVIDIA
-Container Toolkit.
+cache, NVIDIA driver 580 or newer, Docker Engine with the Compose plugin, and the
+NVIDIA Container Toolkit. The image uses CUDA 13.0, which needs that driver and
+does not support Pascal, Volta, or older GPUs. Check the host with:
+
+```sh
+nvidia-smi --query-gpu=name,driver_version --format=csv
+```
 
 ## Deploy
 
@@ -190,12 +195,14 @@ bundle only when the CA changes.
 
   ```sh
   uv pip compile requirements.in --python-platform x86_64-manylinux_2_28 \
-    --python-version 3.11 --torch-backend cu128 --generate-hashes \
+    --python-version 3.11 --torch-backend cu130 --generate-hashes \
     --no-emit-index-url -o requirements.txt
   ```
 
   Read the release notes first: a new release can change the request schema or
-  the checkpoint format.
+  the checkpoint format. PyTorch 2.14 is the last release line with CUDA 13.0
+  wheels. For a later one, change `cu130` to a current CUDA build both here and
+  in `decider/Dockerfile`, then check the driver and GPU requirements again.
 - **A newer base image:** update the digest in `decider/Dockerfile`.
 
 Record image, package, and model changes in the

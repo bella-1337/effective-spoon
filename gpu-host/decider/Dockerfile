@@ -20,7 +20,7 @@ COPY requirements.txt /tmp/requirements.txt
 # either index from substituting a different file.
 RUN pip install --no-deps --require-hashes --only-binary=:all: \
         --index-url https://pypi.org/simple \
-        --extra-index-url https://download.pytorch.org/whl/cu128 \
+        --extra-index-url https://download.pytorch.org/whl/cu130 \
         -r /tmp/requirements.txt \
     && rm /tmp/requirements.txt \
     && strands-decider --help > /dev/null \

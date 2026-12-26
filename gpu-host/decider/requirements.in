@@ -1,3 +1,8 @@
 # Input of requirements.txt, the hash-locked install of the Strands Decider
 # image. Regenerate the lock after changing this file; see gpu-host/README.md.
 strands-decider[cuda]==0.4.0
+# Security floors: torch for CVE-2025-3000, setuptools (a torch dependency) for
+# CVE-2026-59890 and GHSA-xmj3-9gf7-h52w. Remove them once strands-decider
+# requires these versions itself.
+torch>=2.13.0
+setuptools>=84.1.0

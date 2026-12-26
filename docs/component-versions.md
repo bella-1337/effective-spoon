@@ -145,7 +145,7 @@ Deployed separately with [`gpu-host/`](../gpu-host/README.md).
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Strands Decider server (local build, CUDA 12.8 PyTorch) | `0.4.0` | `gpu-models/strands-decider` | `decider`, `decider-download` |
+| Strands Decider server (local build, CUDA 13.0 PyTorch) | `0.4.0` | `gpu-models/strands-decider` | `decider`, `decider-download` |
 | nginx (unprivileged) | `1.31.7-alpine` | `docker.io/nginxinc/nginx-unprivileged` | `tls` |
 
 The Decider image is built on the GPU host from `gpu-host/decider/Dockerfile`
