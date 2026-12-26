@@ -200,7 +200,9 @@ bundle only when the CA changes.
   ```
 
   Read the release notes first: a new release can change the request schema or
-  the checkpoint format.
+  the checkpoint format. PyTorch 2.14 is the last release line with CUDA 13.0
+  wheels. For a later one, change `cu130` to a current CUDA build both here and
+  in `decider/Dockerfile`, then check the driver and GPU requirements again.
 - **A newer base image:** update the digest in `decider/Dockerfile`.
 
 Record image, package, and model changes in the
