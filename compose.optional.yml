@@ -556,6 +556,9 @@ services:
       # it. See docs/open-webui.md#forward-each-persons-entra-token.
       OPENAI_API_CONFIGS: '${OPENWEBUI_LITELLM_API_CLIENT_ID:+{"0":{"enable":true,"auth_type":"system_oauth"}}}'
       ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      # LiteLLM alone decides who may use which model. Open WebUI's own model
+      # permissions, a second place to maintain, are off.
+      BYPASS_MODEL_ACCESS_CONTROL: "true"
       # Uploaded files are extracted by openwebui-xberg on the sandbox
       # network. Open WebUI requires a key for this engine and sends it as a
       # bearer token; Xberg's API has no authentication and ignores it, so

@@ -173,7 +173,7 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 
 - Traefik removes every X-OpenWebUI-* identity header from public requests
 - The contracts fail if a gateway trusts a header that Traefik does not remove
-- The key's models, budget, and rate limits still apply to every user
+- LiteLLM alone decides who may use which model; Open WebUI's own model permissions are off
 
 **Accounts and data**
 

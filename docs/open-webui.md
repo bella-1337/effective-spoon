@@ -86,6 +86,8 @@ LiteLLM attributes and logs the request.
 - **Per-person budgets.** Create a LiteLLM customer with the person's email
   and a budget (`POST /customer/new` or the admin UI). That budget applies to
   their Open WebUI requests on top of the key's.
+- **Per-person models.** Set `models` on that customer; see
+  [Give people models](#give-people-models).
 - **LiteLLM teams do not apply.** Every chat counts against Open WebUI's key,
   so the teams that [Microsoft Entra SSO and group sync](entra-sso-and-scim.md)
   creates do not limit Open WebUI.
@@ -273,14 +275,18 @@ directly.
 ### Forward each person's Entra token
 
 By default Open WebUI calls LiteLLM with one shared key. It can instead send
-each signed-in person's Entra access token, which LiteLLM checks itself. The
-email in the token then selects that person's **own virtual key**, whose models,
-budget, and rate limits apply. A person without a mapped key is refused. This
-combines LiteLLM's
+each signed-in person's Entra access token, which LiteLLM checks itself. Entra
+only proves who the person is; **LiteLLM alone decides which models they may
+use**, by team or by person, as in [Give people models](#give-people-models).
+Groups, roles, and other claims in the token grant nothing.
+
+This follows LiteLLM's
 [Open WebUI for Organizations](https://docs.litellm.ai/docs/tutorials/openwebui_org_rollout)
-guide with its
-[JWT to virtual key mapping](https://docs.litellm.ai/docs/proxy/jwt_key_mapping).
-The BerriAI Inference Stack has no Open WebUI and no token sign-in.
+guide, except that team membership comes from LiteLLM instead of the token's
+groups, and adds its
+[JWT to virtual key mapping](https://docs.litellm.ai/docs/proxy/jwt_key_mapping)
+for single people. The BerriAI Inference Stack has no Open WebUI and no token
+sign-in.
 
 It needs the Entra sign-in set up above and a **LiteLLM Enterprise licence**.
 The licence can come last: everything else can be set up and running first, and
@@ -303,8 +309,9 @@ Open WebUI that people already use, leave steps 5 to 7 until you have it.
      assign the people or groups who may use the gateway.
 2. In `.env.optional`, set `OPENWEBUI_LITELLM_API_CLIENT_ID` to the new
    registration's application (client) ID.
-3. Give every person a key, as in [Add a person](#add-a-person). This works
-   before the switch, so nobody is locked out by it.
+3. Create the teams in LiteLLM and put people in them, as in
+   [Give people models](#give-people-models). This works before the switch, so
+   nobody is locked out by it.
 4. Recreate both services:
 
    ```sh
@@ -327,14 +334,15 @@ Open WebUI that people already use, leave steps 5 to 7 until you have it.
 
 What changes for people:
 
-- **Own key.** Chats use the person's key, so its model list, budget, and rate
-  limits apply, and so does the budget of the LiteLLM user who owns it. The
-  shared key's model list no longer applies to chats.
-- **No key, no access.** Without a mapping, or without an email in the token,
-  LiteLLM answers HTTP 403. The person sees no gateway models.
-- **Email selects the key,** so only your Entra administrators may be able to
-  change people's email addresses. When an address changes, or passes to
-  someone else, delete the old mapping.
+- **Their own entitlements.** Chats use the models, budget, and rate limits of
+  the person's team or own key. The shared key's model list no longer applies.
+- **No team and no key, no access.** LiteLLM answers HTTP 403 and the person
+  sees no gateway models. Their first attempt still adds them to LiteLLM's user
+  list, so an administrator can put them in a team.
+- **Email identifies people** who have their own key or whose user was created
+  before their first chat, so only your Entra administrators may be able to
+  change email addresses. When an address changes, or passes to someone else,
+  update that person's LiteLLM user and delete the old key mapping.
 - **Password accounts** have no Entra token, so they can sign in but cannot
   chat, the first administrator included.
 - **Xberg extraction** still uses `OPENWEBUI_LITELLM_API_KEY`, so keep the key.
@@ -350,15 +358,41 @@ assigned to the API registration. `litellm-prod` needs outbound HTTPS to
 To go back, empty `OPENWEBUI_LITELLM_API_CLIENT_ID`, recreate both services,
 and set the connection back to **Bearer** with the shared key.
 
-Checked with Open WebUI `v0.13.5` and LiteLLM `v1.108.35` against a mock Entra:
-sign-in, token forwarding, refusal of tokens with the wrong audience, issuer,
-or expiry, and the email selecting the right key. A chat through a licensed
-gateway and a real Entra tenant has not been tested.
+Checked with LiteLLM `v1.108.35`, its database, and tokens from a mock Entra, by
+calling LiteLLM's token authorization directly: team access, own keys, removal
+from a team, and refusal of people without either, of group and role claims,
+and of the wrong audience. Sign-in and forwarding were checked with Open WebUI
+`v0.13.5`. A chat through a licensed gateway and a real Entra tenant has not
+been tested.
 
-#### Add a person
+### Give people models
 
-This creates a LiteLLM user with a key and maps the person's email to that key.
-Set the models and budget you want. It never prints the key:
+LiteLLM is the only place that decides who may use which model. Open WebUI's own
+model permissions are off (`BYPASS_MODEL_ACCESS_CONTROL=true`): it shows
+everyone what LiteLLM returns for them, and its groups no longer affect models.
+Custom models that people build in its **Workspace** are therefore visible to
+everyone too; do not put confidential prompts in them.
+
+With [token forwarding](#forward-each-persons-entra-token) on, LiteLLM uses the
+first of these that applies:
+
+| In LiteLLM | The person gets |
+| --- | --- |
+| Their own key, mapped to their email | That key's models, budget, and limits, instead of any team's |
+| Membership of a team | The team's models, budget, and limits |
+| Neither | Nothing |
+
+**By team.** In the LiteLLM Admin UI, open **Teams**, create a team, choose its
+models and budget, and add people as members.
+
+- **Always choose models.** LiteLLM reads an empty model list as *every* model.
+  Use `no-default-models` for a team that should have none.
+- **One team per person.** In several teams, a person may use every team's
+  models, but LiteLLM lists only the first team's, so Open WebUI shows only
+  those. Give someone who needs a mix a key of their own.
+
+**By person.** This creates a LiteLLM user with a key and maps the person's
+email to that key. Set the models and budget you want. It never prints the key:
 
 ```sh
 GW=https://llm.example.test
@@ -369,14 +403,28 @@ python3 -c 'import json, sys; print(json.dumps({"jwt_claim_name": "email", "jwt_
 curl --fail -sS "$GW/jwt/key/mapping/new" -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' -d @-
 ```
 
-- **The email must match the token exactly, capitals included.** If someone is
-  refused, the error names the address LiteLLM received; map that one.
+- **Change someone's models** by editing their key under **Virtual Keys**.
+- **The email must match the token exactly, capitals included.** Otherwise the
+  mapping is ignored and the person's team applies.
 - **Someone who already has a LiteLLM user:** `/user/new` refuses a second user
   with the same email. Create a key for the existing user in the LiteLLM Admin
   UI, then send only the last request with `jwt_claim_name`,
   `jwt_claim_value`, and that `key`.
-- **Remove access:** block the person's key in the Admin UI, and remove their
-  assignment in Entra.
+
+**Remove access** by removing the person from their team, and blocking their own
+key if they have one. Do not delete only the key mapping: their team would then
+apply. Also remove their assignment in Entra when they leave.
+
+**Without a licence** Open WebUI uses the shared key, and everyone sees every
+model that key allows. To limit one person, set the models on their LiteLLM
+customer record. Models outside the list still appear but are refused:
+
+```sh
+curl --fail -sS "$GW/customer/new" -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
+  -d "{\"user_id\": \"$EMAIL\", \"models\": [\"MODEL_NAME\"]}"
+```
+
+If the person has already chatted, their record exists: use `/customer/update`.
 
 ### New accounts and existing accounts
 
@@ -422,8 +470,9 @@ takes effect at the next sign-in.
 
 With `OPENWEBUI_OAUTH_GROUP_MANAGEMENT=true` (`ENABLE_OAUTH_GROUP_MANAGEMENT`),
 Open WebUI makes a person's groups match the token's `groups` claim on every
-sign-in, so Entra decides which Open WebUI groups, and so which models,
-people get. `OPENWEBUI_OAUTH_GROUP_CREATION=true`
+sign-in. These groups can limit Open WebUI features such as tools and shared
+knowledge. They do not affect models; see
+[Give people models](#give-people-models). `OPENWEBUI_OAUTH_GROUP_CREATION=true`
 (`ENABLE_OAUTH_GROUP_CREATION`) creates a group that does not exist yet.
 Open WebUI also offers `OAUTH_BLOCKED_GROUPS`, groups that sync never adds or
 removes; the stack does not set it.
@@ -726,7 +775,8 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | Entra sign-in fails after the Microsoft page, with `TCP_DENIED` for `login.microsoftonline.com` in `docker compose logs xberg-egress-proxy` | The egress policy is in `allowlist` mode: add `login.microsoftonline.com` as a `[[destination]]`; see [Egress](#2-set-the-variables) |
 | Entra sign-in works but no account is created | `OPENWEBUI_OAUTH_SIGNUP` is `false`, and no account with that email exists |
 | A person gets HTTP 403 after signing in | Role management is on and their app roles match neither `OPENWEBUI_OAUTH_ALLOWED_ROLES` nor `OPENWEBUI_OAUTH_ADMIN_ROLES` |
-| No models in Open WebUI | `litellm-prod` is unhealthy, or the key has no models: check `GET /key/info` for `OPENWEBUI_LITELLM_API_KEY` |
+| No models in Open WebUI | `litellm-prod` is unhealthy, or the key has no models: check `GET /key/info` for `OPENWEBUI_LITELLM_API_KEY`. With token forwarding, the person is in no LiteLLM team and has no key: see [Give people models](#give-people-models) |
+| A person sees only some of their models | They are in several LiteLLM teams, and only the first one is listed: see [Give people models](#give-people-models) |
 | Spend shows no `end_user` | `litellm-prod` still runs a config without `user_header_mappings`: recreate it |
 | A user cannot chat after signing up | Their account is `pending`: approve it under **Admin Panel → Users** |
 | **Xberg extraction** is missing or lists no tools | The key lacks the MCP grant: check `object_permission` in `GET /key/info`, then press **Verify Connection** on the connection under **Admin Panel → Settings → Integrations → Tools** |

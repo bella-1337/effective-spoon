@@ -103,6 +103,7 @@ class GameDayPreflightTests(unittest.TestCase):
                         "WEBUI_URL": "https://chat.example.test",
                         "WEBUI_NAME": "Foo-Bar AI Chat",
                         "DATABASE_URL": "postgresql://openwebui@postgres:5432/openwebui",
+                        "BYPASS_MODEL_ACCESS_CONTROL": "true",
                         "OPENAI_API_BASE_URL": "http://litellm-prod:4000/v1",
                         "ENABLE_OLLAMA_API": "false",
                         "ENABLE_FORWARD_USER_INFO_HEADERS": "true",
@@ -816,9 +817,14 @@ class OpenWebUITokenContractTests(unittest.TestCase):
     def failures(self, gateway: dict[str, str], webui: dict[str, str]) -> list[str]:
         from stack_contracts.compose import openwebui_token_failures
 
-        return openwebui_token_failures(
-            {"litellm-prod": {"environment": gateway}, "openwebui": {"environment": webui}}
-        )
+        return openwebui_token_failures({
+            "litellm-prod": {"environment": gateway},
+            "openwebui": {"environment": {"BYPASS_MODEL_ACCESS_CONTROL": "true", **webui}},
+        })
+
+    def test_open_webui_keeps_no_model_permissions_of_its_own(self) -> None:
+        self.assertEqual(self.failures({}, {}), [])
+        self.assertIn("only LiteLLM", self.failures({}, {"BYPASS_MODEL_ACCESS_CONTROL": "false"})[0])
 
     def test_both_sides_must_agree(self) -> None:
         gateway = {"ENTRA_JWT_AUDIENCE": self.AUDIENCE, "ENTRA_JWT_TENANT_ID": "t"}

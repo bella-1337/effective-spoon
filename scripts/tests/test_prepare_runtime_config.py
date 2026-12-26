@@ -435,9 +435,20 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         settings = config["general_settings"]
         self.assertIs(settings["enable_jwt_auth"], True)
         self.assertEqual(settings["litellm_jwtauth"]["user_id_jwt_field"], "oid")
-        # Anyone without a mapped key is refused, never given open access.
-        self.assertEqual(settings["litellm_jwtauth"]["virtual_key_claim_field"], "email")
-        self.assertEqual(settings["litellm_jwtauth"]["unregistered_jwt_client_behavior"], "reject")
+        # A person's own key, else their teams in LiteLLM, else nothing.
+        jwt_settings = settings["litellm_jwtauth"]
+        self.assertEqual(jwt_settings["virtual_key_claim_field"], "email")
+        self.assertEqual(jwt_settings["unregistered_jwt_client_behavior"], "fallback_team_mapping")
+        self.assertIs(jwt_settings["fallback_to_db_teams"], True)
+        self.assertIs(jwt_settings["enforce_team_based_model_access"], True)
+        # Nothing in the token may grant access.
+        self.assertEqual({name for name in jwt_settings if name.endswith("_jwt_field")},
+                         {"user_id_jwt_field", "user_email_jwt_field"})
+        defaults = config["litellm_settings"]
+        self.assertEqual(defaults["default_team_params"]["models"], ["no-default-models"])
+        self.assertEqual(defaults["default_internal_user_params"]["user_role"], "internal_user_viewer")
+        self.assertEqual(defaults["key_generation_settings"]["personal_key_generation"],
+                         {"allowed_user_roles": ["proxy_admin"]})
         # The header would replace the token's user, and with it the budget.
         self.assertEqual(settings["user_header_mappings"], mappings[1:])
 
@@ -455,7 +466,7 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
         self.assertNotIn("LITELLM_LICENSE", environ)
         # Never half on: the checks are in place before the licence arrives.
         self.assertIn("JWT_AUDIENCE", environ)
-        self.assertEqual(config["general_settings"]["litellm_jwtauth"]["unregistered_jwt_client_behavior"], "reject")
+        self.assertIs(config["general_settings"]["litellm_jwtauth"]["enforce_team_based_model_access"], True)
         self.assertIn("until LITELLM_LICENSE is set", self.module.entra_jwt_status(True, environ))
 
     def test_incomplete_entra_token_settings_stop_the_gateway(self) -> None:

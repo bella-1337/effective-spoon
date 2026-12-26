@@ -410,12 +410,24 @@ def with_entra_jwt(config: dict[str, Any], environ: MutableMapping[str, str]) ->
         # The Entra object ID, which LiteLLM's own Entra sign-in uses as well.
         "user_id_jwt_field": "oid",
         "user_email_jwt_field": "email",
-        # The token's email selects the person's own virtual key, whose models,
-        # budget, and rate limits then apply. Without a mapping the request is
-        # refused: LiteLLM's default would let the person call every model, and
-        # keys it registers by itself carry no limits.
+        # Entra only identifies people; LiteLLM alone decides their models. A
+        # person's own virtual key, mapped to their email, comes first.
         "virtual_key_claim_field": "email",
-        "unregistered_jwt_client_behavior": "reject",
+        "unregistered_jwt_client_behavior": "fallback_team_mapping",
+        # Everyone else gets the models of the teams they are in, as stored in
+        # LiteLLM, and is refused without one. No *_jwt_field for teams, roles,
+        # or scopes may be set here: it would let the token grant access.
+        "fallback_to_db_teams": True,
+        "enforce_team_based_model_access": True,
+        # Adds people on first use, so administrators can put them in a team.
+        "user_id_upsert": True,
+    }
+    _restrict_new_users(config)
+    # LiteLLM reads an empty model list as every model. A team that group sync
+    # creates must not grant any until an administrator chooses them.
+    litellm_settings = config.setdefault("litellm_settings", {})
+    litellm_settings["default_team_params"] = {
+        **(litellm_settings.get("default_team_params") or {}), "models": ["no-default-models"],
     }
     # LiteLLM lets this header replace the user of an authenticated request, so
     # spend would go to Open WebUI's user ID instead of the key's owner.
@@ -432,6 +444,20 @@ SSO_EMAIL_ENV = "MICROSOFT_USER_EMAIL_ATTRIBUTE"
 SSO_ENV = (SSO_ID_ENV, SSO_SECRET_ENV, SSO_TENANT_ENV, SSO_EMAIL_ENV)
 SSO_SECRET_RE = re.compile(r"[A-Za-z0-9._~-]{1,512}")
 SSO_EMAIL_ATTRIBUTES = ("userPrincipalName", "mail")
+
+
+def _restrict_new_users(config: dict[str, Any]) -> None:
+    """People from Entra may see their own keys and spend; only administrators create keys."""
+    settings = config.setdefault("litellm_settings", {})
+    # This role reads its own keys and spend and may use its keys, no more.
+    settings["default_internal_user_params"] = {
+        **(settings.get("default_internal_user_params") or {}), "user_role": "internal_user_viewer",
+    }
+    # Holds for people whose role an administrator or an Entra app role raised.
+    settings["key_generation_settings"] = {
+        "team_key_generation": {"allowed_team_member_roles": []},
+        "personal_key_generation": {"allowed_user_roles": ["proxy_admin"]},
+    }
 
 
 def with_entra_sso(config: dict[str, Any], environ: MutableMapping[str, str]) -> bool:
@@ -464,16 +490,7 @@ def with_entra_sso(config: dict[str, Any], environ: MutableMapping[str, str]) ->
     if values[SSO_EMAIL_ENV] not in SSO_EMAIL_ATTRIBUTES:
         raise ValueError("LITELLM_MICROSOFT_EMAIL_ATTRIBUTE must be " + " or ".join(SSO_EMAIL_ATTRIBUTES))
     environ.update(values)
-    settings = config.setdefault("litellm_settings", {})
-    # This role reads its own keys and spend and may use its keys, no more.
-    settings["default_internal_user_params"] = {
-        **(settings.get("default_internal_user_params") or {}), "user_role": "internal_user_viewer",
-    }
-    # Holds for people whose role an administrator or an Entra app role raised.
-    settings["key_generation_settings"] = {
-        "team_key_generation": {"allowed_team_member_roles": []},
-        "personal_key_generation": {"allowed_user_roles": ["proxy_admin"]},
-    }
+    _restrict_new_users(config)
     return True
 
 

@@ -637,6 +637,8 @@ def openwebui_token_failures(services: Mapping[str, Any]) -> list[str]:
     sent = webui.get("environment") or {}
     audience = str(accepted.get("ENTRA_JWT_AUDIENCE") or "")
     failures: list[str] = []
+    if str(sent.get("BYPASS_MODEL_ACCESS_CONTROL", "")).lower() != "true":
+        failures.append("Open WebUI must set BYPASS_MODEL_ACCESS_CONTROL=true: only LiteLLM decides model access")
     api_scopes = [item for item in str(sent.get("MICROSOFT_OAUTH_SCOPE", "")).split() if item.startswith("api://")]
     if api_scopes != ([f"api://{audience}/access_as_user"] if audience else []):
         failures.append("Open WebUI must request an access token for exactly the audience litellm-prod accepts")
