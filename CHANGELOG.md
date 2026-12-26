@@ -10,6 +10,13 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `./scripts/maintenance.py release tag` copies the Git objects into the
+  temporary clone it checks instead of hard-linking them to the operator's
+  repository. With hard links, the documentation build in Docker could stop
+  with `loose object ... is corrupt` although the repository was sound.
+
 ## [v0.14.0] - 2026-12-26
 
 ### Added
