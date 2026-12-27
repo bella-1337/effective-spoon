@@ -41,6 +41,7 @@ services:
       - AZURE_OPENAI_API_KEY
       - STRANDS_DECIDER_API_KEY
       - PII_ASSIST_API_KEY
+      - XBERG_API_TOKEN
       - LITELLM_LENS_SERVICE_TOKEN
       - LENS_GATEWAY_SECRET
     environment:

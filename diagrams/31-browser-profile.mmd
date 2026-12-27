@@ -1,0 +1,36 @@
+---
+title: Optional browser profile
+---
+flowchart LR
+
+  subgraph CL["Clients — outside the stack"]
+    MC["MCP client or agent<br/>own virtual key"]:::frontend
+  end
+
+  subgraph ST["LiteLLM stack — Docker Compose host"]
+    TR["Traefik<br/>development hostname"]:::cloud
+    LD["litellm-dev<br/>browser grant · injection screen on results"]:::backend
+    subgraph BS["browser-sandbox network — internal"]
+      BR["browser-mcp (browser profile)<br/>read_page · extract_links<br/>one Obscura process per call · no secrets"]:::backend
+    end
+    SQ["xberg-egress-proxy<br/>HTTPS only · no private addresses"]:::security
+    DNS["xberg-dns<br/>deny lists or allowlist"]:::security
+  end
+
+  subgraph EX["External services — outside the stack"]
+    WEB["Public websites"]:::external
+  end
+
+  MC ==>|"HTTPS /browser/mcp"| TR
+  TR ==> LD
+  LD ==>|"http://browser-mcp:8002/mcp"| BR
+  BR -->|"HTTPS CONNECT, the only way out"| SQ
+  SQ -->|"look up the host"| DNS
+  SQ --> WEB
+
+  classDef backend fill:#064e3b,stroke:#34d399,color:#e2e8f0
+  classDef cloud fill:#78350f,stroke:#fbbf24,color:#e2e8f0
+  classDef database fill:#4c1d95,stroke:#a78bfa,color:#e2e8f0
+  classDef external fill:#1e293b,stroke:#94a3b8,color:#e2e8f0
+  classDef frontend fill:#083344,stroke:#22d3ee,color:#e2e8f0
+  classDef security fill:#881337,stroke:#fb7185,color:#e2e8f0

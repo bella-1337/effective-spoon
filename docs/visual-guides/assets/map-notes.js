@@ -36,14 +36,16 @@ const NOTES=[
  ['Access','Email counts as the customer, ID as the user','Open WebUI sends both headers. Traefik removes them from outside traffic, so nobody can bill someone else.','traefik','litellm/config.base.yaml|user_header_mappings:'],
  ['Access','Entra tokens need a licence','Forwarding each person’s token needs LiteLLM Enterprise. Without it, requests that use an Entra token get 403. Virtual keys still work.','openwebui','docs/environment-variables.md|`LITELLM_LICENSE`'],
  ['Access','An empty agent list means every agent','Give each key an explicit agent list.','weather-agent','docs/dev/add-an-agent.md|A key with no agent list can call every'],
- ['Access','Command-line sign-in is blocked','lite login gets 403 on /sso/cli in production. Administrators can still create keys.','litellm-prod','docs/entra-sso-and-scim.md|HTTP 403 on `/sso/cli`'],
+ ['Access','Command-line sign-in is blocked','lite login gets 403 on /sso/cli and /authorize in production. Administrators can still create keys.','litellm-prod','docs/entra-sso-and-scim.md|HTTP 403 on `/sso/cli`'],
+ ['Access','Leaving Entra does not end an MCP sign-in','The MCP client keeps renewing it. Delete the person’s LiteLLM user, or let group sync deactivate it.','litellm-prod','docs/entra-sso-and-scim.md|Disabling them in Entra alone does not end a sign-in'],
  ['Access','No upload size limit at the edge','This is an accepted risk. Xberg still caps bodies at 10 MiB.','traefik','docs/edge-and-abuse-protection.md|### No request-body size limit (accepted)'],
- ['Access','The upload service has no login','openwebui-xberg is protected only by its network.','openwebui-xberg','compose.optional.yml|EXTERNAL_DOCUMENT_LOADER_URL:'],
+ ['Access','Uploads need the Xberg token','Open WebUI keeps its own copy, so change it in the Admin Panel too.','openwebui-xberg','docs/open-webui.md|its key (`XBERG_API_TOKEN`)'],
  ['Access','Grafana users see everything','There is no per-team view. Give access to operators only.','grafana','docker-compose.yml|traefik.http.routers.grafana.rule'],
 
  ['Operations','Changing the Lens profile needs new gateways','LITELLM_LENS=auto is decided once, at gateway start. Recreate the gateways afterwards.','lens','litellm/modules/gateway_features.py|def apply_integrations'],
  ['Operations','Open WebUI remembers its settings','Many variables are read once. After that the database owns them, and editing .env changes nothing.','openwebui','docs/open-webui.md|### Settings owned by the database'],
  ['Operations','Alerts can be silent','Without GRAFANA_TEAMS_WEBHOOK_URL, alerts show only inside Grafana.','grafana','grafana/start.sh|GRAFANA_TEAMS_WEBHOOK_URL'],
+ ['Operations','The browser cannot see your computer','It runs on the stack host and reads public HTTPS sites only. localhost and private servers are refused.','browser-mcp','docs/dev/browser.md|Reach your own computer or private servers.'],
  ['Operations','Weather data is non-commercial','Open-Meteo’s free service may not be used commercially.','weather-agent','docs/dev/agents.md|free API is for non-commercial use only'],
  ['Operations','Only Traefik publishes ports on this host','Every other service is reached through it or stays internal. The separate GPU host publishes 8443.','traefik','docker-compose.yml|"443:443"'],
 

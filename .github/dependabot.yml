@@ -80,6 +80,34 @@ updates:
           - version-update:semver-major
           - version-update:semver-minor
 
+  # Obscura and the Python base of the web page reader.
+  - package-ecosystem: docker
+    directory: /browser
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - containers
+    ignore:
+      # Same Python series as pgvector/Dockerfile.
+      - dependency-name: python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+
+  - package-ecosystem: pip
+    directory: /browser
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+
   - package-ecosystem: pip
     directory: /docs-site
     schedule:

@@ -38,8 +38,8 @@ flowchart TD
   TR --> LL
   OW ==>|"internal · virtual key or, optional, the person's Entra token<br/>X-OpenWebUI-User-Id · -Email"| LL
   OW -->|"web search · bypasses LiteLLM"| SX
-  OW -->|"MCP /xberg/mcp · same key + user headers"| LL
-  LL -->|"key grant mcp_servers: xberg"| XB
+  OW -->|"MCP /xberg/mcp · same key or Entra token + user headers"| LL
+  LL -->|"grant mcp_servers: xberg<br/>on the key, or the person's team"| XB
   SX --> SE
   XB --> WEB
   OW -->|"fetch_url · # · Attach Webpage<br/>through Xberg egress policy · bypasses LiteLLM"| XB

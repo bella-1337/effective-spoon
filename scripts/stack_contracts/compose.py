@@ -31,6 +31,7 @@ COMPOSE_PROFILES = (
     "semantic-cache",
     "vector-store",
     "agents",
+    "browser",
 )
 
 
@@ -218,9 +219,11 @@ def validate_compose_contracts(config: Mapping[str, Any]) -> list[str]:
         failures.append("Retired OpenSearch services are defined again: " + ", ".join(retired))
 
     failures.extend(lens_compose_failures(services))
+    failures.extend(xberg_token_failures(services))
     failures.extend(openwebui_compose_failures(services))
     failures.extend(litellm_sso_failures(services))
     failures.extend(bge_m3_compose_failures(services))
+    failures.extend(browser_compose_failures(services))
     failures.extend(secret_environment_failures(services))
     failures.extend(docs_compose_failures(services))
 
@@ -514,9 +517,71 @@ def openwebui_compose_failures(services: Mapping[str, Any]) -> list[str]:
         failures.append("Open WebUI must use its own openwebui role and database in postgres")
     failures.extend(openwebui_sso_failures(environment))
     failures.extend(openwebui_token_failures(services))
-    failures.extend(openwebui_tool_server_failures(environment.get("TOOL_SERVER_CONNECTIONS")))
+    failures.extend(
+        openwebui_tool_server_failures(
+            environment.get("TOOL_SERVER_CONNECTIONS"),
+            forwards_tokens="system_oauth" in str(environment.get("OPENAI_API_CONFIGS") or ""),
+        )
+    )
     failures.extend(openwebui_web_fetch_failures(environment))
     failures.extend(openwebui_xberg_failures(services))
+    if "XBERG_API_TOKEN" not in secret_sources(webui):
+        failures.append("openwebui must read XBERG_API_TOKEN, which openwebui-xberg requires")
+    return failures
+
+
+def secret_sources(service: Mapping[str, Any]) -> set[str]:
+    """The Compose secrets a service reads, in short or rendered form."""
+    return {
+        str(item.get("source", "")) if isinstance(item, dict) else str(item)
+        for item in service.get("secrets", []) or []
+    }
+
+
+def volume_mounts(service: Mapping[str, Any], volume: str) -> list[Mapping[str, Any]]:
+    """The rendered mounts of a named volume in a service."""
+    return [
+        mount
+        for mount in service.get("volumes", []) or []
+        if isinstance(mount, dict) and mount.get("source") == volume
+    ]
+
+
+def xberg_token_failures(services: Mapping[str, Any]) -> list[str]:
+    """Every Xberg process requires the API token, and only they and its writer hold the volume."""
+    failures: list[str] = []
+    writer = services.get("xberg-secrets-init")
+    if not isinstance(writer, dict) or "XBERG_API_TOKEN" not in secret_sources(writer):
+        failures.append("xberg-secrets-init must hand XBERG_API_TOKEN to the Xberg services")
+    for name in ("xberg", "openwebui-xberg"):
+        service = services.get(name)
+        if not isinstance(service, dict):
+            continue  # reported by the service's own contract
+        environment = service.get("environment", {})
+        if isinstance(environment, dict) and "XBERG_ALLOW_UNAUTHENTICATED" in environment:
+            failures.append(f"{name} must not set XBERG_ALLOW_UNAUTHENTICATED")
+        if not any(
+            mount.get("target") == "/run/secrets" and mount.get("read_only") is True
+            for mount in volume_mounts(service, "xberg-secrets")
+        ):
+            failures.append(f"{name} must mount the xberg-secrets volume read-only at /run/secrets")
+        if "/run/secrets/XBERG_API_TOKEN" not in " ".join(str(part) for part in service.get("entrypoint", []) or []):
+            failures.append(f"{name} must load XBERG_API_TOKEN in its entrypoint")
+        if "xberg-secrets-init" not in required_dependency_names(service):
+            failures.append(f"{name} must wait for xberg-secrets-init")
+    outsiders = sorted(
+        name
+        for name, service in services.items()
+        if name not in {"xberg", "openwebui-xberg", "xberg-secrets-init"}
+        and isinstance(service, dict)
+        and volume_mounts(service, "xberg-secrets")
+    )
+    if outsiders:
+        failures.append("Only the Xberg services may mount xberg-secrets: " + ", ".join(outsiders))
+    for name in ("litellm-prod", "litellm-dev"):
+        gateway = services.get(name)
+        if isinstance(gateway, dict) and "XBERG_API_TOKEN" not in secret_sources(gateway):
+            failures.append(f"{name} must read XBERG_API_TOKEN, which xberg requires")
     return failures
 
 
@@ -530,7 +595,6 @@ def openwebui_xberg_failures(services: Mapping[str, Any]) -> list[str]:
         failures.append(
             "Optional Open WebUI service must stay in the openwebui profile: openwebui-xberg"
         )
-    # Its API has no authentication: the internal sandbox network is the boundary.
     if set(extractor.get("networks", {}) or {}) != {"xberg-sandbox"}:
         failures.append("openwebui-xberg must join only the xberg-sandbox network")
     if extractor.get("ports"):
@@ -620,10 +684,15 @@ def litellm_sso_failures(services: Mapping[str, Any]) -> list[str]:
     if not isinstance(labels, dict):
         labels = dict(str(item).partition("=")[::2] for item in labels)
     router = "traefik.http.routers.litellm-prod-cli-login."
-    if "PathPrefix(`/sso/cli`)" not in str(labels.get(router + "rule", "")) or labels.get(
+    rule = str(labels.get(router + "rule", ""))
+    # Exactly /authorize: a prefix would also refuse MCP sign-in on /authorize/mcp-session.
+    if "(PathPrefix(`/sso/cli`) || Path(`/authorize`))" not in rule or labels.get(
         router + "middlewares"
     ) != "deny-all@file":
-        return ["litellm-prod must refuse /sso/cli at Traefik: it hands out credentials to anyone who signs in"]
+        return [
+            "litellm-prod must refuse /sso/cli and exactly /authorize at Traefik: "
+            "they hand out credentials to anyone who signs in"
+        ]
     return []
 
 
@@ -680,8 +749,12 @@ def openwebui_web_fetch_failures(environment: Mapping[str, Any]) -> list[str]:
     return failures
 
 
-def openwebui_tool_server_failures(raw: Any) -> list[str]:
-    """Keep Open WebUI's seeded tool servers behind the production gateway."""
+def openwebui_tool_server_failures(raw: Any, *, forwards_tokens: bool = False) -> list[str]:
+    """Keep Open WebUI's seeded tool servers behind the production gateway.
+
+    While people's Entra tokens are forwarded for models, tools must use them
+    too: with the shared key, everyone would get the tools that key holds.
+    """
     if raw in (None, ""):
         return []
     try:
@@ -700,7 +773,13 @@ def openwebui_tool_server_failures(raw: Any) -> list[str]:
             failures.append(
                 f"Open WebUI tool server {server} must go through {OPENWEBUI_TOOL_SERVER_PREFIX}"
             )
-        if connection.get("auth_type") != "bearer":
+        if forwards_tokens:
+            if connection.get("auth_type") != "system_oauth" or connection.get("key"):
+                failures.append(
+                    f"Open WebUI tool server {server} must send each person's Entra token "
+                    "(system_oauth, without a key) while models use it"
+                )
+        elif connection.get("auth_type") != "bearer":
             failures.append(
                 f"Open WebUI tool server {server} must authenticate with Open WebUI's gateway key (bearer)"
             )
@@ -847,6 +926,55 @@ def bge_m3_compose_failures(services: Mapping[str, Any]) -> list[str]:
     return failures
 
 
+# The web page reader runs untrusted pages: only its caller and its way out may
+# share its network.
+BROWSER_NETWORK_MEMBERS = frozenset({"browser-mcp", "litellm-dev", "xberg-egress-proxy"})
+
+
+def browser_compose_failures(services: Mapping[str, Any]) -> list[str]:
+    """Keep the web page reader optional, isolated, and free of secrets."""
+    service = services.get("browser-mcp")
+    if not isinstance(service, dict):
+        return ["Optional browser-mcp service is missing"]
+    failures: list[str] = []
+    if service.get("profiles") != ["browser"]:
+        failures.append("browser-mcp must stay in the browser profile")
+    if set(service.get("networks", {}) or {}) != {"browser-sandbox"}:
+        failures.append("browser-mcp must join only the browser-sandbox network")
+    if service.get("dns") != ["127.0.0.1"]:
+        failures.append("browser-mcp must not resolve outside names (dns: 127.0.0.1); its proxy does")
+    if service.get("secrets") or service.get("volumes"):
+        failures.append("browser-mcp runs untrusted pages and must hold no secret or volume")
+    environment = service.get("environment")
+    if not isinstance(environment, dict) or environment != {"BROWSER_PROXY_HOST": "xberg-egress-proxy"}:
+        failures.append("browser-mcp may set only BROWSER_PROXY_HOST=xberg-egress-proxy")
+    if service.get("ports") or any(key.startswith("traefik.") for key in service_label_keys(service)):
+        failures.append("browser-mcp must not be published or routed")
+    if service.get("read_only") is not True:
+        failures.append("browser-mcp must keep a read-only root filesystem")
+    cap_drop = {str(cap).upper() for cap in service.get("cap_drop", []) or []}
+    if "ALL" not in cap_drop or service.get("cap_add") or service.get("privileged"):
+        failures.append("browser-mcp must drop all Linux capabilities")
+    if "no-new-privileges:true" not in (service.get("security_opt") or []):
+        failures.append("browser-mcp must set no-new-privileges")
+    for name in GATEWAYS:
+        gateway = services.get(name)
+        if isinstance(gateway, dict) and "browser-mcp" in required_dependency_names(gateway):
+            failures.append(f"{name} must not require the optional browser-mcp")
+    outsiders = sorted(
+        name
+        for name, other in services.items()
+        if isinstance(other, dict)
+        and "browser-sandbox" in set(other.get("networks", {}) or {})
+        and name not in BROWSER_NETWORK_MEMBERS
+    )
+    if outsiders:
+        failures.append(
+            f"Only {', '.join(sorted(BROWSER_NETWORK_MEMBERS))} may join browser-sandbox: " + ", ".join(outsiders)
+        )
+    return failures
+
+
 # YAML anchors cannot cross the Compose include boundary, so these top-level
 # fragments are duplicated in compose.optional.yml and must stay identical.
 SHARED_COMPOSE_FRAGMENTS = (
@@ -897,8 +1025,6 @@ SECRET_ENVIRONMENT_SERVICES = ("bge-m3", "bge-m3-preflight", "weather-agent")
 SECRET_ENVIRONMENT_NAME = re.compile(
     r".*(?:PASSWORD|PASSWD|SECRET|SECRET_KEY|API_KEY|MASTER_KEY|ACCESS_KEY|ACCESS_KEY_ID|TOKEN|LICENSE|WEBHOOK_URL)"
 )
-# Open WebUI requires a key for its extraction server, which has no authentication.
-PLACEHOLDER_CREDENTIALS = frozenset({"xberg-api-has-no-authentication"})
 URL_WITH_PASSWORD = re.compile(r"[a-z][a-z0-9+.-]*://[^/@\s:]*:[^/@\s]+@")
 
 
@@ -915,7 +1041,6 @@ def secret_environment_failures(services: Mapping[str, Any]) -> list[str]:
             key
             for key, value in environment.items()
             if value
-            and value not in PLACEHOLDER_CREDENTIALS
             and (SECRET_ENVIRONMENT_NAME.fullmatch(key) or URL_WITH_PASSWORD.search(str(value)))
         )
         if exposed:

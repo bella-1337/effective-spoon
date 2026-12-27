@@ -4,15 +4,15 @@ title: Xberg MCP extraction sandbox
 flowchart TD
 
   subgraph CL["Clients — outside the stack"]
-    AG["MCP client / agent<br/>trusted key or team"]:::frontend
+    AG["MCP client / agent<br/>person signed in with Entra, or virtual key"]:::frontend
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>HTTPS"]:::cloud
     LL["LiteLLM gateway<br/>allowed_tools · tool-output injection screen"]:::backend
     DL[("Downloaded deny lists<br/>security/xberg-denylists/")]:::database
     subgraph SBX["xberg-sandbox network"]
-      XB["Xberg MCP<br/>Streamable HTTP :8001"]:::backend
-      XBA["openwebui-xberg (openwebui profile)<br/>Xberg REST API :8000 · no auth"]:::backend
+      XB["Xberg MCP<br/>Streamable HTTP :8001 · bearer token"]:::backend
+      XBA["openwebui-xberg (openwebui profile)<br/>Xberg REST API :8000 · bearer token"]:::backend
     end
     subgraph EGR["egress network"]
       DNS["xberg-dns<br/>deny-list or allowlist resolver"]:::security
@@ -26,7 +26,7 @@ flowchart TD
     LST["Deny-list publishers<br/>HaGeZi via jsDelivr · UT1 via GitHub"]:::external
   end
 
-  AG ==>|"HTTPS + virtual key"| TR
+  AG ==>|"HTTPS + sign-in token or virtual key"| TR
   TR ==> LL
   LL ==>|"MCP tools/call"| XB
   OW["Open WebUI (optional)<br/>joins xberg-sandbox"]:::frontend

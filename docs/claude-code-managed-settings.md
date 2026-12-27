@@ -116,7 +116,9 @@ that isolation.
 | `sandbox.failIfUnavailable`, `allowUnsandboxedCommands: false` | On macOS and Linux, Claude Code does not start without the sandbox, and no command runs outside it |
 
 To approve an MCP server, another marketplace, or a hook, add it to the generated
-file before you deploy it. Try `--strict` with a small group first.
+file before you deploy it. For the gateway's own
+[MCP tools](entra-sso-and-scim.md#sign-in-to-mcp-tools), set
+`allowedMcpServers` to `[{"serverUrl": "https://<LITELLM_PROD_HOST>/*"}]`. Try `--strict` with a small group first.
 
 These settings are controls in the client, not a security boundary: someone
 with administrator rights on the machine can remove them. The gateway enforces

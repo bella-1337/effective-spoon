@@ -17,6 +17,12 @@ XBERG_CONFIG_MOUNT = {
     "source": "/repo/security/xberg-config.toml",
     "target": "/etc/xberg/xberg.toml",
 }
+XBERG_SECRETS_MOUNT = {
+    "type": "volume",
+    "source": "xberg-secrets",
+    "target": "/run/secrets",
+    "read_only": True,
+}
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -40,8 +46,9 @@ class GameDayPreflightTests(unittest.TestCase):
         return {
             "services": {
                 "litellm-prod": {
+                    "secrets": [{"source": "XBERG_API_TOKEN"}],
                     "labels": {
-                        "traefik.http.routers.litellm-prod-cli-login.rule": "PathPrefix(`/sso/cli`)",
+                        "traefik.http.routers.litellm-prod-cli-login.rule": "(PathPrefix(`/sso/cli`) || Path(`/authorize`))",
                         "traefik.http.routers.litellm-prod-cli-login.middlewares": "deny-all@file",
                     },
                     "depends_on": {
@@ -92,6 +99,7 @@ class GameDayPreflightTests(unittest.TestCase):
                 },
                 "openwebui": {
                     "profiles": ["openwebui"],
+                    "secrets": [{"source": "XBERG_API_TOKEN"}],
                     "depends_on": {
                         "openwebui-preflight": {},
                         "openwebui-db-init": {},
@@ -153,7 +161,9 @@ class GameDayPreflightTests(unittest.TestCase):
                     "profiles": ["openwebui"],
                     "image": "ghcr.io/xberg-io/xberg:test",
                     "command": ["serve", "--config", "/etc/xberg/xberg.toml"],
-                    "volumes": [XBERG_CONFIG_MOUNT],
+                    "entrypoint": ["/bin/sh", "-ec", "cat /run/secrets/XBERG_API_TOKEN"],
+                    "depends_on": {"xberg-secrets-init": {"condition": "service_completed_successfully"}},
+                    "volumes": [XBERG_CONFIG_MOUNT, XBERG_SECRETS_MOUNT],
                     "environment": {
                         **XBERG_PROXY_ENVIRONMENT,
                         "XBERG_CORS_ORIGINS": "http://openwebui-xberg:8000",
@@ -203,9 +213,15 @@ class GameDayPreflightTests(unittest.TestCase):
                     "environment": {"HF_HUB_OFFLINE": "1", "API_KEY": "k" * 64},
                     "volumes": [{"target": "/models", "read_only": True}],
                 },
+                "xberg-secrets-init": {
+                    "volumes": [{"type": "volume", "source": "xberg-secrets", "target": "/target"}],
+                    "secrets": [{"source": "XBERG_API_TOKEN"}],
+                },
                 "xberg": {
                     "image": "ghcr.io/xberg-io/xberg:test",
-                    "volumes": [XBERG_CONFIG_MOUNT],
+                    "entrypoint": ["/bin/sh", "-ec", "cat /run/secrets/XBERG_API_TOKEN"],
+                    "depends_on": {"xberg-secrets-init": {"condition": "service_completed_successfully"}},
+                    "volumes": [XBERG_CONFIG_MOUNT, XBERG_SECRETS_MOUNT],
                     "environment": {"NO_PROXY": "127.0.0.1,localhost", **XBERG_PROXY_ENVIRONMENT},
                     "dns": ["172.29.0.53"],
                     "networks": {"xberg-sandbox": {}},
@@ -228,6 +244,15 @@ class GameDayPreflightTests(unittest.TestCase):
                     }
                 },
                 "searxng": {"networks": {"internal": {}}},
+                "browser-mcp": {
+                    "profiles": ["browser"],
+                    "environment": {"BROWSER_PROXY_HOST": "xberg-egress-proxy"},
+                    "dns": ["127.0.0.1"],
+                    "networks": {"browser-sandbox": {}},
+                    "read_only": True,
+                    "cap_drop": ["ALL"],
+                    "security_opt": ["no-new-privileges:true"],
+                },
             }
         }
 
@@ -315,6 +340,32 @@ class GameDayPreflightTests(unittest.TestCase):
             "litellm-prod must not depend on the optional documentation service": lambda s: s[
                 "litellm-prod"
             ]["depends_on"].update({"docs": {"condition": "service_healthy"}}),
+        }
+        for expected, mutate in cases.items():
+            with self.subTest(expected=expected):
+                config = self.valid_config()
+                mutate(config["services"])
+                failures = self.module.validate_compose_contracts(config)
+                self.assertTrue(any(expected in failure for failure in failures), failures)
+
+    def test_browser_contracts_fail_closed(self) -> None:
+        cases = {
+            "browser-mcp service is missing": lambda s: s.pop("browser-mcp"),
+            "stay in the browser profile": lambda s: s["browser-mcp"].update(profiles=["dev"]),
+            "join only the browser-sandbox": lambda s: s["browser-mcp"]["networks"].update({"internal": {}}),
+            "must not resolve outside names": lambda s: s["browser-mcp"].pop("dns"),
+            "hold no secret or volume": lambda s: s["browser-mcp"].update(secrets=[{"source": "X"}]),
+            "may set only BROWSER_PROXY_HOST": lambda s: s["browser-mcp"]["environment"].update(
+                OBSCURA_ALLOW_PRIVATE_NETWORK="1"
+            ),
+            "must not be published": lambda s: s["browser-mcp"].update(ports=[{"target": 8002}]),
+            "read-only root": lambda s: s["browser-mcp"].pop("read_only"),
+            "drop all Linux capabilities": lambda s: s["browser-mcp"].update(cap_add=["SYS_ADMIN"]),
+            "set no-new-privileges": lambda s: s["browser-mcp"].pop("security_opt"),
+            "litellm-prod must not require the optional browser-mcp": lambda s: s["litellm-prod"][
+                "depends_on"
+            ].update({"browser-mcp": {"condition": "service_healthy"}}),
+            "may join browser-sandbox: xberg": lambda s: s["xberg"]["networks"].update({"browser-sandbox": {}}),
         }
         for expected, mutate in cases.items():
             with self.subTest(expected=expected):
@@ -526,6 +577,20 @@ class GameDayPreflightTests(unittest.TestCase):
             self.module.validate_compose_contracts(config),
         )
 
+    def test_openwebui_tools_use_the_same_identity_as_models(self) -> None:
+        from stack_contracts.compose import openwebui_tool_server_failures
+
+        def check(auth: dict[str, str], forwards_tokens: bool) -> list[str]:
+            server = {"url": "http://litellm-prod:4000/xberg/mcp", "info": {"id": "xberg"}, **auth}
+            return openwebui_tool_server_failures(json.dumps([server]), forwards_tokens=forwards_tokens)
+
+        shared, person = {"auth_type": "bearer", "key": "k"}, {"auth_type": "system_oauth", "key": ""}
+        self.assertEqual(check(shared, False), [])
+        self.assertEqual(check(person, True), [])
+        self.assertIn("each person's Entra token", check(shared, True)[0])
+        self.assertIn("each person's Entra token", check({**person, "key": "k"}, True)[0])
+        self.assertIn("gateway key (bearer)", check(person, False)[0])
+
     def test_openwebui_web_fetches_go_through_the_egress_proxy(self) -> None:
         config = self.valid_config()
         environment = config["services"]["openwebui"]["environment"]
@@ -548,6 +613,27 @@ class GameDayPreflightTests(unittest.TestCase):
             "Open WebUI NO_PROXY must not be *: every web fetch would skip the egress proxy",
             self.module.validate_compose_contracts(config),
         )
+
+    def test_xberg_requires_its_token_everywhere(self) -> None:
+        config = self.valid_config()
+        self.assertEqual(self.module.validate_compose_contracts(config), [])
+        services = config["services"]
+        services["xberg"]["environment"]["XBERG_ALLOW_UNAUTHENTICATED"] = "true"
+        services["openwebui-xberg"]["volumes"] = [XBERG_CONFIG_MOUNT]
+        services["openwebui-xberg"]["entrypoint"] = ["xberg"]
+        services["litellm-prod"]["secrets"] = []
+        services["openwebui"]["secrets"] = []
+        services["docs"]["volumes"] = [XBERG_SECRETS_MOUNT]
+        failures = self.module.validate_compose_contracts(config)
+        for expected in (
+            "xberg must not set XBERG_ALLOW_UNAUTHENTICATED",
+            "openwebui-xberg must mount the xberg-secrets volume read-only at /run/secrets",
+            "openwebui-xberg must load XBERG_API_TOKEN in its entrypoint",
+            "litellm-prod must read XBERG_API_TOKEN, which xberg requires",
+            "openwebui must read XBERG_API_TOKEN, which openwebui-xberg requires",
+            "Only the Xberg services may mount xberg-secrets: docs",
+        ):
+            self.assertIn(expected, failures)
 
     def test_openwebui_extractor_stays_in_the_xberg_sandbox(self) -> None:
         config = self.valid_config()
@@ -805,10 +891,18 @@ class LiteLLMSignInContractTests(unittest.TestCase):
         from stack_contracts.compose import litellm_sso_failures
 
         router = "traefik.http.routers.litellm-prod-cli-login."
-        labels = {router + "rule": "Host(`llm.example.test`) && PathPrefix(`/sso/cli`)", router + "middlewares": "deny-all@file"}
+        host = "Host(`llm.example.test`) && "
+        labels = {
+            router + "rule": host + "(PathPrefix(`/sso/cli`) || Path(`/authorize`))",
+            router + "middlewares": "deny-all@file",
+        }
         self.assertEqual(litellm_sso_failures({"litellm-prod": {"labels": labels}}), [])
         self.assertEqual(litellm_sso_failures({"litellm-prod": {"labels": [f"{k}={v}" for k, v in labels.items()]}}), [])
         self.assertEqual(len(litellm_sso_failures({"litellm-prod": {"labels": {}}})), 1)
+        # Without /authorize, "lite login --pkce" works; with a prefix, MCP sign-in does not.
+        for rule in ("PathPrefix(`/sso/cli`)", "(PathPrefix(`/sso/cli`) || PathPrefix(`/authorize`))"):
+            changed = {**labels, router + "rule": host + rule}
+            self.assertEqual(len(litellm_sso_failures({"litellm-prod": {"labels": changed}})), 1, rule)
 
 
 class OpenWebUITokenContractTests(unittest.TestCase):

@@ -111,3 +111,9 @@ setup you plan to run:
     | Profiles | Result |
     | --- | --- |
     | <span class="profile profile-agents">agents</span> `dev` + `agents` | Works (tested on an arm64 workstation, not on a Linux server): `weather-agent` answers through `litellm-dev`'s `/a2a` and model routes. The agent refuses to start until its three settings are set; see [Agents](agents.md) |
+
+=== "Browser"
+
+    | Profiles | Result |
+    | --- | --- |
+    | <span class="profile profile-browser">browser</span> `dev` + `browser` | Works (tested on an arm64 workstation; the amd64 image only under emulation): `litellm-dev` offers the `browser` MCP tools to keys with that grant. Recreate the gateway after starting the service; see [Shared web browser](browser.md) |

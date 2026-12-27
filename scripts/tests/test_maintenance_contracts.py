@@ -496,6 +496,7 @@ updates:
             ("docs-site/Dockerfile", "base:1"),
             ("security/image-monitor.Dockerfile", "base:1 AS builder"),
             ("presidio/Dockerfile", "base:1"),
+            ("browser/Dockerfile", "python:3.11@sha256:" + "a" * 64),
             ("docs-site/Dockerfile", "base:1 AS build"),
             ("gpu-host/decider/Dockerfile", "python:3.11@sha256:" + "a" * 64),
         ):

@@ -323,7 +323,9 @@ Open WebUI that people already use, leave steps 5 to 7 until you have it.
 5. If Open WebUI has started before, its database still says to use the shared
    key. Open **Admin Panel → Settings → Connections**, edit the
    `http://litellm-prod:4000/v1` connection, change **Auth** from **Bearer** to
-   **OAuth**, and save.
+   **OAuth**, and save. Then do the same for the Xberg tool: under
+   **Settings → Integrations → Tools**, edit **Xberg extraction**, change its
+   **Auth** to **OAuth**, and clear the key.
 6. Everyone signs out and in again with Microsoft: a session from before the
    change holds a token for Microsoft Graph, which LiteLLM refuses.
 7. Add the licence: set `LITELLM_LICENSE` in `.env`, and run the command from
@@ -345,7 +347,11 @@ What changes for people:
   update that person's LiteLLM user and delete the old key mapping.
 - **Password accounts** have no Entra token, so they can sign in but cannot
   chat, the first administrator included.
-- **Xberg extraction** still uses `OPENWEBUI_LITELLM_API_KEY`, so keep the key.
+- **Xberg extraction** uses the person's token too, so it needs a grant of
+  their own; see [Give people the Xberg tool](#give-people-the-xberg-tool).
+- **The shared key** is no longer used for models or this tool, but the
+  preflight still requires
+  `OPENWEBUI_LITELLM_API_KEY`, and going back needs it.
 - **Spend dashboards** still work: the email stays the request's `end_user`.
   The `X-OpenWebUI-User-Id` mapping is removed while tokens are accepted,
   because LiteLLM would otherwise charge that ID instead of the key's owner.
@@ -356,12 +362,27 @@ assigned to the API registration. `litellm-prod` needs outbound HTTPS to
 `login.microsoftonline.com` for the signing keys.
 
 To go back, empty `OPENWEBUI_LITELLM_API_CLIENT_ID`, recreate both services,
-and set the connection back to **Bearer** with the shared key.
+and set both connections, for models and for the Xberg tool, back to **Bearer**
+with the shared key.
 
 Checked with a licensed LiteLLM `v1.108.35`, Open WebUI `v0.14.3`, a local model,
 and a mock Entra: sign-in, chat, team access, own keys, blocking and removal,
 token refresh, spend per person and team, and refusal of forged group, role, and
-administrator claims. A real Entra tenant has not been tested.
+administrator claims. A real Entra tenant has not been tested, and neither have
+Xberg calls with a person's token on a licensed gateway.
+
+### Give people the Xberg tool
+
+With [token forwarding](#forward-each-persons-entra-token) on, a person gets the
+Xberg tool from the same place as their models: their own key if one is mapped
+to their email, or else their team. Without a grant there, a chat with the tool
+turned on gets no Xberg tools. In the Admin UI, edit the team or key and add
+`xberg` under its MCP servers, or use the command in
+[Sign in to MCP tools](entra-sso-and-scim.md#sign-in-to-mcp-tools). The same team
+grant also covers people who sign in from an MCP client.
+
+Someone in several teams gets the tools of the first team only, which is
+another reason to keep people in one team.
 
 ### Give people models
 
@@ -507,10 +528,11 @@ first start.
 | Tool | Path | Turn it on in a chat |
 | --- | --- | --- |
 | Web search | Open WebUI → `http://searxng:8080/search` on the `internal` network | **Web Search** in the message box's tools menu |
-| Xberg extraction (`extract`, `detect_mime_type`, `get_version`, `list_formats`) | Open WebUI → `http://litellm-prod:4000/xberg/mcp` with `OPENWEBUI_LITELLM_API_KEY` → Xberg | **Xberg extraction** in the message box's tools menu |
+| Xberg extraction (`extract`, `detect_mime_type`, `get_version`, `list_formats`) | Open WebUI → `http://litellm-prod:4000/xberg/mcp` with `OPENWEBUI_LITELLM_API_KEY`, or the person's Entra token while [tokens are forwarded](#forward-each-persons-entra-token) → Xberg | **Xberg extraction** in the message box's tools menu |
 
 Xberg is the only MCP server the stack registers. The repository contracts
-fail when a seeded tool server bypasses `litellm-prod` or its bearer key.
+fail when a seeded tool server bypasses `litellm-prod`, or does not use the same
+credential as models: the shared key, or each person's token.
 
 **Web search.** Open WebUI searches the stack's SearXNG itself. Its search
 client cannot call LiteLLM's `/v1/search` endpoint, so these queries skip the
@@ -534,7 +556,9 @@ or for a group in **Admin Panel → Users → Groups → Permissions → Feature
 a chat request does:
 
 - The key must hold `object_permission.mcp_servers: ["xberg"]`. Without it the
-  gateway refuses the tools and Open WebUI lists none.
+  gateway refuses the tools and Open WebUI lists none. With token forwarding,
+  each person needs the grant instead; see
+  [Give people the Xberg tool](#give-people-the-xberg-tool).
 - Open WebUI forwards the signed-in user's headers on tool calls too. The
   gateway records each call's `end_user` as the person's email, as in
   [User forwarding](#user-forwarding), but leaves `user` empty: LiteLLM
@@ -589,7 +613,8 @@ To restrict the extraction tool to some users, open
 **Admin Panel → Settings → Integrations → Tools**, edit **Xberg extraction**, and
 replace the public access with a group. To remove it, delete the connection
 there, or revoke the key's MCP grant with `POST /key/update` and
-`"object_permission": {"mcp_servers": []}`.
+`"object_permission": {"mcp_servers": []}`. With token forwarding, the LiteLLM
+grants decide, so remove the person's or team's grant instead.
 
 ## Uploaded files
 
@@ -608,23 +633,23 @@ the same pinned image with the same SSRF policy file
 internal `xberg-sandbox` network only. Open WebUI joins that network to reach
 it; the network has no route out, so this gives Open WebUI no new egress.
 
-- **No authentication.** Xberg's API has none. Open WebUI must send a key for
-  this engine, so the compose file sets a fixed placeholder that Xberg
-  ignores. The boundary is the network: Open WebUI and both gateways, which
-  are on `xberg-sandbox`, can call it; nothing on `edge` or `internal` can.
-  It allows no browser origin (`XBERG_CORS_ORIGINS`).
+- **Token and network.** Every route except `/health` needs
+  `XBERG_API_TOKEN`, which Open WebUI sends as its external-loader key. Only
+  services on `xberg-sandbox` can reach the API; nothing on `edge` or
+  `internal` can. It allows no other browser origin (`XBERG_CORS_ORIGINS`).
 - **Not through LiteLLM.** Uploads go straight from Open WebUI to Xberg, so
   LiteLLM does not log them. Open WebUI records who uploaded each file.
 - **The whole API is reachable on the sandbox.** Besides `/process`, it serves
   `/extract` (which can fetch `https://` URLs through the egress policy) and
-  the cache endpoints that the MCP server leaves out. Only services on
-  `xberg-sandbox` reach them.
+  the cache endpoints that the MCP server leaves out. Any service on
+  `xberg-sandbox` that holds the token can call them.
 - **Size limit.** `XBERG_MAX_REQUEST_BODY_BYTES` (10 MiB by default) caps each
   upload's extraction; it applies to both Xberg processes.
 - **Joining the sandbox.** Open WebUI can also reach the `xberg` MCP server on
-  port 8001 without a LiteLLM key. Its tool server still uses the gateway, and
-  the contracts require that, but an Open WebUI administrator could add a
-  direct connection. Restrict administrator accounts accordingly.
+  port 8001 with the same token, and no LiteLLM key. Its tool server still
+  uses the gateway, and the contracts require that, but an Open WebUI
+  administrator can see the token under **Settings → Documents** and could add
+  a direct connection. Restrict administrator accounts accordingly.
 
 To go back to Open WebUI's built-in loaders, set **Content Extraction Engine**
 to **Default** under **Admin Panel → Settings → Documents**. To change the
@@ -668,9 +693,9 @@ them in the Admin Panel:
 | Setting | Admin Panel |
 | --- | --- |
 | Web search engine and SearXNG URL | **Settings → Web Search** |
-| Xberg tool server, its key, and who may use it | **Settings → Integrations → Tools** |
+| Xberg tool server, its key or each person's Entra token, and who may use it | **Settings → Integrations → Tools** |
 | Gateway key for models, or each person's Entra token | **Settings → Connections** |
-| Content extraction engine and its URL | **Settings → Documents** |
+| Content extraction engine, its URL, and its key (`XBERG_API_TOKEN`) | **Settings → Documents** |
 
 To rotate `OPENWEBUI_LITELLM_API_KEY`, generate a new key with the same models
 and MCP grant, set it in `.env.optional`, and enter it under both
@@ -790,12 +815,13 @@ users, so it adds your name next to Open WebUI's and keeps its logo. See
 | A person sees only some of their models | They are in several LiteLLM teams, and only the first one is listed: see [Give people models](#give-people-models) |
 | Spend shows no `end_user` | `litellm-prod` still runs a config without `user_header_mappings`: recreate it |
 | A user cannot chat after signing up | Their account is `pending`: approve it under **Admin Panel → Users** |
-| **Xberg extraction** is missing or lists no tools | The key lacks the MCP grant: check `object_permission` in `GET /key/info`, then press **Verify Connection** on the connection under **Admin Panel → Settings → Integrations → Tools** |
+| **Xberg extraction** is missing or lists no tools | The key lacks the MCP grant: check `object_permission` in `GET /key/info`, then press **Verify Connection** on the connection under **Admin Panel → Settings → Integrations → Tools**. With token forwarding, the person's team or own key lacks the grant, or they signed in with a password: see [Give people the Xberg tool](#give-people-the-xberg-tool) |
 | The model never calls a tool | The model does not support tool calling: try **Function Calling** **Legacy** in the chat's advanced parameters, or another model |
 | Every reply is a fixed "mock response", Xberg is never called, and attached files are ignored | The chat uses a mock model, such as a `test-model` with `mock_response` added in the LiteLLM Admin UI. It makes no provider call, so it cannot call tools or read files. Choose a region-locked provider model from `.env`; the Xberg tool and upload extraction need nothing else |
 | The Xberg tool returns `ssrf_policy_violation` or `error sending request` | The URL is `http://`, an internal or private address, or a denied domain, or the egress proxy cannot reach the site: check `docker compose logs xberg-egress-proxy` for `TCP_DENIED` or a `503`, and see [Xberg egress policy](xberg-egress-policy.md) |
 | A web page fails to load with `fetch_url`, `#`, or **Attach Webpage**, or loads as Squid's "The requested URL could not be retrieved" page | The URL is `http://`, an internal or private address, or a denied domain, or the proxy cannot reach the site: check `docker compose logs xberg-egress-proxy` for `TCP_DENIED` or a `503`. If no request reaches the proxy, check that **Trust Proxy Environment** is on under **Admin Panel → Settings → Web Search** |
 | Web search returns nothing | `docker compose logs searxng`; check the SearXNG URL under **Admin Panel → Settings → Web Search** |
-| An upload fails with `Error loading document` | `docker compose logs openwebui-xberg`. A file larger than `XBERG_MAX_REQUEST_BODY_BYTES` is refused; if `openwebui-xberg` is down, start it with the profile |
+| An upload fails with `Error loading document: 401` | Open WebUI's database holds an old extraction key. Enter `XBERG_API_TOKEN` as the external loader's key under **Admin Panel → Settings → Documents** |
+| An upload fails with another `Error loading document` | `docker compose logs openwebui-xberg`. A file larger than `XBERG_MAX_REQUEST_BODY_BYTES` is refused; if `openwebui-xberg` is down, start it with the profile |
 | Changed tool or search settings in `compose.optional.yml` have no effect | The database owns them after the first start: see [Settings owned by the database](#settings-owned-by-the-database) |
 | `openwebui-db-init` fails with an authentication error | `PG_USER` and `PG_PASSWORD` in `.env` no longer match the `postgres` volume |

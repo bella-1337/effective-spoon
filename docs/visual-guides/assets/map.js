@@ -10,13 +10,13 @@ function points(a,b){const ca=NODES[a][0],cb=NODES[b][0],n=[...(a+b)].reduce((t,
  const port=(id,o)=>{const t=Y(id),h=HH(id);return h>HT?Math.max(t+14,Math.min(t+h-14,Y(o)+HH(o)/2)):t+h/2+n/2};const ya=port(a,b),yb=port(b,a),xa=dir>0?X(a)+W:X(a),xb=ca===cb?X(b)+W:dir>0?X(b):X(b)+W;
  const va=xa+dir*10+n*.8,vb=ca===cb?va:xb-dir*10+n*.8;if(Math.abs(ca-cb)<=1)return[[xa,ya],[va,ya],[va,yb],[xb,yb]];
  const obs=Object.keys(NODES).filter(k=>NODES[k][0]>Math.min(ca,cb)&&NODES[k][0]<Math.max(ca,cb)).map(k=>[Y(k)-8,Y(k)+HH(k)+2]);let best=null,cost=1e9;
- for(let y=4;y<708;y++){if(obs.some(o=>y>o[0]&&y<o[1]))continue;const c=Math.abs(y-ya)+Math.abs(y-yb);if(c<cost){cost=c;best=y}}
+ for(let y=4;y<761;y++){if(obs.some(o=>y>o[0]&&y<o[1]))continue;const c=Math.abs(y-ya)+Math.abs(y-yb);if(c<cost){cost=c;best=y}}
  return[[xa,ya],[va,ya],[va,best],[vb,best],[vb,yb],[xb,yb]]}
 function wire(a,b){return a===b?'':'M'+points(a,b).map(p=>p.join(' ')).join('L')}
 function head(a,b,c){const p=points(a,b),[x,y]=p.at(-1),d=Math.sign(x-p.at(-2)[0])||1;return`<path fill="${c}" d="M${x} ${y}l${-d*9} -5v10z" pointer-events="none"/>`}
 function tag(id){if(SERVICES[id])return SERVICES[id].profiles.join(' · ');return GPU.includes(id)?'gpu-host':''}
 function drawMap(){const E=T.S,used=new Set(T.hops.flatMap(h=>[h.a,h.b])),h=T.hops[H];
- let o='<rect x="0" y="548" width="1200" height="162" fill="var(--bg)"/><text x="12" y="566" font-size="12" fill="var(--mute)">Start-up jobs and upkeep</text>';
+ let o='<rect x="0" y="548" width="1200" height="215" fill="var(--bg)"/><text x="12" y="566" font-size="12" fill="var(--mute)">Start-up jobs and upkeep</text>';
  const seen=new Set();for(const q of T.hops){const k=[q.a,q.b].sort().join();if(q.a!==q.b&&!seen.has(k)){seen.add(k);o+=`<path class="e" d="${wire(q.a,q.b)}"/>`}}
  if(h&&h.a!==h.b)0;
  for(const id in NODES){const x=X(id),y=Y(id),hh=HH(id),on=isOn(id,{...E,profiles:S.profiles}),n=LABEL2[id]||label(id),lines=Array.isArray(n)?n:[n],act=h&&(h.a===id||h.b===id);
@@ -27,7 +27,7 @@ function drawMap(){const E=T.S,used=new Set(T.hops.flatMap(h=>[h.a,h.b])),h=T.ho
   if(tg)o+=`<rect class="tag" x="${x+W-tw-5}" y="${y-7}" width="${tw}" height="13" rx="3"/><text class="tt" x="${x+W-tw-1}" y="${y+3}" font-size="9" font-family="var(--mono)">${tg}</text>`;
   o+='</g>'}
  if(h&&h.a!==h.b){const d=wire(h.a,h.b),c=COL[h.kind];o+=`<path class="cur" stroke="${c}" d="${d}" pointer-events="none"/>`+head(h.a,h.b,c)+(matchMedia('(prefers-reduced-motion:reduce)').matches?'':`<circle r="5" fill="${c}" pointer-events="none"><animateMotion dur="1.3s" repeatCount="indefinite" path="${d}"/></circle>`)}
- const m=$('#map');m.innerHTML=`<svg viewBox="0 0 1200 712">${o}</svg>`;
+ const m=$('#map');m.innerHTML=`<svg viewBox="0 0 1200 765">${o}</svg>`;
  if(h){if(innerWidth<=760){const span=Math.abs(X(h.a)-X(h.b))+W+40;m.firstChild.style.width=Math.max(560,Math.min(1000,m.clientWidth*1200/span))+'px'}const k=m.firstChild.getBoundingClientRect().width/1200,f=(lo,hi,p,s)=>lo<p||hi>p+s?Math.max(0,(lo+hi)/2-s/2):p;const ys=[Y(h.a),Y(h.b)],xs=[X(h.a),X(h.b)];m.scrollTo(f((Math.min(...xs)-10)*k,(Math.max(...xs)+W+10)*k,m.scrollLeft,m.clientWidth),f((Math.min(...ys)-10)*k,(Math.max(...ys)+60)*k,m.scrollTop,m.clientHeight))}}
 function visible(c){const x=CONTROLS[c];return P.c.includes(c)&&(!x[2]||x[2](effective(P,S)))}
 function drawTop(){$('#top').innerHTML=`<select id="pk" aria-label="Path">${PATHS.map(p=>`<option value="${p.id}" ${p===P?'selected':''}>${esc(p.n)}</option>`).join('')}</select><h2 data-s>${esc(P.n)}</h2><p>${split(P.s).map(x=>`<span data-s>${esc(x)}</span>`).join(' ')}</p><div id="ctl">${P.c.filter(visible).map(c=>`<label>${CONTROLS[c][0]}<select data-c="${c}">${CONTROLS[c][1].map(([v,l],i)=>`<option value="${i}" ${S[c]===v?'selected':''}>${l}</option>`).join('')}</select></label>`).join('')}</div>`}

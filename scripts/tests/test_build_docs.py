@@ -27,7 +27,7 @@ sys.modules[SPEC.name] = build_docs
 SPEC.loader.exec_module(build_docs)
 
 
-PROFILES = ("prod", "dev", "lens", "openwebui", "bge-m3", "agents", "security", "docs")
+PROFILES = ("prod", "dev", "lens", "openwebui", "bge-m3", "agents", "browser", "security", "docs")
 BADGE = re.compile(r'<span class="profile profile-([a-z0-9-]+)">([a-z0-9-]+)</span>')
 
 

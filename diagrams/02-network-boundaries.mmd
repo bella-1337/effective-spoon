@@ -29,7 +29,10 @@ flowchart TD
       XB["Xberg MCP<br/>no Internet, no internal route"]:::backend
       XBA["openwebui-xberg (optional)<br/>Xberg REST API · upload extraction"]:::backend
     end
-    subgraph EGR["egress — the only Internet route for Xberg"]
+    subgraph BSX["browser-sandbox — internal, dev only"]
+      BR["browser-mcp (optional)<br/>web page reader · no secrets"]:::backend
+    end
+    subgraph EGR["egress — the only Internet route for Xberg and browser-mcp"]
       DNS["xberg-dns<br/>deny lists or allowlist"]:::security
       SQ["xberg-egress-proxy<br/>Squid · HTTPS only"]:::security
     end
@@ -68,6 +71,8 @@ flowchart TD
   XBA --> DNS
   XBA --> SQ
   XB --> SQ
+  LL -->|"MCP · litellm-dev only"| BR
+  BR --> SQ
   SQ --> DNS
   TR --> TDP
   OBS -->|"Alloy log discovery"| ADP

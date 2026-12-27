@@ -168,6 +168,22 @@ class PrepareRuntimeConfigTests(unittest.TestCase):
             self.assertTrue(self.prepare_with_switches(directory, True, LITELLM_LENS="on"))
             self.assertFalse(self.prepare_with_switches(directory, False))
 
+    def test_browser_tools_follow_their_switch(self) -> None:
+        for running, switch, expected in (
+            (True, "auto", True), (True, "off", False), (False, "auto", False), (True, "on", True)
+        ):
+            with self.subTest(running=running, switch=switch), tempfile.TemporaryDirectory() as directory:
+                source, destination = self.write_config(directory)
+                with (
+                    patch.object(self.module, "lens_is_available", return_value=False),
+                    patch.object(self.module, "browser_is_available", return_value=running),
+                ):
+                    self.module.prepare_config(source, destination, self.lens_environment(LITELLM_BROWSER=switch))
+                servers = json.loads(destination.read_text(encoding="utf-8")).get("mcp_servers", {})
+                self.assertEqual("browser" in servers, expected)
+                if expected:
+                    self.assertEqual(servers["browser"]["allowed_tools"], ["read_page", "extract_links"])
+
     def test_a_required_integration_must_be_running(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "LITELLM_LENS=on but Lens is not running; start the lens"):

@@ -26,6 +26,7 @@ role `internal_user_viewer`, with the default budget of 50 USD per 30 days.
 | Use a key an administrator made for them | Yes | Yes |
 | Create, change, regenerate, or delete keys | No | Yes |
 | Sign in with the `lite login` command | No | No |
+| Sign in to the MCP tools their team has | Yes | Yes |
 
 - **Give a programmer a key:** in the Admin UI, open **Virtual Keys → Create
   New Key**, choose the person as the owner, and set the models and budget. The
@@ -35,7 +36,10 @@ role `internal_user_viewer`, with the default budget of 50 USD per 30 days.
   raised to `internal_user`, and for team members and team administrators.
 - **`lite login` is blocked** because it gives anyone who signs in a credential
   without an administrator. LiteLLM has no switch for it, so Traefik answers
-  HTTP 403 on `/sso/cli`.
+  HTTP 403 on `/sso/cli` and, for `lite login --pkce`, on `/authorize`.
+- **MCP tools need no key.** People sign in from their MCP client and get the
+  tools of their LiteLLM team; see
+  [Sign in to MCP tools](#sign-in-to-mcp-tools).
 - **The built-in Chat works without a key,** with the models set on the person's
   LiteLLM user. New people start with none (`no-default-models`). A person whose
   user was created earlier with an empty list can use every gateway model there:
@@ -92,7 +96,8 @@ Traefik (internal) → litellm-prod /scim/v2 → LiteLLM users and teams
 | Role | Set from the person's Entra app role, when they have one | Not set |
 
 Traefik already routes every path of `LITELLM_PROD_HOST` to `litellm-prod`, so
-sign-in and `/scim/v2` need no new route. Only `/sso/cli` is refused.
+sign-in and `/scim/v2` need no new route. Only `/sso/cli` and `/authorize` are
+refused.
 
 ## 1. Register LiteLLM in Entra
 
@@ -176,6 +181,64 @@ WHERE user_email IS NOT NULL GROUP BY 1 HAVING count(*) > 1;
 
 Passwords set from invitation links keep working at `/fallback/login` while
 SSO is on. Keep that page for break-glass access by administrators.
+
+## Sign in to MCP tools
+
+People use the gateway's MCP tools, such as Xberg extraction, by signing in
+with Microsoft from their MCP client. They need no virtual key and never see
+`XBERG_API_TOKEN`. LiteLLM is the authorization server that the
+[MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization)
+asks for, and hands the sign-in itself to Entra. It needs steps 1 and 2 above
+and no further app registration.
+
+**Entra only proves who someone is; LiteLLM decides which tools they get.**
+
+1. Give the person's LiteLLM team the MCP server. In the Admin UI, open
+   **Teams**, edit the team, and add `xberg` under its MCP servers, or:
+
+   ```sh
+   curl --fail -sS "https://$LITELLM_PROD_HOST/team/update" \
+     -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+     -H 'Content-Type: application/json' \
+     -d '{"team_id": "TEAM_ID", "object_permission": {"mcp_servers": ["xberg"]}}'
+   ```
+
+   For a team that should have tools and no models, choose
+   `no-default-models`: LiteLLM reads an empty model list as every model.
+2. Each person adds the gateway to their MCP client. In Claude Code:
+
+   ```sh
+   claude mcp add --transport http --scope user company-tools https://<LITELLM_PROD_HOST>/mcp
+   claude mcp login company-tools
+   ```
+
+   The browser opens, they sign in with Microsoft, and finish on LiteLLM's
+   connect page. `/mcp` offers every server the person has; use
+   `/xberg/mcp` for Xberg alone. Other clients that support MCP sign-in need
+   only the same address.
+
+A person without a grant can sign in but gets no tools, so a new person starts
+with none.
+
+| Property | Value |
+| --- | --- |
+| Works for | MCP tools only. Models, key management, and the Admin UI's API refuse the token |
+| Lifetime | One hour, renewed by the client without a new sign-in. A sign-in unused for 14 days ends |
+| Take away a tool | Remove the grant or the team membership; the next tool call is refused |
+| End the access of someone who leaves | Delete their LiteLLM user, or let [group sync](#3-create-the-scim-key) deactivate it. **Disabling them in Entra alone does not end a sign-in that keeps renewing** |
+
+- **Do not configure the client with an `Authorization` header.** Claude Code
+  then sends the header and does not offer sign-in.
+- **Claude Code with [strict lockdown](claude-code-managed-settings.md#strict-lockdown)**
+  blocks every MCP server until you add this one to the generated file.
+- **Certificates:** the client must trust the authority behind
+  `TRAEFIK_TLS_CERT_FILE`. For Claude Code, set `NODE_EXTRA_CA_CERTS` to that
+  authority's file when the system does not trust it.
+- **Open WebUI's Xberg tool** uses the same team grant while Open WebUI
+  [forwards each person's token](open-webui.md#give-people-the-xberg-tool), and
+  otherwise its shared key.
+- **Scripts and services** keep using a virtual key with an MCP grant.
+- **`litellm-dev` has no Entra sign-in.** Use a virtual key there.
 
 ## 3. Create the SCIM key
 
@@ -293,6 +356,8 @@ group sync creates starts with no models.
 | Sign-in says SSO needs Enterprise for more than five users | `LITELLM_LICENSE` is unset or invalid in `litellm-prod` (`docker compose exec litellm-prod test -s /run/secrets/LITELLM_LICENSE && echo set`) |
 | `litellm-prod` does not start after the change | Its log names the setting that is missing or malformed |
 | `lite login` answers `Forbidden` | Intended: administrators issue keys |
+| An MCP client opens a page that says `Forbidden` | The client uses `/authorize`, which is refused, instead of the address LiteLLM publishes for MCP. Check that its URL ends in `/mcp`, and update it |
+| An MCP client signs in but lists no tools | The person's team has no MCP grant, or they are in no team |
 | Sign-in creates a second user for someone | Their old user's `user_email` differs from the email on `/sso/debug/login`; fix the email and remove the duplicate |
 | `graph_api_user_groups` is empty | The application lacks the group permission or admin consent |
 | **Test Connection** fails | From the VM, `LITELLM_PROD_HOST` resolution and the certificate chain; the SCIM key's validity; the agent's assignment to the application |

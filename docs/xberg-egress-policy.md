@@ -15,7 +15,9 @@ sandbox around it.
 Xberg has no direct route to the Internet or the stack's `internal` network.
 The `xberg-sandbox` network is internal, so the Squid egress proxy
 (`xberg-egress-proxy`) and the sandbox resolver (`xberg-dns`) are its only
-routes out. Which public sites Xberg may fetch depends on `mode` in
+routes out. The optional [shared web browser](dev/browser.md) of the development
+gateway uses the same proxy, so this policy covers it too. Which public sites
+Xberg may fetch depends on `mode` in
 `security/xberg-destinations.toml`:
 
 | Mode | Xberg may fetch | Use it when |

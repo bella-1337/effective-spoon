@@ -44,6 +44,8 @@ from sovereign_models import sovereign_model_list
 
 LENS_HOST = "lens"
 LENS_PORT = 4318
+BROWSER_HOST = "browser-mcp"
+BROWSER_PORT = 8002
 LENS_ENV = (
     "LITELLM_LENS_URL",
     "LITELLM_LENS_PUBLIC_URL",
@@ -522,11 +524,35 @@ def _disable_lens(config: dict[str, Any], environ: MutableMapping[str, str]) -> 
         environ.pop(name, None)
 
 
+def browser_is_available() -> bool:
+    return service_resolves(BROWSER_HOST, BROWSER_PORT)
+
+
+def _enable_browser(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
+    servers = config.setdefault("mcp_servers", {})
+    if not isinstance(servers, dict):
+        raise ValueError("mcp_servers must be a mapping")
+    servers["browser"] = {
+        "url": f"http://{BROWSER_HOST}:{BROWSER_PORT}/mcp",
+        "transport": "http",
+        "description": "Reads public web pages after running their JavaScript",
+        "allowed_tools": ["read_page", "extract_links"],
+    }
+
+
+def _disable_browser(config: dict[str, Any], environ: MutableMapping[str, str]) -> None:
+    servers = config.get("mcp_servers")
+    if isinstance(servers, dict):
+        servers.pop("browser", None)
+
+
 # The detect callables look the functions up at call time, so tests can patch
 # them on this module.
 INTEGRATIONS = (
     Integration("Lens", "LITELLM_LENS", "lens", lambda: lens_is_available(),
                 _enable_lens, _disable_lens),
+    Integration("Browser", "LITELLM_BROWSER", "browser", lambda: browser_is_available(),
+                _enable_browser, _disable_browser),
 )
 
 

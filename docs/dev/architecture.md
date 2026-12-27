@@ -15,11 +15,12 @@ it fit into the stack. The production architecture is in
 | `dev` | `litellm-dev` | `litellm_dev` | Debug-oriented proxy configuration |
 | <span class="profile profile-bge-m3">bge-m3</span> `bge-m3` | `bge-m3`, `bge-m3-download`, `bge-m3-preflight` | Model weights (`bge-m3-models`) | Optional BGE-M3 on Text Embeddings Inference on this host's NVIDIA GPU, reached only by `litellm-dev` (and scraped by Prometheus) on the internal `bge-m3-local` network; see [On-host BGE-M3](bge-m3-on-host.md) |
 | <span class="profile profile-agents">agents</span> `agents` | `weather-agent` | None | Optional example A2A agent on the `internal` network, reached only through `litellm-dev`'s agent gateway, with its own key for its model calls; see [Agents](agents.md) |
+| <span class="profile profile-browser">browser</span> `browser` | `browser-mcp` | None | Optional web page reader (Obscura), reached only through `litellm-dev`'s MCP gateway on the internal `browser-sandbox` network, with `xberg-egress-proxy` as its only way out; see [Shared web browser](browser.md) |
 
 `litellm-dev` extends the shared `litellm-gateway` service like `litellm-prod`
 (see [Gateway Configuration](../../ARCHITECTURE.md#gateway-configuration)),
-and sets dev's feature settings. It adds only `bge-m3-local` to the shared
-networks. `postgres-init` creates its `litellm_dev` database, and Grafana
+and sets dev's feature settings. It adds only `bge-m3-local` and
+`browser-sandbox` to the shared networks. `postgres-init` creates its `litellm_dev` database, and Grafana
 reads it through the `LiteLLM PG (dev)` data source (`litellm-pg-dev`).
 
 The launcher refuses a `BGE_M3_API_BASE` other than `http://bge-m3:8080/v1`

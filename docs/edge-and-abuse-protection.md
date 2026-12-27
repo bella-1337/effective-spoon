@@ -146,6 +146,9 @@ lists and the manual `[[deny]]` entries. Allowlist mode limits it to the
 listed destinations. The modes, the lists, and the trade-off are described in
 [Xberg egress policy](xberg-egress-policy.md).
 
+Both Xberg processes also require `XBERG_API_TOKEN` from every caller, so a
+service that only shares the `xberg-sandbox` network cannot use them.
+
 | File | Control |
 | --- | --- |
 | `security/xberg-destinations.toml` | The single source of the policy: `mode`, the `[[deny_list]]` lists, the manual `[[deny]]` entries, and the `[[destination]]` hosts. The other files in this table, except `security/xberg-egress-squid.conf` and `security/xberg-denylists/`, are generated from it |

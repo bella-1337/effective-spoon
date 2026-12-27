@@ -67,6 +67,11 @@ networks:
     internal: true
   # The one-shot model download only; bge-m3 never joins it.
   bge-m3-download: {}
+  # browser-mcp (browser profile), litellm-dev, and the Xberg egress proxy. Internal,
+  # so web pages in the browser reach the Internet only through that proxy, and
+  # separate from xberg-sandbox, so they never share a network with Xberg.
+  browser-sandbox:
+    internal: true
 
 volumes:
   lens-clickhouse-data: {}
@@ -426,13 +431,21 @@ services:
   # extraction engine, PUT /process). A second process of the sandboxed Xberg:
   # `xberg mcp` and `xberg serve` are separate commands, so it runs beside the
   # `xberg` MCP server with the same image, SSRF policy file, sandbox resolver,
-  # and egress proxy, on the internal xberg-sandbox network only. Its API has
-  # no authentication, so that network is its boundary: Open WebUI and the
-  # gateways reach it, nothing on edge or internal does.
+  # and egress proxy, on the internal xberg-sandbox network only. Its API
+  # requires XBERG_API_TOKEN on every route except /health, and nothing on edge
+  # or internal reaches it.
   openwebui-xberg:
     logging: *default-logging
     profiles: [openwebui]
-    image: ghcr.io/xberg-io/xberg:1.4.2-core@sha256:9c09c5a7027e102653433bce458f05b88eaaf6d9c37e65583b9831bc47988935
+    image: ghcr.io/xberg-io/xberg:1.5.5-core@sha256:f82b6dad83926591487c1a865abc0b49d0d721b8e8811bf62f9c9f9cf8dbd99f
+    # Loads the API token, then runs the image's own `tini -- xberg`.
+    entrypoint:
+      - /usr/bin/tini
+      - --
+      - /bin/sh
+      - -ec
+      - XBERG_API_TOKEN="$$(cat /run/secrets/XBERG_API_TOKEN)"; export XBERG_API_TOKEN; exec xberg "$$@"
+      - xberg
     command:
       - serve
       - --host
@@ -443,14 +456,15 @@ services:
       - /etc/xberg/xberg.toml
     volumes:
       - ./security/xberg-config.toml:/etc/xberg/xberg.toml:ro
+      - xberg-secrets:/run/secrets:ro
     environment:
       RUST_LOG: ${XBERG_LOG_LEVEL:-info}
       XBERG_CACHE_DIR: /tmp/xberg-cache
       HF_HOME: /tmp/huggingface
       XBERG_MAX_REQUEST_BODY_BYTES: "${XBERG_MAX_REQUEST_BODY_BYTES:-10485760}"
       XBERG_MAX_MULTIPART_FIELD_BYTES: "${XBERG_MAX_MULTIPART_FIELD_BYTES:-10485760}"
-      # The API's default allows every browser origin. Only Open WebUI's
-      # server calls it, so no browser origin is allowed.
+      # Only Open WebUI's server calls the API, so no other browser origin is
+      # allowed.
       XBERG_CORS_ORIGINS: http://openwebui-xberg:8000
       HTTP_PROXY: http://xberg-egress-proxy:3128
       HTTPS_PROXY: http://xberg-egress-proxy:3128
@@ -470,6 +484,8 @@ services:
           cpus: "${XBERG_CPU_LIMIT:-1}"
           memory: ${XBERG_MEMORY_LIMIT:-1g}
     depends_on:
+      xberg-secrets-init:
+        condition: service_completed_successfully
       xberg-dns:
         condition: service_started
       xberg-egress-proxy:
@@ -498,6 +514,7 @@ services:
         export WEBUI_ADMIN_PASSWORD="$$(secret OPENWEBUI_ADMIN_PASSWORD)"
         export MICROSOFT_CLIENT_SECRET="$$(secret OPENWEBUI_MICROSOFT_CLIENT_SECRET)"
         export OPENAI_API_KEY="$$key"
+        export EXTERNAL_DOCUMENT_LOADER_API_KEY="$$(secret XBERG_API_TOKEN)"
         export DATABASE_URL="postgresql://openwebui:$$(secret OPENWEBUI_DATABASE_PASSWORD)@$${DATABASE_URL#*@}"
         export TOOL_SERVER_CONNECTIONS="$${TOOL_SERVER_CONNECTIONS//@OPENWEBUI_LITELLM_API_KEY@/$$key}"
         case "$$OPENAI_API_CONFIGS" in
@@ -510,6 +527,7 @@ services:
       - OPENWEBUI_LITELLM_API_KEY
       - OPENWEBUI_ADMIN_PASSWORD
       - OPENWEBUI_MICROSOFT_CLIENT_SECRET
+      - XBERG_API_TOKEN
     environment:
       WEBUI_URL: https://${OPENWEBUI_HOST:?Set OPENWEBUI_HOST in .env.optional}
       # Branding: Open WebUI's own name setting only. It shows as
@@ -563,12 +581,10 @@ services:
       # permissions, a second place to maintain, are off.
       BYPASS_MODEL_ACCESS_CONTROL: "true"
       # Uploaded files are extracted by openwebui-xberg on the sandbox
-      # network. Open WebUI requires a key for this engine and sends it as a
-      # bearer token; Xberg's API has no authentication and ignores it, so
-      # this is a fixed placeholder, not a secret.
+      # network. The start command sets EXTERNAL_DOCUMENT_LOADER_API_KEY
+      # from XBERG_API_TOKEN; Open WebUI sends it as the bearer token.
       CONTENT_EXTRACTION_ENGINE: external
       EXTERNAL_DOCUMENT_LOADER_URL: http://openwebui-xberg:8000
-      EXTERNAL_DOCUMENT_LOADER_API_KEY: xberg-api-has-no-authentication
       # Tools. Open WebUI copies these settings into its database on the first
       # start only; afterwards the Admin Panel (or its admin API) owns them.
       # See docs/open-webui.md#tools.
@@ -597,13 +613,18 @@ services:
       WEB_FETCH_FILTER_LIST: "!localhost,!127.0.0.0/8,!::1,!litellm-prod,!searxng,!openwebui-xberg,!alloy,!postgres,!xberg-egress-proxy"
       # Xberg extraction: through the production gateway's MCP endpoint with
       # Open WebUI's own key, which needs object_permission.mcp_servers
-      # ["xberg"]. Open WebUI forwards the signed-in user on each tool call;
+      # ["xberg"]. While Entra tokens are forwarded (OPENAI_API_CONFIGS above),
+      # each person's token replaces the key, and LiteLLM decides by person or
+      # team who gets the tool. The later auth_type and key then override the
+      # earlier ones: Compose has no "else". Open WebUI also forwards the
+      # signed-in user on each tool call;
       # the gateway records the email header as the call's end user (the
       # user-ID mapping applies to model requests only). The grant with
       # principal "*" lets every approved user turn the tool on.
       TOOL_SERVER_CONNECTIONS: >-
         [{"type": "mcp", "url": "http://litellm-prod:4000/xberg/mcp", "path": "",
         "auth_type": "bearer", "key": "@OPENWEBUI_LITELLM_API_KEY@",
+        ${OPENWEBUI_LITELLM_API_CLIENT_ID:+"auth_type": "system_oauth", "key": "",}
         "config": {"enable": true, "access_grants": [{"principal_type": "user",
         "principal_id": "*", "permission": "read"}]},
         "info": {"id": "xberg", "name": "Xberg extraction",
@@ -954,6 +975,57 @@ services:
     deploy: *resources-small
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9999/.well-known/agent-card.json', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # browser profile: shared web page reader (Obscura) behind litellm-dev
+  # ---------------------------------------------------------------------------
+
+  # Reached only by litellm-dev at http://browser-mcp:8002/mcp (no Traefik route, no
+  # host port). It runs untrusted web pages, so it holds no secret and no
+  # volume; the network decides who may call it, and LiteLLM's grants decide
+  # which keys. Each call gets its own browser process. See docs/dev/browser.md.
+  browser-mcp:
+    logging: *default-logging
+    profiles: [browser]
+    image: litellm-browser:0.1.0
+    build:
+      context: .
+      dockerfile: browser/Dockerfile
+      labels:
+        <<: *own-image-labels
+        org.opencontainers.image.title: litellm-browser
+        org.opencontainers.image.description: Stateless MCP web page reader built on the Obscura headless browser
+        org.opencontainers.image.version: 0.1.0
+        org.opencontainers.image.base.name: python:3.11-slim-bookworm
+    environment:
+      BROWSER_PROXY_HOST: xberg-egress-proxy
+    # Only Compose service names resolve here: outside names go to this address,
+    # where nothing answers, so a page cannot leak data through DNS. The proxy
+    # resolves the web's names.
+    dns: ["127.0.0.1"]
+    networks: [browser-sandbox]
+    depends_on:
+      xberg-egress-proxy:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "${BROWSER_CPU_LIMIT:-1}"
+          memory: ${BROWSER_MEMORY_LIMIT:-1g}
+          pids: ${BROWSER_PIDS_LIMIT:-256}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5
