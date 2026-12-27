@@ -133,7 +133,7 @@ See [Shared web browser](dev/browser.md#update-obscura) for updates.
 | --- | --- | --- | --- |
 | <span class="profile profile-security">security</span> Image-security monitor (local build) | `0.1.0` | `litellm-image-security-monitor` | `image-security-monitor` (security) |
 | Trivy | `0.76.2` | `aquasec/trivy` | Copied into the monitor image; host-mode scans |
-| <span class="profile profile-security">security</span> Docker CLI and buildx | `29.9.3-cli` | `docker` | Copied into the monitor image |
+| <span class="profile profile-security">security</span> Docker CLI and buildx | `29.10.2-cli` | `docker` | Copied into the monitor image |
 
 ## Documentation site
 
