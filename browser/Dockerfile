@@ -3,7 +3,7 @@
 # Obscura's own image is distroless, so only its binary is copied from it.
 FROM h4ckf0r0day/obscura:0.2.9@sha256:75d13c945fd13596575cc26ac256944650834d7dea343a1a0b4f94d2098afe0d AS obscura
 
-FROM python:3.11-slim-bookworm@sha256:a83ba18aef0f865b1a4a611c2cf460fe446f2795673bbb9fe43be570439e3b39
+FROM python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
