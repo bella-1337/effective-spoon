@@ -130,7 +130,7 @@ commands pass it after `.env`.
 | <span class="profile profile-security">security</span> `security` | Image scanner and read-only Docker socket proxy | Bind-mounted reports and state | Optional scheduled image inventory and vulnerability policy |
 
 The `dev` profile and the profiles that serve only it (`semantic-cache`,
-`vector-store`, `bge-m3`, and `agents`) are described in
+`vector-store`, `bge-m3`, `agents`, and `browser`) are described in
 [Dev architecture](docs/dev/architecture.md).
 
 `postgres-init` is a required one-shot service, not redundant: it creates the
@@ -231,6 +231,7 @@ blackbox `/health` probes.
 | `grafana-data` | Grafana | Users, sessions, and provisioned dashboard state |
 | `prometheus-data` | Prometheus | Metrics time series |
 | `prometheus-secrets` | Prometheus | Non-root-readable copy of the LiteLLM metrics credential |
+| `xberg-secrets` | Xberg | Copy of `XBERG_API_TOKEN` that only `xberg` and `openwebui-xberg` read |
 | `loki-data` | Loki | Project-scoped Docker log history and request spans (`job="traces"`) |
 | <span class="profile profile-lens">lens</span> `lens-secrets` | Lens (optional) | Copies of the credentials Lens needs, written by `lens-preflight` |
 | <span class="profile profile-lens">lens</span> `lens-clickhouse-data` | Lens ClickHouse (optional) | Lens agent traces, investigations, findings, datasets, sessions, recorded gateway costs, and Keeper coordination state |

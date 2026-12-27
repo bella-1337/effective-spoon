@@ -124,6 +124,7 @@ def litellm_guardrail_failures(root: Path) -> list[str]:
         if not all(_positive_int(defaults.get(key)) for key in ("max_parallel_requests", "rpm_limit")):
             failures.append(f"{config_name} must set default per-key request limits")
     failures.extend(creation_default_failures(root))
+    failures.extend(xberg_client_failures(root))
     return failures
 
 
@@ -152,6 +153,17 @@ def creation_default_failures(root: Path) -> list[str]:
             profile = _litellm_settings(stack_yaml.mapping(stack_yaml.load(root / "litellm" / name)))
             if key in profile:
                 failures.append(f"litellm_settings.{key} belongs in {BASE_CONFIG} only, not in {name}")
+    return failures
+
+
+def xberg_client_failures(root: Path) -> list[str]:
+    """Both gateways must send Xberg its token, read from the environment, never written here."""
+    failures: list[str] = []
+    for name in PROFILE_CONFIGS:
+        servers = stack_yaml.mapping(effective_config(root, name).get("mcp_servers"))
+        xberg = stack_yaml.mapping(servers.get("xberg"))
+        if xberg.get("auth_type") != "bearer_token" or xberg.get("auth_value") != "os.environ/XBERG_API_TOKEN":
+            failures.append(f"{name} must call xberg with auth_type bearer_token and auth_value os.environ/XBERG_API_TOKEN")
     return failures
 
 

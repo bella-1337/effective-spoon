@@ -23,6 +23,9 @@ sequenceDiagram
     PG-->>DC: healthy
     DC->>INIT: postgres-init creates litellm_dev
     INIT-->>DC: database ready
+    DC->>INIT: xberg-secrets-init checks and copies the Xberg token
+    INIT-->>DC: token in place
+    DC->>SVC: start both Xberg services with the token required
     DC->>SVC: start litellm-prod after Presidio is healthy
     Note over SVC: launcher wires the .env provider models locked to DATA_SOVEREIGNTY_REGION, or refuses to start, and sends spans to alloy
   and metrics

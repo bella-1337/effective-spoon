@@ -1,0 +1,5 @@
+# Direct dependencies of the browser MCP server. Lock with:
+#   uv pip compile --generate-hashes --universal --python-version 3.11 browser/requirements.in -o browser/requirements.txt
+mcp==2.4.1
+starlette==1.11.2
+uvicorn==0.58.0

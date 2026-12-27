@@ -78,6 +78,8 @@ volumes:
   loki-data: {}
   # /run/secrets of litellm-pgvector, written by pgvector-secrets-init.
   pgvector-secrets: {}
+  # /run/secrets of xberg and openwebui-xberg, written by xberg-secrets-init.
+  xberg-secrets: {}
 
 # Secrets the services read from /run/secrets/<NAME> instead of their
 # environment, which `docker inspect` and every Docker API client can read.
@@ -103,6 +105,7 @@ secrets:
   GRAFANA_DATABASE_PASSWORD: {environment: GRAFANA_DATABASE_PASSWORD}
   GRAFANA_TEAMS_WEBHOOK_URL: {environment: GRAFANA_TEAMS_WEBHOOK_URL}
   SEARXNG_SECRET: {environment: SEARXNG_SECRET}
+  XBERG_API_TOKEN: {environment: XBERG_API_TOKEN}
 
 # Compose accepts an empty secret, so this list, which reaches no container,
 # makes every command refuse to run without the values the stack always needs.
@@ -112,6 +115,7 @@ x-required-credentials:
   - ${PG_EXPORTER_PASSWORD:?Set PG_EXPORTER_PASSWORD in .env}
   - ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
   - ${SEARXNG_SECRET:?Set SEARXNG_SECRET in .env}
+  - ${XBERG_API_TOKEN:?Set XBERG_API_TOKEN in .env}
   - ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
   - ${GRAFANA_SECURITY_SECRET_KEY:?Set GRAFANA_SECURITY_SECRET_KEY in .env}
   - ${GRAFANA_DATABASE_PASSWORD:?Set GRAFANA_DATABASE_PASSWORD in .env}
@@ -225,6 +229,8 @@ services:
       OTEL_SERVICE_NAME: litellm-prod
       OTEL_ENVIRONMENT_NAME: production
       PROXY_BASE_URL: https://${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}
+      # The web page reader is dev only (register entry D2P-025).
+      LITELLM_BROWSER: "off"
       # Entra access tokens forwarded by Open WebUI, off while the audience is
       # empty. prepare_runtime_config.py derives the issuer and key addresses.
       # See docs/open-webui.md#forward-each-persons-entra-token.
@@ -254,7 +260,9 @@ services:
       - traefik.http.routers.litellm-prod-favicon.service=litellm-prod
       # "lite login" hands every signed-in person a credential, but only
       # administrators issue keys. LiteLLM has no setting that turns it off.
-      - traefik.http.routers.litellm-prod-cli-login.rule=Host(`${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}`) && PathPrefix(`/sso/cli`)
+      # It uses /sso/cli or, with --pkce, exactly /authorize. MCP clients sign
+      # in on /authorize/mcp-session, whose tokens open MCP tools only.
+      - traefik.http.routers.litellm-prod-cli-login.rule=Host(`${LITELLM_PROD_HOST:?Set LITELLM_PROD_HOST in .env}`) && (PathPrefix(`/sso/cli`) || Path(`/authorize`))
       - traefik.http.routers.litellm-prod-cli-login.entrypoints=websecure
       - traefik.http.routers.litellm-prod-cli-login.tls=true
       - traefik.http.routers.litellm-prod-cli-login.middlewares=deny-all@file
@@ -301,6 +309,8 @@ services:
       # Narrows config.dev.yaml's x-capabilities for a run (comma list, or
       # none); empty keeps them all. It cannot add a capability.
       LITELLM_CAPABILITIES: ${LITELLM_DEV_CAPABILITIES:-}
+      # Web page reader (browser profile), as LITELLM_LENS; dev only.
+      LITELLM_BROWSER: ${LITELLM_BROWSER:-auto}
       PG_VECTOR_API_BASE: http://litellm-pgvector:8000
       VECTOR_DATABASE_URL: postgresql://vector@vector-postgres:5432/vector_store
       QDRANT_API_BASE: http://qdrant:6333
@@ -332,7 +342,8 @@ services:
     # Added to the shared gateway networks: bge-m3-local reaches the optional
     # on-host BGE-M3 (bge-m3 profile); prod never joins it. No dependency:
     # without it, only the embedding features fail their requests.
-    networks: [bge-m3-local]
+    # browser-sandbox reaches the optional web page reader (browser profile).
+    networks: [bge-m3-local, browser-sandbox]
     deploy: *resources-litellm
     labels:
       - traefik.enable=true
@@ -461,10 +472,46 @@ services:
     restart: unless-stopped
     deploy: *resources-small
 
+  # Xberg requires a bearer token from every caller. Compose cannot copy secrets
+  # into a read-only container, so this job checks the token and hands it to the
+  # two Xberg processes through a volume only they mount.
+  xberg-secrets-init:
+    logging: *default-logging
+    profiles: [prod, dev]
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        token="$$(cat /run/secrets/XBERG_API_TOKEN)"
+        fail() { echo "Set XBERG_API_TOKEN in .env to 32-512 letters, digits, '_', or '-', for example with 'openssl rand -hex 32'" >&2; exit 64; }
+        [ "$${#token}" -ge 32 ] && [ "$${#token}" -le 512 ] || fail
+        case "$$token" in *[!A-Za-z0-9_-]*) fail ;; esac
+        # 999 is the image's xberg user.
+        install -m 0400 -o 999 -g 999 /run/secrets/XBERG_API_TOKEN /target/XBERG_API_TOKEN
+    volumes:
+      - xberg-secrets:/target
+    secrets: [XBERG_API_TOKEN]
+    network_mode: none
+    cap_drop: [ALL]
+    # As in prometheus-secrets-init: FOWNER sets the mode after the hand-over.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
   xberg:
     logging: *default-logging
     profiles: [prod, dev]
-    image: ghcr.io/xberg-io/xberg:1.4.2-core@sha256:9c09c5a7027e102653433bce458f05b88eaaf6d9c37e65583b9831bc47988935
+    image: ghcr.io/xberg-io/xberg:1.5.5-core@sha256:f82b6dad83926591487c1a865abc0b49d0d721b8e8811bf62f9c9f9cf8dbd99f
+    # Loads the API token, then runs the image's own `tini -- xberg`.
+    entrypoint:
+      - /usr/bin/tini
+      - --
+      - /bin/sh
+      - -ec
+      - XBERG_API_TOKEN="$$(cat /run/secrets/XBERG_API_TOKEN)"; export XBERG_API_TOKEN; exec xberg "$$@"
+      - xberg
     command:
       - mcp
       - --transport
@@ -481,6 +528,7 @@ services:
       - /etc/xberg/xberg.toml
     volumes:
       - ./security/xberg-config.toml:/etc/xberg/xberg.toml:ro
+      - xberg-secrets:/run/secrets:ro
     environment:
       RUST_LOG: ${XBERG_LOG_LEVEL:-info}
       XBERG_CACHE_DIR: /tmp/xberg-cache
@@ -505,6 +553,8 @@ services:
           cpus: "${XBERG_CPU_LIMIT:-1}"
           memory: ${XBERG_MEMORY_LIMIT:-1g}
     depends_on:
+      xberg-secrets-init:
+        condition: service_completed_successfully
       xberg-dns:
         condition: service_started
       xberg-egress-proxy:
@@ -518,8 +568,10 @@ services:
         - CMD-SHELL
         - >-
           getent hosts '${XBERG_HEALTHCHECK_DOMAIN:-docs.xberg.io}' >/dev/null &&
+          printf 'Authorization: Bearer %s' "$$(cat /run/secrets/XBERG_API_TOKEN)" |
           curl --fail --silent --show-error --output /dev/null
           --request POST
+          --header @-
           --header 'Content-Type: application/json'
           --header 'Accept: application/json, text/event-stream'
           --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"healthcheck","version":"1"}}}'
@@ -589,7 +641,9 @@ services:
     depends_on:
       xberg-dns:
         condition: service_started
-    networks: [xberg-sandbox, egress]
+    # browser-sandbox: the optional web page reader (browser profile) uses the
+    # same proxy and destination policy, without sharing Xberg's network.
+    networks: [xberg-sandbox, browser-sandbox, egress]
     read_only: true
     tmpfs:
       - /run:uid=584792,gid=584792,mode=0755

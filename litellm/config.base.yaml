@@ -35,6 +35,8 @@ mcp_servers:
   xberg:
     url: http://xberg:8001/mcp
     transport: http
+    auth_type: bearer_token
+    auth_value: os.environ/XBERG_API_TOKEN
     description: Internal Xberg document and website extraction server
     allowed_tools:
       - extract

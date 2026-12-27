@@ -140,6 +140,23 @@ A caller reaches the agent only through the gateway; the agent's own model calls
 
 Source: [`30-agents-profile.mmd`](../../diagrams/30-agents-profile.mmd)
 
+### Browser profile
+
+<span class="profile profile-browser">browser</span>
+
+The optional `browser` profile: the Obscura web page reader behind `litellm-dev`'s MCP gateway, and its only way out.
+
+- A caller needs the `browser` grant on its key or team; LiteLLM checks it on every call
+- Each call gets its own browser process, so no cookies or pages pass between people
+- browser-mcp is on the internal browser-sandbox network only, with no Traefik route, host port, or secret
+- Every page request goes through Xberg's egress proxy, which allows only HTTPS to public addresses and applies the same destination policy
+
+```mermaid
+--8<-- "diagrams/31-browser-profile.mmd"
+```
+
+Source: [`31-browser-profile.mmd`](../../diagrams/31-browser-profile.mmd)
+
 ## Flows
 
 ### Semantic cache

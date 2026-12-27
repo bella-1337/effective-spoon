@@ -240,6 +240,7 @@ nav:
           - On-host BGE-M3: docs/dev/bge-m3-on-host.md
           - Add an agent: docs/dev/add-an-agent.md
           - Example weather agent: docs/dev/agents.md
+          - Shared web browser: docs/dev/browser.md
       - Reference:
           - Dev visual guide: docs/dev/visual-guide.md
           - Dev diagrams: docs/dev/diagrams.md

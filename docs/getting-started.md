@@ -43,8 +43,8 @@ chmod 600 .env.optional
 Fill in `.env`:
 
 - **Required.** `STACK_DOMAIN`, `DATA_SOVEREIGNTY_REGION`, and every value
-  that starts with `replace_with_` (database, Grafana, SearXNG, Qdrant, and
-  pgvector secrets and `LITELLM_MASTER_KEY`). To fill every placeholder with
+  that starts with `replace_with_` (database, Grafana, SearXNG, Xberg, Qdrant,
+  and pgvector secrets and `LITELLM_MASTER_KEY`). To fill every placeholder with
   a new random value at once:
 
   ```sh

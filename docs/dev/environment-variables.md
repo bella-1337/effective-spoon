@@ -129,3 +129,17 @@ Used only by the optional `agents` profile, which runs the example
 | `WEATHER_AGENT_LITELLM_KEY` | Required. Secret. A `litellm-dev` virtual key | The agent's own key for its model calls. Limit it to `WEATHER_AGENT_MODEL` and give it a budget; never use the master key. Recreate `weather-agent` after a change. |
 | `WEATHER_AGENT_MODEL` | Required. A model name on `litellm-dev` | The model the agent asks to call its weather tool; it must support tool calls. |
 | `WEATHER_AGENT_SHARED_SECRET` | Required. Secret. 32-512 characters, for example `openssl rand -hex 32` | Bearer secret the gateway must send on every call. Register the same value as the agent's `litellm_params.api_key`; see [Agents](agents.md#start-the-profile). |
+
+## Optional browser profile
+
+<span class="profile profile-browser">browser</span>
+
+Used only by the optional `browser` profile, the [shared web browser](browser.md).
+`LITELLM_BROWSER` goes in `.env`, the limits in `.env.optional`.
+
+| Variable | Default / format | Description and guidance |
+| --- | --- | --- |
+| `LITELLM_BROWSER` | `auto`; `auto`, `on`, or `off` | Switch for the browser tools on `litellm-dev`. `auto` offers them while `browser-mcp` resolves when the gateway starts; `on` refuses to start the gateway unless it does; `off` never offers them. Recreate `litellm-dev` after changing it. Production never offers them. |
+| `BROWSER_CPU_LIMIT` | `1` | CPU limit of `browser-mcp`. |
+| `BROWSER_MEMORY_LIMIT` | `1g` | Memory limit of `browser-mcp`. It loads two pages at a time, each able to use roughly 500 MB, so do not lower it. |
+| `BROWSER_PIDS_LIMIT` | `256` | Limit on processes and threads in `browser-mcp`. |

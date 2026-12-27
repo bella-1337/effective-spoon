@@ -10,8 +10,45 @@ All notable changes to this stack are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Xberg moves from `1.4.2-core` to `1.5.5-core`, still pinned by digest, and
+  both Xberg processes (`xberg` and `openwebui-xberg`) now require a bearer
+  token, `XBERG_API_TOKEN`, from the gateways and Open WebUI. Before, any
+  service on the `xberg-sandbox` network could call them. Xberg 1.5 does not
+  start on a network address without a token unless
+  `XBERG_ALLOW_UNAUTHENTICATED` is set; the contracts refuse that setting. The
+  new one-shot job `xberg-secrets-init` checks the token and hands it to the
+  two read-only containers.
+
+  **Before upgrading:** add `XBERG_API_TOKEN` to `.env` (or
+  `secrets.enc.env`), for example from `openssl rand -hex 32`; no Compose
+  command runs without it. **After upgrading an existing Open WebUI:** enter
+  the same value as the external loader's key under **Admin Panel → Settings →
+  Documents**. Open WebUI keeps the old key in its database, and uploads fail
+  with `401` until you change it.
+
+- Traefik now also refuses `/authorize` on the production gateway. It already
+  refused `/sso/cli`, so that only administrators hand out credentials, but
+  `lite login --pkce` got past that: anyone who could sign in received a
+  personal credential for the gateway, limited to their own models, that lasts
+  24 hours and can be renewed. **After upgrading:** a credential issued earlier
+  can still be renewed until its LiteLLM user is deleted.
+
 ### Added
 
+- Shared web browser on the development gateway, in the optional `browser`
+  profile: two MCP tools, `read_page` and `extract_links`, read public web
+  pages after running their JavaScript, with the Obscura headless browser. Each
+  call gets its own browser process in a container that holds no secrets and
+  reaches the Internet only through the Xberg egress proxy. Keys get the tools
+  only when granted `browser`. `LITELLM_BROWSER` turns them on or off. The
+  egress proxy and `litellm-dev` join the new `browser-sandbox` network, so the
+  next `docker compose up` recreates them. See
+  [Shared web browser](docs/dev/browser.md).
+- Sign in to MCP tools with Microsoft Entra ID instead of a virtual key, on the
+  production gateway: LiteLLM teams decide which tools each person gets. See
+  [Sign in to MCP tools](docs/entra-sso-and-scim.md#sign-in-to-mcp-tools).
 - [Visual guides](docs/visual-guides/README.md): interactive pages on the
   documentation site. One short guide is for people who use the production
   gateway, one for people who use the development gateway, and a map shows every
@@ -22,6 +59,13 @@ All notable changes to this stack are recorded here. The format follows
 
 ### Changed
 
+- While Open WebUI forwards each person's Entra token
+  (`OPENWEBUI_LITELLM_API_CLIENT_ID`), its Xberg tool sends that token too,
+  instead of the shared key, so LiteLLM decides by person or team who gets the
+  tool. **If you already forward tokens:** grant `xberg` to the teams that
+  should have it, then change the tool's **Auth** to **OAuth** in Open WebUI's
+  Admin Panel, which keeps the old setting. See
+  [Give people the Xberg tool](docs/open-webui.md#give-people-the-xberg-tool).
 - [Edge and abuse protection](docs/edge-and-abuse-protection.md) now says that
   the 1,024 in-flight limit applies per public hostname, shared by all its
   clients, not per client. The limit itself is unchanged.

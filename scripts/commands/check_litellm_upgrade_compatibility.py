@@ -442,6 +442,8 @@ VALIDATOR_MEMORY_LIMIT = "2g"
 # from it. The host is unreachable on the internal network, and the throwaway
 # credentials only satisfy the launcher's checks.
 PREPARED_CONFIG = "/tmp/runtime-config.yaml"
+# Shared by the throwaway Xberg and the validated gateways, as in Compose.
+VALIDATION_XBERG_TOKEN = "upgrade-check-placeholder-xberg-token"
 # The validator configures one model per provider, an effort variant, and all
 # three complexity routers, so the validated config holds every kind of
 # generated entry.
@@ -513,6 +515,7 @@ def docker_run_validation(image: str, config: Path, network: str, extra_environm
         "-e", "PYTHONUNBUFFERED=1",
         "-e", "DATABASE_URL=postgresql://upgrade-check-placeholder@127.0.0.1:5432/upgrade-check",
         "-e", "LITELLM_MASTER_KEY=sk-upgrade-check-placeholder",
+        "-e", f"XBERG_API_TOKEN={VALIDATION_XBERG_TOKEN}",
         # As compose.gateway.yml sets them; the guardrail reads them at start.
         "-e", "PRESIDIO_ANALYZER_API_BASE=http://presidio-analyzer:3000",
         "-e", "PRESIDIO_ANONYMIZER_API_BASE=http://presidio-anonymizer:3000",
@@ -585,6 +588,7 @@ def start_validation_mcp_server(network: str) -> str:
         # Load the operator's SSRF policy as Compose does, so the candidate is
         # validated against the Xberg configuration that actually runs.
         "--volume", f"{ROOT / 'security' / 'xberg-config.toml'}:/etc/xberg/xberg.toml:ro",
+        "-e", f"XBERG_API_TOKEN={VALIDATION_XBERG_TOKEN}",
         xberg_image,
         "mcp", "--transport", "http", "--host", "0.0.0.0", "--port", "8001",
         "--allowed-host", "xberg", "--allowed-host", "xberg:8001",

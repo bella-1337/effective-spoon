@@ -24,6 +24,7 @@ detailed debug output, and its features are not reviewed for production data.
 | BGE-M3 embeddings on the host's GPU, in the optional `bge-m3` profile | [On-host BGE-M3](bge-m3-on-host.md) |
 | Adding any A2A agent behind the agent gateway and offering it in Open WebUI, with the user traced end to end | [Add an agent](add-an-agent.md) |
 | An example A2A agent in the optional `agents` profile | [Example weather agent](agents.md) |
+| A web page reader that runs JavaScript, offered as MCP tools, in the optional `browser` profile | [Shared web browser](browser.md) |
 | The mock `test-model`, so development needs no GPU model server | [Promotion register](../dev-to-prod-promotion-register.md) |
 | Variables used only by these services | [Dev environment variables](environment-variables.md) |
 | Diagrams of the development profile and its flows | [Dev diagrams](diagrams.md) |
@@ -62,6 +63,8 @@ How the development gateway and its features work:
   behind the agent gateway, give it keys and grants, decide on personal data,
   and offer it in Open WebUI with the user traced to the agent's own model
   calls. [Example weather agent](agents.md) is the worked example.
+- <span class="profile profile-browser">browser</span> [Shared web browser](browser.md): MCP tools that read
+  public web pages after running their JavaScript.
 
 ### Reference
 

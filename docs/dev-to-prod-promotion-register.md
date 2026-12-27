@@ -11,8 +11,8 @@ development configuration into production.
 
 | Field | Value |
 | --- | --- |
-| Register tag | `dev-to-prod-register/v1.2.0` |
-| Snapshot date | `2026-12-15` |
+| Register tag | `dev-to-prod-register/v1.3.0` |
+| Snapshot date | `2026-12-27` |
 | Repository baseline | `9fac170` |
 | Production LiteLLM image | `v1.108.35@sha256:131a01b2ca3ae85d279c5d99b5e97de4aceaee3167d15de8fd344baef80d3556` |
 | Development LiteLLM image | `v1.116.0-rc.1@sha256:08554e79785746ff0f35963caa1d0ec3e9b400cdef0b09c9976de8a3dd2b3e5d` (release candidate) |
@@ -108,6 +108,7 @@ module without a register entry and a config that lists an unknown module.
 | `D2P-022` | Multi-service rollback coverage | `dev-only` | not version-gated | tooling |
 | <span class="profile profile-dev">dev</span> `D2P-023` | PII masking policy | `dev-only` | not version-gated | config |
 | <span class="profile profile-dev">dev</span> <span class="profile profile-agents">agents</span> `D2P-024` | A2A agents behind the agent gateway | `dev-only` | `unverified` | service |
+| <span class="profile profile-dev">dev</span> <span class="profile profile-browser">browser</span> `D2P-025` | Shared web browser | `dev-only` | `unverified` | service |
 
 ## Capability plans
 
@@ -582,6 +583,30 @@ Promotion plan:
 5. Give every key that must not call agents an explicit agent list, then
    move the agent service to a production profile and register it on
    `litellm-prod`.
+
+### D2P-025 - Shared web browser
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-browser">browser</span>
+
+Tags: `register-added:v1.3.0`, `state:dev-only`,
+`stable-support:unverified`, `activation:service`.
+
+The optional `browser` profile runs `browser-mcp`, which reads public web pages
+with Obscura and offers `read_page` and `extract_links` through `litellm-dev`'s
+MCP gateway. See [Shared web browser](dev/browser.md).
+
+Promotion plan:
+
+1. Compare its results with Xberg's on the pages people really use, and promote
+   it only if they need it.
+2. Review a newer Obscura release and its advisories; the project is young and
+   publishes no image signatures.
+3. Test on the Linux production host, and size the container for the expected
+   number of simultaneous pages.
+4. Join `litellm-prod` to `browser-sandbox`, extend the network contract, and
+   set its `LITELLM_BROWSER` to `auto`.
+5. Verify grants, refusals of private addresses, and the prompt-injection
+   screen on the production LiteLLM image.
 
 ## Recurring release workflow
 

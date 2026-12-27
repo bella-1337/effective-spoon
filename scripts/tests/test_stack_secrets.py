@@ -138,7 +138,7 @@ class SecretFileContractTests(unittest.TestCase):
         services: dict[str, object] = {
             "litellm-prod": {"environment": {"DATABASE_URL": "postgresql://litellm@postgres/db"}},
             "grafana": {"environment": {"GF_SECURITY_ADMIN_PASSWORD__FILE": "/run/secrets/GRAFANA_ADMIN_PASSWORD"}},
-            "openwebui": {"environment": {"EXTERNAL_DOCUMENT_LOADER_API_KEY": "xberg-api-has-no-authentication"}},
+            "openwebui": {"environment": {"EXTERNAL_DOCUMENT_LOADER_URL": "http://openwebui-xberg:8000"}},
             "weather-agent": {"environment": {"WEATHER_AGENT_SHARED_SECRET": "hidden-value"}},
         }
         self.assertEqual(compose_contracts.secret_environment_failures(services), [])

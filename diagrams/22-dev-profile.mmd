@@ -16,6 +16,8 @@ flowchart TD
     end
     PR["Presidio<br/>PII masking"]:::security
     XB["Xberg MCP<br/>filtered-egress extraction"]:::backend
+    BR["browser-mcp (optional browser profile)<br/>web page reader · browser-sandbox, internal"]:::backend
+    SQ["xberg-egress-proxy<br/>HTTPS to public sites only"]:::security
     PG[("PostgreSQL<br/>litellm_dev database")]:::database
     OBS[("Prometheus + Loki<br/>default metrics, logs, and traces")]:::database
     BGE["bge-m3 (optional bge-m3 profile)<br/>TEI · bge-m3-local, internal"]:::backend
@@ -33,6 +35,8 @@ flowchart TD
   CON --> VP
   LD -->|"PII policy"| PR
   LD --> XB
+  LD --> BR
+  BR -->|"HTTPS CONNECT"| SQ
   LD --> PG
   LD -.-> OBS
   LD ==> DEC

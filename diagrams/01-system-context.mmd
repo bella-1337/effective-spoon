@@ -6,7 +6,7 @@ flowchart TD
   subgraph CL["Clients — outside the stack"]
     BR["Web browser<br/>Admin UI · Chat UI · dashboards"]:::frontend
     API["API client / SDK<br/>OpenAI-compatible · virtual key"]:::frontend
-    AG["Agent / MCP client<br/>tools via LiteLLM MCP"]:::frontend
+    AG["Agent / MCP client<br/>tools via LiteLLM MCP · Entra sign-in or key"]:::frontend
   end
   subgraph ST["LiteLLM stack — Docker Compose host"]
     TR["Traefik<br/>TLS 1.2+ · HSTS · runaway limits"]:::cloud

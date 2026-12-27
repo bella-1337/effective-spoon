@@ -165,6 +165,7 @@ validating placeholder values.
 | `GRAFANA_ADMIN_PASSWORD` | Secret; strong random password; `.env`, required | Initial Grafana administrator password. Grafana persists credentials in its volume, so changing this value does not reset an already initialized administrator; use Grafana's supported reset workflow. |
 | `GRAFANA_SECURITY_SECRET_KEY` | Secret; stable 32+ byte value; `.env`, required | Encrypts Grafana datasource and alerting credentials. Back it up securely. Changing it can make existing encrypted values unreadable. |
 | `SEARXNG_SECRET` | Secret; 32+ random bytes | SearXNG signing secret. Rotation invalidates signed state and existing sessions. |
+| `XBERG_API_TOKEN` | Secret; 32-512 letters, digits, `_`, or `-`; `.env`, required | Bearer token that both Xberg processes (`xberg` and `openwebui-xberg`) require from the gateways and Open WebUI. To rotate it, recreate `xberg-secrets-init` and all its users (see [Secret files](#secret-files)), then enter the new value in Open WebUI under **Admin Panel → Settings → Documents**. |
 | <span class="profile profile-lens">lens</span> `LITELLM_LENS_SERVICE_TOKEN` | Secret; 32-512 characters; `.env`, required for `lens` profile | Authenticates the LiteLLM gateways' internal requests and spend export to Lens. Both gateways and Lens read it, so it lives in the core environment. Must differ from `LENS_GATEWAY_SECRET` and `LENS_ADMIN_TOKEN`. Rotate on Lens and both gateways together; until all three are recreated, the gateways cannot reach Lens. |
 | <span class="profile profile-lens">lens</span> `LENS_GATEWAY_SECRET` | Secret; 32-512 characters; `.env`, required for `lens` profile | HMAC key with which the gateways sign each dashboard user's identity for Lens, and with which Lens signs its own analysis calls to the gateway. Anyone holding it can act as any gateway user in Lens. Rotate on Lens and both gateways together; rotation ends embedded Lens sessions. |
 | <span class="profile profile-lens">lens</span> `LENS_ADMIN_TOKEN` | Secret; 32-512 characters; `lens` profile only | Administrator sign-in for the standalone Lens UI at `https://$LENS_HOST/ui/` and the Lens API. It grants access to every trace. Rotation signs out standalone sessions; agent tracing keys are unaffected. |
@@ -262,7 +263,7 @@ See [LiteLLM Lens](lens.md) for the operating guide.
 | --- | --- | --- |
 | `OPENWEBUI_ADMIN_NAME` | `Admin`; display name | Display name of the first administrator, used only when that account is created. |
 | `OPENWEBUI_MICROSOFT_CLIENT_ID`, `OPENWEBUI_MICROSOFT_TENANT_ID` | Empty; Entra GUIDs | Application (client) ID and directory (tenant) ID of Open WebUI's Entra app registration. With the client secret, they turn on Entra sign-in; all three or none. The personal Microsoft accounts tenant is refused. See [Open WebUI SSO](open-webui.md#single-sign-on-with-microsoft-entra-id). |
-| `OPENWEBUI_LITELLM_API_CLIENT_ID` | Empty; an Entra GUID | Application (client) ID of the app registration for the gateway's API. Set, Open WebUI sends each person's Entra access token to `litellm-prod` instead of the shared key, and the gateway accepts those tokens. The person's LiteLLM team or own key then decides their models. Needs Entra sign-in and `LITELLM_LICENSE`. See [Forward each person's Entra token](open-webui.md#forward-each-persons-entra-token). |
+| `OPENWEBUI_LITELLM_API_CLIENT_ID` | Empty; an Entra GUID | Application (client) ID of the app registration for the gateway's API. Set, Open WebUI sends each person's Entra access token to `litellm-prod` instead of the shared key, and the gateway accepts those tokens. The person's LiteLLM team or own key then decides their models and whether they get the Xberg tool. Needs Entra sign-in and `LITELLM_LICENSE`. See [Forward each person's Entra token](open-webui.md#forward-each-persons-entra-token). |
 | `OPENWEBUI_OAUTH_SIGNUP` | `false`; `true` or `false` | Create a `pending` Open WebUI account on a person's first Entra sign-in (`ENABLE_OAUTH_SIGNUP`). |
 | `OPENWEBUI_OAUTH_MERGE_ACCOUNTS_BY_EMAIL` | `false`; `true` or `false` | Link an Entra sign-in to an existing account with the same email, the administrator included (`OAUTH_MERGE_ACCOUNTS_BY_EMAIL`). Turn on only while linking accounts created before SSO. |
 | `OPENWEBUI_OAUTH_ROLE_MANAGEMENT`, `OPENWEBUI_OAUTH_ALLOWED_ROLES`, `OPENWEBUI_OAUTH_ADMIN_ROLES` | `false`, `user,admin`, `admin`; comma-separated Entra app role values | Set each person's Open WebUI role from the token's `roles` claim on every sign-in. |
@@ -449,7 +450,7 @@ environment again.
 | `postgres`, `postgres-exporter`, `lens-clickhouse` | Their images' own `_FILE` settings |
 | `grafana` | Grafana's `__FILE` settings; `grafana/start.sh` loads the database password and the Teams URL |
 | `postgres-init`, `grafana-db-init`, `openwebui-db-init`, `litellm-demo-data-prod`, `searxng`, `openwebui`, `lens-preflight`, `openwebui-preflight` | A start command that reads the files |
-| `prometheus`, `lens` | A volume (`prometheus-secrets`, `lens-secrets`), because Compose cannot copy secrets into a read-only container. `prometheus-secrets-init` and `lens-preflight` fill them |
+| `prometheus`, `lens`, `xberg`, `openwebui-xberg` | A volume (`prometheus-secrets`, `lens-secrets`, and `xberg-secrets` for both Xberg services), because Compose cannot copy secrets into a read-only container. `prometheus-secrets-init`, `lens-preflight`, and `xberg-secrets-init` fill them |
 
 Keep these limits in mind:
 
@@ -462,7 +463,10 @@ Keep these limits in mind:
       litellm-prod prometheus-secrets-init prometheus
     ```
 
-    For a Lens credential, include `lens-preflight` as well as `lens`.
+    For a Lens credential, include `lens-preflight` as well as `lens`. For
+    `XBERG_API_TOKEN`, name `xberg-secrets-init`, `xberg`, and each gateway
+    that runs, and with the `openwebui` profile also `openwebui-xberg` and
+    `openwebui`.
 
 - **Every line must exist.** Compose refuses to create a container when a
   variable is missing. Leave an unused credential empty (`LITELLM_LICENSE=`), as

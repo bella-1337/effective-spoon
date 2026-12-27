@@ -92,9 +92,15 @@ picker.
 
 Both LiteLLM profiles register the internal Xberg Streamable HTTP MCP server as
 `xberg`. The container has no published host port and LiteLLM is the
-authentication boundary. Only the `extract`, `detect_mime_type`, `get_version`,
+authentication boundary for clients. Xberg itself accepts only callers that
+send `XBERG_API_TOKEN`, which the gateways add. Only the `extract`, `detect_mime_type`, `get_version`,
 and `list_formats` tools are exposed; cache mutation and warming tools are
 intentionally excluded.
+
+People reach these tools on the production gateway by
+[signing in with Microsoft](entra-sso-and-scim.md#sign-in-to-mcp-tools) from
+their MCP client, without a key. The examples below use a virtual key, for
+scripts and services.
 
 List the available tools:
 
@@ -126,7 +132,8 @@ curl --fail --show-error --silent \
 Use `https://$LITELLM_DEV_HOST` for the development profile. Xberg accepts
 remote URLs and therefore acts as a server-side fetcher. Grant MCP access only
 to trusted keys and teams. The optional Open WebUI's key holds this grant and
-offers the tool to every approved Open WebUI user; see
+offers the tool to every approved Open WebUI user, unless Open WebUI forwards
+each person's Entra token, which then needs the grant itself; see
 [Open WebUI tools](open-webui.md#tools). With the `openwebui` profile, a
 second Xberg process, `openwebui-xberg`, serves Xberg's REST API in the same
 sandbox to extract Open WebUI uploads; see

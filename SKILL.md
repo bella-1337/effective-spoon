@@ -181,7 +181,7 @@ Run:
 docker compose --env-file .env --env-file .env.optional \
   --profile prod --profile dev --profile lens \
   --profile openwebui --profile bge-m3 --profile docs --profile security \
-  --profile agents config --quiet
+  --profile agents --profile browser config --quiet
 uv run --no-project --with-requirements scripts/requirements.txt python3 -m unittest discover -s scripts/tests
 jq empty grafana/dashboards/litellm-stack/litellm-stack.json
 jq empty grafana/dashboards/litellm-cost/litellm-cost.json

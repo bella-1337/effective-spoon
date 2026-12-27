@@ -392,7 +392,7 @@ WHERE vector_store_id = 'sme-knowledge'
         bad = False
         shared = ["traefik", "postgres", "presidio-analyzer", "presidio-anonymizer", "searxng", "xberg",
                   *CORE_OBSERVABILITY_SERVICES]
-        jobs = ["postgres-init", "pgvector-migrate", "pgvector-secrets-init", "prometheus-secrets-init", "grafana-db-init", "lens-preflight"]
+        jobs = ["postgres-init", "pgvector-migrate", "pgvector-secrets-init", "prometheus-secrets-init", "xberg-secrets-init", "grafana-db-init", "lens-preflight"]
         if states.get("lens") == "running":
             shared += ["lens-clickhouse", "lens"]
         for service in shared:
@@ -805,6 +805,16 @@ WHERE vector_store_id = 'sme-knowledge'
         for name, running, url in (("prod", self.prod_running, self.prod_url), ("dev", self.dev_running, self.dev_url)):
             if not running:
                 continue
+            status, _ = container_http_request(
+                f"litellm-{name}", "http://xberg:8001/mcp", method="POST",
+                headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
+                data=b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
+            )
+            if status == 401:
+                self.pass_(f"xberg-mcp: Xberg refuses {name} network callers without its token")
+            else:
+                self.fail_(f"xberg-mcp: Xberg answered a {name} network caller without its token: HTTP {status} (expected 401)")
+                bad = True
             status, _ = self.request(f"{url}/mcp-rest/tools/list?server_id=xberg")
             if status == 401:
                 self.pass_(f"xberg-mcp: {name} unauthenticated tool discovery returned HTTP 401")

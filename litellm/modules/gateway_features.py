@@ -4,7 +4,7 @@ prepare_runtime_config.py walks these registries instead of hard-coding each
 feature, so adding one means adding an entry here (and its module), not
 editing the launcher.
 
-Integrations connect the gateway to an optional profile's service (Lens).
+Integrations connect the gateway to an optional profile's service (Lens, Browser).
 Each has a switch variable:
 
 - ``on``: required. The gateway refuses to start when the service does not

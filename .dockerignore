@@ -6,6 +6,9 @@
 !agents/weather/
 !agents/weather/requirements.txt
 !agents/weather/weather_agent.py
+!browser/
+!browser/requirements.txt
+!browser/browser_server.py
 !scripts/
 !scripts/maintenance_common.py
 !scripts/commands/

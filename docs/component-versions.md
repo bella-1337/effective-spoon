@@ -34,7 +34,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | Presidio analyzer, English, German, and French (local build) | `2.2.362-2` | `litellm-presidio-analyzer` | `presidio-analyzer` (core) |
 | Presidio anonymizer | `2.2.362` | `mcr.microsoft.com/presidio-anonymizer` | `presidio-anonymizer` (core) |
 | SearXNG | `2026.11.15-2d500cb6b` | `searxng/searxng` | `searxng` (core) |
-| Xberg | `1.4.2-core` | `ghcr.io/xberg-io/xberg` | `xberg` (prod, dev); `openwebui-xberg` (openwebui) |
+| Xberg | `1.5.5-core` | `ghcr.io/xberg-io/xberg` | `xberg` (prod, dev); `openwebui-xberg` (openwebui) |
 | BIND 9 (Xberg DNS) | `9.20-26.04_stable` | `ubuntu/bind9` | `xberg-dns` (prod, dev) |
 | Squid (Xberg egress proxy) | `7.2-26.04_edge` | `ubuntu/squid` | `xberg-egress-proxy` (core) |
 
@@ -52,7 +52,7 @@ Profile `core` services run without a profile. Other profiles are described in
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Prometheus | `v3.17.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core); `pgvector-secrets-init` (dev) |
+| Prometheus | `v3.17.0` | `prom/prometheus` | `prometheus`, `prometheus-secrets-init` (core); `xberg-secrets-init` (prod, dev); `pgvector-secrets-init` (dev) |
 | Grafana Alloy | `v1.23.0` | `grafana/alloy` | `alloy` (core) |
 | Blackbox exporter | `v0.30.0` | `prom/blackbox-exporter` | `blackbox` (core) |
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
@@ -115,6 +115,18 @@ and `bge-m3-preflight` the `postgres:17.12` image listed under
 it from `requirements.in` with the command at the top of that file. See
 [Agents](dev/agents.md).
 
+## Shared web browser
+
+<span class="profile profile-dev">dev</span> <span class="profile profile-browser">browser</span>
+
+| Component | Version | Image | Used by (profile) |
+| --- | --- | --- | --- |
+| Web page reader (local build) | `0.1.0` | `litellm-browser` | `browser-mcp` (browser) |
+| Obscura headless browser | `0.2.9` | Binary in `litellm-browser` | `browser-mcp` (browser) |
+| MCP Python SDK | `2.4.1` | Python package in `litellm-browser` | `browser-mcp` (browser) |
+
+See [Shared web browser](dev/browser.md#update-obscura) for updates.
+
 ## Image security
 
 | Component | Version | Image | Used by (profile) |
@@ -135,7 +147,8 @@ it from `requirements.in` with the command at the top of that file. See
 
 | Component | Version | Image | Used by (profile) |
 | --- | --- | --- | --- |
-| Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile`, `agents/weather/Dockerfile`, and `gpu-host/decider/Dockerfile` |
+| Python | `3.11-slim-bookworm` | `python` | Base of `pgvector/Dockerfile`, `agents/weather/Dockerfile`, `browser/Dockerfile`, and `gpu-host/decider/Dockerfile` |
+| <span class="profile profile-dev">dev</span> <span class="profile profile-browser">browser</span> Obscura | `0.2.9` | `h4ckf0r0day/obscura` | Its `obscura` binary is copied into `browser/Dockerfile` |
 | Presidio analyzer (upstream) | `2.2.362` | `mcr.microsoft.com/presidio-analyzer` | Base of `presidio/Dockerfile` |
 | uv with Python 3.13 | `0.9.30-python3.13-bookworm-slim` | `ghcr.io/astral-sh/uv` | Base of `security/image-monitor.Dockerfile` and `docs-site/Dockerfile` |
 

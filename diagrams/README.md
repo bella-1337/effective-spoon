@@ -75,6 +75,7 @@ Each Compose network is a trust zone; only Traefik publishes host ports.
 
 - Xberg sits on xberg-sandbox with LiteLLM and its proxies, plus the optional Open WebUI and its upload extractor
 - Its outbound HTTPS goes through Squid and its DNS through a filtering resolver, which Squid also uses
+- The optional browser-mcp (dev only) uses the same Squid from its own browser-sandbox network, so it cannot reach Xberg
 - <span class="profile profile-lens">lens</span> <span class="profile profile-openwebui">openwebui</span> lens-preflight and openwebui-preflight (optional profiles) run with no network at all
 - <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> Traefik strips X-OpenWebUI-* identity headers, so only Open WebUI on the internal network can name a user to litellm-prod
 
@@ -185,8 +186,8 @@ A chat interface on litellm-prod whose requests are billed and logged to the per
 
 - Web search queries SearXNG directly on the internal network, bypassing LiteLLM
 - Pages the model reads with fetch_url, # URLs, and Attach Webpage go through Xberg's egress proxy and deny lists; the stack services Open WebUI calls directly are refused as pages
-- Xberg extraction goes through litellm-prod's /xberg/mcp with the same key and user headers
-- The key needs the xberg MCP grant; every approved user may use both tools, web search and Xberg extraction
+- Xberg extraction goes through litellm-prod's /xberg/mcp with the same credential as models, the shared key or the person's Entra token, and user headers
+- The shared key needs the xberg MCP grant, and then every approved user may use both tools, web search and Xberg extraction; with forwarded tokens, each person's team or own key needs the grant
 - Xberg tool calls record the user's email as end_user, not the user ID
 - Uploaded files are extracted by openwebui-xberg, an Xberg REST API on the xberg-sandbox network that Open WebUI joins
 - Open WebUI's OTLP metrics and request spans go through Alloy to Prometheus and Loki, shown in Grafana's Open WebUI folder
@@ -240,7 +241,8 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 
 **Request path**
 
-- Clients call /mcp-rest/tools/call on LiteLLM, never Xberg directly
+- Clients call /mcp or /mcp-rest/tools/call on LiteLLM, never Xberg directly
+- On production, people sign in with Entra from their MCP client; scripts use a virtual key. Either way the LiteLLM grant decides
 - Only extract, detect_mime_type, get_version, and list_formats are exposed
 - Explicit injection phrases in tool results are redacted before return
 
@@ -248,7 +250,8 @@ LiteLLM is the authentication boundary; Xberg fetches remote documents only thro
 
 - Xberg has no route to the internal network or the Internet
 - Local paths and file:// URIs are disabled; only uploads and https:// URLs
-- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> With the openwebui profile, openwebui-xberg runs the Xberg REST API in the same sandbox for Open WebUI's uploads; it has no authentication, so only services on xberg-sandbox reach it
+- <span class="profile profile-prod">prod</span> <span class="profile profile-openwebui">openwebui</span> With the openwebui profile, openwebui-xberg runs the Xberg REST API in the same sandbox for Open WebUI's uploads; only services on xberg-sandbox reach it, and it requires the same token
+- Both Xberg processes refuse callers without XBERG_API_TOKEN; the gateways and Open WebUI send it
 
 **Egress control**
 

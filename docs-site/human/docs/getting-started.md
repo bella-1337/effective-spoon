@@ -1,4 +1,4 @@
-<!-- human-version-of: docs/getting-started.md sha256: b5404e4e1d6caea43c73652eb70de6f7f2299c0f7f94bea09cc63514d18cddb8 -->
+<!-- human-version-of: docs/getting-started.md sha256: 91312065bd30a5cb1314083090289bcb1b6cbb27dc23f1cf301f605aa112a326 -->
 
 # Getting started
 
@@ -56,7 +56,7 @@ Then fill in `.env`.
 
 - `STACK_DOMAIN` and `DATA_SOVEREIGNTY_REGION`;
 - every value that starts with `replace_with_`: the database, Grafana,
-  SearXNG, Qdrant, and pgvector secrets, and `LITELLM_MASTER_KEY`.
+  SearXNG, Xberg, Qdrant, and pgvector secrets, and `LITELLM_MASTER_KEY`.
 
 To fill every `replace_with_` placeholder with a new random value at once:
 
