@@ -152,7 +152,7 @@ services:
   lens-clickhouse:
     logging: *default-logging
     profiles: [lens]
-    image: clickhouse/clickhouse-server:26.11.20.21@sha256:666c801aabe54c2a19be800cd569cc30f5d879fc367e11c2be16e684dbe440a9
+    image: clickhouse/clickhouse-server:26.12.2.9@sha256:03f7c05aa9016fdb7abd05305a19a7cbd62d63e63d741f1f0f0899c36933b4d1
     user: "101:101"
     environment:
       CLICKHOUSE_DB: lens
