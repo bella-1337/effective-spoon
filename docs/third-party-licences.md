@@ -60,7 +60,7 @@ Licence categories: **permissive** (MIT, Apache-2.0, BSD, PostgreSQL, PSF),
 | `postgres:17.12` | `grafana-db-init` (core); `lens-preflight` (lens); `openwebui-preflight`, `openwebui-db-init` (openwebui); `bge-m3-preflight` (bge-m3) | PostgreSQL Licence | Permissive | None. |
 | `postgres:16.16-alpine3.24` | `postgres`, `postgres-init` (core); `pgvector-access-init`, `pgvector-migrate`, `litellm-demo-data-dev` (dev); `litellm-demo-data-prod` (demo) | PostgreSQL Licence | Permissive | None. |
 | <span class="profile profile-dev">dev</span> `pgvector/pgvector:0.8.7-pg16` | `vector-postgres` (`dev` profile) | PostgreSQL Licence | Permissive | None. |
-| `grafana/grafana:13.3.1` | `grafana` (core) | AGPL-3.0 | Strong copyleft | Unmodified internal use creates no obligation. Do not patch Grafana source and expose it to external users without legal review. |
+| `grafana/grafana:13.4.1` | `grafana` (core) | AGPL-3.0 | Strong copyleft | Unmodified internal use creates no obligation. Do not patch Grafana source and expose it to external users without legal review. |
 | `grafana/loki:3.7.10` | `loki` (core) | AGPL-3.0 | Strong copyleft | Same as Grafana. |
 | `grafana/alloy:v1.23.0` | `alloy` (core) | Apache-2.0 | Permissive | None. |
 | `prom/prometheus:v3.17.0` | `prometheus`, `prometheus-secrets-init` (core); `xberg-secrets-init` (prod, dev); `pgvector-secrets-init` (dev) | Apache-2.0 | Permissive | None. |

@@ -58,7 +58,7 @@ Profile `core` services run without a profile. Other profiles are described in
 | Node exporter | `v1.12.1` | `prom/node-exporter` | `node-exporter` (core) |
 | cAdvisor | `v0.55.1` | `gcr.io/cadvisor/cadvisor` | `cadvisor` (core) |
 | PostgreSQL exporter | `v0.20.1` | `prometheuscommunity/postgres-exporter` | `postgres-exporter` (core); `pgvector-exporter` (dev) |
-| Grafana | `13.3.1` | `grafana/grafana` | `grafana` (core) |
+| Grafana | `13.4.1` | `grafana/grafana` | `grafana` (core) |
 | Loki | `3.7.10` | `grafana/loki` | `loki` (core) |
 
 ## LiteLLM Lens
